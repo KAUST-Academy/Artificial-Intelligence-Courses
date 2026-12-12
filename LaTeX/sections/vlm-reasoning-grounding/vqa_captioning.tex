@@ -1,0 +1,142 @@
+\section{Visual Question Answering and Captioning}
+
+\begin{frame}{A Map of VQA Datasets}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.22}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lll@{}}
+        \toprule
+        \textbf{Dataset} & \textbf{What makes it different} & \textbf{Skill tested} \\
+        \midrule
+        VQA v2 & balanced complementary pairs on COCO images & general perception \\
+        GQA & questions generated from scene graphs & compositional reasoning \\
+        OK-VQA, A-OKVQA & the answer needs knowledge outside the image & knowledge + vision \\
+        TextVQA & questions about text in natural photos & reading scene text \\
+        VizWiz & photos taken by blind people; blurry, some unanswerable & robustness, abstention \\
+        ScienceQA & school science, multiple choice, with explanations & reasoning \\
+        DocVQA, ChartQA & documents and charts & reading + reasoning \\
+        MMBench, MMMU & broad multiple-choice suites for modern VLMs & many skills at once \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+
+    \vspace{0.5em}
+    \takeaway{``VQA'' is a family of tests. Match the dataset to the application: a model chosen on VQA v2 says little about reading invoices.}
+    \src{Goyal et al. (VQA v2), \href{https://arxiv.org/abs/1612.00837}{arXiv:1612.00837}. Hudson and Manning, \href{https://arxiv.org/abs/1902.09506}{arXiv:1902.09506}. Marino et al., \href{https://arxiv.org/abs/1906.00067}{arXiv:1906.00067}. Schwenk et al. (A-OKVQA), \href{https://arxiv.org/abs/2206.01718}{arXiv:2206.01718}. Singh et al. (TextVQA), \href{https://arxiv.org/abs/1904.08920}{arXiv:1904.08920}. Gurari et al. (VizWiz), \href{https://arxiv.org/abs/1802.08218}{arXiv:1802.08218}. Lu et al., \href{https://arxiv.org/abs/2209.09513}{arXiv:2209.09513}. Mathew et al., \href{https://arxiv.org/abs/2007.00398}{arXiv:2007.00398}. Masry et al., \href{https://arxiv.org/abs/2203.10244}{arXiv:2203.10244}. Liu et al. (MMBench), \href{https://arxiv.org/abs/2307.06281}{arXiv:2307.06281}.}
+\end{frame}
+
+\begin{frame}{Good Practice for VQA Evaluation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colback=KAred!6,colframe=KAred!75!black,boxrule=0.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt,title={Pitfalls},fonttitle=\bfseries\small]
+            \begin{itemize}\small\itemsep0.5em
+                \item \textbf{No image needed:} many benchmark questions are answerable from the text or from memorized training data (MMStar).
+                \item \textbf{Option-order bias} in multiple choice.
+                \item \textbf{Prompt sensitivity:} small wording changes move scores by several points.
+                \item \textbf{Contamination:} test images and questions appear in web training data.
+            \end{itemize}
+        \end{tcolorbox}
+        \column{0.50\textwidth}
+        \begin{tcolorbox}[colback=KAUSTcyan!8,colframe=KAUSTcyan!70!black,boxrule=0.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt,title={Checklist},fonttitle=\bfseries\small]
+            \begin{itemize}\small\itemsep0.5em
+                \item Report a text-only baseline (image removed or blank).
+                \item Use CircularEval or shuffled options.
+                \item Fix and publish the prompt and the answer parser; use shared toolkits (LMMs-Eval, VLMEvalKit).
+                \item Include unanswerable questions and score abstention (VizWiz).
+                \item Break results down by skill instead of reporting one average.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{columns}
+    \src{Chen et al. (MMStar), \href{https://arxiv.org/abs/2403.20330}{arXiv:2403.20330}. Zhang et al. (LMMs-Eval), \href{https://arxiv.org/abs/2407.12772}{arXiv:2407.12772}. Duan et al. (VLMEvalKit), \href{https://arxiv.org/abs/2407.11691}{arXiv:2407.11691}. Gurari et al., \href{https://arxiv.org/abs/1802.08218}{arXiv:1802.08218}.}
+\end{frame}
+
+\begin{frame}{Captioning Metrics Beyond N-gram Overlap}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.50\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item BLEU, METEOR, ROUGE-L and CIDEr compare word sequences with reference captions. A correct caption in different words scores low.
+            \item \textbf{SPICE} parses candidate and references into scene graphs and scores the F1 of matching tuples: objects, attributes and relations.
+            \item \textbf{CLIPScore} needs no reference. For caption $c$ and image $v$ with CLIP embeddings,
+            \[ \text{CLIP-S}(c, v) = w \cdot \max\big(\cos(c, v),\, 0\big), \]
+            with $w = 2.5$ a fixed rescaling constant.
+            \item Neither penalizes an invented object directly. A hallucination rate such as CHAIR is reported next to them.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{4.6cm}@{}}
+            \toprule
+            \textbf{Metric} & \textbf{Rewards} \\
+            \midrule
+            BLEU & word overlap (precision) \\
+            METEOR & overlap with stems and synonyms \\
+            ROUGE-L & longest common subsequence \\
+            CIDEr & consensus with many references \\
+            SPICE & matching objects, attributes, relations (scene graphs) \\
+            CLIPScore & image-text compatibility, no reference \\
+            \bottomrule
+        \end{tabular}
+    \end{columns}
+    \src{Anderson et al., ``SPICE: Semantic Propositional Image Caption Evaluation,'' ECCV 2016, \href{https://arxiv.org/abs/1607.08822}{arXiv:1607.08822}. Hessel et al., ``CLIPScore: A Reference-Free Evaluation Metric for Image Captioning,'' EMNLP 2021, \href{https://arxiv.org/abs/2104.08718}{arXiv:2104.08718}, Section 3. Rohrbach et al. (CHAIR), EMNLP 2018, \href{https://arxiv.org/abs/1809.02156}{arXiv:1809.02156}.}
+\end{frame}
+
+\begin{frame}{One Image, Four Captions}
+    \centering
+    {\small \textbf{Reference:} ``a man rides a brown horse across a green field''\par}
+    \vspace{0.4em}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}p{6.2cm} l l p{3.6cm}@{}}
+        \toprule
+        \textbf{Candidate caption} & \textbf{N-gram overlap (BLEU, CIDEr)} & \textbf{CLIPScore} & \textbf{Hallucination (CHAIR)} \\
+        \midrule
+        ``a man rides a brown horse across a green field'' & very high & high & none \\
+        ``a rider on a chestnut pony in the meadow'' & low, despite being correct & high & none \\
+        ``a man rides a brown horse across a green field next to a red barn'' & high & high & ``barn'' is not in the image \\
+        ``a field'' & low & medium & none, but almost nothing is said \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}\small\itemsep0.35em
+        \item \textbf{No single number suffices:} report an overlap or semantic score together with a hallucination rate and a coverage measure.
+        \item \textbf{For long captions,} judge models and object-level checks are more informative than BLEU.
+    \end{itemize}
+    \src{Illustrative example; the judgements are qualitative. Metrics: Papineni et al. (BLEU), ACL 2002; Hessel et al., \href{https://arxiv.org/abs/2104.08718}{arXiv:2104.08718}; Rohrbach et al., \href{https://arxiv.org/abs/1809.02156}{arXiv:1809.02156}.}
+\end{frame}
+
+\begin{frame}{Dense Captioning: Localize and Describe Every Region}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-reasoning-grounding/densecap_fig2_localization_layer.png}
+        \column{0.40\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item A normal caption is one sentence for the whole picture. Dense captioning writes a short phrase for every salient region, with its box.
+            \item \textbf{DenseCap} unifies detection (where) and captioning (what) in one network, trained on Visual Genome region descriptions.
+            \item \textbf{Localization layer:} proposes regions and bilinearly samples a fixed-size feature for each; an LSTM writes one phrase per region.
+            \item \textbf{Metric:} mean AP over IoU thresholds 0.3 to 0.7 and METEOR thresholds 0 to 0.25, so box and text must both be right.
+        \end{itemize}
+    \end{columns}
+    \src{Johnson et al., ``DenseCap: Fully Convolutional Localization Networks for Dense Captioning,'' CVPR 2016, \href{https://arxiv.org/abs/1511.07571v1}{arXiv:1511.07571v1}, Figure 2. Krishna et al. (Visual Genome), IJCV 2017, \href{https://arxiv.org/abs/1602.07332}{arXiv:1602.07332}.}
+\end{frame}
+
+\begin{frame}{Region Captions and Detailed Descriptions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{GRiT} generates object descriptions as free text from region features, so ``class names'' become open sentences.
+            \item \textbf{Grounded VLMs} caption a region given by the user (Shikra, Ferret, GLaMM) or attach boxes and masks to phrases in their own captions (Kosmos-2, GLaMM).
+            \item \textbf{Detailed captions:} ShareGPT4V collected 100K GPT-4V captions and scaled them to 1.2M with a trained captioner. Long captions improve VLM training.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \caveat{\textbf{Evaluating long captions}\\[0.2em]
+        \textbf{Coverage:} which annotated objects and relations are mentioned?\\
+        \textbf{Precision:} which mentioned objects are real (CHAIR)?\\
+        Longer captions mention more and also hallucinate more. Report both.}
+        \vspace{0.3em}
+        \takeaway{A good description is complete and truthful. Measuring only one of the two rewards either short, safe captions or long, invented ones.}
+    \end{columns}
+    \src{Wu et al., ``GRiT: A Generative Region-to-Text Transformer for Object Understanding,'' ECCV 2024, \href{https://arxiv.org/abs/2212.00280}{arXiv:2212.00280}. Chen et al., ``ShareGPT4V,'' ECCV 2024, \href{https://arxiv.org/abs/2311.12793}{arXiv:2311.12793}. Rohrbach et al., \href{https://arxiv.org/abs/1809.02156}{arXiv:1809.02156}.}
+\end{frame}

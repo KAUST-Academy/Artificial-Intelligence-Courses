@@ -1,0 +1,235 @@
+\section{Document Understanding}
+
+\begin{frame}{Why Documents Are Their Own Problem}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{2.35cm}@{}}
+            \toprule
+            \textbf{Task} & \textbf{Output} & \textbf{Example use} \\
+            \midrule
+            Classification & document type & route invoices and contracts \\
+            Layout analysis & regions: text, title, table, figure & reading order, chunking \\
+            Key information extraction & field to value pairs & invoice number, total, IBAN \\
+            Table extraction & cells, rows, headers & financial statements \\
+            Document VQA & answer, often with evidence & ``What is the notice period?'' \\
+            Conversion & Markdown, HTML or JSON & feeding search and LLMs \\
+            \bottomrule
+        \end{tabular}
+        \column{0.43\textwidth}
+        {\small\textbf{What makes it hard}\par}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Text is small and dense:} an A4 page at 224 pixels is unreadable.
+            \item \textbf{Layout carries meaning:} a number means ``total'' because of where it is.
+            \item \textbf{Exactness:} one wrong digit in an amount is a wrong answer.
+            \item \textbf{Length:} contracts and reports have hundreds of pages.
+        \end{itemize}
+        \vspace{0.2em}
+        \takeaway{Photos need a good overall look. Documents need every detail read at the right place.}
+    \end{columns}
+    \src{Mathew et al., ``DocVQA: A Dataset for VQA on Document Images,'' WACV 2021, \href{https://arxiv.org/abs/2007.00398}{arXiv:2007.00398}.}
+\end{frame}
+
+\begin{frame}{Two Routes: OCR Pipeline or OCR-Free Model}
+    \centering
+    \begin{adjustbox}{max width=0.92\linewidth}\begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+        box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.7cm, minimum height=1.0cm}]
+        \node[box, fill=cyan!15] (doc) at (0,1.5) {\textbf{document}\\image};
+        \node[box, fill=gray!15] (ocr) at (3.7,2.6) {\textbf{OCR}\\words + boxes};
+        \node[box, fill=blue!10] (lay) at (7.2,2.6) {\textbf{layout-aware}\\\textbf{encoder} (LayoutLM)};
+        \node[box, fill=green!15] (f1) at (10.7,2.6) {\textbf{fields, answers}};
+        \node[box, fill=blue!10] (ve) at (3.7,0.4) {\textbf{vision encoder}\\high resolution};
+        \node[box, fill=blue!10] (td) at (7.2,0.4) {\textbf{text decoder}\\(LLM)};
+        \node[box, fill=green!15] (f2) at (10.7,0.4) {\textbf{JSON, Markdown,}\\answers};
+        \draw[->] (doc.east) -- (ocr.west);
+        \draw[->] (doc.east) -- (ve.west);
+        \draw[->] (ocr) -- (lay);
+        \draw[->] (lay) -- (f1);
+        \draw[->] (ve) -- (td);
+        \draw[->] (td) -- (f2);
+        \node[align=left, anchor=west] at (12.4,2.6) {\textbf{\textcolor{darkorange}{OCR pipeline}}\\+ accurate text, cheap\\-- OCR errors propagate};
+        \node[align=left, anchor=west] at (12.4,0.4) {\textbf{\textcolor{KAUSTblue}{OCR-free}}\\+ end to end, sees layout\\-- needs high resolution};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    \begin{itemize}\small\itemsep0.35em
+        \item \textbf{Pipeline:} a dedicated OCR engine gives words and boxes, then a layout-aware model or an LLM reasons over them. OCR mistakes cannot be undone downstream.
+        \item \textbf{OCR-free:} one model reads pixels and writes text. There is no error cascade, and logos, check marks and colours stay visible, at the price of many visual tokens.
+        \item \textbf{In practice the two are combined:} a VLM receives both the page image and the OCR text.
+    \end{itemize}
+    \src{Xu et al. (LayoutLM), KDD 2020, \href{https://arxiv.org/abs/1912.13318}{arXiv:1912.13318}. Kim et al. (Donut), ECCV 2022, \href{https://arxiv.org/abs/2111.15664}{arXiv:2111.15664}. Diagram drawn for this slide.}
+\end{frame}
+
+\begin{frame}{Three Generations of Document Models}
+    \centering
+    \includegraphics[width=0.74\textwidth,height=0.30\textheight,keepaspectratio]{images/vlm-reasoning-grounding/donut_fig1_pipeline_vs_ocr_free.png}\\[0.1em]
+    {\scriptsize The goal (a) is structured output from a document image. The conventional pipeline (b to d) detects text, reads it, then parses it; Donut does (a) in one step.}
+
+    \vspace{0.4em}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}p{4.2cm} p{3.7cm} p{3.5cm} p{4.0cm}@{}}
+        \toprule
+        \textbf{Generation} & \textbf{How it reads} & \textbf{Strengths} & \textbf{Weaknesses} \\
+        \midrule
+        1. OCR + layout model (LayoutLM family) & external OCR tokens and boxes, then a multimodal encoder & mature, small, explainable boxes & OCR errors propagate; OCR cost; per-language engines \\
+        2. OCR-free encoder-decoder (Donut, Pix2Struct, Nougat) & pixels to text or JSON directly & no OCR stage; one model to fine-tune & needs high resolution; task-specific fine-tuning \\
+        3. General VLMs (Qwen2.5-VL, InternVL, GPT-4o) & native-resolution image tokens and instructions & zero-shot fields, reasoning, many languages & cost per page, hallucinated values, data-residency limits \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \src{Kim et al., ``OCR-free Document Understanding Transformer,'' ECCV 2022, \href{https://arxiv.org/abs/2111.15664v5}{arXiv:2111.15664v5}, Figure 1. Lee et al. (Pix2Struct), \href{https://arxiv.org/abs/2210.03347}{arXiv:2210.03347}. Bai et al., \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}.}
+\end{frame}
+
+\begin{frame}{OCR-Free Readers: Pix2Struct and Nougat}
+    \centering
+    \includegraphics[width=0.80\textwidth,height=0.28\textheight,keepaspectratio]{images/vlm-reasoning-grounding/donut_fig3_pipeline.png}\\[0.1em]
+    {\scriptsize The shared pattern, shown for Donut: an image encoder, a text decoder, and a task prompt whose output sequence converts one-to-one into JSON.}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Pix2Struct:} pretrained by parsing masked web screenshots into simplified HTML. Variable-resolution patches keep the aspect ratio, and the question is rendered onto the image. State of the art on 6 of 9 tasks at publication.
+        \item \textbf{Nougat:} the same encoder-decoder idea for scientific PDF pages, producing markup with equations and tables.
+        \item \textbf{No OCR engine per language:} Donut pretrains on pages from the SynthDoG synthetic generator, so a new language needs rendered text only.
+    \end{itemize}
+    \src{Kim et al., \href{https://arxiv.org/abs/2111.15664v5}{arXiv:2111.15664v5}, Figure 3. Lee et al., ``Pix2Struct: Screenshot Parsing as Pretraining for Visual Language Understanding,'' ICML 2023, \href{https://arxiv.org/abs/2210.03347}{arXiv:2210.03347}. Blecher et al., ``Nougat: Neural Optical Understanding for Academic Documents,'' ICLR 2024, \href{https://arxiv.org/abs/2308.13418}{arXiv:2308.13418}.}
+\end{frame}
+
+\begin{frame}{OCR-2.0: One Small Model for Text, Formulas and Charts}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.40\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/got_fig2_three_stage_training.png}
+        \column{0.58\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{GOT} (580M parameters) treats plain text, formulas, molecules, tables, charts, sheet music and geometric shapes as ``characters''.
+            \item \textbf{Architecture:} a high-compression vision encoder and a long-context decoder (Qwen-0.5B), trained in three stages (figure).
+            \item \textbf{Outputs} plain text or formatted Markdown, TikZ, SMILES or Kern, selected by the prompt. Region-level OCR is requested by coordinates or colours.
+            \item \textbf{Practical features:} dynamic resolution for large pages and multi-page OCR.
+            \item \textbf{Why it matters:} a small specialist can be cheaper and more faithful than a general VLM for pure transcription. The large VLM is kept for reasoning over the result.
+        \end{itemize}
+    \end{columns}
+    \src{Wei et al., ``General OCR Theory: Towards OCR-2.0 via a Unified End-to-end Model,'' \href{https://arxiv.org/abs/2409.01704v1}{arXiv:2409.01704v1}, Figure 2.}
+\end{frame}
+
+\begin{frame}{ANLS Worked Example: When Partial Credit Misleads}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llclcc@{}}
+        \toprule
+        \textbf{Reference} & \textbf{Prediction} & \textbf{Edit distance} & \textbf{NL = distance / max length} & \textbf{ANLS score} & \textbf{Exact match} \\
+        \midrule
+        Invoice & Invoce & 1 & $1/7 = 0.14$ & 0.86 & 0 \\
+        Invoice & Inv & 4 & $4/7 = 0.57 \geq 0.5$ & 0 & 0 \\
+        \rowcolor{KAUSTcyan!12} \textbf{1,250.00} & \textbf{1,250.80} & \textbf{1} & $\mathbf{1/8 = 0.125}$ & \textbf{0.875} & \textbf{0} \\
+        2023-05-14 & 2023-05-14 & 0 & 0 & 1 & 1 \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+
+    \vspace{0.5em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \caveat{\textbf{A high score can hide a wrong amount.} Prediction 1,250.80 against reference 1,250.00 earns ANLS 0.875 and exact match 0. Averages hide critical field errors.}
+        \column{0.50\textwidth}
+        \takeaway{\textbf{What to report.} ANLS for reading quality, exact match for numbers, dates and IDs, and per-field accuracy for extraction.}
+    \end{columns}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item Where the pair is scored: DocVQA (50,000 questions on 12,000+ document images, humans 94.36\%), InfographicVQA (text, icons and charts mixed) and OCRBench (1,000 checked questions over text recognition, scene-text and document VQA, key information extraction and handwritten math).
+    \end{itemize}
+    \src{Biten et al., ``Scene Text Visual Question Answering,'' ICCV 2019, \href{https://arxiv.org/abs/1905.13648}{arXiv:1905.13648}, Eq.~(1). Mathew et al., \href{https://arxiv.org/abs/2007.00398}{arXiv:2007.00398}; \href{https://arxiv.org/abs/2104.12756}{arXiv:2104.12756}. Liu et al. (OCRBench), \href{https://arxiv.org/abs/2305.07895}{arXiv:2305.07895}. Rows are a worked illustration.}
+\end{frame}
+
+\begin{frame}{OCR-Enhanced Reasoning: Combining Both Routes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item Keep the OCR text, the layout boxes and the original page image together in the prompt.
+            \item Ask for the answer, the supporting text and a source region. Crop small or uncertain text for a second look.
+            \item A quote that matches the OCR output proves consistency with OCR. It does not prove correctness against the pixels.
+            \item For amounts and IDs, verify the digits and recompute derived values in code.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-reasoning-grounding/docvqa_fig1_example_questions.png}
+    \end{columns}
+    \src{Mathew et al., \href{https://arxiv.org/abs/2007.00398v3}{arXiv:2007.00398v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{From Single Pages to Long Documents}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.36\textheight,keepaspectratio]{images/vlm-reasoning-grounding/mmlongbenchdoc_fig1_overview.png}
+
+    \vspace{0.3em}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}l p{5.6cm} p{7.4cm}@{}}
+        \toprule
+        \textbf{Benchmark} & \textbf{Scale} & \textbf{What it adds} \\
+        \midrule
+        DocVQA & 50,000 questions on 12,000+ document images & single-page QA; humans reach 94.36\% accuracy \\
+        InfographicVQA & infographics with layout, charts and arithmetic & reasoning over graphics and numbers \\
+        MP-DocVQA & questions over multi-page documents & answer-page identification (Hi-VT5) \\
+        MMLongBench-Doc & 1,082 questions on 135 PDFs, 47.5 pages on average & 33.7\% cross-page; 20.6\% unanswerable (tests refusal); GPT-4o, the best model, reaches 44.9\% F1 \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \src{Ma et al., ``MMLongBench-Doc: Benchmarking Long-context Document Understanding with Visualizations,'' NeurIPS 2024, \href{https://arxiv.org/abs/2407.01523v3}{arXiv:2407.01523v3}, Figure 1. Tito et al. (MP-DocVQA), \href{https://arxiv.org/abs/2212.05935}{arXiv:2212.05935}. Mathew et al., \href{https://arxiv.org/abs/2104.12756}{arXiv:2104.12756}.}
+\end{frame}
+
+\begin{frame}{Structured Extraction: Schema, Validation, Review}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{tcolorbox}[colback=gray!6,colframe=gray!60,boxrule=0.5pt,left=3pt,right=3pt,top=2pt,bottom=2pt,title={\footnotesize Example output (bbox in 0 to 1 page units)},fonttitle=\bfseries]
+            \scriptsize\ttfamily\raggedright
+            \{"invoice\_number": "INV-2024-0117",\par
+            \ "invoice\_date": "2024-03-15",\par
+            \ "currency": "EUR",\par
+            \ "line\_items": [\{"description": "Consulting",\par
+            \ \ \ "amount": 1200.00\}],\par
+            \ "total": 1200.00,\par
+            \ "evidence": \{"total": \{"page": 1,\par
+            \ \ \ "bbox": [0.62, 0.81, 0.91, 0.85]\}\}\}
+        \end{tcolorbox}
+        \vspace{0.2em}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{3.3cm}@{}}
+            \toprule
+            \textbf{Metric} & \textbf{Definition} \\
+            \midrule
+            Field accuracy & exact match per field after normalisation \\
+            Straight-through rate & share of documents needing no human edit \\
+            \bottomrule
+        \end{tabular}
+        \column{0.51\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Constrain} the output to a schema. Use constrained decoding where the server supports it.
+            \item \textbf{Ground} every field in a page and a box, so a reviewer can check it in one click.
+            \item \textbf{Validate} with business rules: dates parse, totals add up, IBAN checksums pass.
+            \item \textbf{Route} low-confidence or rule-failing documents to a human, and log the corrections as training data.
+        \end{itemize}
+    \end{columns}
+    \src{JSON-constrained reading of ID cards and forms with a VLM: Yang et al., ``The Dawn of LMMs: Preliminary Explorations with GPT-4V(ision),'' \href{https://arxiv.org/abs/2309.17421}{arXiv:2309.17421}, Section 3.1. The invoice is illustrative.}
+\end{frame}
+
+\begin{frame}{Choosing a Document Pipeline}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lll@{}}
+        \toprule
+        \textbf{Requirement} & \textbf{Prefer} & \textbf{Reason} \\
+        \midrule
+        High volume, born-digital PDFs & modular converter (Docling, MinerU) & embedded text read directly; commodity hardware \\
+        Scans, handwriting, mixed layouts & VLM converter (olmOCR) or OCR specialist (GOT) & reliable reading; anchoring limits hallucination \\
+        Field extraction with reasoning & general VLM with schema and validation & zero-shot fields, cross-field logic \\
+        Questions over long document sets & page-image retrieval plus a VLM & keeps charts and layout; scales to many pages \\
+        Data cannot leave the premises & open-weight models served on-premises & residency, auditability, fixed cost \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+
+    \vspace{0.7em}
+    \takeaway{Start with the cheapest pipeline that meets field-level accuracy on your own documents, measure where it fails, and add a VLM only for those failure types.}
+    \src{Compiled from Auer et al. (Docling), \href{https://arxiv.org/abs/2408.09869}{arXiv:2408.09869}; Wang et al. (MinerU), \href{https://arxiv.org/abs/2409.18839}{arXiv:2409.18839}; Poznanski et al. (olmOCR), \href{https://arxiv.org/abs/2502.18443}{arXiv:2502.18443}; Wei et al., \href{https://arxiv.org/abs/2409.01704}{arXiv:2409.01704}; Bai et al., \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}.}
+\end{frame}

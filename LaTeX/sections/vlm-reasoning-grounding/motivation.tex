@@ -1,0 +1,74 @@
+\section{Motivation}
+
+\begin{frame}{Humans Versus the Best Models}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{2.9cm} l >{\raggedright\arraybackslash}p{1.75cm}@{}}
+            \toprule
+            \textbf{Benchmark} & \textbf{What it tests} & \textbf{Humans} & \textbf{Best model at release} \\
+            \midrule
+            BLINK & depth, correspondence and other quick-look perception & 95.7\% & 51.3\% (GPT-4V) \\
+            What'sUp & left, right, on, under between two objects & 99\% & 60\% (XVLM-COCO) \\
+            CharXiv & reasoning over real charts from arXiv papers & 80.5\% & 47.1\% (GPT-4o) \\
+            EgoSchema & questions about 3-minute egocentric videos & about 76\% & below 33\% \\
+            OSWorld & 369 real computer tasks in web and desktop apps & 72.4\% & 12.2\% \\
+            \bottomrule
+        \end{tabular}
+
+        \vspace{0.6em}
+        \begin{itemize}\footnotesize\itemsep0.25em
+            \item VLMs describe images fluently. Careful looking, spatial sense, long videos and multi-step actions remain far from solved.
+            \item The numbers are those of the original papers. Newer models score higher, and the gaps remain.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}
+            \begin{axis}[ybar, width=7.4cm, height=5.8cm, bar width=0.24cm,
+                ymin=0, ymax=115, ylabel={\scriptsize accuracy or success (\%)},
+                symbolic x coords={A,B,C,D,E}, xtick=data,
+                xticklabels={BLINK, What'sUp, CharXiv, EgoSchema, OSWorld},
+                x tick label style={font=\tiny, rotate=20, anchor=east},
+                y tick label style={font=\scriptsize},
+                nodes near coords, nodes near coords style={font=\tiny},
+                legend style={font=\tiny, at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none},
+                axis lines=left, enlarge x limits=0.14]
+                \addplot[fill=KAUSTblue!80, draw=KAUSTblue] coordinates {(A,96) (B,99) (C,81) (D,76) (E,72)};
+                \addplot[fill=KAred!75, draw=KAred] coordinates {(A,51) (B,60) (C,47) (D,33) (E,12)};
+                \legend{Humans, Best model at release}
+            \end{axis}
+        \end{tikzpicture}\end{adjustbox}
+    \end{columns}
+    \src{Fu et al., BLINK, \href{https://arxiv.org/abs/2404.12390v1}{arXiv:2404.12390v1}. Kamath et al., What'sUp, \href{https://arxiv.org/abs/2310.19785}{arXiv:2310.19785}. Wang et al., CharXiv, \href{https://arxiv.org/abs/2406.18521}{arXiv:2406.18521}. Mangalam et al., EgoSchema, \href{https://arxiv.org/abs/2308.09126}{arXiv:2308.09126}. Xie et al., OSWorld, \href{https://arxiv.org/abs/2404.07972}{arXiv:2404.07972}. Chart drawn from the reported numbers.}
+\end{frame}
+
+\begin{frame}{Seven Skills Behind One Chat Interface}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.18}
+    \setlength{\tabcolsep}{5pt}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llll@{}}
+        \toprule
+        \textbf{Skill} & \textbf{Input} & \textbf{Output} & \textbf{Typical score} \\
+        \midrule
+        Reasoning and prompting & image, question, optional marks & rationale and answer & accuracy, step-level checks \\
+        Grounding and referring & image, phrase or region & box, point or mask & Acc@0.5, mask IoU \\
+        VQA and captioning & image, question & short answer or description & VQA accuracy, SPICE, CLIPScore \\
+        Documents & page images, OCR text & fields, Markdown, answers & ANLS, exact match \\
+        Charts, tables, diagrams & figure, question & value or label & relaxed accuracy, TEDS \\
+        Scene and spatial reasoning & image, relation question & relation or distance & accuracy against humans \\
+        Multi-image and video & images or frames, question & answer or time segment & accuracy, Recall@1 at tIoU \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+
+    \vspace{0.7em}
+    \begin{itemize}\small\itemsep0.35em
+        \item The model interface stays the same: visual tokens and text in, text out. The skill required changes with the input.
+        \item Two threads run through all seven rows: the answer must be \textbf{derived} from what is visible, and the evidence must be \textbf{locatable} (a region, a page, a cell, a timestamp).
+    \end{itemize}
+    \vspace{0.2em}
+    \takeaway{A wrong fact read from the image, followed by a confident chain of logic, is the typical failure of a modern VLM.}
+\end{frame}

@@ -1,0 +1,202 @@
+\section{Reasoning and Prompting}
+
+\begin{frame}{What Visual Reasoning Means}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Perception} extracts facts: ``there is a red bar at 40''.
+            \item \textbf{Reasoning} combines several facts, rules or knowledge to reach something that is not directly visible: ``sales fell by 15 between the two years''.
+            \item \textbf{Most failures} of modern VLMs mix both: a wrong fact in, a confident chain of logic out.
+            \item Strong reasoning cannot repair weak perception. The two are measured separately for that reason.
+        \end{itemize}
+        \column{0.53\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{4.4cm}@{}}
+            \toprule
+            \textbf{Type} & \textbf{Example question} \\
+            \midrule
+            Compositional & ``What is left of the cup that is on the table?'' (GQA) \\
+            Spatial & ``Is the chair closer than the lamp?'' \\
+            Math and diagrams & ``What is the area of the shaded region?'' (MathVista) \\
+            Knowledge & ``Which country is this flag from?'' (OK-VQA) \\
+            Temporal & ``What did the person do after opening the door?'' \\
+            Multi-image & ``Do both photos show the same building?'' \\
+            \bottomrule
+        \end{tabular}
+    \end{columns}
+    \src{Hudson and Manning, ``GQA,'' CVPR 2019, \href{https://arxiv.org/abs/1902.09506}{arXiv:1902.09506}. Lu et al., ``MathVista,'' ICLR 2024, \href{https://arxiv.org/abs/2310.02255}{arXiv:2310.02255}. Marino et al., ``OK-VQA,'' CVPR 2019, \href{https://arxiv.org/abs/1906.00067}{arXiv:1906.00067}.}
+\end{frame}
+
+\begin{frame}{Multimodal-CoT: Rationale First, Answer Second}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.37\textheight,keepaspectratio]{images/vlm-reasoning-grounding/mmcot_fig4_two_stage_framework.png}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Stage 1, rationale generation:} the model reads the image and the question and writes out its reasoning.
+        \item \textbf{Stage 2, answer inference:} the rationale is appended to the question, and the same model sees the image again to give the answer.
+        \item \textbf{Why the image in both stages:} text-only rationales often invented visual details. Adding vision features fixed most of these, and a model under 1B parameters beat GPT-3.5 on ScienceQA.
+        \item \textbf{Lesson:} separating ``explain'' from ``decide'' makes each step easier to train and to check.
+    \end{itemize}
+    \src{Zhang et al., ``Multimodal Chain-of-Thought Reasoning in Language Models,'' TMLR 2024, \href{https://arxiv.org/abs/2302.00923v4}{arXiv:2302.00923v4}, Figure 4. Lu et al., ``Learn to Explain'' (ScienceQA), NeurIPS 2022, \href{https://arxiv.org/abs/2209.09513}{arXiv:2209.09513}.}
+\end{frame}
+
+\begin{frame}{Anatomy of a Structured Multimodal Prompt}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{5.2cm}@{}}
+            \toprule
+            \textbf{Part} & \textbf{Example} \\
+            \midrule
+            1. Role and rules & You are a careful visual analyst. Use only what is visible. \\
+            2. Visual input & \texttt{<image 1> <image 2>}, images first, at the highest useful resolution \\
+            3. Visual prompt & boxes, arrows or numbered marks drawn on the image (optional) \\
+            4. Task & Compare the totals in the two invoices. \\
+            5. Reasoning plan & (1) read each total, (2) quote where it is, (3) compare \\
+            6. Output schema & JSON with \texttt{total\_1}, \texttt{total\_2} and an \texttt{evidence} list \\
+            7. Abstention rule & If a value is unreadable, return null. Do not guess. \\
+            \bottomrule
+        \end{tabular}
+        \column{0.40\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Images before the question.} Name each image when there are several.
+            \item \textbf{Ask for evidence:} a region, page or timestamp for every fact.
+            \item \textbf{Fix the output schema} so the result can be parsed and validated.
+            \item \textbf{Allow abstention} (``unreadable'', null). Otherwise the model guesses.
+            \item \textbf{Few-shot:} interleave example images and answers, as in Flamingo.
+        \end{itemize}
+    \end{columns}
+    \src{Interleaved few-shot prompting: Alayrac et al., ``Flamingo: a Visual Language Model for Few-Shot Learning,'' NeurIPS 2022, \href{https://arxiv.org/abs/2204.14198}{arXiv:2204.14198}.}
+\end{frame}
+
+\begin{frame}{A Structured Prompt in Practice: Two Invoices}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.50\textwidth}
+        \begin{tcolorbox}[colback=gray!6,colframe=gray!60,boxrule=0.5pt,left=3pt,right=3pt,top=2pt,bottom=2pt,title={\footnotesize Prompt},fonttitle=\bfseries]
+            \scriptsize\ttfamily\raggedright
+            SYSTEM: You are a careful visual analyst. Use only what is visible in the images.\par
+            \vspace{0.3em}
+            USER: Image A: <invoice\_A.png>\par
+            Image B: <invoice\_B.png>\par
+            Task: compare the totals of A and B.\par
+            Steps: (1) read each total, (2) give the box (x0,y0,x1,y1, 0..1000) where you read it, (3) compute B minus A.\par
+            Return JSON only:\par
+            \{"total\_A": number|null,\par
+            \ "total\_B": number|null,\par
+            \ "evidence": [\{"image": "A"|"B", "box": [x0,y0,x1,y1]\}],\par
+            \ "difference": number|null\}\par
+            If a total is unreadable, use null.
+        \end{tcolorbox}
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colback=gray!6,colframe=gray!60,boxrule=0.5pt,left=3pt,right=3pt,top=2pt,bottom=2pt,title={\footnotesize Model output},fonttitle=\bfseries]
+            \scriptsize\ttfamily\raggedright
+            \{"total\_A": 1250.00, "total\_B": 1410.50,\par
+            \ "evidence": [\par
+            \ \ \{"image": "A", "box": [742,840,820,858]\},\par
+            \ \ \{"image": "B", "box": [736,812,826,830]\}],\par
+            \ "difference": 160.50\}
+        \end{tcolorbox}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Validate the schema} (types, ranges) before using the answer.
+            \item \textbf{Check each box:} crop it and confirm the digits with OCR or a second VLM call.
+            \item \textbf{Recompute} the difference in code. Model arithmetic is not trusted blindly.
+        \end{itemize}
+    \end{columns}
+    \src{Illustrative example; the values are invented for the slide.}
+\end{frame}
+
+\begin{frame}{Visual Prompting: Draw on the Image}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/som_fig1_gpt4v_with_marks.png}
+        \column{0.46\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Set-of-Mark (SoM):} segment the image with SAM or SEEM, overlay numbers, masks or boxes, and let the model answer by number.
+            \item Zero-shot GPT-4V with SoM outperformed a fully fine-tuned model on RefCOCOg referring comprehension.
+            \item \textbf{ViP-LLaVA} is trained to understand arrows, circles and scribbles drawn by users.
+            \item ``The thing near the other thing'' is vague. ``Object 7'' is exact. Marks turn a hard localization problem into an easy multiple-choice one.
+        \end{itemize}
+    \end{columns}
+    \src{Yang et al., ``Set-of-Mark Prompting Unleashes Extraordinary Visual Grounding in GPT-4V,'' \href{https://arxiv.org/abs/2310.11441v2}{arXiv:2310.11441v2}, Figure 1. Kirillov et al., ``Segment Anything,'' ICCV 2023, \href{https://arxiv.org/abs/2304.02643}{arXiv:2304.02643}. Cai et al., ``ViP-LLaVA,'' CVPR 2024, \href{https://arxiv.org/abs/2312.00784}{arXiv:2312.00784}.}
+\end{frame}
+
+\begin{frame}{Training a VLM to Reason in Stages: LLaVA-CoT}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+            stage/.style={draw, rounded corners=0.1cm, align=center, minimum width=4.4cm, minimum height=0.78cm}]
+            \node[stage, fill=gray!15] (s1) at (0,3.0) {\textbf{\texttt{<SUMMARY>}}\\plan how to solve the problem};
+            \node[stage, fill=cyan!15] (s2) at (0,2.0) {\textbf{\texttt{<CAPTION>}}\\describe the image parts that matter};
+            \node[stage, fill=blue!10] (s3) at (0,1.0) {\textbf{\texttt{<REASONING>}}\\reason step by step};
+            \node[stage, fill=green!15] (s4) at (0,0.0) {\textbf{\texttt{<CONCLUSION>}}\\give the final answer};
+            \draw[->] (s1) -- (s2);
+            \draw[->] (s2) -- (s3);
+            \draw[->] (s3) -- (s4);
+        \end{tikzpicture}
+        \vspace{0.2em}
+        \begin{itemize}\footnotesize\itemsep0.25em
+            \item \textbf{Data:} about 100k structured samples (LLaVA-CoT-100k).
+            \item \textbf{Result:} six-benchmark average 56.6 for the base Llama-3.2-11B-Vision, 62.4 after training, 65.5 with test-time search.
+        \end{itemize}
+        \column{0.62\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{images/vlm-reasoning-grounding/llavacot_fig4_search_methods.png}
+        \begin{itemize}\footnotesize\itemsep0.25em
+            \item \textbf{Test time:} stage-wise retracing search (SWIRES) redoes a stage that looks wrong, instead of only keeping the best of $N$ complete answers.
+            \item Describing the evidence before reasoning about it forces the model to commit to what it sees, and that description can then be checked.
+        \end{itemize}
+    \end{columns}
+    \src{Xu et al., ``LLaVA-CoT: Let Vision Language Models Reason Step-by-Step,'' ICCV 2025, \href{https://arxiv.org/abs/2411.10440v6}{arXiv:2411.10440v6}, Figure 4 and Table 4. Stage diagram drawn for this slide.}
+\end{frame}
+
+\begin{frame}{Four Checks for a Visual Reasoning Trace}
+    \centering
+    \begin{adjustbox}{max width=0.95\linewidth}\begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+        box/.style={draw, rounded corners=0.1cm, align=center, minimum height=1.0cm},
+        chk/.style={box, minimum width=4.3cm, minimum height=1.15cm}]
+        \node[box, fill=cyan!15, minimum width=2.2cm] (in) at (0,3) {\textbf{image}\\+ question};
+        \node[box, fill=blue!10, minimum width=1.6cm] (vlm) at (2.7,3) {\textbf{VLM}};
+        \node[box, fill=gray!15, minimum width=5.0cm, align=left] (tr) at (6.9,3) {\textbf{Trace}\\s1: the red bar is 40\\s2: the blue bar is 25\\s3: difference $= 40 - 25 = 15$};
+        \node[box, fill=green!15, minimum width=2.0cm] (ans) at (11.4,3) {\textbf{answer}\\15};
+        \draw[->] (in) -- (vlm);
+        \draw[->] (vlm) -- (tr);
+        \draw[->] (tr) -- (ans);
+        \node[chk, fill=cyan!10] (g) at (1.6,0.6) {\textbf{Grounding check}\\are the values really in the image?};
+        \node[chk, fill=blue!8] (p) at (6.4,0.6) {\textbf{Process check}\\is each step correct? (human labels,\\a process reward model or a judge)};
+        \node[chk, fill=green!12] (o) at (11.2,0.6) {\textbf{Outcome check}\\is the answer right?};
+        \draw[->] (tr.south west) ++(0.6,0) |- ++(0,-0.45) -| (g.north);
+        \draw[->] (tr.south) ++(-0.5,0) -- (p.north);
+        \draw[->] (ans.south) -- ++(0,-0.6) -| (o.north);
+        \node[draw=KAred, fill=KAred!6, rounded corners=0.1cm, align=center, text width=13.2cm, minimum height=0.9cm] at (6.4,-1.0) {\textbf{Faithfulness check:} does the answer depend on the trace? Truncate it, insert an error or paraphrase it, and see whether the answer changes.};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.4em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item Outcome accuracy alone rewards lucky guesses. MathVerse grades visual math step by step with a GPT-4 judge; MME-CoT reports reasoning quality, robustness and efficiency.
+        \item Always report the cost of reasoning: tokens per answer and latency.
+    \end{itemize}
+    \src{Lanham et al., ``Measuring Faithfulness in Chain-of-Thought Reasoning,'' \href{https://arxiv.org/abs/2307.13702}{arXiv:2307.13702}. Zhang et al., ``MathVerse,'' ECCV 2024, \href{https://arxiv.org/abs/2403.14624}{arXiv:2403.14624}. Jiang et al., ``MME-CoT,'' \href{https://arxiv.org/abs/2502.09621}{arXiv:2502.09621}.}
+\end{frame}
+
+\begin{frame}{Reasoning Benchmarks: Math and Science}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/mathvista_fig3_source_datasets.png}
+        \column{0.56\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{MathVista:} 6,141 problems from 31 datasets, three of them new. GPT-4V scored 49.9\%, about 10 points below humans.
+            \item The chart shows where its questions come from: geometry problem solving (GPS), figure QA (FQA), math word problems (MWP), textbook QA (TQA) and general VQA.
+            \item \textbf{MathVerse} removes information from the text step by step to test whether the model reads the diagram.
+            \item \textbf{ScienceQA:} 21k science questions with lectures and explanations.
+            \item \textbf{MMMU} adds college-level questions across many disciplines.
+            \item Report results per source and per skill. A single average hides which kind of problem the model cannot do.
+        \end{itemize}
+    \end{columns}
+    \src{Lu et al., ``MathVista: Evaluating Mathematical Reasoning of Foundation Models in Visual Contexts,'' ICLR 2024, \href{https://arxiv.org/abs/2310.02255v3}{arXiv:2310.02255v3}, Figure 3. Zhang et al., \href{https://arxiv.org/abs/2403.14624}{arXiv:2403.14624}. Lu et al., \href{https://arxiv.org/abs/2209.09513}{arXiv:2209.09513}.}
+\end{frame}

@@ -1,0 +1,209 @@
+\section{Grounding and Referring}
+
+\begin{frame}{Grounding: Connecting Words to Pixels}
+    \centering
+    \includegraphics[width=0.82\textwidth,height=0.34\textheight,keepaspectratio]{images/vlm-reasoning-grounding/referitgame_fig1_game_round.png}\\[0.1em]
+    {\scriptsize A ReferItGame round. Player 1 (left) writes the expression; Player 2 (right) clicks the object.}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{The game:} Player 1 sees the object outlined in red and writes an expression (``man in red shirt on horse''). Player 2 sees only the image and the words, and must click the right object.
+        \item \textbf{Referring expression comprehension (REC):} map an expression to its target box, as Player 2 does.
+        \item \textbf{Referring expression generation (REG):} describe a given region so that only it fits, as Player 1 does.
+        \item \textbf{Phrase grounding and segmentation:} link every noun phrase of a caption to its regions, or return a pixel mask instead of a box.
+    \end{itemize}
+    \src{Kazemzadeh et al., ``ReferItGame: Referring to Objects in Photographs of Natural Scenes,'' EMNLP 2014, \href{https://aclanthology.org/D14-1086/}{aclanthology.org/D14-1086}, Figure 1.}
+\end{frame}
+
+\begin{frame}{The RefCOCO Family and Acc@0.5}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}l@{\hspace{0.6em}}r@{\hspace{0.6em}}r@{\hspace{0.8em}}>{\raggedright\arraybackslash}p{3.7cm}@{}}
+            \toprule
+            \textbf{Dataset} & \textbf{Expr.} & \textbf{Words} & \textbf{Key property} \\
+            \midrule
+            RefCOCO & 142,209 & 3.6 & two-player game; location words allowed (``left man'') \\
+            RefCOCO+ & 141,564 & 3.5 & location words forbidden, so appearance must be used \\
+            RefCOCOg & 104,560 & 8.4 & longer sentences written outside the game \\
+            \bottomrule
+        \end{tabular}
+        \vspace{0em}
+        \begin{itemize}\footnotesize\itemsep0.1em
+            \item \textbf{Acc@0.5:} a prediction is correct when its IoU with the ground-truth box is at least 0.5.
+            \item \textbf{Same images:} all three use COCO photos, about 20K images each for RefCOCO and RefCOCO+ and 27K for RefCOCOg.
+            \item \textbf{testA / testB:} test splits of RefCOCO and RefCOCO+ that contain only people and only other objects.
+            \item \textbf{Segmentation:} mask IoU, as a mean over samples (mIoU) or cumulative over the dataset (cIoU).
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/vlm-reasoning-grounding/refcoco_yu2016_fig4_comprehension_examples.png}\\[0.1em]
+        {\scriptsize Blue: correct. Red: wrong. Green: ground truth.}
+    \end{columns}
+    \src{Yu et al., ``Modeling Context in Referring Expressions,'' ECCV 2016, \href{https://arxiv.org/abs/1608.00272v3}{arXiv:1608.00272v3}, Figure 4. Mao et al. (RefCOCOg), CVPR 2016, \href{https://arxiv.org/abs/1511.02283}{arXiv:1511.02283}.}
+\end{frame}
+
+\begin{frame}{How a Language Model Writes a Box}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}lll@{}}
+        \toprule
+        \textbf{Model} & \textbf{Box format in the output text} & \textbf{Idea} \\
+        \midrule
+        Kosmos-2 & \texttt{<p>a dog</p><box><loc\_323><loc\_1010></box>} & $32 \times 32$ grid, 1,024 location tokens; top-left and bottom-right cells \\
+        Shikra & \texttt{a dog [0.111,0.320,0.563,0.987]} & plain numbers normalized to $[0, 1]$, no new tokens \\
+        Qwen-VL & \texttt{<ref>a dog</ref><box>(111,320),(563,987)</box>} & integers normalized to $[0, 1000)$ with special tags \\
+        Qwen2.5-VL & \texttt{\{"bbox\_2d": [75, 215, 378, 663], "label": "dog"\}} & absolute pixel coordinates of the resized input, JSON \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+
+    \vspace{0.3em}
+    {\footnotesize Every row encodes the same box for ``a dog'' in a $672 \times 672$ image: corners $(0.111, 0.320)$ and $(0.563, 0.987)$ as fractions of the image.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small\itemsep0.35em
+        \item \textbf{Same loss for every format:} the box is more answer text, trained with next-token prediction. No detection head is needed.
+        \item \textbf{Grid tokens cost precision:} a $32 \times 32$ grid snaps each corner to a cell, an error of up to $1/32$ (about 3\%) of the image side.
+        \item \textbf{Match the training convention:} a model trained on $[0, 1000)$ misreads pixel coordinates, and the reverse.
+    \end{itemize}
+    \src{Peng et al. (Kosmos-2), \href{https://arxiv.org/abs/2306.14824}{arXiv:2306.14824}. Chen et al. (Shikra), \href{https://arxiv.org/abs/2306.15195}{arXiv:2306.15195}. Bai et al. (Qwen-VL), \href{https://arxiv.org/abs/2308.12966}{arXiv:2308.12966}. Bai et al. (Qwen2.5-VL), \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}. The example box is illustrative.}
+\end{frame}
+
+\begin{frame}{GRIT: Captions Turned into Phrase-Box Pairs}
+    \centering
+    \includegraphics[width=0.78\textwidth,height=0.33\textheight,keepaspectratio]{images/vlm-reasoning-grounding/kosmos2_fig3_grit_pipeline.png}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Step 1, find and box nouns:} split ``a dog in a field of flowers'' into noun chunks; a detector gives each one a box.
+        \item \textbf{Step 2, expand:} grow each chunk into a full referring expression using the dependency structure of the sentence.
+        \item \textbf{Drop substrings:} keep ``a dog in a field of flowers''; drop ``a field of flowers'' and ``flowers'', which sit inside it.
+        \item \textbf{Result:} about 91M images, 115M text spans and 137M boxes with no human labelling. Kosmos-2 is trained on them.
+    \end{itemize}
+    \src{Peng et al., ``Kosmos-2: Grounding Multimodal Large Language Models to the World,'' ICLR 2024, \href{https://arxiv.org/abs/2306.14824v3}{arXiv:2306.14824v3}, Figure 3 and Section 2. Boxes in pixel coordinates.}
+\end{frame}
+
+\begin{frame}{Converting Model Coordinates Back to the Image}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        {\footnotesize For an original image of width $W$ and height $H$, a predicted box $(x_0, y_0, x_1, y_1)$ maps to pixels as $(s_x x_0,\; s_y y_0,\; s_x x_1,\; s_y y_1)$ with\par}
+        \vspace{0.2em}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}l l l@{}}
+            \toprule
+            \textbf{Convention} & $s_x$ & $s_y$ \\
+            \midrule
+            Shikra, $[0,1]$ & $W$ & $H$ \\
+            Qwen-VL, $[0,1000)$ & $W/1000$ & $H/1000$ \\
+            Qwen2.5-VL, resized pixels & $W/W_r$ & $H/H_r$ \\
+            \bottomrule
+        \end{tabular}
+
+        \vspace{0.2em}
+        {\scriptsize $W_r \times H_r$ is the size the processor resized the input to.\par}
+        \vspace{0.3em}
+        \raggedright
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Qwen-VL box} $(111, 320, 563, 987)$ on a $1280 \times 720$ image: $s_x = 1.28$, $s_y = 0.72$, giving $(142.1,\, 230.4,\, 720.6,\, 710.6)$.
+            \item \textbf{Qwen2.5-VL box} $(71, 205, 360, 632)$; the processor resized $1280 \times 720$ to $1288 \times 728$ (multiples of 28): $(70.6,\, 202.7,\, 357.8,\, 625.1)$.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \caveat{\textbf{Typical bugs}\\[0.2em]
+        Mixing $(x, y)$ and $(y, x)$ order.\\
+        Forgetting padding or letterboxing added by the processor.\\
+        Using the original size for a model that reports coordinates of the resized input.}
+        \vspace{0.3em}
+        \takeaway{\textbf{Rule of thumb.} Before any evaluation, draw a few predicted boxes on their images. Most ``bad grounding'' results in practice are coordinate-convention bugs.}
+    \end{columns}
+    \src{Conventions from Chen et al., \href{https://arxiv.org/abs/2306.15195}{arXiv:2306.15195}; Bai et al., \href{https://arxiv.org/abs/2308.12966}{arXiv:2308.12966}; Bai et al., \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}. The numbers are a worked illustration.}
+\end{frame}
+
+\begin{frame}{Referential Dialogue: Shikra}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.40\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/shikra_fig1_referential_dialogue.png}
+        \column{0.58\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Referring in the input:} the user mentions a region by its coordinates, ``What is the difference between this deer [box 1] and that deer [box 2]?''
+            \item \textbf{Grounding in the output:} the answer attaches coordinates to the phrases it mentions, so every claim can be checked on the image.
+            \item \textbf{Shikra} shows that a plain LLaVA-style VLM (CLIP encoder, projector, LLM) can do REC, REG and grounded captioning with numbers in text alone.
+            \item The exchange resembles two colleagues discussing a photo while both point at it.
+        \end{itemize}
+    \end{columns}
+    \src{Chen et al., ``Shikra: Unleashing Multimodal LLM's Referential Dialogue Magic,'' \href{https://arxiv.org/abs/2306.15195v2}{arXiv:2306.15195v2}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Ferret: Refer to Any Shape}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/vlm-reasoning-grounding/ferret_fig1_refer_and_ground.png}\\[0.1em]
+        {\scriptsize Referring with a point, box or free-form region in the input; grounding with boxes in the output.}
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/vlm-reasoning-grounding/ferret_fig3_architecture.png}\\[0.1em]
+        {\scriptsize Hybrid region representation and sampler (left); full model (right). All parameters except the image encoder are trained.}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Hybrid region representation:} a region is its coordinates plus a continuous feature, so points, boxes, scribbles and free-form shapes are all supported.
+        \item \textbf{Spatial-aware visual sampler:} samples points inside the region and pools image features from them, which copes with sparse shapes.
+        \item \textbf{GRIT for Ferret} (a different dataset from Kosmos-2's GRIT): 1.1M refer-and-ground instructions, including 95K hard negatives that teach the model to say an object is absent.
+    \end{itemize}
+    \src{You et al., ``Ferret: Refer and Ground Anything Anywhere at Any Granularity,'' ICLR 2024, \href{https://arxiv.org/abs/2310.07704v1}{arXiv:2310.07704v1}, Figures 1 and 3.}
+\end{frame}
+
+\begin{frame}{LISA: Answering with a Mask}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/vlm-reasoning-grounding/lisa_fig1_reasoning_segmentation.png}\\[0.1em]
+        {\scriptsize LISA segments from reasoning and world knowledge, explains its answers and outputs several masks.}
+        \column{0.46\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Embedding as mask:} add a token \texttt{<SEG>} to the vocabulary. When the model emits it, its last hidden state $h_{\text{seg}}$ prompts a SAM-style mask decoder.
+            \item \textbf{Reasoning segmentation:} ``segment the food that makes people feel spicy''. The target is never named.
+            \item \textbf{Training data} is rebuilt from semantic segmentation, referring segmentation and VQA datasets.
+            \item \textbf{Few examples suffice:} fine-tuning on only 239 reasoning-segmentation samples further improved results.
+            \item The LLM decides what to segment; the segmentation decoder draws the outline.
+        \end{itemize}
+    \end{columns}
+    \src{Lai et al., ``LISA: Reasoning Segmentation via Large Language Model,'' CVPR 2024, \href{https://arxiv.org/abs/2308.00692v3}{arXiv:2308.00692v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{GLaMM: Grounded Conversation Generation}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.42\textheight,keepaspectratio]{images/vlm-reasoning-grounding/glamm_fig2_architecture.png}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Grounded conversation generation (GCG):} a detailed description in which every key phrase comes with its own mask (``colorful hot air balloon'', ``river'', ``sky'').
+        \item \textbf{Two ways in, one way out:} a region encoder lets the user point at regions in the prompt; a pixel decoder turns the LLM's output tokens into masks.
+        \item \textbf{One model, many tasks:} referring segmentation, image and region captioning, phrase grounding and GCG (bottom row of the figure).
+        \item \textbf{GranD data:} 7.5M unique concepts grounded in 810M regions with masks, annotated automatically.
+    \end{itemize}
+    \src{Rasheed et al., ``GLaMM: Pixel Grounding Large Multimodal Model,'' CVPR 2024, \href{https://arxiv.org/abs/2311.03356v3}{arXiv:2311.03356v3}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Grounding in Practice: Common Pitfalls}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colback=KAred!6,colframe=KAred!75!black,boxrule=0.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt,title={What goes wrong},fonttitle=\bfseries\small]
+            \begin{itemize}\small\itemsep0.5em
+                \item \textbf{Coordinate frames:} normalized against pixels, original against resized or padded image, $(x, y)$ against $(y, x)$.
+                \item \textbf{Small objects} disappear at low input resolution.
+                \item \textbf{Absent objects:} the model draws a confident box for something that is not there.
+                \item \textbf{Several matches:} REC assumes one target, but real queries (``the cups'') may have many.
+            \end{itemize}
+        \end{tcolorbox}
+        \column{0.50\textwidth}
+        \begin{tcolorbox}[colback=KAUSTcyan!8,colframe=KAUSTcyan!70!black,boxrule=0.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt,title={What to do},fonttitle=\bfseries\small]
+            \begin{itemize}\small\itemsep0.5em
+                \item Convert boxes back to the original image and draw them during development.
+                \item Evaluate with negatives (``is there a \ldots?''), as POPE does for object hallucination.
+                \item Use a specialist detector (Grounding DINO) for many small objects, and the VLM for reasoning about them.
+                \item Report Acc@0.5 per split (testA, testB) and per object size.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{columns}
+    \src{Li et al. (POPE), EMNLP 2023, \href{https://arxiv.org/abs/2305.10355}{arXiv:2305.10355}. Liu et al. (Grounding DINO), ECCV 2024, \href{https://arxiv.org/abs/2303.05499}{arXiv:2303.05499}.}
+\end{frame}

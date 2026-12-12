@@ -1,0 +1,165 @@
+\section{Multi-Image and Video Understanding}
+
+\begin{frame}{Multi-Image Reasoning Needs Clear Image References}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.60\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.2em
+            \item \textbf{Comparison:} find changes, or match product photos to listings.
+            \item \textbf{Verification:} NLVR2 tests whether a statement is true of an image pair.
+            \item \textbf{Multi-view:} combine camera views of the same scene.
+            \item \textbf{Interleaved documents:} text and figures mixed in slides, manuals or web pages.
+            \item \textbf{Input format:} give each image a distinct ID, such as ``Image 1'' and ``Image 2''.
+            \item \textbf{Training data:} Mantis uses 721K multi-image instructions; LLaVA-OneVision trains on single-image, multi-image and video data together.
+        \end{itemize}
+        \vspace{0.1em}
+        \caveat{\footnotesize \textbf{Common failures to check:} swapped image IDs, answers that use only the first image, and visual tokens that exceed the context budget.}
+        \column{0.38\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-reasoning-grounding/mantis_fig1_multi_image_skills.png}
+    \end{columns}
+    \src{Suhr et al. (NLVR2), ACL 2019, \href{https://arxiv.org/abs/1811.00491}{arXiv:1811.00491}. Jiang et al., ``MANTIS: Interleaved Multi-Image Instruction Tuning,'' TMLR 2024, \href{https://arxiv.org/abs/2405.01483v3}{arXiv:2405.01483v3}, Figure 1. Li et al. (LLaVA-OneVision), \href{https://arxiv.org/abs/2408.03326}{arXiv:2408.03326}.}
+\end{frame}
+
+\begin{frame}{Video as a Sequence of Image Tokens}
+    \centering
+    \begin{adjustbox}{max width=0.92\linewidth}\begin{tikzpicture}[font=\sffamily\footnotesize, >=latex]
+        \node[anchor=west, font=\sffamily\footnotesize\itshape] at (0,1.0) {a 60 s clip at 30 fps = 1,800 frames};
+        \foreach \i in {0,...,24} {
+            \fill[gray!45] (\i*0.56,0) rectangle ++(0.46,0.6);
+        }
+        \foreach \i in {1,7,13,19} {
+            \fill[KAUSTcyan] (\i*0.56,0) rectangle ++(0.46,0.6);
+            \draw[->, KAUSTcyan] (\i*0.56+0.23,-0.05) -- (\i*0.56+0.23,-0.6);
+            \node[draw=KAUSTblue, fill=blue!8, rounded corners=0.08cm, minimum width=1.3cm, minimum height=0.6cm, font=\sffamily\footnotesize\bfseries] at (\i*0.56+0.23,-0.95) {ViT};
+            \node[draw, minimum width=1.6cm, minimum height=0.5cm] at (\i*0.56+0.23,-1.62) {576 tokens};
+        }
+        \draw[->, gray] (0,-0.12) -- (14.6,-0.12) node[right, font=\sffamily\footnotesize\itshape] {time};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    \begin{itemize}\small\itemsep0.35em
+        \item Uniform sampling of $T$ frames with $N$ tokens each gives $T \times N$ visual tokens: $32 \times 576 = 18{,}432$ tokens before any text.
+        \item \textbf{Ways to fit the budget:} fewer frames, pooling tokens in space or time (Video-ChatGPT), token merging, keyframe or query-aware frame selection, and memory for long videos.
+        \item A video is a stack of photos. What is dropped (frames, detail) is what the model cannot see.
+    \end{itemize}
+    \src{Maaz et al. (Video-ChatGPT), ACL 2024, \href{https://arxiv.org/abs/2306.05424}{arXiv:2306.05424}. Diagram drawn for this slide.}
+\end{frame}
+
+\begin{frame}{Token Budgets for Video: A Worked Example}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}
+            \begin{axis}[ybar, width=8.4cm, height=6.0cm, bar width=0.7cm,
+                ymin=0, ymax=260, ylabel={\scriptsize thousand visual tokens},
+                symbolic x coords={A,B,C,D}, xtick=data,
+                xticklabels={{8 frames $\times$ 576}, {32 frames $\times$ 576}, {32 frames, $2 \times 2$ pooled}, {1 hour, 1 fps $\times$ 64}},
+                x tick label style={font=\tiny, text width=1.6cm, align=center},
+                y tick label style={font=\scriptsize},
+                nodes near coords, nodes near coords style={font=\scriptsize},
+                axis lines=left, enlarge x limits=0.18]
+                \addplot[fill=KAUSTblue!75, draw=KAUSTblue] coordinates {(A,4.6) (B,18.4) (C,4.6) (D,230.4)};
+            \end{axis}
+        \end{tikzpicture}\end{adjustbox}
+        \column{0.46\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{8 frames} ($8 \times 576 = 4{,}608$ tokens) fit easily, and miss anything that happens between them.
+            \item \textbf{Pooling $2 \times 2$} leaves 144 tokens per frame, so 32 frames cost the same as 8 unpooled frames. Fine detail is lost.
+            \item \textbf{One hour} at 1 frame per second and 64 tokens per frame is $3{,}600 \times 64 = 230{,}400$ tokens.
+            \item \textbf{Rule:} choose frames by the question as well as by the clock.
+        \end{itemize}
+    \end{columns}
+    \src{576 tokens per frame corresponds to a 336-pixel CLIP ViT-L/14. Maaz et al., \href{https://arxiv.org/abs/2306.05424}{arXiv:2306.05424}. Fu et al. (Video-MME), \href{https://arxiv.org/abs/2405.21075}{arXiv:2405.21075}. Chart computed for this slide.}
+\end{frame}
+
+\begin{frame}{Video-ChatGPT: Spatial and Temporal Pooling}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/videochatgpt_fig1_architecture.png}
+        \column{0.40\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Temporal features} $t_t$: average each frame's tokens over space. One vector per frame says what happens at each moment.
+            \item \textbf{Spatial features} $z_n$: average each patch position over time. One vector per position says what is at each place over the clip.
+            \item \textbf{Frozen CLIP and LLM.} Only a linear layer is trained, on 100K video instructions.
+        \end{itemize}
+        \vspace{0.2em}
+        \takeaway{\textbf{Compression.} For 100 frames of 256 tokens: $100 + 256 = 356$ vectors instead of 25,600.}
+    \end{columns}
+    \src{Maaz et al., ``Video-ChatGPT: Towards Detailed Video Understanding via Large Vision and Language Models,'' ACL 2024, \href{https://arxiv.org/abs/2306.05424v2}{arXiv:2306.05424v2}, Figure 1. The 100 frames and 356 tokens are the defaults of the official code.}
+\end{frame}
+
+\begin{frame}{Video-LLaVA: Alignment Before Projection}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/videollava_fig2a_architecture.png}
+        \column{0.52\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Encoder zoo (LanguageBind):} image and video encoders that are already aligned to the same language space.
+            \item \textbf{One shared projection} maps both into the LLM, so image and video tokens look alike to the model.
+            \item \textbf{Joint training} on images and videos lets each modality help the other.
+            \item In the figure, the model compares a photo and a video of the same place.
+            \item The design choice: make image features and video features share one space before the LLM sees them, instead of asking the projector to reconcile two encoders.
+        \end{itemize}
+    \end{columns}
+    \src{Lin et al., ``Video-LLaVA: Learning United Visual Representation by Alignment Before Projection,'' EMNLP 2024, \href{https://arxiv.org/abs/2311.10122v3}{arXiv:2311.10122v3}, Figure 2(a).}
+\end{frame}
+
+\begin{frame}{Knowing When: Time in the Model and in the Answer}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Timestamps in text:} the prompt interleaves times and frames, \texttt{<0.0s> <img> <2.0s> <img>} and so on. TimeChat binds each frame to its timestamp with a timestamp-aware frame encoder.
+            \item \textbf{M-RoPE (Qwen2-VL):} every visual token gets a 3D position $(t, h, w)$. Qwen2.5-VL aligns $t$ with absolute time.
+            \item \textbf{Temporal grounding:} find the segment $[t_s, t_e]$ that matches a sentence (Charades-STA). It is scored by Recall@1 at temporal IoU thresholds such as 0.5.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \takeaway{Uniformly sampled frames lose the clock. A model that does not know when each frame was taken cannot answer ``how long'' or ``what happened first'', nor point to a moment.}
+        \vspace{0.3em}
+        \caveat{\textbf{Single-frame bias.} Many video benchmarks can be solved from one well-chosen frame. A true temporal test needs order, duration or change.}
+    \end{columns}
+    \src{Ren et al. (TimeChat), CVPR 2024, \href{https://arxiv.org/abs/2312.02051}{arXiv:2312.02051}. Wang et al. (Qwen2-VL), \href{https://arxiv.org/abs/2409.12191}{arXiv:2409.12191}. Bai et al., \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}. Gao et al. (Charades-STA), ICCV 2017, \href{https://arxiv.org/abs/1705.02101}{arXiv:1705.02101}. Lei et al. (single-frame bias), ACL 2023, \href{https://arxiv.org/abs/2206.03428}{arXiv:2206.03428}.}
+\end{frame}
+
+\begin{frame}{Video Benchmarks}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.31\textheight,keepaspectratio]{images/vlm-reasoning-grounding/videomme_fig1_example.png}
+
+    \vspace{0em}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}l p{9.4cm} l@{}}
+        \toprule
+        \textbf{Benchmark} & \textbf{Content} & \textbf{Focus} \\
+        \midrule
+        Video-MME & 900 videos, 254 hours, 2,700 multiple-choice questions; 11 s to 1 hour; with subtitles and audio & short to long video \\
+        EgoSchema & about 5,000 questions on 3-minute egocentric clips; humans about 76\% & long temporal context \\
+        MVBench & 20 temporal tasks (action order, counting, moving direction) & temporal skills \\
+        MMBench-Video & long YouTube videos, human-written free-form questions in an ability taxonomy; answers graded by GPT-4 against references & temporal reasoning, open answers \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \item MMBench-Video finding: the best open image VLM, given 14 frames (VILA-1.5-40B), outscored every video-specific model tested.
+    \end{itemize}
+    \src{Fu et al., ``Video-MME,'' CVPR 2025, \href{https://arxiv.org/abs/2405.21075v3}{arXiv:2405.21075v3}, Figure 1. Mangalam et al., \href{https://arxiv.org/abs/2308.09126}{arXiv:2308.09126}. Li et al. (MVBench), \href{https://arxiv.org/abs/2311.17005}{arXiv:2311.17005}. Fang et al. (MMBench-Video), \href{https://arxiv.org/abs/2406.14515}{arXiv:2406.14515}.}
+\end{frame}
+
+\begin{frame}{Long Videos: Strategies That Scale}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Query-aware frame selection:} score frames against the question (for example with CLIP) and keep the best ones.
+            \item \textbf{Hierarchical summaries:} caption short clips, then reason over the captions.
+            \item \textbf{Retrieval over clips:} index clip embeddings and transcripts, retrieve the relevant moments, then answer.
+            \item \textbf{Token compression and memory:} merge similar tokens across frames, or keep a running memory for streaming video.
+            \item \textbf{Use audio and subtitles:} they often contain the answer. Video-MME reports gains with subtitles.
+        \end{itemize}
+        \column{0.40\textwidth}
+        \takeaway{Nobody rewatches a two-hour film to answer one question. Long-video systems do the same: find the right moments first, then look closely.}
+        \vspace{0.3em}
+        \caveat{\textbf{Budget check.} One hour at 1 frame per second with 64 tokens per frame is already about 230K visual tokens.}
+    \end{columns}
+    \src{Fu et al., \href{https://arxiv.org/abs/2405.21075}{arXiv:2405.21075}.}
+\end{frame}

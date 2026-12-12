@@ -1,0 +1,199 @@
+\section{Charts, Tables and Diagrams}
+
+\begin{frame}{Chart Questions Need Reading and Reasoning}
+    \centering
+    \begin{adjustbox}{max width=0.97\linewidth}\begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+        box/.style={draw, rounded corners=0.1cm, align=center, minimum height=1.05cm}]
+        \node[draw=darkorange, fill=darkorange!12, rounded corners=0.1cm, minimum width=15.2cm, minimum height=0.6cm] at (6.9,4.3) {\textbf{Q: ``Which year had the lowest value?''}};
+        % input chart: bar heights are value/40 cm
+        \draw[gray] (-0.6,0) -- (2.0,0);
+        \fill[KAUSTblue] (-0.4,0) rectangle (0.2,2.0);
+        \fill[treegreen] (0.4,0) rectangle (1.0,1.25);
+        \fill[KAUSTblue] (1.2,0) rectangle (1.8,1.625);
+        \node[font=\sffamily\scriptsize] at (-0.1,2.2) {80};
+        \node[font=\sffamily\scriptsize] at (0.7,1.45) {50};
+        \node[font=\sffamily\scriptsize] at (1.5,1.825) {65};
+        \node[font=\sffamily\tiny] at (-0.1,-0.2) {2021};
+        \node[font=\sffamily\tiny] at (0.7,-0.2) {2022};
+        \node[font=\sffamily\tiny] at (1.5,-0.2) {2023};
+        \node[font=\sffamily\scriptsize\bfseries, text=KAUSTblue] at (0.7,3.0) {Input: chart};
+        % route 1
+        \node[font=\sffamily\footnotesize\bfseries, text=KAred, anchor=west] at (2.9,3.55) {1. Two-stage: extract data, then reason};
+        \node[box, fill=KAred!8, minimum width=2.3cm] (dp) at (4.1,2.5) {\textbf{Chart to table}\\DePlot};
+        \node[box, fill=gray!10, minimum width=2.3cm, font=\sffamily\scriptsize] (tb) at (7.0,2.5) {2021: 80\\\textbf{2022: 50}\\2023: 65};
+        \node[box, fill=blue!10, minimum width=3.1cm] (llm) at (10.2,2.5) {\textbf{LLM reasoning}\\compare the values};
+        \node[box, fill=green!15, minimum width=1.6cm] (a1) at (13.4,2.5) {\textbf{``2022''}};
+        % route 2
+        \node[font=\sffamily\footnotesize\bfseries, text=KAUSTblue, anchor=west] at (2.9,1.25) {2. End-to-end: read and reason in one model};
+        \node[box, fill=blue!10, minimum width=8.6cm] (vlm) at (7.45,0.35) {\textbf{VLM answers directly from the chart}\\MatCha, Pix2Struct, LLaVA-style VLMs};
+        \node[box, fill=green!15, minimum width=1.6cm] (a2) at (13.4,0.35) {\textbf{``2022''}};
+        \draw[->] (2.2,1.4) -- (2.55,1.4) |- (dp.west);
+        \draw[->] (2.55,1.4) |- (vlm.west);
+        \draw[->] (dp) -- (tb);
+        \draw[->] (tb) -- (llm);
+        \draw[->] (llm) -- (a1);
+        \draw[->] (vlm) -- (a2);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.1em}
+    \begin{itemize}\small\itemsep0.15em
+        \item \textbf{Read, extract, reason:} read axes, labels and legends; recover the values; then compare, calculate or identify trends.
+        \item Both routes return 2022 here, because 50 is lower than 80 and 65. They differ in where an error can enter and whether it can be inspected.
+    \end{itemize}
+    \src{Liu et al. (DePlot), Findings of ACL 2023, \href{https://arxiv.org/abs/2212.10505}{arXiv:2212.10505}. Liu et al. (MatCha), ACL 2023, \href{https://arxiv.org/abs/2212.09662}{arXiv:2212.09662}. Diagram drawn for this slide; chart values are illustrative.}
+\end{frame}
+
+\begin{frame}{ChartQA Allows up to 5\% Numeric Error}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{ChartQA, real-world charts:} 9.6K human-written questions and 23.1K questions generated from chart summaries.
+            \item \textbf{Visual reading plus logical reasoning:} identify visual references (``the orange line''), then compare, subtract or average values.
+            \item \textbf{PlotQA, generated scientific plots:} answers may be real numbers that are not written on the chart.
+        \end{itemize}
+        \vspace{0.2em}
+        \takeaway{\textbf{A tolerance, with no partial credit.} For a true value of 40, predictions from 38 to 42 pass. Anything outside that range scores zero.}
+        \column{0.51\textwidth}
+        \textbf{Relaxed accuracy} for a numeric answer $\hat{y}$ against the true value $y \neq 0$:
+        \[ \text{correct}(\hat{y}, y) = \mathbf{1}\left[ \frac{|\hat{y} - y|}{|y|} \leq 0.05 \right] \]
+        {\footnotesize Non-numeric answers require an exact match.\par}
+        \vspace{0.3em}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            \textbf{True value} & \textbf{Prediction} & \textbf{Relative error} & \textbf{Correct} \\
+            \midrule
+            40 & 41 & 2.5\% & yes \\
+            40 & 42.5 & 6.25\% & no \\
+            0.8 & 0.83 & 3.75\% & yes \\
+            North & South & text match & no \\
+            \bottomrule
+        \end{tabular}
+
+        \vspace{0.4em}
+        \raggedright
+        {\footnotesize \textbf{Zero needs separate handling.} The relative error is undefined at $y = 0$. Check the evaluator's zero-case rule; near zero the tolerance is very tight.\par}
+    \end{columns}
+    \src{Masry et al., ``ChartQA: A Benchmark for Question Answering about Charts with Visual and Logical Reasoning,'' Findings of ACL 2022, \href{https://arxiv.org/abs/2203.10244}{arXiv:2203.10244}, Section 5.1. Methani et al. (PlotQA), WACV 2020, \href{https://arxiv.org/abs/1909.00997}{arXiv:1909.00997}. Table rows are illustrative.}
+\end{frame}
+
+\begin{frame}{DePlot Separates Chart Reading from Reasoning}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-reasoning-grounding/deplot_fig1_chart_to_table_reasoning.png}
+        \column{0.40\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{1. Translate the chart.} Initialized from MatCha, DePlot translates a chart into a linearized data table.
+            \item \textbf{2. Reason over the table.} An LLM receives the table, the question and one example. It answers in text or writes Python to execute.
+            \item \textbf{Evidence in the paper:} strong gains on human-written ChartQA questions over the fine-tuned baselines evaluated in 2023.
+        \end{itemize}
+        \vspace{0.1em}
+        \caveat{\textbf{Limitation.} The reasoner can only use what the table preserves. Colours, annotations and spatial cues are lost.}
+    \end{columns}
+    \src{Liu et al., ``DePlot: One-shot Visual Language Reasoning by Plot-to-Table Translation,'' Findings of ACL 2023, \href{https://arxiv.org/abs/2212.10505v2}{arXiv:2212.10505v2}, Figure 1.}
+\end{frame}
+
+\begin{frame}{MatCha Learns Chart Reading and Numerical Reasoning}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \textbf{Two pretraining skills}, starting from Pix2Struct:
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Recover chart structure:} translate a chart into its underlying table or its rendering code.
+            \item \textbf{Learn numerical reasoning:} answer math questions rendered as images, using MATH and DROP.
+            \item \textbf{After task fine-tuning:} chart plus question to answer in one model.
+        \end{itemize}
+        \column{0.62\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}l >{\raggedright\arraybackslash}p{1.8cm} >{\raggedright\arraybackslash}p{1.8cm} >{\raggedright\arraybackslash}p{2.1cm}@{}}
+            \toprule
+            \textbf{Compare} & \textbf{DePlot + LLM} & \textbf{MatCha} & \textbf{General VLM} \\
+            \midrule
+            Workflow & read, then reason & end-to-end & direct or tool-assisted \\
+            Intermediate & explicit table & no required table & optional table or code \\
+            Arithmetic & LLM or code & learned & learned or tool \\
+            Check for & lost chart detail & multi-step errors & incorrect values \\
+            \bottomrule
+        \end{tabular}
+
+        \vspace{0.2em}
+        {\scriptsize The general-VLM column is indicative; workflows depend on the model and its tools.\par}
+        \vspace{0.5em}
+        \takeaway{DePlot separates the stages; MatCha learns both skills. A tool-assisted VLM can expose a table and run the calculation in Python, and the extracted values still need checking.}
+    \end{columns}
+    \src{Liu et al., ``MatCha: Enhancing Visual Language Pretraining with Math Reasoning and Chart Derendering,'' ACL 2023, \href{https://arxiv.org/abs/2212.09662}{arXiv:2212.09662}. Lee et al., \href{https://arxiv.org/abs/2210.03347}{arXiv:2210.03347}. Liu et al., \href{https://arxiv.org/abs/2212.10505}{arXiv:2212.10505}.}
+\end{frame}
+
+\begin{frame}{Table Recognition: Structure and Text}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.60\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Recover the structure:} represent rows, columns, headers and spanning cells in HTML (figure: structural tokens and cell tokens).
+            \item \textbf{Answer from the table:} use the recovered cells for sums, differences and growth, and keep coordinates, units and header context so that an answer can cite its source cells.
+            \item \textbf{TEDS} (tree-edit-distance-based similarity) scores structure and cell content together:
+            \[ \text{TEDS}(T_a, T_b) = 1 - \frac{\text{EditDist}(T_a, T_b)}{\max(|T_a|, |T_b|)} \]
+            $T_a$, $T_b$ are the HTML trees of prediction and reference, EditDist the weighted tree-edit cost, $|T|$ the node count.
+            \item \textbf{PubTables-1M:} nearly one million tables from scientific articles with header and location labels. Canonicalisation fixes oversegmented annotations. Detection Transformers trained on it handle detection, structure recognition and functional analysis (headers) without task-specific design.
+        \end{itemize}
+        \column{0.38\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{images/vlm-reasoning-grounding/pubtabnet_fig2_html_tokenization.png}
+        \vspace{0.1em}
+        \caveat{\footnotesize \textbf{Difficult cases:} merged headers, multi-page tables, rotated tables, missing borders. Validate that line items sum to the stated total.}
+    \end{columns}
+    \src{Zhong et al., ``Image-based Table Recognition: Data, Model, and Evaluation,'' ECCV 2020, \href{https://arxiv.org/abs/1911.10683v5}{arXiv:1911.10683v5}, Figure 2 and Eq.~(2). Smock et al., ``PubTables-1M,'' CVPR 2022, \href{https://arxiv.org/abs/2110.00061}{arXiv:2110.00061}.}
+\end{frame}
+
+\begin{frame}{Diagram Understanding Requires Relational Reasoning}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Relations matter more than labels:} arrows and layout encode the links in food chains, circuits and flowcharts.
+            \item \textbf{AI2D:} about 5,000 science diagrams and more than 15,000 multiple-choice questions, with diagram parse graphs.
+            \item \textbf{Broader benchmarks:} ScienceQA and MathVista include science figures, geometry and function plots.
+            \item \textbf{Graph representation:} labelled parts become nodes and arrows become edges. Follow the relevant path to answer the question.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\small \textbf{Worked example: what eats the rabbit?}\par}
+        \vspace{0.2em}
+        {\footnotesize Arrows point from food to consumer.\par}
+        \vspace{0.6em}
+        \begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+            nd/.style={draw, rounded corners=0.1cm, minimum width=1.5cm, minimum height=0.8cm}]
+            \node[nd, fill=green!15] (g) at (0,0) {\textbf{grass}};
+            \node[nd, fill=darkorange!15] (r) at (2.3,0) {\textbf{rabbit}};
+            \node[nd, fill=KAred!10, draw=KAred] (f) at (4.6,0) {\textbf{fox}};
+            \draw[->] (g) -- (r);
+            \draw[->, very thick, KAred] (r) -- (f);
+        \end{tikzpicture}
+
+        \vspace{0.6em}
+        {\footnotesize \textbf{Answer: fox.} Follow the arrow leaving ``rabbit''.\par}
+    \end{columns}
+    \vspace{0.4em}
+    \caveat{\textbf{Check that the model uses the diagram.} Compare with a question-only (blind) baseline. Correct answers from the text alone do not demonstrate diagram understanding.}
+    \src{Kembhavi et al., ``A Diagram Is Worth a Dozen Images,'' ECCV 2016, \href{https://arxiv.org/abs/1603.07396}{arXiv:1603.07396}. Lu et al., \href{https://arxiv.org/abs/2209.09513}{arXiv:2209.09513}; \href{https://arxiv.org/abs/2310.02255}{arXiv:2310.02255}. Food-chain example drawn for this slide.}
+\end{frame}
+
+\begin{frame}{CharXiv: The Gap on Real Charts}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.23\textheight,keepaspectratio]{images/vlm-reasoning-grounding/charxiv_fig2_benchmark_gap.png}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.60\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.1em
+            \item \textbf{Real-world data:} 2,323 charts from arXiv papers, with human-checked descriptive and reasoning questions.
+            \item \textbf{Reasoning accuracy (2024):} GPT-4o 47.1\%; best open-source model (InternVL Chat V1.5) 29.2\%; humans 80.5\%.
+            \item \textbf{Benchmark gap:} similar scores on earlier benchmarks do not imply similar performance on CharXiv.
+            \item \textbf{Stress test:} slightly modified charts or questions lower scores by up to 34.5\%, so template benchmarks overestimate progress.
+            \item \textbf{Scientific figures beyond charts:} MMSci (graduate-level figures from Nature Communications across 72 fields) and SciCap (figure captioning).
+        \end{itemize}
+        \column{0.38\textwidth}
+        \takeaway{\textbf{Test on the charts your users meet.} Include representative chart types, visual density and reasoning tasks. Simplified plots alone are a weak test.}
+    \end{columns}
+    \src{Wang et al., ``CharXiv: Charting Gaps in Realistic Chart Understanding in Multimodal LLMs,'' NeurIPS 2024, \href{https://arxiv.org/abs/2406.18521v1}{arXiv:2406.18521v1}, Figure 2. Li et al. (MMSci), \href{https://arxiv.org/abs/2407.04903}{arXiv:2407.04903}. Hsu et al. (SciCap), \href{https://arxiv.org/abs/2110.11624}{arXiv:2110.11624}.}
+\end{frame}

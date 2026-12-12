@@ -1,0 +1,182 @@
+\section{Scene and Spatial Reasoning}
+
+\begin{frame}{Scene Understanding: Objects, Attributes, Relations}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+            obj/.style={draw=KAUSTblue, fill=blue!8, rounded corners=0.1cm, minimum width=1.6cm, minimum height=0.75cm, font=\sffamily\footnotesize\bfseries},
+            rel/.style={draw=darkorange, fill=darkorange!12, ellipse, minimum width=1.7cm, minimum height=0.7cm, inner sep=1pt},
+            att/.style={draw=treegreen, fill=green!12, rounded corners=0.1cm, minimum width=1.1cm, minimum height=0.55cm}]
+            \node[obj] (man) at (0,3) {man};
+            \node[rel] (rid) at (2.6,3) {riding};
+            \node[obj] (horse) at (5.2,3) {horse};
+            \node[att] (brown) at (7.3,3) {brown};
+            \node[rel] (wear) at (0,1.5) {wearing};
+            \node[rel] (stand) at (5.2,1.5) {standing on};
+            \node[obj] (hat) at (0,0) {hat};
+            \node[att] (red) at (2.0,0) {red};
+            \node[obj] (field) at (5.2,0) {field};
+            \node[att] (green) at (7.3,0) {green};
+            \draw[->] (man) -- (rid);
+            \draw[->] (rid) -- (horse);
+            \draw (horse) -- (brown);
+            \draw[->] (man) -- (wear);
+            \draw[->] (wear) -- (hat);
+            \draw (hat) -- (red);
+            \draw[->] (horse) -- (stand);
+            \draw[->] (stand) -- (field);
+            \draw (field) -- (green);
+        \end{tikzpicture}\end{adjustbox}
+
+        \vspace{0.5em}
+        {\footnotesize GQA builds questions from such graphs: ``What colour is the hat of the man who rides the brown animal?''\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item A \textbf{scene graph} lists objects (nodes), attributes and pairwise relations. Visual Genome annotates them densely on about 108K images.
+            \item \textbf{GQA} generates compositional questions from these graphs, with balanced answers.
+            \item Scene understanding also covers counting, layout and the 3D arrangement behind the 2D image.
+            \item Knowing what is in the picture is a list. Knowing how things relate is a map, and most real questions need the map.
+        \end{itemize}
+    \end{columns}
+    \src{Krishna et al., ``Visual Genome,'' IJCV 2017, \href{https://arxiv.org/abs/1602.07332}{arXiv:1602.07332}. Hudson and Manning, \href{https://arxiv.org/abs/1902.09506}{arXiv:1902.09506}. Graph drawn for this slide.}
+\end{frame}
+
+\begin{frame}{Spatial Reasoning Is a Weak Spot: What'sUp}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.30\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-reasoning-grounding/whatsup_fig1_dog_table.png}
+        \column{0.68\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Tightly controlled images:} only the relation changes (a dog on, left of, right of, under a table). Everything else stays fixed.
+            \item \textbf{Humans against a model:} in the figure, people choose the correct preposition each time, while the model answers ``right of'' in all four cases and is right once.
+            \item \textbf{Result:} averaged over the paper's three benchmarks, the best of 18 models (XVLM-COCO) reached 60\% and BLIP-VQA 56\%, against 99\% for humans.
+            \item Recognizing ``dog'' and ``table'' is easy. Saying where one is relative to the other is hard for these models even in clean photos.
+        \end{itemize}
+    \end{columns}
+    \src{Kamath et al., ``What's `up' with Vision-Language Models? Investigating Their Struggle with Spatial Reasoning,'' EMNLP 2023, \href{https://arxiv.org/abs/2310.19785v1}{arXiv:2310.19785v1}, Figure 1 and Table 1.}
+\end{frame}
+
+\begin{frame}{BLINK: Tasks Humans Solve in a Blink}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-reasoning-grounding/blink_fig1_tasks.png}
+        \column{0.42\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            \textbf{Answered by} & \textbf{Accuracy} \\
+            \midrule
+            Random guessing & 38.1\% \\
+            Gemini Pro & 45.7\% \\
+            GPT-4V (best at release) & 51.3\% \\
+            GPT-4o (added in v4) & 59.0\% \\
+            Humans & 95.7\% \\
+            \bottomrule
+        \end{tabular}
+        \vspace{0.3em}
+        \raggedright
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{3,807 questions} from 14 classic vision tasks: relative depth, correspondence, multi-view reasoning, reflectance.
+            \item At release GPT-4V was only about 13 points above random guessing; GPT-4o still trails humans by about 37.
+            \item \textbf{CV-Bench} (Cambrian-1) reuses detection and depth datasets to test relations, counting, depth order and distance.
+        \end{itemize}
+    \end{columns}
+    \src{Fu et al., ``BLINK: Multimodal Large Language Models Can See but Not Perceive,'' ECCV 2024, \href{https://arxiv.org/abs/2404.12390v4}{arXiv:2404.12390v4}, Figure 1. Tong et al., ``Cambrian-1,'' NeurIPS 2024, \href{https://arxiv.org/abs/2406.16860}{arXiv:2406.16860}.}
+\end{frame}
+
+\begin{frame}{Why VLMs Struggle with Space}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Bag-of-words encoders:} contrastive training can be solved without word order or relations, so CLIP-like encoders often ignore them (``the horse is eating the grass'' against ``the grass is eating the horse'').
+            \item \textbf{Data:} web captions rarely state precise relations, and almost never metric distances.
+            \item \textbf{2D input, 3D question:} depth and size must be inferred from cues that a low-resolution, pooled representation may lose.
+            \item \textbf{Frame of reference:} left of the viewer, or left of the person in the image?
+        \end{itemize}
+        \column{0.42\textwidth}
+        \takeaway{A model trained only to match photos with captions such as ``a dog and a ball'' never needs to know whether the ball is in front of the dog. It learns what the training signal asks for.}
+        \vspace{0.3em}
+        \caveat{\textbf{Consequence.} Spatial errors propagate: a wrong ``left'' becomes a wrong answer, a wrong click for a GUI agent and a wrong grasp for a robot.}
+    \end{columns}
+    \src{Yuksekgonul et al., ``When and Why Vision-Language Models Behave like Bags-of-Words, and What to Do About It?'' ICLR 2023, \href{https://arxiv.org/abs/2210.01936}{arXiv:2210.01936}.}
+\end{frame}
+
+\begin{frame}{Left and Right Depend on the Reference Frame}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+            bx/.style={draw, rounded corners=0.1cm, align=center, minimum width=1.7cm, minimum height=0.9cm}]
+            \node[bx, fill=darkorange!12, draw=darkorange] (cup) at (0,3) {\textbf{cup}};
+            \node[bx, fill=cyan!15, draw=KAUSTblue, minimum width=2.4cm] (per) at (3.6,3) {\textbf{person}\\facing camera};
+            \node[bx, fill=green!12, draw=treegreen] (ball) at (7.2,3) {\textbf{ball}};
+            \node[bx, fill=gray!15] (cam) at (3.6,0) {\textbf{camera}\\(viewer)};
+            \draw[->, dashed] (cam) -- (per);
+            \node[align=left, text=KAUSTblue, anchor=west] at (-0.9,1.5) {\textbf{Viewer's frame}\\Cup is LEFT of the person.};
+            \node[align=left, text=KAred, anchor=west] at (4.5,1.5) {\textbf{Person's own frame}\\Cup is on their RIGHT.};
+        \end{tikzpicture}\end{adjustbox}
+
+        \vspace{0.5em}
+        \takeaway{\textbf{Same scene, opposite answers.} Both can be correct. Fix the viewpoint before judging a model's response.}
+        \column{0.40\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Viewer (relative) frame:} left and right as seen by the camera.
+            \item \textbf{Object (intrinsic) frame:} left and right relative to the object's own orientation.
+            \item \textbf{Absolute frame:} fixed directions such as north, or up and down defined by gravity.
+            \item \textbf{Specify the frame:} write ``from the camera's viewpoint'' in the prompt and in the dataset guidelines.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{SpatialVLM: Spatial Training Data from 3D}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-reasoning-grounding/spatialvlm_fig2_data_synthesis.png}
+        \column{0.40\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{Lift photos to metric 3D} with off-the-shelf models: region captions, metric depth, segmentation, point clouds.
+            \item \textbf{Templates} turn the geometry into qualitative (``is A left of B?'') and quantitative (``how far?'') questions.
+            \item \textbf{Scale:} 2 billion spatial QA pairs on 10 million real images.
+            \item \textbf{SpatialRGPT} adds depth input and region prompts.
+        \end{itemize}
+    \end{columns}
+    \src{Chen et al., ``SpatialVLM: Endowing Vision-Language Models with Spatial Reasoning Capabilities,'' CVPR 2024, \href{https://arxiv.org/abs/2401.12168v1}{arXiv:2401.12168v1}, Figure 2. Cheng et al., ``SpatialRGPT,'' NeurIPS 2024, \href{https://arxiv.org/abs/2406.01584}{arXiv:2406.01584}.}
+\end{frame}
+
+\begin{frame}{Ground Objects First, Then Compute the Relation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \textbf{Model-side improvements}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item Preserve spatial detail: higher input resolution and less token pooling.
+            \item Cambrian-1: combine geometry-oriented and vision-language features.
+            \item SpatialVLM: learn from 3D-derived spatial instruction data.
+        \end{itemize}
+        \vspace{0.4em}
+        \textbf{System-side workflow}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item Mark the target objects with Set-of-Mark.
+            \item Localize the objects, estimate depth, then compare coordinates in code.
+        \end{itemize}
+        \column{0.52\textwidth}
+        \begin{tcolorbox}[colback=gray!6,colframe=gray!60,boxrule=0.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt,title={\footnotesize Ground-then-compute for ``is the cup left of, and closer than, the laptop?''},fonttitle=\bfseries]
+            \footnotesize
+            \begin{enumerate}\itemsep0.3em
+                \item Locate both objects: boxes and masks for ``cup'' and ``laptop''.
+                \item Viewer frame, $x$ increasing to the right: the cup is left of the laptop if $x^{\text{cup}}_{\text{center}} < x^{\text{laptop}}_{\text{center}}$.
+                \item Estimate a depth map $z$ in which smaller values are nearer.
+                \item Take the median depth inside each mask, $z^{\text{cup}}$ and $z^{\text{laptop}}$. The cup is closer if $z^{\text{cup}} < z^{\text{laptop}}$.
+            \end{enumerate}
+            {\scriptsize Assumes validated boxes and masks.\par}
+        \end{tcolorbox}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{\textbf{Make each comparison explicit and checkable.} Verify object identity, masks, reference frame and depth convention before trusting the result.}
+    \src{Tong et al., \href{https://arxiv.org/abs/2406.16860}{arXiv:2406.16860}. Chen et al., \href{https://arxiv.org/abs/2401.12168}{arXiv:2401.12168}. Yang et al., \href{https://arxiv.org/abs/2310.11441}{arXiv:2310.11441}. The procedure is an illustration.}
+\end{frame}
