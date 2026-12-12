@@ -23,7 +23,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
 | Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [59](Labs/Computer_Vision) |
-| Natural Language Processing | 30 | 2,349 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
+| Natural Language Processing | 30 | 2,345 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 10 | 696 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
@@ -78,7 +78,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 07 | Large Language Models | 66 |
 | 08 | Fine-Tuning LLMs and RLHF | 87 |
 | 09 | Prompting & Retrieval-Augmented Generation (RAG) | 103 |
-| 10 | Multimodal NLP | 55 |
+| 10 | Multimodal NLP | 51 |
 | 11 | Agentic AI | 65 |
 | 12 | AI Safety for Agents | 59 |
 | 13 | Mixture of Experts Models | 73 |
