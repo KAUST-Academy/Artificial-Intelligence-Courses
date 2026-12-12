@@ -8,7 +8,7 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | **Courses** | 5 |
 | **Lecture decks** | 84 (`.tex` sources + built PDFs) |
 | **Slides** | ~6,400 pages |
-| **Notebooks** | 315 (labs, homeworks, exams) |
+| **Notebooks** | 316 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
 ---
@@ -22,7 +22,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
-| Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [59](Labs/Computer_Vision) |
+| Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [60](Labs/Computer_Vision) |
 | Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [67](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 10 | 696 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
@@ -154,11 +154,11 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 
 ## Labs
 
-315 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
+316 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
 
 | Folder | Notebooks | What it is |
 |---|---:|---|
-| [`Labs/Computer_Vision`](Labs/Computer_Vision) | 59 | CNNs through generative and foundation models |
+| [`Labs/Computer_Vision`](Labs/Computer_Vision) | 60 | CNNs through generative and foundation models |
 | [`Labs/Incomplete_Labs`](Labs/Incomplete_Labs) | 51 | Mixed — see the note below |
 | [`Labs/Homeworks`](Labs/Homeworks) | 54 | 27 assignment/solution pairs — CV 14, NLP 6, ML 5, RL 2 |
 | [`Labs/Reinforcement_Learning`](Labs/Reinforcement_Learning) | 36 | 15 exercise/solution pairs, in course order |
@@ -233,7 +233,7 @@ non-zero if any deck failed.
 ├── VERSION  CHANGELOG.md     # both maintained by CI, not by hand
 ├── CONFIGURE.md              # environment setup notes
 ├── Lectures/<Course>/        # built PDFs, committed
-├── Labs/                     # 315 notebooks
+├── Labs/                     # 316 notebooks
 └── LaTeX/
     ├── Computer_Vision/            # 28 deck main files
     ├── Natural_Language_Processing/#  30
