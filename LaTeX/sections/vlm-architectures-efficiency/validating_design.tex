@@ -1,0 +1,91 @@
+\section{Validating a Design Choice}
+
+\begin{frame}{Principles of a Good Ablation}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{9.6cm}}
+        \toprule
+        \textbf{Principle} & \textbf{In practice} \\
+        \midrule
+        One change at a time & a fixed base recipe, and each run differs in one factor. Test likely interactions, such as resolution with connector, in a small $2\times2$ grid \\
+        Same budget & equal tokens or FLOPs when resolution or pooling changes. Equal step counts hide a compute difference \\
+        Same data order and seeds & separates the factor from the noise of data order \\
+        Several seeds for small effects & report the spread across seeds along with the mean \\
+        Small-scale proxy, validated & check that rankings at small scale hold at medium scale \\
+        Pre-registered metrics & decide the benchmarks before seeing the results \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{An ablation is an experiment: a clear hypothesis, a control, and an error bar.}
+    \src{Dodge et al., ``Show Your Work: Improved Reporting of Experimental Results'' (2019), \href{https://arxiv.org/abs/1909.03004}{arXiv:1909.03004}. McKinzie et al. (MM1), \href{https://arxiv.org/abs/2403.09611}{arXiv:2403.09611}. Karamcheti et al., \href{https://arxiv.org/abs/2402.07865v2}{arXiv:2402.07865v2}. Table compiled for this lecture.}
+\end{frame}
+
+\begin{frame}{Do Small-Scale Results Transfer?}
+
+    {\centering
+    \includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{images/vlm-architectures-efficiency/datacomp_fig3_small_medium_correlation.png}\par}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{DataComp:} each point is one data-filtering method. Its accuracy at the small scale predicts its accuracy at the medium scale, so the ranking of methods is largely kept.
+        \item \textbf{MM1} ran its main ablations with a 1.2B LLM, then scaled the LLM to 3B, 7B and 30B.
+        \item \textbf{Transfer can fail} for effects that depend on capacity, such as resolution or the number of experts, and for effects that appear only late in training.
+        \item \textbf{Rule:} validate the proxy on two or three factors before trusting it for the rest.
+    \end{itemize}
+    \src{Gadre et al., ``DataComp: In search of the next generation of multimodal datasets,'' NeurIPS 2023 Datasets and Benchmarks, \href{https://arxiv.org/abs/2304.14108v5}{arXiv:2304.14108v5}, Figure 3. McKinzie et al., \href{https://arxiv.org/abs/2403.09611}{arXiv:2403.09611}.}
+\end{frame}
+
+\begin{frame}{Prismatic VLMs: A Controlled Design-Space Study}
+
+    {\centering
+    \includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{images/vlm-architectures-efficiency/prismatic_fig2_design_axes.png}\par}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item \textbf{Four axes:} optimization procedure, image processing and visual representations, language models, scaling of time and data.
+        \item \textbf{Controlled:} the same data (the LLaVA-1.5 mix), the same evaluation suite, one change per experiment. Code, models and the evaluation suite are released.
+        \item \textbf{Findings:} single-stage training, with no separate alignment stage, does not hurt and saves 20 to 25\% of the compute. Fused DINOv2 and SigLIP features help. Base and instruct-tuned LLMs perform similarly. Two epochs beat one, then the gains plateau.
+        \item \textbf{Idefics2 adds:} at a fixed parameter count, the quality of the LLM matters more than that of the vision encoder. Fully unfreezing the backbones can diverge, and LoRA stabilizes it.
+    \end{itemize}
+    \src{Karamcheti et al., ``Prismatic VLMs: Investigating the Design Space of Visually-Conditioned Language Models,'' ICML 2024, \href{https://arxiv.org/abs/2402.07865v2}{arXiv:2402.07865v2}, Figure 2 and Section 4. Laurençon et al., \href{https://arxiv.org/abs/2405.02246v1}{arXiv:2405.02246v1}, Section 3.}
+\end{frame}
+
+\begin{frame}{Evaluation Toolkits: LMMs-Eval and VLMEvalKit}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.2\textheight,keepaspectratio]{images/vlm-architectures-efficiency/lmmseval_fig1_trilemma.png}\\[0.3em]
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/vlm-architectures-efficiency/vlmevalkit_fig2_components.png}
+        \column{0.58\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.15em
+            \item \textbf{Why a toolkit:} it fixes prompts, answer extraction and metrics, so numbers are comparable across runs and papers when the settings match.
+            \item \textbf{LMMs-Eval:} one framework for over 50 tasks. Its trilemma: wide coverage, low cost and zero contamination cannot all be had at once. The Lite version covers many tasks with fewer samples, and LiveBench builds fresh questions from news and forum sites.
+            \item \textbf{VLMEvalKit:} one interface for proprietary APIs and open models. It handles data preparation, distributed inference, answer extraction and metrics, and runs the OpenVLM Leaderboard.
+            \item \textbf{During training:} score small fixed subsets, and run the full benchmark only on candidate checkpoints. Select checkpoints on held-out data, because selecting on the reported benchmark overfits its test set.
+            \item \textbf{In every report:} pin the versions of the toolkit, the judge model and the dataset splits.
+        \end{itemize}
+    \end{columns}
+    \src{Zhang et al., ``LMMs-Eval: Reality Check on the Evaluation of Large Multimodal Models'' (2024), \href{https://arxiv.org/abs/2407.12772v2}{arXiv:2407.12772v2}, Figure 1. Duan et al., ``VLMEvalKit'' (2024), \href{https://arxiv.org/abs/2407.11691v5}{arXiv:2407.11691v5}, Figure 2.}
+\end{frame}
+
+\begin{frame}{What to Report with an Ablation}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{7.4cm}}
+        \toprule
+        \textbf{Report} & \textbf{Why} \\
+        \midrule
+        The base recipe and the one change & the reader can reproduce the comparison \\
+        Compute per run (GPU hours, tokens) & a better result bought with more compute does not show a better method \\
+        Number of seeds and the spread & small differences may be noise \\
+        Hyperparameter search budget per arm & otherwise the better-tuned arm wins \\
+        Benchmarks, versions, prompts, answer extraction & numbers are comparable only under the same protocol \\
+        Negative results & they save others from repeating the run \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small\itemsep0.3em
+        \item A connector that wins by one point, on one seed, with twice the tuning budget, has not been shown to win.
+    \end{itemize}
+    \src{Dodge et al., \href{https://arxiv.org/abs/1909.03004}{arXiv:1909.03004}. Biderman et al., ``Lessons from the Trenches on Reproducible Evaluation of Language Models'' (2024), \href{https://arxiv.org/abs/2405.14782}{arXiv:2405.14782}. Checklist compiled for this lecture.}
+\end{frame}

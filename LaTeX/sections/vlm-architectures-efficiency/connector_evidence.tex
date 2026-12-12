@@ -1,0 +1,49 @@
+\section{Connector Evidence}
+
+\begin{frame}[fragile]{NVLM: Decoder-Only, Cross-Attention or Hybrid}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-architectures-efficiency/nvlm_fig3_three_architectures.png}
+        \column{0.48\textwidth}
+        \begin{itemize}\small\itemsep0.4em
+            \item \textbf{NVLM-D (decoder-only):} image tokens sit in the sequence. Unified multimodal reasoning and higher OCR accuracy.
+            \item \textbf{NVLM-X (cross-attention):} image features enter through gated cross-attention. Better computational efficiency on high-resolution images.
+            \item \textbf{NVLM-H (hybrid):} thumbnail tokens in the sequence, tile features through cross-attention.
+            \item \textbf{Tile tags:} 1-D text tags such as \verb|<tile_1>| tell the LLM which tile the following tokens come from.
+            \item All three share the vision encoder, the LLM and the data, so the comparison isolates the connector design.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Dai et al., ``NVLM: Open Frontier-Class Multimodal LLMs'' (2024), \href{https://arxiv.org/abs/2409.11402v2}{arXiv:2409.11402v2}, Figure 3.}
+\end{frame}
+
+\begin{frame}{Idefics2: The Connector Verdict Depends on What Is Trained}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}
+            \begin{axis}[ybar, width=7.6cm, height=5.4cm, bar width=0.55cm,
+                ymin=0, ymax=80, ylabel={\scriptsize average score},
+                symbolic x coords={A,B,C,D,E}, xtick=data,
+                xticklabels={{FA, no perceiver,\\frozen}, {FA,\\frozen}, {CA,\\frozen}, {CA,\\LoRA}, {FA,\\LoRA}},
+                x tick label style={font=\tiny, align=center},
+                y tick label style={font=\scriptsize},
+                nodes near coords, nodes near coords style={font=\tiny},
+                axis lines=left, enlarge x limits=0.15]
+                \addplot[fill=KAUSTcyan!55, draw=KAUSTcyan!70!black] coordinates {(A,51.8) (B,60.3) (C,66.7) (D,67.3) (E,69.5)};
+            \end{axis}
+        \end{tikzpicture}\end{adjustbox}\\[0.2em]
+        {\scriptsize FA: fully autoregressive (visual tokens in the sequence). CA: cross-attention. Plotted from Table 3 of the paper.}
+        \column{0.53\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Frozen backbones:} cross-attention wins, 66.7 against 60.3.
+            \item \textbf{Backbones trained with LoRA:} the fully autoregressive design wins, 69.5 against 67.3.
+            \item \textbf{Learned pooling:} 64 perceiver tokens scored 71.7 on average against 71.2 with 128, so pooling 729 tokens to 64 did not hurt the benchmark average, and the perceiver itself added 8.5 points (60.3 against 51.8). Text-heavy tasks can differ.
+            \item \textbf{Ablations can disagree:} Prismatic found that fine-tuning the vision backbone degraded performance, while Cambrian-1 found unfreezing it widely beneficial. Data size, learning rate and benchmarks differ.
+            \item \textbf{Practical reading:} start with an MLP, or pixel shuffle and an MLP. Change the connector only when the token budget forces it.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Laurençon et al., ``What matters when building vision-language models?'' (2024), \href{https://arxiv.org/abs/2405.02246v1}{arXiv:2405.02246v1}, Tables 3 and 4. Karamcheti et al., ICML 2024, \href{https://arxiv.org/abs/2402.07865v2}{arXiv:2402.07865v2}. Tong et al., NeurIPS 2024, \href{https://arxiv.org/abs/2406.16860v2}{arXiv:2406.16860v2}.}
+\end{frame}

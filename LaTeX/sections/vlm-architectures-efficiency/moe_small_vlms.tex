@@ -1,0 +1,103 @@
+\section{Mixture-of-Experts and Small VLMs}
+
+\begin{frame}{MoE-LLaVA: Sparse Experts Inside a VLM}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/vlm-architectures-efficiency/moellava_fig2_moe_tuning.png}
+        \column{0.46\textwidth}
+        \begin{itemize}\small\itemsep0.5em
+            \item \textbf{MoE-Tuning in three stages:} (I) train the projector; (II) train the dense LLM on multimodal instructions; (III) copy each feed-forward network (FFN) into several experts and train only the MoE layers.
+            \item \textbf{Why the copy:} experts that start from the trained FFN avoid the instability of sparse training from scratch.
+            \item \textbf{Result:} about 3B sparsely activated parameters, comparable to LLaVA-1.5-7B on visual understanding and better than LLaVA-1.5-13B on the object hallucination benchmark.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Lin et al., ``MoE-LLaVA: Mixture of Experts for Large Vision-Language Models'' (2024), \href{https://arxiv.org/abs/2401.15947v5}{arXiv:2401.15947v5}, Figure 2.}
+\end{frame}
+
+\begin{frame}{DeepSeek-VL2: A Mixture-of-Experts VLM at Scale}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.5em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-architectures-efficiency/deepseekvl2_fig1_performance_vs_activated_params.png}
+        \column{0.52\textwidth}
+        \begin{itemize}\small\itemsep0.25em
+            \item \textbf{Reading the plot:} average benchmark score against activated parameters. The MoE models sit above dense models of similar active size.
+            \item \textbf{Vision side:} dynamic tiling for high-resolution images with different aspect ratios.
+            \item \textbf{Language side:} a DeepSeekMoE model with multi-head latent attention, which compresses the KV cache.
+            \item \textbf{Three sizes:} 1.0B, 2.8B and 4.5B activated parameters for the whole VLM. The LLMs activate 0.57B, 2.4B and 4.1B out of 3B, 16B and 27B in total.
+            \item \textbf{Lesson:} MoE gives the quality of a larger model at the per-token compute of a small one. Serving speed also depends on memory for all experts and on communication.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Wu et al., ``DeepSeek-VL2: Mixture-of-Experts Vision-Language Models for Advanced Multimodal Understanding'' (2024), \href{https://arxiv.org/abs/2412.10302v1}{arXiv:2412.10302v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Expert Specialization by Modality: The Evidence}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/vlm-architectures-efficiency/aria_fig1_expert_specialization.png}
+        \column{0.58\textwidth}
+        \begin{itemize}\small\itemsep0.6em
+            \item \textbf{Aria} has 24.9B parameters in total and activates 3.9B per visual token and 3.5B per text token. Its routers received no modality label, and the experts still specialize: each panel shows, for one MoE layer, how strongly each expert prefers visual tokens.
+            \item \textbf{LIMoE,} a contrastive image-text MoE, needed entropy-based regularizers to avoid collapse onto a few experts per modality.
+            \item \textbf{Practical consequence:} image-heavy batches can overload the image-preferring experts. Monitor the expert load per modality, alongside the overall load balance.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Li et al., ``Aria: An Open Multimodal Native Mixture-of-Experts Model'' (2024), \href{https://arxiv.org/abs/2410.05993v4}{arXiv:2410.05993v4}, Figure 1. Mustafa et al., ``Multimodal Contrastive Learning with LIMoE: the Language-Image Mixture of Experts'' (2022), \href{https://arxiv.org/abs/2206.02770}{arXiv:2206.02770}.}
+\end{frame}
+
+\begin{frame}{SmolVLM: What Changes at the Small End}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.37\textheight,keepaspectratio]{images/vlm-architectures-efficiency/smolvlm_fig2_architecture.png}
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.37\textheight,keepaspectratio]{images/vlm-architectures-efficiency/smolvlm_fig3_configuration_analysis.png}
+    \end{columns}
+    \begin{itemize}\small\itemsep0.2em
+        \item \textbf{Balance encoder and LLM:} a 135M LLM gained less from the 428M SigLIP encoder than from the 93M one. Larger LLMs gain more from a stronger encoder.
+        \item \textbf{Aggressive pixel shuffle} keeps sequences short. The best shuffle factor depends on the model size.
+        \item \textbf{Longer context,} from 2K to 16K tokens, improved performance substantially.
+        \item \textbf{Result:} SmolVLM-256M runs in under 1\,GB of GPU memory and outperforms the 300 times larger Idefics-80B.
+    \end{itemize}
+    \src{Marafioti et al., ``SmolVLM: Redefining small and efficient multimodal models'' (2025), \href{https://arxiv.org/abs/2504.05299v1}{arXiv:2504.05299v1}, Figures 2 and 3.}
+\end{frame}
+
+\begin{frame}{MobileVLM: Designing for Devices}
+
+    {\centering
+    \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/vlm-architectures-efficiency/mobilevlm_fig1_architecture_ldp.png}\par}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{MobileLLaMA,} at 1.4B and 2.7B parameters, is trained from scratch for mobile hardware.
+        \item \textbf{The lightweight downsample projector (LDP)} uses depthwise convolutions, the second with stride 2, and cuts the visual tokens by $4\times$. \textbf{Measured speed:} 21.5 tokens/s on a Qualcomm mobile CPU and 65.3 tokens/s on a Jetson Orin GPU.
+        \item \textbf{Another route:} state-space LLMs such as Cobra, built on Mamba, scale linearly with sequence length.
+    \end{itemize}
+    \src{Chu et al., ``MobileVLM: A Fast, Strong and Open Vision Language Assistant for Mobile Devices'' (2023), \href{https://arxiv.org/abs/2312.16886v2}{arXiv:2312.16886v2}, Figure 1. Zhao et al. (Cobra), AAAI 2025, \href{https://arxiv.org/abs/2403.14520}{arXiv:2403.14520}.}
+\end{frame}
+
+\begin{frame}{Dense, MoE or Small: Choosing an Architecture}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.6cm}}
+        \toprule
+        \textbf{Option} & \textbf{Example (total / active)} & \textbf{Strength} & \textbf{Weakness} \\
+        \midrule
+        Dense & Qwen2-VL-7B (8B / 8B) & simple training and serving & compute grows with size \\
+        MoE & DeepSeek-VL2 (27B LLM / 4.1B active in the LLM) & quality of a larger model, cheap per token & memory for all experts, harder training \\
+        MoE & Aria (24.9B / 3.9B per visual token) & long multimodal context, MoE from the start & memory for all experts, harder training \\
+        Small dense & SmolVLM (256M to 2.2B) & runs on edge devices & lower ceiling on reasoning \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{Choose MoE when serving is compute-bound and memory is available: large batches on many GPUs. Choose a small dense model when memory is the limit: phones and single GPUs.}
+    \src{Compiled from Wang et al. (Qwen2-VL), \href{https://arxiv.org/abs/2409.12191}{arXiv:2409.12191}; Wu et al., \href{https://arxiv.org/abs/2412.10302v1}{arXiv:2412.10302v1}; Li et al., \href{https://arxiv.org/abs/2410.05993v4}{arXiv:2410.05993v4}; Marafioti et al., \href{https://arxiv.org/abs/2504.05299v1}{arXiv:2504.05299v1}.}
+\end{frame}

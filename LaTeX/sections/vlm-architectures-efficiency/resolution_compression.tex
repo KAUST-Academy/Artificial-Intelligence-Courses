@@ -1,0 +1,90 @@
+\section{Native Resolution and Token Compression}
+
+\begin{frame}{NaViT: Patch n' Pack at Native Resolution}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-architectures-efficiency/navit_fig2_example_packing.png}
+        \column{0.44\textwidth}
+        \begin{itemize}\small\itemsep0.5em
+            \item \textbf{Packing:} NaViT keeps each image at its own aspect ratio and resolution, and packs the patches of several images into one sequence.
+            \item \textbf{Masked self-attention} stops patches from attending across images. Pooling is done per image.
+            \item \textbf{Factorized position embeddings,} one for $x$ and one for $y$, generalize to resolutions unseen in training.
+            \item \textbf{Token dropping} at a different rate per image becomes easy, which speeds up training.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Dehghani et al., ``Patch n' Pack: NaViT, a Vision Transformer for any Aspect Ratio and Resolution'' (2023), \href{https://arxiv.org/abs/2307.06304v1}{arXiv:2307.06304v1}, Figure 2. Sequence packing for language models: Krell et al., \href{https://arxiv.org/abs/2107.02027}{arXiv:2107.02027}.}
+\end{frame}
+
+\begin{frame}{Token Compression: Where It Can Happen}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{2.8cm}}
+        \toprule
+        \textbf{Where} & \textbf{Method} & \textbf{Idea} & \textbf{Needs training?} \\
+        \midrule
+        In the connector & pixel shuffle, pooling, resampler & fewer, denser tokens & yes, part of the model \\
+        Before the LLM & PruMerge & keep the tokens the ViT's [CLS] token attends to, merge the rest into them & optional \\
+        Inside the LLM & FastV & drop low-attention image tokens after layer 2 & no, plug-and-play \\
+        Inside the ViT & ToMe (token merging) & merge similar tokens inside each block & no, better with it \\
+        Elastic & Matryoshka (M3) & nested token sets, with the count chosen at inference & yes \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \caveat{Compression has a price. Natural-image questions often tolerate heavy compression. OCR, charts and counting usually degrade first, so evaluate compression on the tasks that will be deployed.}
+    \src{Shang et al., ``LLaVA-PruMerge,'' ICCV 2025, \href{https://arxiv.org/abs/2403.15388}{arXiv:2403.15388}. Chen et al. (FastV), ECCV 2024, \href{https://arxiv.org/abs/2403.06764v3}{arXiv:2403.06764v3}. Bolya et al., ``Token Merging: Your ViT But Faster,'' ICLR 2023, \href{https://arxiv.org/abs/2210.09461}{arXiv:2210.09461}. Cai et al., \href{https://arxiv.org/abs/2405.17430v2}{arXiv:2405.17430v2}. Laurençon et al., \href{https://arxiv.org/abs/2405.02246v1}{arXiv:2405.02246v1}.}
+\end{frame}
+
+\begin{frame}{FastV: Pruning Image Tokens Inside the LLM}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-architectures-efficiency/fastv_fig1_efficiency_performance_tradeoff.png}
+        \column{0.5\textwidth}
+        \begin{itemize}\small\itemsep0.5em
+            \item \textbf{Observation:} after the first two layers, image tokens receive very little attention, although they are most of the sequence.
+            \item \textbf{Method:} rank the image tokens by the attention they receive at layer $K$ and drop the bottom $R\%$. No training is needed.
+            \item \textbf{Result:} with $K=2$ and $R=50\%$, 45\% fewer FLOPs for LLaVA-1.5-13B with little reported loss on the image and video tasks the authors tested.
+            \item \textbf{Reading the plot:} average performance against the theoretical FLOPs reduction. Quality holds up to about 40 to 50\% reduction, then falls.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Chen et al., ``An Image is Worth 1/2 Tokens After Layer 2: Plug-and-Play Inference Acceleration for Large Vision-Language Models,'' ECCV 2024, \href{https://arxiv.org/abs/2403.06764v3}{arXiv:2403.06764v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Matryoshka Multimodal Models: An Elastic Token Budget}
+
+    {\centering
+    \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/vlm-architectures-efficiency/m3_fig1_matryoshka_visual_tokens.png}\par}
+    \begin{itemize}\small\itemsep0.25em
+        \item \textbf{Train once} with nested sets of visual tokens (576, 144, 36, 9, 1) obtained by pooling. Each coarser set is derived from the finer one.
+        \item \textbf{Choose at inference:} few tokens for natural scenes, many for documents.
+        \item \textbf{Finding:} COCO-style questions are handled well with about 9 tokens. OCR and documents need 144 to 576.
+        \item \textbf{MMBench:} LLaVA-1.5-M3 with 9 tokens surpassed Qwen-VL-Chat with 256 tokens.
+    \end{itemize}
+    \src{Cai et al., ``Matryoshka Multimodal Models'' (2024), \href{https://arxiv.org/abs/2405.17430v2}{arXiv:2405.17430v2}, Figure 1 and Table 1.}
+\end{frame}
+
+\begin{frame}{Resolution and Tokens: Rules for Training}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{8.2cm}}
+        \toprule
+        \textbf{Rule} & \textbf{Reason} \\
+        \midrule
+        Low resolution early, high resolution late & early stages learn concepts cheaply, and detail is learned once alignment works \\
+        Bound the tokens per sample (maximum tiles, maximum pixels) & the longest sample sets the memory use and the step time \\
+        Pack variable-length samples with per-sample attention masks & less compute is wasted on padding, with no attention across samples \\
+        Train with the compression that will be deployed & a fixed-budget model may degrade at a budget it was not trained on. Elastic training (M3) can support several \\
+        Re-evaluate OCR whenever the token budget changes & text-rich tasks are the first to break \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \takeaway{Fix the deployment token budget before training. It is part of the model, like its context length.}
+    \src{Compiled from McKinzie et al. (MM1), \href{https://arxiv.org/abs/2403.09611}{arXiv:2403.09611}; Chen et al. (InternVL 1.5), \href{https://arxiv.org/abs/2404.16821}{arXiv:2404.16821}; Wang et al. (Qwen2-VL), \href{https://arxiv.org/abs/2409.12191}{arXiv:2409.12191}; Marafioti et al. (SmolVLM), \href{https://arxiv.org/abs/2504.05299v1}{arXiv:2504.05299v1}.}
+\end{frame}

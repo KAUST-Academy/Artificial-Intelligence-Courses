@@ -1,0 +1,202 @@
+\section{Model Families Beyond the LLaVA Blueprint}
+
+\begin{frame}{PaLI: An Encoder-Decoder Scaled on Both Sides}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small\itemsep0.35em
+            \item \textbf{See:} a ViT turns the image into visual tokens.
+            \item \textbf{Read:} an mT5 Transformer encoder takes the visual tokens and the prompt together, so every token attends to every other.
+            \item \textbf{Write:} the decoder generates the answer token by token, attending to the encoder output.
+            \item \textbf{The prompt sets the task:} ``Answer in EN: \ldots'' gives VQA, ``Generate the alt\_text in FR'' gives a French caption, with the same weights.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        \vspace{0.6em}
+        \includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{images/vlm-architectures-efficiency/pali_fig1_architecture.png}
+        \vspace{0.3em}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Data:} WebLI, about 10B images with alt-text in 109 languages.
+            \item \textbf{Scale both sides:} PaLI-17B pairs the 4B-parameter ViT-e with a 13B language model. The ViT is about 25\% of the parameters, and the larger ViT gave large gains.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Chen et al., ``PaLI: A Jointly-Scaled Multilingual Language-Image Model,'' ICLR 2023, \href{https://arxiv.org/abs/2209.06794v4}{arXiv:2209.06794v4}, Figure 1 and Sections 3 to 4.}
+\end{frame}
+
+\begin{frame}{Kosmos-1: Images as Words Inside One Decoder}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small\itemsep0.4em
+            \item \textbf{Input:} image embeddings sit inside the text, between \texttt{<image>} and \texttt{</image>} tags.
+            \item \textbf{Trained from scratch:} a decoder of about 1.3B parameters (1.6B in total with the vision encoder) learns from text, image-caption pairs and interleaved web pages.
+            \item \textbf{Dialogue (left):} it first says ``duck''. After the user corrects it, it answers ``bunny'' and explains why.
+            \item \textbf{In-context (middle):} two text descriptions let it name a new woodpecker photo as ``Downy''.
+            \item \textbf{Nonverbal reasoning (right):} it picks the image that completes a Raven-style pattern.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-architectures-efficiency/kosmos1_fig1_capabilities.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Huang et al., ``Language Is Not All You Need: Aligning Perception with Language Models'' (2023), \href{https://arxiv.org/abs/2302.14045v2}{arXiv:2302.14045v2}, Figure 1 and Sections 2 to 3.}
+\end{frame}
+
+\begin{frame}{Florence-2: One Prompted Model for Many Vision Tasks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{The task is the prompt:} ``What does the image describe?'' gives a caption, ``Locate the objects in the image'' gives boxes.
+            \item \textbf{One encoder-decoder:} image embeddings and the prompt go in, and a standard Transformer writes the answer as tokens.
+            \item \textbf{Locations are tokens:} each axis is split into 1,000 bins, so a box is four location tokens.
+            \item \textbf{Small:} 0.23B (base) and 0.77B (large) parameters, trained on the same data for every task.
+        \end{itemize}
+        \column{0.56\textwidth}
+        \centering
+        \vspace{0.4em}
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-architectures-efficiency/florence2_fig2_architecture.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Xiao et al., ``Florence-2: Advancing a Unified Representation for a Variety of Vision Tasks'' (2023), \href{https://arxiv.org/abs/2311.06242v1}{arXiv:2311.06242v1}, Figure 2 and Section 3.}
+\end{frame}
+
+\begin{frame}{Florence-2: Spatial Answers as Coordinate Tokens}
+    \begin{itemize}\small\itemsep0.3em
+        \item Each coordinate is rounded into one of 1,000 bins and written as one location token.
+    \end{itemize}
+    \[
+        \text{token} = \texttt{<loc\_}k\texttt{>}, \qquad k = \Big\lfloor 1000\cdot\frac{x}{W} \Big\rfloor
+    \]
+    \begin{itemize}\small\itemsep0.3em
+        \item $x$ is the pixel coordinate and $W$ the image width. The $y$ coordinate uses the height $H$ in the same way.
+    \end{itemize}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.2cm}}
+        \toprule
+        \textbf{Task} & \textbf{Representation} & \textbf{Spatial meaning} \\
+        \midrule
+        Object detection & label and $(x_0, y_0, x_1, y_1)$ & top-left and bottom-right box corners \\
+        OCR with regions & text and four coordinate pairs & quadrilateral around the text region \\
+        Referring segmentation & ordered coordinate pairs & vertices of the predicted polygon \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{Same decoder, three shapes:} the prompt decides whether it writes a box (2 points), a quadrilateral (4 points) or a polygon (many points).
+    \end{itemize}
+    \src{Xiao et al., \href{https://arxiv.org/abs/2311.06242v1}{arXiv:2311.06242v1}, Section 3 (location tokens).}
+\end{frame}
+
+\begin{frame}{FLD-5B: 5.4B Annotations on 126M Images}
+    \begin{itemize}\small\itemsep0.2em
+        \item \textbf{Text (top row):} a brief, a detailed and a more detailed caption for each image.
+        \item \textbf{Region-text pairs (middle):} boxes labelled with a name, a short phrase or OCR text.
+        \item \textbf{Text-phrase-region triplets (bottom):} phrases in a caption linked to the boxes they describe.
+        \item \textbf{Built automatically:} specialist models label the images, then the results are filtered and refined in rounds.
+    \end{itemize}
+    {\centering
+    \includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{images/vlm-architectures-efficiency/florence2_fig4_fld5b_annotations.png}\par}
+    \src{Xiao et al., \href{https://arxiv.org/abs/2311.06242v1}{arXiv:2311.06242v1}, Figure 4 and Section 4 (FLD-5B data engine).}
+\end{frame}
+
+\begin{frame}{PixMo: Training Data Collected from People}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{Captions by speech:} annotators describe each image aloud, and an LLM cleans the transcript into a dense caption (712K images).
+            \item \textbf{AskModelAnything:} people write questions, an LLM drafts answers from OCR and captions, and people correct them.
+            \item \textbf{Pointing:} annotators click every instance of a named object (2.3M annotations).
+            \item \textbf{Synthetic:} code-generated charts, documents and clocks with exact answers.
+            \item \textbf{Why it matters:} nothing is distilled from a closed VLM, so the whole pipeline is open.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-architectures-efficiency/molmo_fig1_pixmo_datasets.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Deitke et al., ``Molmo and PixMo: Open Weights and Open Data for State-of-the-Art Vision-Language Models'' (2024), \href{https://arxiv.org/abs/2409.17146v2}{arXiv:2409.17146v2}, Figure 1 (left) and Section 3.}
+\end{frame}
+
+\begin{frame}[fragile]{Molmo: Image Crops In, Text or Points Out}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small\itemsep0.4em
+            \item \textbf{Views:} one low-resolution full image and several high-resolution crops.
+            \item \textbf{Encoder and connector:} a CLIP ViT encodes each view. Patch features are pooled $2\times2$ and projected by an MLP.
+            \item \textbf{Output:} plain text, or a point written as text:\\
+            {\scriptsize\verb|<point x="63.5" y="44.5" alt="Mt Rainier">|\\ \verb|Mt Rainier</point>|}
+        \end{itemize}
+        \[
+            x = 100\cdot\frac{u}{W}, \qquad y = 100\cdot\frac{v}{H}
+        \]
+        \begin{itemize}\small\itemsep0.4em
+            \item $(u, v)$ is the pixel position. Points are percentages of the image width $W$ and height $H$, so they are valid at any resolution.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-architectures-efficiency/molmo_fig2_architecture.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Deitke et al., \href{https://arxiv.org/abs/2409.17146v2}{arXiv:2409.17146v2}, Figure 2 and Section 2.}
+\end{frame}
+
+\begin{frame}{Point Annotations Teach Counting and Pointing}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{Ask by name:} ``Find the plates'' is labelled with one $(x, y)$ point per plate.
+            \item \textbf{Count by pointing:} ``how many musicians'' is annotated with a point on each musician, then the count.
+            \item \textbf{Absent objects:} ``the top of the logs'' is labelled ``There are none.'', so the model learns to say so.
+            \item These are human-written PixMo training annotations, shown as pink dots. A model trained on them answers with points that a person can check.
+        \end{itemize}
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.6em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-architectures-efficiency/molmo_fig14_pixmo_points_examples.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Deitke et al., \href{https://arxiv.org/abs/2409.17146v2}{arXiv:2409.17146v2}, Figure 14 (four of the PixMo-Points examples) and Section 4 (counting by pointing).}
+\end{frame}
+
+\begin{frame}[fragile]{Molmo: One Token Stream from an Image and Its Crops}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{Global view:} the whole image, downscaled, gives coarse context.
+            \item \textbf{Overlapping crops:} high-resolution tiles overlap so that no object is cut at a border. The tokens of the overlap are dropped.
+            \item \textbf{Pooling:} $2\times2$ patch pooling cuts the token count by $4\times$ before the MLP.
+            \item \textbf{Layout tokens:} \verb|<im_start>|, an \verb|<im_col>| at each row end and \verb|<im_end>| tell the LLM the grid shape.
+        \end{itemize}
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/vlm-architectures-efficiency/molmo_fig5_image_to_tokens.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Deitke et al., \href{https://arxiv.org/abs/2409.17146v2}{arXiv:2409.17146v2}, Figure 5 and Section 2 (cropping and token layout).}
+\end{frame}
+
+\begin{frame}{Six Families Side by Side}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{3.6cm}}
+        \toprule
+        \textbf{Family} & \textbf{Language side} & \textbf{How vision enters} & \textbf{Interface emphasis} \\
+        \midrule
+        PaLI & mT5 encoder-decoder & ViT tokens read by the text encoder & multilingual tasks \\
+        Kosmos-1 & decoder trained from scratch & image embeddings between image tags & interleaved input, in-context use \\
+        Florence-2 & small encoder-decoder & image embeddings and task prompt & prompted vision tasks, location tokens \\
+        Molmo & decoder-only LLM & global view, overlapping crops, pooling, MLP & description and pointing \\
+        NVLM & decoder-only LLM & in-sequence tokens, cross-attention, or both, with tile tags & OCR and reasoning \\
+        DeepSeek-VL2 & mixture-of-experts LLM & dynamic tiling and an MLP connector & understanding at low active size \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \begin{itemize}\small\itemsep0.3em
+        \item The families differ in two places: how the visual signal reaches the language model, and what the model is allowed to write.
+        \item A model that writes coordinates needs training data with coordinates: FLD-5B for Florence-2, PixMo-Points for Molmo.
+    \end{itemize}
+    \src{Chen et al., \href{https://arxiv.org/abs/2209.06794v4}{arXiv:2209.06794v4}. Huang et al., \href{https://arxiv.org/abs/2302.14045v2}{arXiv:2302.14045v2}. Xiao et al., \href{https://arxiv.org/abs/2311.06242v1}{arXiv:2311.06242v1}. Deitke et al., \href{https://arxiv.org/abs/2409.17146v2}{arXiv:2409.17146v2}. Dai et al., \href{https://arxiv.org/abs/2409.11402v2}{arXiv:2409.11402v2}. Wu et al., \href{https://arxiv.org/abs/2412.10302v1}{arXiv:2412.10302v1}.}
+\end{frame}

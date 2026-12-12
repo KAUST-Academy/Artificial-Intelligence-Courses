@@ -1,0 +1,102 @@
+\section{Efficiency-Aware Training}
+
+\begin{frame}{Inference Costs Are Decided at Training Time}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{5.0cm}}
+        \toprule
+        \textbf{Inference cost} & \textbf{Driven by} & \textbf{Decided at training time by} \\
+        \midrule
+        Weight memory & parameters $\times$ bits per weight & model size, QAT, MoE or dense \\
+        KV cache memory & $2 \times L \times h_{\text{kv}} \times d_{\text{head}} \times T \times$ bytes per value, per sequence & GQA or MLA, the visual token budget \\
+        Prefill latency & visual tokens plus prompt tokens & resolution, tiling, pooling, compression \\
+        Decode latency & memory bandwidth per generated token & bits per weight, active parameters \\
+        Answer length & tokens generated & RL length control, concise supervised fine-tuning (SFT) data \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \begin{itemize}\small\itemsep0.3em
+        \item $L$ is the number of layers, $h_{\text{kv}}$ the number of key-value heads, $d_{\text{head}}$ the head dimension and $T$ the sequence length. The factor 2 counts keys and values. Multiply by the batch size for the total.
+        \item Grouped-query attention (GQA) lowers $h_{\text{kv}}$. Multi-head latent attention (MLA) and cross-attention layers store a different quantity, so the formula changes for them.
+        \item A LLaVA-1.5 image ($24\times24=576$ tokens) adds 576 positions to $T$ in every layer, per request.
+    \end{itemize}
+    \src{Pope et al., ``Efficiently Scaling Transformer Inference'' (2022), \href{https://arxiv.org/abs/2211.05102}{arXiv:2211.05102}. Ainslie et al., ``GQA,'' EMNLP 2023, \href{https://arxiv.org/abs/2305.13245}{arXiv:2305.13245}. Table compiled for this lecture.}
+\end{frame}
+
+\begin{frame}{LLM-QAT: Quantization-Aware Training Without Data}
+
+    {\centering
+    \includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{images/vlm-architectures-efficiency/llmqat_fig1_overview.png}\par}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{Problem:} post-training quantization worked down to 8 bits and broke down at lower precision.
+        \item \textbf{Data-free:} the pretrained model generates its own training data by next-token sampling, which keeps the original output distribution.
+        \item \textbf{Distillation:} the quantized student is trained to match the logits of the full-precision teacher.
+        \item \textbf{Result:} accurate 4-bit settings for the weights and the KV cache on LLaMA 7B, 13B and 30B. Activation quantization was studied down to 6 bits.
+        \item \textbf{For VLMs:} QSLAW learns group-wise weight scale factors during multimodal tuning.
+    \end{itemize}
+    \src{Liu et al., ``LLM-QAT: Data-Free Quantization Aware Training for Large Language Models'' (2023), \href{https://arxiv.org/abs/2305.17888v1}{arXiv:2305.17888v1}, Figure 1. Xie et al. (QSLAW), ACM MM 2024, \href{https://arxiv.org/abs/2408.03735}{arXiv:2408.03735}.}
+\end{frame}
+
+\begin{frame}{What Differs When Quantizing a VLM}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.22}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.0cm}}
+        \toprule
+        \textbf{Component} & \textbf{Sensitivity} & \textbf{Advice} \\
+        \midrule
+        Vision encoder & small, but its errors propagate to every visual token & keep 16-bit or INT8. It is a small share of the memory \\
+        Projector & tiny and sensitive & keep 16-bit \\
+        LLM weights & most of the memory & INT4 group-wise (AWQ, GPTQ) or FP8 \\
+        KV cache & grows with the visual tokens & INT8 or FP8 KV cache. Check long-context tasks \\
+        Evaluation & OCR and counting degrade first & re-run the full suite at the deployment precision \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{Q-VLM} is a post-training method designed for VLMs. It uses activation entropy as a proxy for the dependencies across layers when it partitions the layers into blocks for the quantization search, and it optimizes the visual encoder to disentangle those dependencies, which cuts the search cost.
+    \end{itemize}
+    \src{Wang et al., ``Q-VLM: Post-training Quantization for Large Vision-Language Models,'' NeurIPS 2024, \href{https://arxiv.org/abs/2410.08119}{arXiv:2410.08119}. Lin et al. (AWQ), \href{https://arxiv.org/abs/2306.00978}{arXiv:2306.00978}. Frantar et al. (GPTQ), \href{https://arxiv.org/abs/2210.17323}{arXiv:2210.17323}. Table compiled for this lecture.}
+\end{frame}
+
+\begin{frame}{LLaVA-MoD: Distilling a VLM into a Small MoE}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.8em}
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/vlm-architectures-efficiency/llavamod_fig2_progressive_distillation.png}
+        \column{0.44\textwidth}
+        \begin{itemize}\small\itemsep0.5em
+            \item \textbf{Student:} a small LLM made sparse with MoE layers, which raises capacity at low cost.
+            \item \textbf{Stage 1, mimic distillation:} match the teacher's output distributions with a KL loss.
+            \item \textbf{Stage 2, preference distillation:} learn from the teacher which of two answers is better, which reduces hallucination.
+            \item \textbf{Result:} LLaVA-MoD-2B beat Qwen-VL-Chat-7B by 8.8\% on average, with 0.3\% of the training data and 23\% of the trainable parameters.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Shu et al., ``LLaVA-MoD: Making LLaVA Tiny via MoE Knowledge Distillation'' (2024), \href{https://arxiv.org/abs/2408.15881v3}{arXiv:2408.15881v3}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Efficiency Decisions and When to Make Them}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.6cm}}
+        \toprule
+        \textbf{Decision} & \textbf{When to make it} & \textbf{Effect at deployment} \\
+        \midrule
+        GQA or MLA attention & architecture choice, or uptraining & smaller KV cache, longer contexts per GPU \\
+        Visual token budget & before pretraining & prefill latency and KV cache size \\
+        Elastic tokens (Matryoshka) & during instruction tuning & one model, several cost levels \\
+        QAT at the target bit width & last few percent of training & smaller accuracy loss at INT4 or INT8. Measure it \\
+        Distill to a smaller student & after the teacher is final & a smaller model. Measure the quality trade-off \\
+        Concise answers & SFT data and RL length control & fewer generated tokens per request \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{The cheapest token to serve is the one the model was trained not to need.}
+    \src{Compiled from Ainslie et al., \href{https://arxiv.org/abs/2305.13245}{arXiv:2305.13245}; Liu et al., \href{https://arxiv.org/abs/2305.17888v1}{arXiv:2305.17888v1}; Shu et al., \href{https://arxiv.org/abs/2408.15881v3}{arXiv:2408.15881v3}; Muralidharan et al. (Minitron), \href{https://arxiv.org/abs/2407.14679}{arXiv:2407.14679}; Cai et al., \href{https://arxiv.org/abs/2405.17430v2}{arXiv:2405.17430v2}.}
+\end{frame}

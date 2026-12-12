@@ -1,0 +1,44 @@
+\section{Motivation}
+
+\begin{frame}{One Blueprint, Many Open Decisions}
+    \begin{itemize}\small\itemsep0.3em
+        \item Most open vision-language models share one blueprint: a CLIP-style vision encoder, a small connector, and a decoder-only LLM.
+        \item The blueprint leaves the expensive decisions open:
+        \begin{itemize}\footnotesize\itemsep0.1em
+            \item \textbf{Which encoder?} EVA reaches 1B parameters by predicting CLIP features. InternVL grows the vision side to 6B.
+            \item \textbf{Which output interface?} Text only, or points, boxes and polygons written as tokens.
+            \item \textbf{How many visual tokens?} Idefics2 pooled 729 tokens per image to 64 with no loss on its benchmark average.
+            \item \textbf{Dense, sparse or small?} DeepSeek-VL2 activates 4.5B parameters. SmolVLM-256M runs in under 1\,GB of GPU memory.
+        \end{itemize}
+        \item Each decision is made at training time and paid for at every inference request.
+    \end{itemize}
+    \takeaway{The deployment token budget and bit width are part of the model, like its context length.}
+    \src{Laurençon et al., ``What matters when building vision-language models?'' (2024), \href{https://arxiv.org/abs/2405.02246v1}{arXiv:2405.02246v1}, Tables 3 and 4. Wu et al., \href{https://arxiv.org/abs/2412.10302v1}{arXiv:2412.10302v1}. Marafioti et al., \href{https://arxiv.org/abs/2504.05299v1}{arXiv:2504.05299v1}.}
+\end{frame}
+
+\begin{frame}{Where Each Topic Sits in the Pipeline}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, minimum width=2.5cm, minimum height=1.0cm, align=center},
+        note/.style={align=center, font=\scriptsize, text width=3.0cm},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[blk, fill=KAUSTcyan!20] (img) at (0,0) {Image\\tiles or native size};
+        \node[blk, fill=KAUSTcyan!20] (enc) at (3.4,0) {Vision encoder};
+        \node[blk, fill=darkorange!20] (con) at (6.8,0) {Connector\\and compression};
+        \node[blk, fill=KAred!12] (llm) at (10.2,0) {LLM\\dense or MoE};
+        \node[blk, fill=gray!15] (out) at (13.6,0) {Output\\text, points, boxes};
+        \draw[arr] (img) -- (enc);
+        \draw[arr] (enc) -- (con);
+        \draw[arr] (con) -- (llm);
+        \draw[arr] (llm) -- (out);
+        \node[note] at (0,-1.3) {4. Native resolution:\\NaViT};
+        \node[note] at (3.4,-1.3) {1. Encoders beyond CLIP:\\EVA, InternViT-6B};
+        \node[note] at (6.8,-1.3) {3. Connector evidence\\4. Token compression};
+        \node[note] at (10.2,-1.3) {5. MoE and small VLMs\\6. Quantization, distillation};
+        \node[note] at (13.6,-1.3) {2. Model families:\\PaLI, Kosmos-1,\\Florence-2, Molmo};
+        \node[draw, dashed, rounded corners=2pt, minimum width=15.6cm, minimum height=0.8cm, align=center] at (6.8,-2.9) {7. Validating a design choice: controlled ablations, small-scale proxies, shared evaluation toolkits, reporting};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.6em}
+    {\footnotesize Numbers are the section numbers of this lecture. Sections 1 to 3 cover what the model is built from, sections 4 to 6 what it costs to run, and section 7 how a design claim is tested.}
+\end{frame}

@@ -1,0 +1,78 @@
+\section{Vision Encoders Beyond CLIP}
+
+\begin{frame}{EVA: A 1B-Parameter ViT That Predicts CLIP Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small\itemsep0.4em
+            \item \textbf{Teacher:} a trained CLIP image encoder, kept frozen.
+            \item \textbf{Mask:} about 40\% of the image patches are hidden from EVA.
+            \item \textbf{Predict:} EVA regresses the CLIP feature at each hidden patch.
+            \item \textbf{Why CLIP features:} they carry semantics learned from captions, so the target says what is in the patch, which raw pixel values do not.
+            \item \textbf{Scale:} a 1.0B-parameter ViT, 30M public images, 150 epochs.
+            \item \textbf{Payoff:} one encoder reused for classification, detection, segmentation and video, and as the starting point for larger CLIP models.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        \vspace{0.8em}
+        \includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{images/vlm-architectures-efficiency/eva_fig1_mim_pretraining_overview.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Fang et al., ``EVA: Exploring the Limits of Masked Visual Representation Learning at Scale'' (2022), \href{https://arxiv.org/abs/2211.07636v2}{arXiv:2211.07636v2}, Figure 1 (diagram panel) and Section 2.1.}
+\end{frame}
+
+\begin{frame}{The EVA Objective: Match CLIP at the Masked Positions}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{5.2cm}}
+        \toprule
+        \textbf{Stage} & \textbf{Information used} & \textbf{Role} \\
+        \midrule
+        Input & visible image patch tokens & context for predicting the missing content \\
+        Teacher target & CLIP vision features at the masked positions & the semantic representation to reconstruct \\
+        EVA prediction & normalized and projected visual features & brought to the teacher's feature dimension \\
+        Loss & negative cosine similarity & compares predicted and target features \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \[
+        \mathcal{L} \;=\; -\frac{1}{|M|}\sum_{i\in M}\cos\!\big(\hat{z}_i,\; t_i\big)
+    \]
+    \begin{itemize}\small\itemsep0.3em
+        \item $M$ is the set of masked positions, $\hat{z}_i$ is EVA's prediction at position $i$, and $t_i$ is the frozen CLIP feature there.
+        \item No tokenizer and no pixel decoder are needed: the target is a feature vector the teacher already produces.
+    \end{itemize}
+    \src{Fang et al., \href{https://arxiv.org/abs/2211.07636v2}{arXiv:2211.07636v2}, Section 2.1 (pretext task).}
+\end{frame}
+
+\begin{frame}{EVA-CLIP: 82.0\% Zero-Shot ImageNet at 5B Parameters}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{Reading the chart:} each bubble is a CLIP model. Further right is larger, higher is more accurate.
+            \item \textbf{Recipe:} initialise the image encoder from EVA weights, then train it contrastively on image-caption pairs.
+            \item \textbf{Cheaper training:} randomly mask 50\% of the image tokens and use the large-batch LAMB optimizer.
+            \item \textbf{Small model, high score:} EVA-02-CLIP at 0.4B reaches 79.8\%, above OpenCLIP's 1.3B model.
+            \item A good initialisation and training recipe can matter as much as model size.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        \vspace{0.4em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-architectures-efficiency/evaclip_fig1_imagenet_zero_shot_vs_params.png}
+    \end{columns}
+    \vspace{0.2em}
+    \src{Sun et al., ``EVA-CLIP: Improved Training Techniques for CLIP at Scale'' (2023), \href{https://arxiv.org/abs/2303.15389v1}{arXiv:2303.15389v1}, Figure 1 and Section 2. Accuracy is zero-shot top-1 on ImageNet-1K.}
+\end{frame}
+
+\begin{frame}{InternVL: Aligning a 6B Vision Encoder in Three Stages}
+    \begin{itemize}\small\itemsep0.25em
+        \item \textbf{Idea:} grow the vision side to 6B parameters. Earlier systems put a 0.3B ViT next to a much larger LLM.
+        \item \textbf{Stage 1, contrastive:} InternViT-6B and LLaMA-7B are trained CLIP-style on web image-text pairs.
+        \item \textbf{Stage 2, generative:} QLLaMA, a language middleware, cross-attends to the frozen ViT with matching, contrastive and captioning losses.
+        \item \textbf{Stage 3, fine-tuning:} an MLP links the frozen parts to Vicuna-13B for dialogue and VQA.
+    \end{itemize}
+    {\centering
+    \includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{images/vlm-architectures-efficiency/internvl_fig3_three_stage_training.png}\par}
+    \src{Chen et al., ``InternVL: Scaling up Vision Foundation Models and Aligning for Generic Visual-Linguistic Tasks'' (2023), \href{https://arxiv.org/abs/2312.14238v3}{arXiv:2312.14238v3}, Figure 3 and Section 3. Flame: trained. Snowflake: frozen.}
+\end{frame}
