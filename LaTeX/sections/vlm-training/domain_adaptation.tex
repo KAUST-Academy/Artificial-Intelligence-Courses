@@ -1,0 +1,48 @@
+\section{Domain Adaptation}
+
+\begin{frame}{Catastrophic Forgetting in Multimodal Models}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.25\textheight,keepaspectratio]{images/vlm-training/emt_fig2_forgetting_classification.png}\\[0.1em]
+    {\scriptsize The classical picture: a classifier is trained on the first half of the classes, then on the second half from epoch 100. Accuracy on the first half collapses.\par}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item \textbf{EMT} (Evaluating MulTimodality): evaluate a multimodal LLM as an image classifier on standard datasets, before and after fine-tuning.
+        \item \textbf{Moderate fine-tuning} on one image dataset improved the others, by aligning text and visual features.
+        \item \textbf{Excessive fine-tuning} caused forgetting on the other datasets. Fine-tuning the LLM and adapter increased hallucination.
+        \item \textbf{Regularizers} such as elastic weight consolidation (EWC) penalize moving weights that earlier tasks need.
+    \end{itemize}
+    \src{Zhai et al., ``Investigating the Catastrophic Forgetting in Multimodal Large Language Models,'' CPAL 2024, \href{https://arxiv.org/abs/2309.10313v4}{arXiv:2309.10313v4}, Figure 2. Kirkpatrick et al., ``Overcoming catastrophic forgetting in neural networks,'' PNAS 2017, \href{https://arxiv.org/abs/1612.00796}{arXiv:1612.00796}.}
+\end{frame}
+
+\begin{frame}{Case Study: LLaVA-Med}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.24\textheight,keepaspectratio]{images/vlm-training/llava_med_fig3_curriculum.png}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item \textbf{Stage 1, concept alignment.} Start from general-domain LLaVA. 600K figure-caption pairs from PubMed Central, used as they are. Only the projection is trained.
+        \item \textbf{Stage 2, instruction tuning.} 60K conversations that text-only GPT-4 generated from the captions. Optional fine-tuning on VQA-RAD, SLAKE or PathVQA follows.
+        \item \textbf{Cost.} Less than 15 hours on eight A100 GPUs for both stages.
+        \item \textbf{Inherited errors.} Instructions written from captions carry caption errors, and may state findings the image does not show.
+    \end{itemize}
+    \caveat{\footnotesize Benchmark gains do not make a clinical tool. A medical VLM needs evaluation by clinicians and calibration before any use with patients.}
+    \src{Li et al., ``LLaVA-Med: Training a Large Language-and-Vision Assistant for Biomedicine in One Day,'' NeurIPS 2023, \href{https://arxiv.org/abs/2306.00890v1}{arXiv:2306.00890v1}, Figure 3.}
+\end{frame}
+
+\begin{frame}{A Recipe for Domain Adaptation of a VLM}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{6.9cm}>{\raggedright\arraybackslash}p{4.9cm}}
+        \toprule
+        \textbf{Decision} & \textbf{Default} & \textbf{Adjust when} \\
+        \midrule
+        Data mix & domain data plus replay of general multimodal and text data; tune the ratio on a pilot & stronger shift: more replay \\
+        Learning rate & re-warm, then cosine re-decay; choose the peak on a pilot & small data: lower peak, fewer steps \\
+        Vision encoder & frozen first; unfreeze with a lower learning rate if needed & domain images look very different (X-ray, SAR) \\
+        Method & LoRA for small data; full training for large shifts & new vocabulary needed: continual pretraining \\
+        Evaluation & domain benchmark + general benchmark + text-only benchmark & every checkpoint, and never only the last \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{\textbf{Report two numbers:} domain gain and general retention. A domain model that forgot how to read a chart has regressed.}
+    \src{Starting points to validate on a pilot, compiled from Ibrahim et al., ``Simple and Scalable Strategies to Continually Pre-train Large Language Models,'' \href{https://arxiv.org/abs/2403.08763}{arXiv:2403.08763}; Zhai et al., \href{https://arxiv.org/abs/2309.10313v4}{arXiv:2309.10313v4}; Li et al., \href{https://arxiv.org/abs/2306.00890}{arXiv:2306.00890}; Kuckreja et al., ``GeoChat,'' \href{https://arxiv.org/abs/2311.15826}{arXiv:2311.15826}.}
+\end{frame}

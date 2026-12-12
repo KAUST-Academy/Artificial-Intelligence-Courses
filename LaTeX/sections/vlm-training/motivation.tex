@@ -1,0 +1,53 @@
+\section{Motivation}
+
+\begin{frame}{From Web Data to an Aligned VLM}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\small,
+        stg/.style={draw, rounded corners=2pt, minimum width=2.75cm, minimum height=1.35cm, align=center, font=\footnotesize},
+        bar/.style={draw, rounded corners=2pt, minimum width=15.1cm, minimum height=0.7cm, align=center, font=\footnotesize},
+        arr/.style={-{Stealth}, thick, KAUSTblue},
+        syn/.style={-{Stealth}, thick, darkorange}]
+        \node[draw, rounded corners=2pt, minimum width=8.4cm, minimum height=0.7cm, font=\footnotesize, fill=darkorange!15] (syn) at (4.65,2.1) {\textbf{Synthetic data:} captions, instructions, preferences};
+        \node[stg, fill=KAUSTcyan!18] (s1) at (0,0) {\textbf{1. Data}\\crawl, filter,\\dedup, caption};
+        \node[stg, fill=KAUSTcyan!18] (s2) at (3.1,0) {\textbf{2. Pretraining}\\align vision\\with the LLM};
+        \node[stg, fill=KAUSTcyan!18] (s3) at (6.2,0) {\textbf{3. Instruction tuning}\\learn to follow\\requests};
+        \node[stg, fill=KAUSTcyan!18] (s4) at (9.3,0) {\textbf{4. Adaptation}\\full fine-tuning\\or PEFT};
+        \node[stg, fill=KAred!12] (s5) at (12.4,0) {\textbf{5. Preference}\\\textbf{alignment}\\RLHF or DPO};
+        \node[bar, fill=green!12] (ev) at (6.2,-1.75) {\textbf{Evaluation during training and checkpoint management}};
+        \node[bar, fill=gray!15] (inf) at (6.2,-2.75) {\textbf{Distributed training infrastructure:} ZeRO, FSDP, mixed precision};
+        \draw[arr] (s1) -- (s2);
+        \draw[arr] (s2) -- (s3);
+        \draw[arr] (s3) -- (s4);
+        \draw[arr] (s4) -- (s5);
+        \draw[syn] (3.1,1.75) -- (s2.north);
+        \draw[syn] (6.2,1.75) -- (s3.north);
+        \draw[syn] (syn.east) -| (s5.north);
+        \draw[arr, treegreen] (s2.south) -- (3.1,-1.4);
+        \draw[arr, treegreen] (s3.south) -- (6.2,-1.4);
+        \draw[arr, treegreen] (s4.south) -- (9.3,-1.4);
+        \draw[arr, treegreen] (s5.south) -- (12.4,-1.4);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    {\footnotesize Five stages turn crawled image-text pairs into a model that answers faithfully. Synthetic data feeds three of them, and evaluation runs under all of them.}
+\end{frame}
+
+\begin{frame}{Training Choices Matter as Much as Architecture}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.5em
+            \item \textbf{Data beats model tweaks.} With model and compute fixed, better data selection (DataComp-1B) gives a CLIP ViT-L/14 \textbf{79.2\%} zero-shot ImageNet accuracy, 3.7 points above OpenAI's CLIP.
+            \item \textbf{The image side matters most.} MM1 finds that image encoder, resolution and token count matter a lot, and connector design matters little.
+            \item \textbf{Simple recipes go far.} LLaVA-1.5 trains fully in about one day on one node with 8 A100 GPUs.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.5em
+            \item \textbf{Adaptation is cheap.} QLoRA fine-tunes a 65B model on a single 48\,GB GPU.
+            \item \textbf{Alignment needs little data.} RLHF-V cuts the hallucination rate of its base model by \textbf{34.8\%} with only 1.4k annotated samples.
+            \item \textbf{Scale needs systems.} Plain data parallelism needs 120\,GB per GPU for the model states of a 7.5B model. ZeRO-3 on 64 GPUs needs 1.9\,GB.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{\textbf{Guiding question.} With a fixed budget for data, GPUs and annotation, which choices give the most capable and most trustworthy VLM?}
+    \src{Gadre et al., ``DataComp,'' NeurIPS 2023, \href{https://arxiv.org/abs/2304.14108}{arXiv:2304.14108}. McKinzie et al., ``MM1,'' \href{https://arxiv.org/abs/2403.09611}{arXiv:2403.09611}. Liu et al., ``Improved Baselines with Visual Instruction Tuning,'' \href{https://arxiv.org/abs/2310.03744}{arXiv:2310.03744}. Dettmers et al., ``QLoRA,'' \href{https://arxiv.org/abs/2305.14314}{arXiv:2305.14314}. Yu et al., ``RLHF-V,'' CVPR 2024, \href{https://arxiv.org/abs/2312.00849}{arXiv:2312.00849}. Rajbhandari et al., ``ZeRO,'' \href{https://arxiv.org/abs/1910.02054}{arXiv:1910.02054}.}
+\end{frame}

@@ -1,0 +1,47 @@
+\section{Summary}
+
+\begin{frame}{Training Vision-Language Models in One Table}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.13}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{10.8cm}}
+        \toprule
+        \textbf{Topic} & \textbf{Key takeaway} \\
+        \midrule
+        Data and curation & Cheap rules first, then CLIP or learned scores, deduplication, balancing and bias checks. Every filter rewards what its scorer already likes. \\
+        Synthetic data & It scales captions, documents and preferences. Verify it, and keep the original text and real data in the mix. \\
+        Mixtures and compute & Decide the mixture in tokens: $p_i \propto n_i^{1/T}$. Most tokens are visual. FLOPs $\approx 6ND$, divided by peak $\times$ MFU, gives GPU hours. \\
+        Instruction tuning & (image, instruction, answer) data with the loss on answer tokens only. LoRA on the LLM, a fully trained connector, a frozen encoder. \\
+        Hallucination and alignment & Measure with CHAIR and POPE. Fix with negative instructions, grounding, and preference pairs that differ only in the facts and depend on the image. \\
+        RL for reasoning & Checkable rewards (IoU, class match, values) with GRPO. RL sharpens existing skills and does not repair perception. \\
+        Domain adaptation & Replay general data, re-warm the learning rate, and report domain gain together with general retention. \\
+        Running and releasing & Monitor per-source loss and MFU, save resumable sharded checkpoints, verify parity of the exported model. \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Limitations and Open Problems}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        {\small\textbf{Limitations}\par}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{Data provenance.} Web data contains harmful and illegal content that filters miss.
+            \item \textbf{Proxy filters.} CLIP-based scores carry CLIP's preferences and biases.
+            \item \textbf{Hallucination persists} after SFT and preference tuning, and preferences can be learned without the image.
+            \item \textbf{Evaluation} depends on prompts, parsers and judge models, and benchmarks leak into training data.
+        \end{itemize}
+        \column{0.49\textwidth}
+        {\small\textbf{Open directions}\par}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item Learned, documented filters and fully open data (DFN, MetaCLIP, PixMo).
+            \item Dense, fine-grained feedback beyond pairwise preferences.
+            \item Preference objectives that are conditioned on the image.
+            \item Verified synthetic data that avoids collapse.
+            \item PEFT that matches full fine-tuning at scale, and smaller visual token budgets.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{The thread through all eight sections: decide what a training signal rewards before spending compute on it, and measure the thing it might be rewarding by accident.}
+    \src{Birhane et al., \href{https://arxiv.org/abs/2110.01963}{arXiv:2110.01963}. Fang et al., \href{https://arxiv.org/abs/2309.17425v3}{arXiv:2309.17425v3}. Maini et al., \href{https://arxiv.org/abs/2307.03132v2}{arXiv:2307.03132v2}. Wang et al., \href{https://arxiv.org/abs/2406.11839v2}{arXiv:2406.11839v2}. Shumailov et al., ``AI Models Collapse When Trained on Recursively Generated Data,'' \emph{Nature} 2024, \href{https://arxiv.org/abs/2305.17493}{arXiv:2305.17493}.}
+\end{frame}

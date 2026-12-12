@@ -1,0 +1,230 @@
+\section{Hallucination-Aware Training and Preference Alignment}
+
+\begin{frame}{Two Meanings of Alignment in VLMs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{tcolorbox}[colframe=KAUSTblue, colback=KAUSTblue!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\small Modality alignment}]
+            \footnotesize Map visual features into the space the LLM understands, so that image and text refer to the same concepts.
+
+            \vspace{0.3em}
+            Done by contrastive pretraining, connector pretraining and instruction tuning.
+        \end{tcolorbox}
+        \column{0.49\textwidth}
+        \begin{tcolorbox}[colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\small Behavioural alignment}]
+            \footnotesize Make outputs faithful to the image, helpful and harmless, as judged by people.
+
+            \vspace{0.3em}
+            Done by better data, preference optimization and decoding-time methods.
+        \end{tcolorbox}
+    \end{columns}
+    \vspace{0.6em}
+    \begin{itemize}\itemsep0.5em
+        \item \textbf{Hallucination is the central failure of behavioural alignment.} A VLM hallucinates when its text describes objects, attributes, counts or relations that are not in the image.
+        \item RLHF-V reports obvious hallucinations in \textbf{45.9\%} of the GPT-4V responses its authors analysed.
+    \end{itemize}
+    \src{Yu et al., ``RLHF-V: Towards Trustworthy MLLMs via Behavior Alignment from Fine-grained Correctional Human Feedback,'' CVPR 2024, \href{https://arxiv.org/abs/2312.00849}{arXiv:2312.00849}.}
+\end{frame}
+
+\begin{frame}{Why VLMs Hallucinate}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Strong language priors.} The LLM has read ``a kitchen with a table and chairs'' many times, so it continues fluently even when the image disagrees.
+            \item \textbf{Co-occurrence in training data.} Objects that are frequent, or that appear together with the true objects, are hallucinated most. Asked what is on a table with a plate and a cup, the model adds a fork.
+            \item \textbf{Instruction data written without the image.} Text-only generators describe more than is visible, and the model learns to complete scenes.
+            \item \textbf{Lost visual detail.} Low resolution or few visual tokens remove small objects and text, and the language model fills the gap.
+            \item \textbf{Only positive examples.} If every question is about something present, the model learns to answer ``yes''.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-training/pope_fig2_cooccurrence_hallucination.png}\\[0.2em]
+        {\scriptsize Hallucination counts on MSCOCO for the most frequent objects (top) and for objects co-occurring with the true ones (bottom).\par}
+    \end{columns}
+    \src{Figure: Li et al., ``Evaluating Object Hallucination in Large Vision-Language Models,'' EMNLP 2023, \href{https://arxiv.org/abs/2305.10355v3}{arXiv:2305.10355v3}, Figure 2. Rohrbach et al., \href{https://arxiv.org/abs/1809.02156}{arXiv:1809.02156}. Liu et al., \href{https://arxiv.org/abs/2306.14565v4}{arXiv:2306.14565v4}.}
+\end{frame}
+
+\begin{frame}{Measuring Hallucination in Captions: CHAIR}
+    \begin{itemize}\small\itemsep0.35em
+        \item \textbf{CHAIR} (Caption Hallucination Assessment with Image Relevance) scores free-form captions against the objects annotated in the image. It has a per-object and a per-sentence form:
+        \[ \mathrm{CHAIR}_i = \frac{\#\,\text{hallucinated objects}}{\#\,\text{objects mentioned}}
+        \qquad
+        \mathrm{CHAIR}_s = \frac{\#\,\text{captions with a hallucinated object}}{\#\,\text{captions}} \]
+        \item \textbf{It depends on caption length.} Longer captions mention more objects and so have more chances to hallucinate. Compare models at matched length.
+        \item \textbf{It depends on the object vocabulary.} Only the 80 COCO categories and their synonyms are counted.
+        \item \textbf{Objects only.} CHAIR and POPE both measure object existence. Attributes, relations, counts and text need other benchmarks.
+        \item \textbf{With POPE, report the yes-ratio.} A model that answers ``yes'' too often looks good on recall and bad on precision.
+    \end{itemize}
+    \src{Rohrbach et al., ``Object Hallucination in Image Captioning,'' EMNLP 2018, \href{https://arxiv.org/abs/1809.02156}{arXiv:1809.02156}. Li et al., \href{https://arxiv.org/abs/2305.10355v3}{arXiv:2305.10355v3}.}
+\end{frame}
+
+\begin{frame}{Where to Intervene: A Taxonomy of Mitigation}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.0cm}}
+        \toprule
+        \textbf{Level} & \textbf{Idea} & \textbf{Example} & \textbf{Cost} \\
+        \midrule
+        Data & add negative and corrected instructions so the model learns to say ``no'' & LRV-Instruction & retrain the SFT stage \\
+        Training objective & prefer faithful responses over hallucinated ones & RLHF-V, LLaVA-RLHF, mDPO & preference data and an extra stage \\
+        Decoding & contrast predictions with and without reliable visual evidence & visual contrastive decoding & no training; 2 forward passes \\
+        Evaluation & measure object, attribute and relation errors separately & POPE, CHAIR & annotation \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{The levels combine: clean data first, then a preference stage, and decoding methods at inference when retraining is not possible.}
+    \src{Liu et al., \href{https://arxiv.org/abs/2306.14565v4}{arXiv:2306.14565v4}. Yu et al., \href{https://arxiv.org/abs/2312.00849}{arXiv:2312.00849}. Sun et al., \href{https://arxiv.org/abs/2309.14525}{arXiv:2309.14525}. Wang et al., \href{https://arxiv.org/abs/2406.11839v2}{arXiv:2406.11839v2}. Leng et al., \href{https://arxiv.org/abs/2311.16922}{arXiv:2311.16922}.}
+\end{frame}
+
+\begin{frame}{LRV-Instruction: Teach the Model to Say No}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-training/lrv_fig1_gavie.png}
+        \column{0.41\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{400K visual instructions over 16 tasks,} generated with GPT-4 from dense image annotations. Positive and negative.
+            \item \textbf{Negative instructions at three levels:} objects that do not exist, existing objects with wrong attributes, and wrong knowledge.
+            \item \textbf{Effect.} The model learns to reject a false premise (``there is no dog in this image'').
+            \item \textbf{GAVIE} (figure): GPT-4 scores answers for relevance and accuracy against the image annotations, with no human-written ground-truth answers.
+        \end{itemize}
+    \end{columns}
+    \src{Liu et al., ``Mitigating Hallucination in Large Multi-Modal Models via Robust Instruction Tuning,'' ICLR 2024, \href{https://arxiv.org/abs/2306.14565v4}{arXiv:2306.14565v4}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Grounding Supervision: Make Every Claim Pointable}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.42\textheight,keepaspectratio]{images/vlm-training/kosmos2_fig3_grit_pipeline.png}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Grounded captions.} Noun phrases are linked to boxes (the pipeline in the figure), so the model learns where each named object is. Grounding data turns ``describe'' into ``describe and show where''.
+        \item \textbf{Region-level training} (Shikra, Ferret) teaches the model to answer about, and refer to, specific regions.
+        \item \textbf{Why it can help.} Grounding supervises annotated phrase-region pairs, so a phrase without evidence has no matching box. Predicted boxes can also be wrong, so grounding reduces hallucination and does not remove it.
+    \end{itemize}
+    \src{Peng et al., ``Kosmos-2: Grounding Multimodal Large Language Models to the World,'' ICLR 2024, \href{https://arxiv.org/abs/2306.14824v3}{arXiv:2306.14824v3}, Figure 3. Chen et al., ``Shikra,'' \href{https://arxiv.org/abs/2306.15195}{arXiv:2306.15195}. You et al., ``Ferret,'' \href{https://arxiv.org/abs/2310.07704}{arXiv:2310.07704}.}
+\end{frame}
+
+\begin{frame}{LLaVA-RLHF: Factually Augmented RLHF}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \vspace{0.1em}
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/vlm-training/llava_rlhf_fig1_fact_rlhf.png}
+        \column{0.46\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Human preferences.} 10K comparisons, collected for about \$3,000. Annotators pick the response with fewer hallucinations.
+            \item \textbf{Problem with a plain reward model.} It is initialized from the fine-tuned VLM and has limited capacity. It rewards fluent, detailed answers, including hallucinated details: reward hacking.
+            \item \textbf{Fact-RLHF.} The reward model also receives facts about the image, such as its captions or the ground-truth multiple-choice option. Unfaithful answers then score low. The policy is trained with PPO.
+            \item \textbf{MMHal-Bench.} 96 image-question pairs (8 question types $\times$ 12 object topics) that penalize hallucination. LLaVA-RLHF improves on it by 60\% over other baselines.
+        \end{itemize}
+    \end{columns}
+    \src{Sun et al., ``Aligning Large Multimodal Models with Factually Augmented RLHF,'' Findings of ACL 2024, \href{https://arxiv.org/abs/2309.14525v1}{arXiv:2309.14525v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{RLAIF-V: AI Feedback at Scale}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/vlm-training/rlaifv_fig2_framework.png}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Divide and conquer.} Split each response into atomic claims, turn each claim into a yes/no question, and score it with an open-source model.
+        \item \textbf{Iterative.} New preference data is collected with the current policy at each round.
+        \item \textbf{Result.} RLAIF-V 7B reduces object hallucination by \textbf{80.7\%} and overall hallucination by 33.7\%.
+        \item \textbf{Bonus.} The same scorer works at inference time for best-of-$N$ selection.
+    \end{itemize}
+    \src{Yu et al., ``RLAIF-V: Open-Source AI Feedback Leads to Super GPT-4V Trustworthiness,'' CVPR 2025, \href{https://arxiv.org/abs/2405.17220v3}{arXiv:2405.17220v3}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Where Preference Pairs Come From}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.72\textwidth}
+        \centering
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.2}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{1.9cm}}
+            \toprule
+            \textbf{Method} & \textbf{Chosen} & \textbf{Rejected} & \textbf{Granularity} & \textbf{Cost} \\
+            \midrule
+            LLaVA-RLHF & response a human ranked higher & response ranked lower & response & high (humans) \\
+            RLHF-V & human-corrected response & original response & segment & high (humans) \\
+            VLFeedback (Silkie) & answer GPT-4V rated higher, out of 12 VLMs & answer rated lower & response & medium (GPT-4V) \\
+            RLAIF-V & higher claim score (open model) & lower claim score & claim & low \\
+            HA-DPO & corrected response & hallucinated response, same style & response & medium (GPT-4) \\
+            POVID & ground truth & injected or noise-induced hallucination & response & low \\
+            mDPO & answer with the true image & same answer with a corrupted image & image condition & very low \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+        \column{0.27\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/vlm-training/silkie_fig1_vlfeedback_annotation.png}\\[0.1em]
+        {\scriptsize VLFeedback: GPT-4V rates the answers of several VLMs for helpfulness, visual faithfulness and ethics.\par}
+    \end{columns}
+    \vspace{0.2em}
+    \takeaway{\footnotesize Good pairs differ in one thing only: the facts. If chosen answers are also longer or more polite, the model learns length or politeness.}
+    \src{Sun et al., \href{https://arxiv.org/abs/2309.14525}{arXiv:2309.14525}. Yu et al., \href{https://arxiv.org/abs/2312.00849}{arXiv:2312.00849}. Figure: Li et al., ``Silkie: Preference Distillation for Large Visual Language Models,'' \href{https://arxiv.org/abs/2312.10665v1}{arXiv:2312.10665v1}, Figure 1. Yu et al., \href{https://arxiv.org/abs/2405.17220v3}{arXiv:2405.17220v3}. Zhao et al., \href{https://arxiv.org/abs/2311.16839v2}{arXiv:2311.16839v2}. Zhou et al., \href{https://arxiv.org/abs/2402.11411}{arXiv:2402.11411}. Wang et al., \href{https://arxiv.org/abs/2406.11839v2}{arXiv:2406.11839v2}.}
+\end{frame}
+
+\begin{frame}{HA-DPO: Keep the Style, Change Only the Facts}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \vspace{0.1em}
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/vlm-training/hadpo_fig2_pipeline.png}
+        \column{0.4\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Detect.} GPT-4 compares a generated description with the image annotations and marks hallucinated content.
+            \item \textbf{Rewrite.} The hallucinated parts are corrected, giving a faithful response in the same style. A third step augments the pairs by rewriting both sides without changing their content.
+            \item \textbf{Why style matters.} If the preferred answer differs in length or tone, DPO can learn the style instead of the facts.
+            \item \textbf{SHR,} the sentence-level hallucination ratio: the share of sentences judged hallucinated against detailed annotations.
+        \end{itemize}
+    \end{columns}
+    \src{Zhao et al., ``Beyond Hallucinations: Enhancing LVLMs through Hallucination-Aware Direct Preference Optimization,'' \href{https://arxiv.org/abs/2311.16839v2}{arXiv:2311.16839v2}, Figure 2.}
+\end{frame}
+
+\begin{frame}{POVID: AI-Generated Dispreferred Answers}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.4\textheight,keepaspectratio]{images/vlm-training/povid_fig2_framework.png}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Preferred:} the ground-truth answer.
+        \item \textbf{Dispreferred, route 1:} GPT-4V injects plausible hallucinations into the correct answer.
+        \item \textbf{Dispreferred, route 2:} the image is distorted with noise during training, which triggers the model's own hallucinations.
+        \item \textbf{Why.} No extra human preference labels are needed, and the rejected answers contain the errors the model tends to make. Synthetic negatives still need auditing.
+    \end{itemize}
+    \src{Zhou et al., ``Aligning Modalities in Vision Large Language Models via Preference Fine-tuning,'' \href{https://arxiv.org/abs/2402.11411v1}{arXiv:2402.11411v1}, Figure 2.}
+\end{frame}
+
+\begin{frame}{mDPO: Make the Preference Depend on the Image}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.27\textheight,keepaspectratio]{images/vlm-training/mdpo_fig2_overview.png}
+    \begin{itemize}\footnotesize\itemsep0.1em
+        \item \textbf{Unconditional preference.} With standard DPO the model can prefer the chosen answer $y_w$ over the rejected $y_l$ from the text alone, and ignore the image.
+        \item \textbf{Conditional preference.} Contrast the same good answer under the true image $m_w$ and a corrupted image $m_l$ (a crop removing up to 20\%), for question $q$ ($\pi_\theta$: policy; $\pi_{\mathrm{ref}}$: frozen reference; $\beta$: DPO temperature):
+        {\small\[ \mathcal{L}_{\mathrm{CoPO}} = -\log\sigma\!\left(\beta\log\frac{\pi_\theta(y_w\mid m_w,q)}{\pi_{\mathrm{ref}}(y_w\mid m_w,q)} - \beta\log\frac{\pi_\theta(y_w\mid m_l,q)}{\pi_{\mathrm{ref}}(y_w\mid m_l,q)}\right) \]}
+        \item \textbf{Anchored preference.} Keep the reward of the chosen answer above an anchor $\delta$, so its likelihood does not fall. The full objective adds both terms to the DPO loss.
+    \end{itemize}
+    \src{Wang et al., ``mDPO: Conditional Preference Optimization for Multimodal Large Language Models,'' EMNLP 2024, \href{https://arxiv.org/abs/2406.11839v2}{arXiv:2406.11839v2}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Evaluating Hallucination During Training}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lll}
+        \toprule
+        \textbf{Benchmark} & \textbf{Measures} & \textbf{Watch out for} \\
+        \midrule
+        POPE & object existence, yes/no & yes-ratio; saturating for strong models \\
+        CHAIR & objects in free captions & caption length; fixed object vocabulary \\
+        MMHal-Bench & hallucination in open answers, judged by an LLM & judge version and prompt \\
+        HallusionBench & language hallucination and visual illusion & small size; report per category \\
+        Your own held-out set & the domain's typical errors & label with evidence (boxes, quotes) \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \caveat{\textbf{Trade-off.} Hallucination falls when answers get shorter and vaguer. Always report helpfulness or detail (length, coverage) next to the hallucination rate.}
+    \src{Li et al., \href{https://arxiv.org/abs/2305.10355v3}{arXiv:2305.10355v3}. Rohrbach et al., \href{https://arxiv.org/abs/1809.02156}{arXiv:1809.02156}. Sun et al., \href{https://arxiv.org/abs/2309.14525}{arXiv:2309.14525}. Guan et al., ``HallusionBench,'' CVPR 2024, \href{https://arxiv.org/abs/2310.14566}{arXiv:2310.14566}. Bai et al., ``Hallucination of Multimodal Large Language Models: A Survey,'' \href{https://arxiv.org/abs/2404.18930}{arXiv:2404.18930}.}
+\end{frame}

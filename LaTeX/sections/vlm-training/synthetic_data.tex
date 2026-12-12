@@ -1,0 +1,94 @@
+\section{Synthetic Data}
+
+\begin{frame}{Why and What to Synthesize}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{6.9cm}>{\raggedright\arraybackslash}p{4.6cm}}
+        \toprule
+        \textbf{Type} & \textbf{Representative method} & \textbf{Reported effect} \\
+        \midrule
+        Re-captioning & ShareGPT4V: a captioner trained on 100K GPT-4V captions writes 1.2M more & replacing the SFT captions improves LLaVA-7B by 222.8 on MME \\
+        Web-scale re-captioning & Recap-DataComp-1B: a LLaMA-3-8B LLaVA-1.5 re-captions 1.3B images & better CLIP retrieval and text-to-image alignment \\
+        Instructions & LLaVA: text-only GPT-4 writes 158K conversations & instruction following \\
+        Rendered documents & PixMo-Docs: an LLM writes code that renders 255K charts, documents and tables; 2.3M QA pairs from the code & labels exact by construction \\
+        Synthetic images & StableRep: Stable Diffusion images with multi-positive contrastive learning & 20M synthetic images beat CLIP trained on 50M real \\
+        Preferences & POVID, VLFeedback & cheaper than human labels \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.2em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item \textbf{Synthesize when} real labels are expensive (dense captions), rare (charts, maths, documents) or sensitive (people, medical images).
+        \item \textbf{Two VLM-specific risks.} Teacher errors become training targets, so a captioner's hallucinations transfer. Terms of use of proprietary teachers restrict the result; PixMo avoided external VLMs for this reason.
+    \end{itemize}
+    \src{Chen et al., \href{https://arxiv.org/abs/2311.12793v2}{arXiv:2311.12793v2}. Li et al., ``What If We Recaption Billions of Web Images with LLaMA-3?'' \href{https://arxiv.org/abs/2406.08478}{arXiv:2406.08478}. Liu et al., \href{https://arxiv.org/abs/2304.08485}{arXiv:2304.08485}. Deitke et al., \href{https://arxiv.org/abs/2409.17146}{arXiv:2409.17146}. Tian et al., \href{https://arxiv.org/abs/2306.00984v2}{arXiv:2306.00984v2}. Zhou et al., \href{https://arxiv.org/abs/2402.11411}{arXiv:2402.11411}. Li et al., \href{https://arxiv.org/abs/2312.10665}{arXiv:2312.10665}.}
+\end{frame}
+
+\begin{frame}{Re-Captioning Web Data at Scale}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{The problem.} Alt-text is short and noisy. It names a product or a page topic, and often says little about what is visible.
+            \item \textbf{ShareGPT4V.} Collect 100K detailed captions from GPT-4V, train a captioner on them, and use it to write 1.2M captions. Using them for SFT improves LLaVA-7B by \textbf{222.8} points on MME.
+            \item \textbf{Recap-DataComp-1B.} A LLaVA-1.5 model built on LLaMA-3-8B rewrites the captions of 1.3B DataComp images. CLIP trained on them retrieves better.
+            \item \textbf{Keep some original text.} Purely synthetic captions narrow the vocabulary to the captioner's style, and lose names and facts only the uploader knew.
+        \end{itemize}
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-training/sharegpt4v_fig3_data_collection.png}
+    \end{columns}
+    \src{Chen et al., ``ShareGPT4V: Improving Large Multi-Modal Models with Better Captions,'' ECCV 2024, \href{https://arxiv.org/abs/2311.12793v2}{arXiv:2311.12793v2}, Figure 3. Li et al., \href{https://arxiv.org/abs/2406.08478}{arXiv:2406.08478}.}
+\end{frame}
+
+\begin{frame}{Altogether: Rewrite the Alt-Text, Do Not Replace It}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{images/vlm-training/altogether_fig1_realigning_rounds.png}
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Alt-text has unique knowledge:} names, places and dates that only the uploader knows.
+            \item \textbf{Altogether} trains a captioner (frozen CLIP encoder, mapping network, OPT-1.3B decoder) to rewrite the alt-text so that it matches the image, over several rounds of human-guided annotation.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Result.} Mixing synthetic captions with alt-text gives a \textbf{1.1\%} gain over 26 zero-shot classification tasks and about 3\% on retrieval.
+            \item \textbf{Takeaway.} Keep the original text and improve it.
+        \end{itemize}
+    \end{columns}
+    \src{Xu et al., ``Altogether: Image Captioning via Re-aligning Alt-text,'' EMNLP 2024, \href{https://arxiv.org/abs/2410.17251v3}{arXiv:2410.17251v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Code-Rendered Data and Synthetic Images}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        {\footnotesize\textbf{PixMo-Docs: labels correct by construction}\par}
+        \vspace{0.3em}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+            blk/.style={draw, rounded corners=2pt, minimum width=3.3cm, minimum height=0.95cm, align=center},
+            arr/.style={-{Stealth}, thick, KAUSTblue}]
+            \node[blk, fill=darkorange!16] (a) at (0,0) {\textbf{LLM writes code}\\(plot, table, page)};
+            \node[blk, fill=KAUSTcyan!18] (b) at (4.1,0) {\textbf{Render to an image}};
+            \node[blk, fill=green!14, minimum width=7.4cm] (c) at (2.05,-1.5) {\textbf{LLM writes questions and answers from the code}};
+            \draw[arr] (a) -- (b);
+            \draw[arr] (a.south) -- (0,-1.02);
+        \end{tikzpicture}\end{adjustbox}
+        \vspace{0.3em}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Scale.} 255K rendered charts, documents and tables with 2.3M question-answer pairs.
+            \item \textbf{Why it works.} The code knows every value in the chart, so the answers are exact.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.7\linewidth,height=0.3\textheight,keepaspectratio]{images/vlm-training/stablerep_fig4c_pipeline.png}
+        \begin{itemize}\footnotesize\itemsep0.2em
+            \item \textbf{StableRep.} Generate several images per caption with Stable Diffusion. All images from the same caption are positives of each other in a multi-positive contrastive loss.
+            \item \textbf{Result.} With language supervision, 20M synthetic images beat CLIP trained on 50M real images.
+            \item \textbf{Caveat.} The generator's own training data and biases are inherited.
+        \end{itemize}
+    \end{columns}
+    \src{Left: schematic of the PixMo-Docs pipeline in Deitke et al., \href{https://arxiv.org/abs/2409.17146}{arXiv:2409.17146}. Right: Tian et al., ``StableRep: Synthetic Images from Text-to-Image Models Make Strong Visual Representation Learners,'' NeurIPS 2023, \href{https://arxiv.org/abs/2306.00984v2}{arXiv:2306.00984v2}, Figure 4, panel (C).}
+\end{frame}

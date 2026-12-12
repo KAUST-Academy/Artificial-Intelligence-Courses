@@ -1,0 +1,331 @@
+\section{Training Data and Curation}
+
+\begin{frame}{The Main Multimodal Training Sets}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.08}
+    \setlength{\tabcolsep}{4pt}\begin{adjustbox}{max width=\linewidth}\begin{tabular}{lllll}
+        \toprule
+        \textbf{Dataset} & \textbf{Type} & \textbf{Size} & \textbf{Source and filtering} & \textbf{Typical use} \\
+        \midrule
+        COCO Captions & human captions & 123K images & 5 human captions per image & fine-tuning, evaluation \\
+        CC3M & alt-text pairs & 3.3M & web, heavily filtered, hypernymized & alignment pretraining \\
+        CC12M & alt-text pairs & 12.4M & web, relaxed filters & pretraining \\
+        LAION-5B & alt-text pairs & 5.85B & Common Crawl, CLIP-filtered & contrastive pretraining \\
+        COYO-700M & alt-text pairs & 747M & Common Crawl, rule-based filters & pretraining \\
+        DataComp CommonPool & alt-text pairs & 12.8B & minimal filtering, research pool & data-centric research \\
+        WebLI & alt-text pairs & 10B images & 109 languages (PaLI) & multilingual pretraining \\
+        MMC4 & interleaved & 101.2M docs & C4 text + 571M images & few-shot, in-context \\
+        OBELICS & interleaved & 141M docs & Common Crawl, 353M images & few-shot, in-context \\
+        LLaVA-Instruct & instructions & 158K & GPT-4 written, from COCO & instruction tuning \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item Three kinds of supervision: \textbf{human labels}, \textbf{web alt-text}, and \textbf{interleaved documents}. Instruction sets are built on top of them.
+    \end{itemize}
+    \src{Lin et al., \href{https://arxiv.org/abs/1405.0312}{arXiv:1405.0312}. Sharma et al., ACL 2018, \href{https://aclanthology.org/P18-1238/}{aclanthology.org/P18-1238}. Changpinyo et al., \href{https://arxiv.org/abs/2102.08981}{arXiv:2102.08981}. Schuhmann et al., \href{https://arxiv.org/abs/2210.08402}{arXiv:2210.08402}. Byeon et al., \href{https://github.com/kakaobrain/coyo-dataset}{github.com/kakaobrain/coyo-dataset}. Gadre et al., \href{https://arxiv.org/abs/2304.14108}{arXiv:2304.14108}. Chen et al., ``PaLI,'' \href{https://arxiv.org/abs/2209.06794}{arXiv:2209.06794}. Zhu et al., \href{https://arxiv.org/abs/2304.06939}{arXiv:2304.06939}. Lauren\c{c}on et al., \href{https://arxiv.org/abs/2306.16527}{arXiv:2306.16527}. Liu et al., \href{https://arxiv.org/abs/2304.08485}{arXiv:2304.08485}.}
+\end{frame}
+
+\begin{frame}{Human Labels and Web Alt-Text}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Human-labelled sets are small, clean and expensive.} COCO Captions: 123K images, 5 captions each, plus boxes and masks. Flickr30k Entities: 31.8K images, 276K phrase-linked boxes. Visual Genome: 108K images with region descriptions, relations and QA pairs.
+            \item They support evaluation, instruction data and grounding, but cost grows with scale.
+            \item \textbf{Alt-text} is the description a web author attaches to an image tag. It is free, but often short, wrong, or about something else.
+            \item \textbf{CC3M} applies image, text and image-text filters, then \emph{hypernymizes} names: specific people and places become general words.
+            \item \textbf{CC12M} relaxes these filters to keep 12.4M pairs and more long-tail concepts. \textbf{COYO-700M} keeps 747M pairs with rule-based filters and publishes CLIP similarity scores for further filtering.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-training/cc3m_fig1_alt_text_vs_caption.png}
+    \end{columns}
+    \src{Figure: Sharma et al., ``Conceptual Captions: A Cleaned, Hypernymed, Image Alt-text Dataset for Automatic Image Captioning,'' ACL 2018, \href{https://aclanthology.org/P18-1238/}{aclanthology.org/P18-1238}, Figure 1. Plummer et al., \href{https://arxiv.org/abs/1505.04870}{arXiv:1505.04870}. Krishna et al., \href{https://arxiv.org/abs/1602.07332}{arXiv:1602.07332}.}
+\end{frame}
+
+\begin{frame}{Case Study: How LAION-5B Was Built}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, minimum width=2.35cm, minimum height=1.5cm, align=center},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[blk, fill=KAUSTcyan!18] (a) at (0,0) {\textbf{Common Crawl}\\web pages};
+        \node[blk, fill=gray!12] (b) at (2.75,0) {\textbf{Extract}\\\texttt{<img>} + alt-text};
+        \node[blk, fill=gray!12] (c) at (5.5,0) {\textbf{Download}\\images};
+        \node[blk, fill=gray!12] (d) at (8.25,0) {\textbf{Basic filters}\\text $<$ 5 chars,\\image $<$ 5\,KB,\\duplicates};
+        \node[blk, fill=KAred!12] (e) at (11.0,0) {\textbf{CLIP filter}\\cosine $\geq$ 0.28 (EN)\\$\geq$ 0.26 (other)\\drops about 90\%};
+        \node[blk, fill=green!14] (f) at (13.75,0) {\textbf{5.85B pairs}\\+ NSFW and\\watermark tags};
+        \draw[arr] (a) -- (b);
+        \draw[arr] (b) -- (c);
+        \draw[arr] (c) -- (d);
+        \draw[arr] (d) -- (e);
+        \draw[arr] (e) -- (f);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.6em}
+    \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{One semantic filter.} CLIP similarity is the only check of meaning, so the data inherits CLIP's blind spots and biases.
+        \item \textbf{Tagged and kept.} Possibly unsafe images (about 3\% flagged NSFW) were tagged, leaving the decision to users.
+        \item \textbf{Language mix.} 2.32B English pairs, 2.26B in other languages, 1.27B with no detected language.
+        \item \textbf{Lesson.} A single cheap score works at web scale, but every model trained on the result is shaped by what that score rewards.
+    \end{itemize}
+    \src{Schematic drawn from the collection procedure in Schuhmann et al., ``LAION-5B: An Open Large-Scale Dataset for Training Next Generation Image-Text Models,'' NeurIPS 2022, \href{https://arxiv.org/abs/2210.08402}{arXiv:2210.08402}, Section 3.}
+\end{frame}
+
+\begin{frame}{Interleaved Documents: Images Inside Running Text}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Closer to real documents.} Web pages place several images inside the text they illustrate.
+            \item \textbf{MMC4} adds 571M images to the text-only C4 corpus, in 101.2M documents (43B English tokens). Images are placed next to sentences by a linear assignment on CLIP similarity.
+            \item \textbf{OBELICS:} 141M web pages, 353M images and 115B text tokens. Common Crawl HTML is simplified, then filtered at document and paragraph level: language, quality and toxicity of the text; size, logos and duplicates for the images; opt-out lists. It trained IDEFICS 9B and 80B.
+            \item \textbf{Why it helps.} Text and images in their natural order teach the model to use several images, and few-shot examples, in one prompt.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-training/mmc4_fig1_topic_clusters.png}
+    \end{columns}
+    \src{Figure: Zhu et al., ``Multimodal C4: An Open, Billion-scale Corpus of Images Interleaved with Text,'' NeurIPS D\&B 2023, \href{https://arxiv.org/abs/2304.06939v3}{arXiv:2304.06939v3}, Figure 1 (topic clusters of MMC4 documents). Lauren\c{c}on et al., ``OBELICS,'' NeurIPS D\&B 2023, \href{https://arxiv.org/abs/2306.16527}{arXiv:2306.16527}.}
+\end{frame}
+
+\begin{frame}{Data Filtering Networks: Learn the Filter Itself}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{images/vlm-training/dfn_fig2_pipeline.png}
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Idea.} Instead of an off-the-shelf CLIP, train a small filtering network on high-quality data, then use its scores to select web pairs.
+            \item \textbf{Result.} A ViT-H/14 trained on the selected DFN-5B data reaches \textbf{84.4\%} zero-shot ImageNet accuracy.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Surprise.} A filtering network's own ImageNet accuracy does not predict how good the data it selects will be.
+            \item \textbf{Why.} A good filter must rank pairs by usefulness for training, which is a different skill from classifying images.
+        \end{itemize}
+    \end{columns}
+    \src{Fang et al., ``Data Filtering Networks,'' ICLR 2024, \href{https://arxiv.org/abs/2309.17425v3}{arXiv:2309.17425v3}, Figure 2.}
+\end{frame}
+
+\begin{frame}{A Reference Curation Pipeline}
+    \centering
+    \begin{adjustbox}{max width=0.95\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, minimum width=3.3cm, minimum height=1.0cm, align=center},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[blk, fill=KAUSTcyan!18] (a) at (0,0) {\textbf{1. Collect}\\crawl, licence check};
+        \node[blk, fill=gray!12] (b) at (3.9,0) {\textbf{2. Rule filters}\\size, format, language};
+        \node[blk, fill=KAred!12] (c) at (7.8,0) {\textbf{3. Safety}\\NSFW, abuse hash lists, PII};
+        \node[blk, fill=KAUSTblue!12] (d) at (11.7,0) {\textbf{4. Deduplicate}\\exact, near, semantic};
+        \node[blk, fill=KAUSTblue!12] (e) at (0,-1.7) {\textbf{5. Quality score}\\CLIPScore or DFN};
+        \node[blk, fill=KAUSTcyan!18] (f) at (3.9,-1.7) {\textbf{6. Balance}\\cap frequent concepts};
+        \node[blk, fill=darkorange!16] (g) at (7.8,-1.7) {\textbf{7. Decontaminate}\\remove test images};
+        \node[blk, fill=green!14] (h) at (11.7,-1.7) {\textbf{8. Document}\\datasheet, counts};
+        \draw[arr] (a) -- (b);
+        \draw[arr] (b) -- (c);
+        \draw[arr] (c) -- (d);
+        \draw[arr] (d.south) -- (11.7,-0.85) -- (0,-0.85) -- (e.north);
+        \draw[arr] (e) -- (f);
+        \draw[arr] (f) -- (g);
+        \draw[arr] (g) -- (h);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.6em}
+    \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Order matters.} Cheap rules run first, so expensive model-based scoring only touches what survives.
+        \item \textbf{Safety comes before release.} Hash matching against known abuse material and removal of personal data (DataComp blurs faces) happen before any release.
+        \item \textbf{Record everything.} Thresholds, rejection counts, and random samples of what each step removed.
+    \end{itemize}
+    \src{Schematic based on Schuhmann et al., \href{https://arxiv.org/abs/2210.08402}{arXiv:2210.08402}; Gadre et al., \href{https://arxiv.org/abs/2304.14108}{arXiv:2304.14108}; Gebru et al., ``Datasheets for Datasets,'' \href{https://arxiv.org/abs/1803.09010}{arXiv:1803.09010}.}
+\end{frame}
+
+\begin{frame}{Image Preprocessing: Resize and Keep the Content}
+    \begin{itemize}\itemsep0.6em
+        \item \textbf{Resize, do not crop.} Prismatic finds resize-and-crop clearly worse, because cropping removes scene content. Plain resize or letterbox padding work better.
+        \item \textbf{Higher resolution helps.} 336 or 384 pixels give clear gains over 224, especially for text and small objects.
+        \item \textbf{Native aspect ratio.} Keeping it does not hurt and saves compute. Splitting into sub-images helps text-rich images (Idefics2).
+        \item \textbf{Normalize} with the vision encoder's own pretraining mean and standard deviation.
+    \end{itemize}
+    \vspace{0.4em}
+    \caveat{\textbf{Trade-off.} Doubling the image side gives 4 times more visual tokens, and attention cost grows with the square of the token count.}
+    \src{Karamcheti et al., ``Prismatic VLMs: Investigating the Design Space of Visually-Conditioned Language Models,'' ICML 2024, \href{https://arxiv.org/abs/2402.07865}{arXiv:2402.07865}. Lauren\c{c}on et al., ``What Matters When Building Vision-Language Models?'' \href{https://arxiv.org/abs/2405.02246}{arXiv:2405.02246}.}
+\end{frame}
+
+\begin{frame}{Text Preprocessing and the Chat Template}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Clean alt-text.} Strip HTML, URLs, file names and boilerplate such as ``IMG\_0213.jpg''.
+            \item \textbf{Insert an \texttt{<image>} placeholder.} It is replaced by the visual tokens inside the model.
+            \item \textbf{Use the LLM's own chat template}, exactly as in its instruction tuning. A different template silently hurts quality.
+            \item \textbf{Count visual tokens first:} 576 per 336-pixel image in LLaVA-1.5. Then truncate the text to fit the context.
+            \item \textbf{Build labels.} Copy the token IDs, then mask the system prompt, the user turn and the image positions so that only the assistant answer is graded.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \begin{tcolorbox}[colframe=KAUSTblue, colback=gray!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\footnotesize One rendered training sample}]
+            \scriptsize\ttfamily\raggedright
+            A chat between a curious human and an artificial intelligence assistant. ...\\
+            USER: <image>\\
+            What are the colors of the bus in the image?\\
+            ASSISTANT: The bus in the image is white and red.</s>
+        \end{tcolorbox}
+        {\scriptsize At run time \texttt{<image>} becomes 576 visual tokens. The system prompt and the USER turn are context. Only the ASSISTANT answer is trained.\par}
+    \end{columns}
+    \src{Liu et al., ``Improved Baselines with Visual Instruction Tuning,'' CVPR 2024, \href{https://arxiv.org/abs/2310.03744}{arXiv:2310.03744}. The sample uses the LLaVA-1.5 (Vicuna v1) conversation format.}
+\end{frame}
+
+\begin{frame}{Annotation Strategies: Who Writes the Text}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.12}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{4.6cm}}
+        \toprule
+        \textbf{Strategy} & \textbf{Example} & \textbf{Trade-off} \\
+        \midrule
+        Crowdsourced captions & COCO: 5 captions per image & reliable but short; cost grows per image \\
+        Spoken descriptions & PixMo-Cap: people speak for 60 to 90\,s; 712K images, 196 words per caption on average & very dense; no proprietary VLM involved \\
+        Strong-model captions & ShareGPT4V: 100K GPT-4V captions train a captioner that writes 1.2M more & scalable; inherits teacher errors and terms of use \\
+        Human-guided rewriting & Altogether: a captioner learns to rewrite alt-text so it matches the image & keeps names and places from the alt-text \\
+        Bootstrapping & BLIP CapFilt: the model captions and filters its own data & cheap; can reinforce the model's own biases \\
+        Region-level labels & PixMo-Points: 2.3M question-point pairs & enables grounding and counting \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.1em}
+    \takeaway{Annotation guidelines are part of the model: caption length, style and what must be mentioned shape what the VLM learns to say.}
+    \src{Deitke et al., ``Molmo and PixMo,'' \href{https://arxiv.org/abs/2409.17146}{arXiv:2409.17146}. Chen et al., ``ShareGPT4V,'' \href{https://arxiv.org/abs/2311.12793v2}{arXiv:2311.12793v2}. Xu et al., ``Altogether,'' \href{https://arxiv.org/abs/2410.17251v3}{arXiv:2410.17251v3}. Li et al., ``BLIP,'' \href{https://arxiv.org/abs/2201.12086}{arXiv:2201.12086}.}
+\end{frame}
+
+\begin{frame}{Rule-Based Filtering: Cheap, Fast and Blunt}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Size and format.} LAION drops alt-text shorter than 5 characters and images smaller than 5\,KB. Extreme aspect ratios and tiny images go too.
+            \item \textbf{Language identification.} LAION uses CLD3 to split English, other languages and unknown.
+            \item \textbf{Safety.} NSFW classifiers, hash lists of known abuse material, and detection of personal data.
+            \item \textbf{Text rules.} Drop captions that are only file names, URLs or repeated boilerplate.
+        \end{itemize}
+        \caveat{\footnotesize \textbf{Pitfall.} Aggressive language or length rules silently remove low-resource languages and non-Western content.}
+        \column{0.48\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/vlm-training/coyo_readme_data_collection.png}
+    \end{columns}
+    \src{Figure: \texttt{coyo-dataset} repository README, ``Data Collection Process,'' \href{https://github.com/kakaobrain/coyo-dataset}{github.com/kakaobrain/coyo-dataset} (Byeon et al., 2022). Rules: Schuhmann et al., \href{https://arxiv.org/abs/2210.08402}{arXiv:2210.08402}.}
+\end{frame}
+
+\begin{frame}{Text Inside the Image Can Fool a CLIP Filter}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{The problem.} Around 40\% of LAION images contain text that overlaps with their caption, such as a book cover whose caption repeats its title.
+            \item \textbf{Why it hurts.} CLIP scores these pairs highly for reading the text. A CLIP filter keeps them, and the next model learns to read instead of to see.
+            \item \textbf{T-MARS:} mask the text regions in the image, recompute the CLIP score, and drop pairs whose score was due to the text alone.
+            \item \textbf{Lesson.} A model-based score rewards what the scoring model already likes.
+        \end{itemize}
+        \column{0.51\textwidth}
+        \centering
+        \vspace{0.4em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-training/tmars_fig1_masking_filter.png}
+    \end{columns}
+    \src{Maini et al., ``T-MARS: Improving Visual Representations by Circumventing Text Feature Learning,'' ICLR 2024, \href{https://arxiv.org/abs/2307.03132v2}{arXiv:2307.03132v2}, Figure 1(a).}
+\end{frame}
+
+\begin{frame}{Model-Based Quality Scoring with CLIPScore}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{The score:}
+            \[ \mathrm{CLIP\mbox{-}S}(c,v) = w \max(\cos(c,v),0) \]
+            $c$ and $v$ are the CLIP embeddings of the caption and the image; $w = 2.5$.
+            \item \textbf{Thresholds.} LAION keeps pairs with CLIP ViT-B/32 cosine $\geq 0.28$ (English) or $\geq 0.26$ (other languages).
+            \item \textbf{Learned filters.} DFN trains the scorer on high-quality data.
+            \item \textbf{Limits.} The score inherits CLIP's preferences, including rendered text that matches the caption.
+        \end{itemize}
+        \column{0.58\textwidth}
+        \centering
+        \vspace{0.5em}
+        \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/vlm-training/coyo_readme_clip_similarity_histogram.png}\\[0.3em]
+        {\scriptsize COYO-700M: distribution of image-text cosine similarity under CLIP ViT-B/32 (left) and ViT-L/14 (right). A threshold cuts off the left tail; where to cut is a design choice.\par}
+    \end{columns}
+    \src{Hessel et al., ``CLIPScore: A Reference-free Evaluation Metric for Image Captioning,'' EMNLP 2021, \href{https://arxiv.org/abs/2104.08718}{arXiv:2104.08718}. Figure: \texttt{coyo-dataset} repository README, \href{https://github.com/kakaobrain/coyo-dataset}{github.com/kakaobrain/coyo-dataset}.}
+\end{frame}
+
+\begin{frame}{Deduplication: Exact, Near and Semantic}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.34\textheight,keepaspectratio]{images/vlm-training/semdedup_fig2_duplicate_spectrum.png}
+
+    \vspace{0.3em}
+    {\footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lll}
+        \toprule
+        \textbf{Kind} & \textbf{How it is found} & \textbf{Example} \\
+        \midrule
+        Exact & hash of the bytes or the URL & the same file posted on two sites \\
+        Near (perceptual) & perceptual hash or copy-detection embedding & resized, cropped or recompressed copies \\
+        Semantic & CLIP image embeddings that are almost identical & two photos of the same scene from similar angles \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}\par}
+    \vspace{0.2em}
+    {\scriptsize Images ordered by cosine similarity $1-\varepsilon$ to the leftmost seed image in CLIP embedding space. Small $\varepsilon$ gives perceptual copies; larger $\varepsilon$ gives semantic duplicates, then merely redundant images.\par}
+    \src{Abbas et al., ``SemDeDup: Data-efficient learning at web-scale through semantic deduplication,'' \href{https://arxiv.org/abs/2303.09540v3}{arXiv:2303.09540v3}, Figure 2.}
+\end{frame}
+
+\begin{frame}{SemDeDup: Semantic Duplicates, Cluster by Cluster}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{enumerate}\footnotesize\itemsep0.35em
+            \item Embed every image with CLIP. Captions are ignored.
+            \item Run $k$-means into 50,000 clusters.
+            \item Inside each cluster, compare pairs. Two images are semantic duplicates when
+            \[ \cos(e_i, e_j) \geq 1 - \varepsilon . \]
+            \item From each group of duplicates keep the image least similar to the cluster centroid, and drop the rest.
+        \end{enumerate}
+        \vspace{0.2em}
+        {\footnotesize Comparing only within clusters cuts LAION-440M from about $1.9\times10^{17}$ to about $4.6\times10^{12}$ similarity computations.\par}
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{images/vlm-training/semdedup_fig1_schematic_and_accuracy.png}
+        \takeaway{\footnotesize \textbf{LAION-440M.} Removing 37\% of the data costs no zero-shot ImageNet accuracy. Removing 50\% costs under 0.5\% and reaches nearly the same accuracy about twice as fast.}
+    \end{columns}
+    \src{Abbas et al., \href{https://arxiv.org/abs/2303.09540v3}{arXiv:2303.09540v3}, Figure 1 and Section 3.}
+\end{frame}
+
+\begin{frame}{Documented Problems in Web-Scale Image-Text Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.5em
+            \item \textbf{Harmful content.} An audit of LAION-400M found explicit images, malign stereotypes, and racist and ethnic slurs.
+            \item \textbf{Illegal content.} LAION-5B was withdrawn on 19 December 2023 after the Stanford Internet Observatory reported 1,008 links to confirmed or likely child sexual abuse material.
+            \item \textbf{Repair.} Re-LAION-5B (30 August 2024) removed 2,236 links matched against hash lists from the IWF, C3P and the Stanford study.
+            \item \textbf{Skewed coverage.} Only 2.32B of LAION-5B's 5.85B pairs are English, yet many models train on the English subset alone.
+        \end{itemize}
+        \column{0.38\textwidth}
+        \caveat{\footnotesize \textbf{In practice.} Never assume a public dataset is safe or balanced. Check licences and hash lists before use.}
+        \vspace{0.3em}
+        \takeaway{\footnotesize \textbf{Filters miss things.} Every automatic filter has a false-negative rate. Audits with people remain necessary.}
+    \end{columns}
+    \src{Birhane et al., ``Multimodal Datasets: Misogyny, Pornography, and Malignant Stereotypes,'' \href{https://arxiv.org/abs/2110.01963}{arXiv:2110.01963}. Thiel, ``Identifying and Eliminating CSAM in Generative ML Training Data and Models,'' Stanford Internet Observatory, 2023, \href{https://purl.stanford.edu/kh752sm9123}{purl.stanford.edu/kh752sm9123}. LAION, ``Releasing Re-LAION-5B,'' 2024, \href{https://laion.ai/blog/relaion-5b/}{laion.ai/blog/relaion-5b}.}
+\end{frame}
+
+\begin{frame}{Measuring Dataset Bias}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{Representation.} Count languages, regions and demographic attributes. Attribute classifiers have their own error rates; report them.
+            \item \textbf{Retrieval skew.} Query the trained model and compare the share of each attribute in the top-$k$ results with the desired share.
+            \item \textbf{Association tests.} Measure how strongly concepts and attributes are linked in the embedding space.
+            \item \textbf{Datasheets.} Document motivation, composition, collection, cleaning, uses and known gaps.
+        \end{itemize}
+        \column{0.48\textwidth}
+        {\footnotesize For a ranked list $\tau_r$ returned for query $r$, the skew for attribute value $a_i$ at depth $k$ is
+        \[ \mathrm{Skew}_{a_i}@k(\tau_r) = \ln\!\left(\frac{p_{\tau_r^k,\,r,\,a_i}}{p_{q,\,r,\,a_i}}\right) \]
+        The numerator is the share of the top $k$ results with value $a_i$. The denominator is the desired share. Zero means no skew; negative means under-representation.\par}
+        \vspace{0.4em}
+        \takeaway{\footnotesize \textbf{Worked example.} 50\% of people in the data are women, but only 25\% of the top-10 results for ``doctor'' are. Then $\mathrm{Skew} = \ln(0.25/0.5) = -0.69$.}
+    \end{columns}
+    \src{Geyik et al., ``Fairness-Aware Ranking in Search and Recommendation Systems with Application to LinkedIn Talent Search,'' KDD 2019, \href{https://arxiv.org/abs/1905.01989}{arXiv:1905.01989}, Eq.~1. Gebru et al., \href{https://arxiv.org/abs/1803.09010}{arXiv:1803.09010}.}
+\end{frame}

@@ -1,0 +1,181 @@
+\section{Instruction Tuning in Practice}
+
+\begin{frame}{Loss Masking: Only the Answer Tokens Are Graded}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        tok/.style={draw, rounded corners=2pt, minimum height=0.8cm, align=center},
+        ctx/.style={tok, fill=gray!12},
+        img/.style={tok, fill=KAUSTcyan!18},
+        ans/.style={tok, fill=KAred!12},
+        tgt/.style={tok, fill=green!16}]
+        \node[anchor=west, font=\footnotesize\bfseries] at (-0.8,1.0) {Input tokens};
+        \node[ctx, minimum width=1.1cm] at (0,0.25) {SYS};
+        \node[ctx, minimum width=1.3cm] at (1.4,0.25) {USER:};
+        \node[img, minimum width=2.8cm] at (3.65,0.25) {\texttt{<image>} $\times$ 576};
+        \node[ctx, minimum width=1.7cm] at (6.1,0.25) {What color};
+        \node[ctx, minimum width=1.7cm] at (8.0,0.25) {is the bus?};
+        \node[ctx, minimum width=1.9cm] at (10.0,0.25) {ASSISTANT:};
+        \node[ans, minimum width=1.2cm] at (11.75,0.25) {White};
+        \node[ans, minimum width=1.4cm] at (13.25,0.25) {and red.};
+        \node[ans, minimum width=1.0cm] at (14.65,0.25) {\texttt{</s>}};
+        \node[anchor=west, font=\footnotesize\bfseries] at (-0.8,-0.75) {Labels};
+        \node[ctx, minimum width=1.1cm] at (0,-1.5) {$-100$};
+        \node[ctx, minimum width=1.3cm] at (1.4,-1.5) {$-100$};
+        \node[ctx, minimum width=2.8cm] at (3.65,-1.5) {$-100$};
+        \node[ctx, minimum width=1.7cm] at (6.1,-1.5) {$-100$};
+        \node[ctx, minimum width=1.7cm] at (8.0,-1.5) {$-100$};
+        \node[ctx, minimum width=1.9cm] at (10.0,-1.5) {$-100$};
+        \node[tgt, minimum width=1.2cm] at (11.75,-1.5) {target};
+        \node[tgt, minimum width=1.4cm] at (13.25,-1.5) {target};
+        \node[tgt, minimum width=1.0cm] at (14.65,-1.5) {target};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.6em}
+    \begin{itemize}\itemsep0.4em
+        \item \textbf{The label $-100$ is ignored by cross-entropy:} no loss and no gradient at that position.
+        \item \textbf{Multi-turn.} Every assistant turn is a target, every user turn is masked.
+        \item \textbf{Effect.} Capacity is spent on answering, and none on predicting prompts or image placeholders.
+    \end{itemize}
+    \src{The ignore index $-100$ follows the LLaVA code base: Liu et al., ``Visual Instruction Tuning,'' NeurIPS 2023, \href{https://arxiv.org/abs/2304.08485}{arXiv:2304.08485}.}
+\end{frame}
+
+\begin{frame}{From a Conversation to Training Tensors}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{tcolorbox}[colframe=KAUSTblue, colback=gray!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\footnotesize One LLaVA-format sample}]
+            \scriptsize\ttfamily\raggedright
+            id: 000000033471\\
+            image: coco/train2017/000000033471.jpg\\
+            conversations:\\
+            \hspace*{1em}human: <image>\textbackslash n What are the colors of the bus in the image?\\
+            \hspace*{1em}gpt: The bus in the image is white and red.
+        \end{tcolorbox}
+        {\scriptsize A record of the LLaVA-1.5 instruction mix (665K samples): an image path and alternating human and model turns.\par}
+        \column{0.54\textwidth}
+        \begin{enumerate}\footnotesize\itemsep0.4em
+            \item \textbf{Render} the turns with the chat template into one string.
+            \item \textbf{Tokenize.} The \texttt{<image>} placeholder becomes a reserved index, which the model later replaces with the visual tokens.
+            \item \textbf{Copy} the input IDs to make the labels.
+            \item \textbf{Mask.} Walk through the turns. For every human turn, set its span of labels to $-100$.
+            \item \textbf{Shift.} The logits at position $t$ predict token $t+1$, so logits and labels are offset by one before the loss:
+            \[ \mathcal{L} = -\sum_{t:\; y_{t+1} \neq -100} \log p_\theta\bigl(y_{t+1} \mid y_{\leq t}, \text{image}\bigr) \]
+            $y_t$ is the token at position $t$ and $p_\theta$ the model's next-token distribution.
+        \end{enumerate}
+    \end{columns}
+    \src{Sample from the LLaVA-1.5 instruction mix, Liu et al., \href{https://arxiv.org/abs/2310.03744}{arXiv:2310.03744}. Procedure as in the LLaVA training code, \href{https://github.com/haotian-liu/LLaVA}{github.com/haotian-liu/LLaVA}.}
+\end{frame}
+
+\begin{frame}{InstructBLIP: Instruction-Aware Visual Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-training/instructblip_fig3_architecture.png}
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Instruction-aware Q-Former.} The instruction text also enters the Q-Former, so the extracted visual features depend on what is asked.
+            \item \textbf{Data.} 26 public datasets converted into instruction format. 13 held-in datasets train the model; 13 held-out ones test it zero-shot.
+            \item \textbf{Why held-out evaluation.} It tests generalization to new tasks, where held-in scores can reflect memorized task formats.
+            \item \textbf{Balanced sampling.} Datasets are sampled with probability proportional to the square root of their size, so large datasets do not dominate.
+        \end{itemize}
+    \end{columns}
+    \src{Dai et al., ``InstructBLIP: Towards General-purpose Vision-Language Models with Instruction Tuning,'' NeurIPS 2023, \href{https://arxiv.org/abs/2305.06500v2}{arXiv:2305.06500v2}, Figure 3.}
+\end{frame}
+
+\begin{frame}{Scaling and Curating Instruction Data}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.4\textheight,keepaspectratio]{images/vlm-training/cambrian1_fig9_cambrian7m_sources.png}
+    \vspace{0.1em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Cambrian-1} curates Cambrian-7M from public sources (inner ring: the original 10M; outer ring: after curation). Source balancing and the ratio between data types matter.
+            \item \textbf{Negative instructions (LRV-Instruction):} 400K samples over 16 tasks, including questions about objects that are not in the image. A balanced positive-to-negative ratio worked best.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \caveat{\footnotesize \textbf{Pitfalls.} Short-answer VQA data pushes models toward terse replies unless format prompts are used. Text-only data in the mix protects language skills and safety behaviour.}
+    \end{columns}
+    \src{Tong et al., ``Cambrian-1: A Fully Open, Vision-Centric Exploration of Multimodal LLMs,'' NeurIPS 2024, \href{https://arxiv.org/abs/2406.16860v2}{arXiv:2406.16860v2}, Figure 9. Liu et al., \href{https://arxiv.org/abs/2306.14565v4}{arXiv:2306.14565v4}. Karamcheti et al., \href{https://arxiv.org/abs/2402.07865}{arXiv:2402.07865}.}
+\end{frame}
+
+\begin{frame}{Multi-Image and Interleaved Instruction Data}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.4\textheight,keepaspectratio]{images/vlm-training/llava_next_interleave_fig2_scenarios.png}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Tasks.} Compare and contrast, spot the difference, multi-page documents, image-editing pairs, video as frames, multi-view 3D.
+        \item \textbf{Format.} Named placeholders (\texttt{<image\_1>}, \texttt{<image\_2>}) let the text refer to a specific image.
+        \item \textbf{Budget.} Fewer tokens per image when many images share one context, by pooling or a resampler.
+        \item \textbf{Mix single-image data back in}, or single-image skills degrade.
+    \end{itemize}
+    \src{Li et al., ``LLaVA-NeXT-Interleave: Tackling Multi-image, Video, and 3D in Large Multimodal Models,'' \href{https://arxiv.org/abs/2407.07895v2}{arXiv:2407.07895v2}, Figure 2. Jiang et al., ``MANTIS: Interleaved Multi-Image Instruction Tuning,'' \href{https://arxiv.org/abs/2405.01483}{arXiv:2405.01483}.}
+\end{frame}
+
+\begin{frame}{LoRA in Practice: The LLaVA-1.5 Recipe}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.4em}
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.3}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{ll}
+            \toprule
+            \textbf{Setting} & \textbf{Value} \\
+            \midrule
+            LoRA target modules & every linear layer of the LLM \\
+            Excluded & vision tower, projector, output head \\
+            Rank $r$ & 128 \\
+            Scale $\alpha$ & 256 \\
+            LoRA dropout & 0.05 \\
+            LoRA learning rate & $2\times10^{-4}$ \\
+            Projector & trained fully, learning rate $2\times10^{-5}$ \\
+            Vision encoder & frozen \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.5em
+            \item \textbf{Where.} The training script collects the names of all linear layers in the language model and skips anything inside the projector or the vision tower.
+            \item \textbf{Two learning rates.} The projector is new and small, so it trains fully. It uses a learning rate ten times lower than the LoRA matrices.
+            \item \textbf{Large rank.} $r = 128$ with $\alpha = 2r$ is a much larger update than the single-digit ranks of the original LoRA experiments on text tasks.
+        \end{itemize}
+    \end{columns}
+    \src{Settings from the LoRA fine-tuning script of the official LLaVA repository, \href{https://github.com/haotian-liu/LLaVA}{github.com/haotian-liu/LLaVA} (\texttt{scripts/v1\_5/finetune\_lora.sh}); Liu et al., \href{https://arxiv.org/abs/2310.03744}{arXiv:2310.03744}.}
+\end{frame}
+
+\begin{frame}{Which Method, and Which Parts to Tune}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lrr}
+            \toprule
+            \textbf{Method} & \textbf{Trainable (\%)} & \textbf{Avg. accuracy} \\
+            \midrule
+            Full fine-tuning & 100 & 66.5 \\
+            LoRA & 4.61 & 66.9 \\
+            DoRA & 4.63 & \textbf{67.6} \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+        \vspace{0.4em}
+        {\scriptsize Visual instruction tuning of LLaVA-1.5-7B, average over seven vision-language benchmarks. Full fine-tuning is not an upper bound here; the DoRA authors note it may overfit on this task.\par}
+        \column{0.58\textwidth}
+        \centering
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.4cm}}
+            \toprule
+            \textbf{Component} & \textbf{Recommendation} \\
+            \midrule
+            Vision encoder & keep frozen (fine-tuning hurt in Prismatic) \\
+            Connector & train fully: it is small and new \\
+            LLM, large data & full supervised fine-tuning if memory allows \\
+            LLM, small data or one GPU & LoRA or DoRA; QLoRA if memory-bound \\
+            Unstable unfreezing & LoRA stabilizes training (Idefics2) \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{\textbf{Rule of thumb.} Start with LoRA on all LLM linear layers and a fully trained connector. Move to full fine-tuning only when validation curves show that the low-rank update is the bottleneck.}
+    \src{Liu et al., ``DoRA: Weight-Decomposed Low-Rank Adaptation,'' ICML 2024, \href{https://arxiv.org/abs/2402.09353v6}{arXiv:2402.09353v6}, Table 4. Karamcheti et al., \href{https://arxiv.org/abs/2402.07865}{arXiv:2402.07865}. Lauren\c{c}on et al., \href{https://arxiv.org/abs/2405.02246}{arXiv:2405.02246}.}
+\end{frame}

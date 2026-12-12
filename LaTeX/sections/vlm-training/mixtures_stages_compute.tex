@@ -1,0 +1,196 @@
+\section{Mixtures, Stages, and the Compute Budget}
+
+\begin{frame}{Data-Mixture Arithmetic: Weights, Epochs, Tokens}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        {\footnotesize Sampling probability of source $i$ with $n_i$ tokens, at temperature $T$:
+        \[ p_i = \frac{n_i^{1/T}}{\sum_j n_j^{1/T}} \]
+        $T=1$ samples in proportion to size; larger $T$ flattens the mixture. In a run of $B$ tokens, source $i$ is seen
+        \[ \mathrm{epochs}_i = \frac{p_i \, B}{n_i} \quad \text{times.} \]\par}
+        \begin{itemize}\footnotesize\itemsep0.25em
+            \item \textbf{Small, valuable sources} (OCR, grounding) are up-sampled. More than a few epochs of one source risks memorization.
+            \item \textbf{Count in tokens.} One document page can cost as much as 30 short captions.
+            \item \textbf{Keep a mixture log} per step, so later ablations can be explained.
+        \end{itemize}
+        \column{0.51\textwidth}
+        \centering
+        \vspace{0.6em}
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.15}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lrrrr}
+            \toprule
+            \textbf{Source} & \textbf{Size $n_i$} & \textbf{$T=1$} & \textbf{$T=2$} & \textbf{Epochs at $T=2$} \\
+            \midrule
+            Image-text pairs & 300B & 75.0\% & 53.5\% & 0.36 \\
+            Interleaved documents & 80B & 20.0\% & 27.6\% & 0.69 \\
+            OCR and documents & 15B & 3.8\% & 12.0\% & 1.60 \\
+            Grounding & 5B & 1.3\% & 6.9\% & 2.76 \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+        \vspace{0.3em}
+        {\scriptsize The budget $B$ is 200B tokens; the sources hold 400B in total. At $T=2$ every source gets more weight than its share, except the largest.\par}
+        \vspace{0.4em}
+        \takeaway{\footnotesize Temperature is a dial between ``use data as it comes'' ($T=1$) and ``give every source an equal share'' (large $T$).}
+    \end{columns}
+    \src{Worked example. The source sizes are illustrative.}
+\end{frame}
+
+\begin{frame}{Mixture Trade-Offs Under a Fixed Budget}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{5.6cm}}
+        \toprule
+        \textbf{Choice} & \textbf{Gains} & \textbf{Costs} \\
+        \midrule
+        More high-resolution document data & OCR, charts, tables & 3 to 10 times more tokens per sample; fewer samples seen \\
+        More interleaved data & few-shot use, multi-image skills & weaker zero-shot captioning if captions are cut \\
+        More text-only data & keeps the LLM's language and reasoning & visual skills improve more slowly \\
+        Strong token pooling & many more samples for the same compute & loss of fine detail and small text \\
+        Repeating small high-quality sources & better skills on rare data & memorization risk grows with repeats; watch held-out loss \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \takeaway{Every token spent on one kind of data is a token not spent on another. Decide the mixture in tokens, with the skills needed at the end in mind.}
+    \src{Table compiled from McKinzie et al., \href{https://arxiv.org/abs/2403.09611}{arXiv:2403.09611}; Lauren\c{c}on et al., \href{https://arxiv.org/abs/2405.02246}{arXiv:2405.02246}; Tong et al., \href{https://arxiv.org/abs/2406.16860v2}{arXiv:2406.16860v2}.}
+\end{frame}
+
+\begin{frame}{Stage Designs Across Recent Models}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.6cm}}
+        \toprule
+        \textbf{Model} & \textbf{Stage 1} & \textbf{Stage 2} & \textbf{Stage 3 and later} \\
+        \midrule
+        LLaVA-1.5 & connector only, 558K captions & connector and LLM, 665K instructions & none \\
+        Qwen-VL & 224 px image-text pairs; LLM frozen, ViT and adapter train & 448 px multi-task (OCR, grounding, VQA, interleaved); everything trains & chat fine-tuning; ViT frozen, adapter and LLM train \\
+        Idefics2 & interleaved web documents, image-text pairs and PDFs & instruction tuning & none \\
+        LLaVA-OneVision & language-image alignment & 1.5: high-quality knowledge (re-captions, OCR, documents) & 2: single-image instructions, then OneVision (single image, multi-image, video) \\
+        Qwen2-VL & ViT only, image-text pairs & all parameters, wider data & ViT frozen, LLM instruction tuning \\
+        InternVL 2.5 & MLP warm-up & 1.5: ViT incremental learning (optional), LLM frozen & 2: full instruction tuning \\
+        \midrule
+        Ablations & Prismatic: single-stage training matched two stages and saved 20 to 25\% compute & Cambrian-1: two-stage training was beneficial; more adapter data helped further & the answer depends on data size and learning rates \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.4em}
+    \begin{itemize}\footnotesize\itemsep0.1em
+        \item Stages protect the expensive pretrained parts early and spend the best data last. InternVL 2.5 also reuses a ViT trained with a small LLM for larger LLMs (progressive scaling).
+    \end{itemize}
+    \src{Liu et al., \href{https://arxiv.org/abs/2310.03744}{arXiv:2310.03744}. Bai et al., ``Qwen-VL,'' \href{https://arxiv.org/abs/2308.12966}{arXiv:2308.12966}. Lauren\c{c}on et al., \href{https://arxiv.org/abs/2405.02246}{arXiv:2405.02246}. Li et al., ``LLaVA-OneVision,'' \href{https://arxiv.org/abs/2408.03326v3}{arXiv:2408.03326v3}. Wang et al., ``Qwen2-VL,'' \href{https://arxiv.org/abs/2409.12191}{arXiv:2409.12191}. Chen et al., ``InternVL 2.5,'' \href{https://arxiv.org/abs/2412.05271}{arXiv:2412.05271}. Karamcheti et al., \href{https://arxiv.org/abs/2402.07865}{arXiv:2402.07865}. Tong et al., \href{https://arxiv.org/abs/2406.16860v2}{arXiv:2406.16860v2}.}
+\end{frame}
+
+\begin{frame}{Curriculum Design: Order Matters}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/vlm-training/llava_onevision_fig3_token_strategy.png}\\[0.2em]
+        {\scriptsize LLaVA-OneVision keeps the maximum number of visual tokens similar across single-image, multi-image and video samples.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Resolution curriculum.} Start at low resolution (few tokens, fast steps) and raise it later. Idefics3 went from $364^2$ to $1820^2$ pixels.
+            \item \textbf{Task curriculum.} Single image first, then multi-image and video with a similar token budget per sample.
+            \item \textbf{Quality curriculum.} Anneal on the cleanest data at the end of training, when the learning rate decays.
+            \item \textbf{Length curriculum.} Short sequences first, long context last, because attention cost grows with length.
+        \end{itemize}
+    \end{columns}
+    \src{Li et al., ``LLaVA-OneVision: Easy Visual Task Transfer,'' \href{https://arxiv.org/abs/2408.03326v3}{arXiv:2408.03326v3}, Figure 3. Lauren\c{c}on et al., ``Building and better understanding vision-language models,'' \href{https://arxiv.org/abs/2408.12637}{arXiv:2408.12637}.}
+\end{frame}
+
+\begin{frame}{Questions to Answer Before Launch}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{10.8cm}}
+        \toprule
+        \textbf{Step} & \textbf{Question} \\
+        \midrule
+        Data cards & Where does each source come from, under which licence, with which filters? \\
+        Deduplication & Are evaluation images and questions removed from the training data? \\
+        Token accounting & How many visual and text tokens per source, and how many epochs of each? \\
+        Stage plan & Which parameters are frozen in each stage, with which learning rate and data? \\
+        Small-scale proxy & Was the recipe ablated at small scale, one change at a time? \\
+        Monitoring & Which held-out losses and quick benchmarks are logged during training? \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \caveat{Web-scale data contains benchmark images. Check for contamination before trusting a score.}
+    \src{Gebru et al., \href{https://arxiv.org/abs/1803.09010}{arXiv:1803.09010}. Zhang et al., ``LMMs-Eval: Reality Check on the Evaluation of Large Multimodal Models,'' \href{https://arxiv.org/abs/2407.12772}{arXiv:2407.12772}.}
+\end{frame}
+
+\begin{frame}{Token Accounting: What One Training Sample Costs}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Sample type} & \textbf{Visual tokens} & \textbf{Text tokens} & \textbf{LLM tokens} & \textbf{Share of visual} \\
+        \midrule
+        Caption pair, 378 px, pooled to $9\times9 = 81$ tokens & 81 & 30 & 111 & 73\% \\
+        Caption pair, 378 px, full $27\times27 = 729$ tokens & 729 & 30 & 759 & 96\% \\
+        Document page, (6 tiles + thumbnail) $\times$ 256 & 1,792 & 400 & 2,192 & 82\% \\
+        Interleaved page, 3 images $\times$ 576 & 1,728 & 800 & 2,528 & 68\% \\
+        Video, 32 frames $\times$ 64 tokens & 2,048 & 120 & 2,168 & 94\% \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{In a VLM most training tokens are visual. Resolution and pooling decide the bill far more than the length of the captions.}
+    \src{Worked example with illustrative counts, following the token layouts of Qwen2-VL (Wang et al., \href{https://arxiv.org/abs/2409.12191}{arXiv:2409.12191}) and InternVL 1.5 (Chen et al., \href{https://arxiv.org/abs/2404.16821}{arXiv:2404.16821}).}
+\end{frame}
+
+\begin{frame}{From Tokens to GPU Hours: A Worked Example}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{ll}
+        \toprule
+        \textbf{Quantity} & \textbf{Value} \\
+        \midrule
+        Model & 7B LLM + 0.4B ViT \\
+        Data & 100M samples $\times$ 1,000 LLM tokens $= 10^{11}$ tokens; 729 patches per image in the ViT \\
+        LLM FLOPs, $6ND$ & $6 \times 7\times10^{9} \times 10^{11} = 4.2\times10^{21}$ \\
+        ViT FLOPs, trained & $6 \times 0.4\times10^{9} \times 729 \times 10^{8} = 1.75\times10^{20}$ \\
+        Hardware & H100 SXM, 989 TFLOP/s dense BF16 peak; assumed 40\% MFU gives $3.96\times10^{14}$ FLOP/s \\
+        Result & $4.38\times10^{21} / 3.96\times10^{14} \approx$ \textbf{3,070 GPU hours} $\approx$ 48 hours on 64 GPUs \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item $N$ is the parameter count and $D$ the number of tokens processed. MFU, model FLOPs utilization, is the fraction of the hardware's peak arithmetic that the run actually uses.
+        \item \textbf{Add 10 to 30\%} for evaluation, restarts and failed runs.
+        \item \textbf{Attention FLOPs} are not in $6ND$. They matter for long sequences.
+        \item \textbf{A frozen ViT} costs only the forward pass: 2 FLOPs per parameter per patch.
+        \item \textbf{Check MFU early.} Loading and decoding images is a common bottleneck.
+    \end{itemize}
+    \src{Kaplan et al., ``Scaling Laws for Neural Language Models,'' \href{https://arxiv.org/abs/2001.08361}{arXiv:2001.08361}. Chowdhery et al., ``PaLM,'' \href{https://arxiv.org/abs/2204.02311}{arXiv:2204.02311}. H100 peak from NVIDIA's datasheet.}
+\end{frame}
+
+\begin{frame}{Compute Planning: The Quantities to Fix}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{5.4cm}}
+        \toprule
+        \textbf{Step} & \textbf{Compute} & \textbf{Check} \\
+        \midrule
+        1. Token budget & $\sum$ (visual + text tokens) per source, times epochs & per-source repeats checked against held-out loss \\
+        2. FLOPs & $6\,N_{\mathrm{LLM}}\,D$ + ViT FLOPs (6 or 2 per parameter per patch) + attention & attention share at the target context length \\
+        3. Time & FLOPs / (GPUs $\times$ peak $\times$ MFU) & MFU measured on a short pilot run \\
+        4. Memory & $16\,\Psi_{\mathrm{trainable}} + 2\,\Psi_{\mathrm{frozen}}$ bytes + activations, sharded & headroom of 10 to 20\% per GPU \\
+        5. Batch & tokens per step against the critical batch size & learning rate re-tuned \\
+        6. Risk & checkpoint interval from measured save time and failure rate; 10 to 30\% budget for failures & restart tested before launch \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.1em}
+    {\footnotesize $\Psi$ is a parameter count. Frozen parameters need only their bf16 weights, 2 bytes each.\par}
+    \vspace{0.1em}
+    \takeaway{A one-hour pilot at the target sequence length gives the real MFU, memory use and data-loader speed. Datasheet numbers alone are not a plan.}
+    \src{Compiled from Kaplan et al., \href{https://arxiv.org/abs/2001.08361}{arXiv:2001.08361}; Hoffmann et al., \href{https://arxiv.org/abs/2203.15556}{arXiv:2203.15556}; Korthikanti et al., \href{https://arxiv.org/abs/2205.05198}{arXiv:2205.05198}; Rajbhandari et al., \href{https://arxiv.org/abs/1910.02054}{arXiv:1910.02054}.}
+\end{frame}

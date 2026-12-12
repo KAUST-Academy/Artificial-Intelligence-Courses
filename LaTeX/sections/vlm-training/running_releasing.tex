@@ -1,0 +1,205 @@
+\section{Running and Releasing the Job}
+
+\begin{frame}{What Is Different About Distributing a VLM Run}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{Load imbalance.} Samples have zero, one or many images and very different lengths. The slowest rank sets the step time. Group batches by modality and length, or pack sequences; length grouping also cuts padding.
+            \item \textbf{Frozen towers.} A frozen encoder needs no gradients or optimizer state. Run it in bf16 without gradient tracking, or precompute its features once (at the cost of disk space and of image augmentation).
+            \item \textbf{Activation memory.} Visual tokens dominate long sequences, so activations, and not weights, are often the first limit. Apply gradient checkpointing to the LLM layers first.
+            \item \textbf{Saving.} Sharded weights must be gathered or converted before inference.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.6cm}}
+            \toprule
+            & \textbf{DeepSpeed} & \textbf{FSDP} \\
+            \midrule
+            Integration & JSON config, own engine & native PyTorch module \\
+            Sharding & ZeRO-1, 2, 3 & its sharding strategies \\
+            Offload & CPU and NVMe & CPU \\
+            Ecosystem & HF Trainer, LLaVA scripts & HF Trainer, Accelerate, torchtitan \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+        \vspace{0.4em}
+        {\scriptsize Both shard the same model states and save similar memory. Choose by ecosystem and offload needs.\par}
+    \end{columns}
+    \src{Rasley et al., ``DeepSpeed,'' KDD 2020, \href{https://doi.org/10.1145/3394486.3406703}{doi:10.1145/3394486.3406703}. Zhao et al., ``PyTorch FSDP,'' \href{https://arxiv.org/abs/2304.11277}{arXiv:2304.11277}. Liu et al., \href{https://arxiv.org/abs/2310.03744}{arXiv:2310.03744} (length grouping in the LLaVA training code).}
+\end{frame}
+
+\begin{frame}{What to Monitor While a VLM Trains}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        {\footnotesize\textbf{Every step}\par}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Training loss split by data source} (captions, VQA, OCR, text-only). One average hides a collapsing subset.
+            \item \textbf{Gradient norm and learning rate.} Spikes come before divergence.
+            \item \textbf{Throughput:} tokens per second and model FLOPs utilization,
+            \[ \mathrm{MFU} = \frac{6N \cdot \text{tokens per second}}{\text{peak FLOP/s}} \]
+            with about $6N$ training FLOPs per token for $N$ parameters.
+        \end{itemize}
+        \column{0.49\textwidth}
+        {\footnotesize\textbf{Every few hundred to thousand steps}\par}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Validation loss} on held-out data from each source.
+            \item \textbf{A small fixed benchmark subset:} a few hundred items each from VQA, OCR, hallucination and a text-only task.
+            \item \textbf{Qualitative probes:} 20 to 50 fixed images and prompts, decoded greedily and compared across checkpoints.
+        \end{itemize}
+        \caveat{\footnotesize \textbf{Watch for} loss falling while answers become terse or repetitive, a rising share of ``yes'' on POPE, and worse text-only ability.}
+    \end{columns}
+    \src{Chowdhery et al., ``PaLM: Scaling Language Modeling with Pathways,'' JMLR 2023, \href{https://arxiv.org/abs/2204.02311}{arXiv:2204.02311}. Kaplan et al., \href{https://arxiv.org/abs/2001.08361}{arXiv:2001.08361}.}
+\end{frame}
+
+\begin{frame}{Worked Example: Model FLOPs Utilization}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.35}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{ll}
+            \toprule
+            \textbf{Quantity} & \textbf{Value} \\
+            \midrule
+            Trainable parameters $N$ & $7\times10^{9}$ \\
+            Measured throughput per GPU & 3,000 tokens/s \\
+            Training FLOPs per second & $6 \times 7\times10^{9} \times 3{,}000 = 1.26\times10^{14}$ \\
+            Peak bf16 FLOP/s (A100) & $3.12\times10^{14}$ \\
+            \midrule
+            \textbf{MFU} & $1.26 / 3.12 \approx$ \textbf{40\%} \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}\par}
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.5em
+            \item \textbf{Read it as} the share of the GPU's peak arithmetic that does useful model work.
+            \item \textbf{For comparison,} PaLM reported 46.2\% MFU for its 540B training run. Much lower values usually point to data loading, communication or padding problems.
+            \item \textbf{For VLMs,} count image tokens too, and note that a frozen encoder does forward passes only.
+        \end{itemize}
+    \end{columns}
+    \src{Formula and PaLM figure from Chowdhery et al., \href{https://arxiv.org/abs/2204.02311}{arXiv:2204.02311}. The A100 dense bf16 peak of 312 TFLOP/s is NVIDIA's specification.}
+\end{frame}
+
+\begin{frame}{A Training-Time Evaluation Suite}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{9.2cm}>{\raggedright\arraybackslash}p{1.4cm}}
+        \toprule
+        \textbf{When} & \textbf{What} & \textbf{Cost} \\
+        \midrule
+        Every few hundred steps & held-out loss per data source (captions, documents, interleaved, text-only) & seconds \\
+        Every few thousand steps & fixed probes of 200 to 500 items: OCR, charts, counting, POPE, text-only & minutes \\
+        End of each stage & full suite: VQAv2 and GQA, TextVQA and DocVQA, ChartQA, POPE, MME, MMBench, MMStar, MMMU, MM-Vet, CV-Bench, text-only & hours \\
+        Before release & human evaluation, safety, long-form hallucination, latency and memory & days \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item \textbf{Two benchmarks worth knowing by format.} MME: 14 perception and cognition subtasks with hand-written yes/no instruction-answer pairs. MM-Vet: six core capabilities and their combinations, graded by an LLM.
+        \item \textbf{Use the same suite for every run:} fixed prompts, greedy decoding, fixed answer extraction. Keep one text-only benchmark in it to catch forgetting in the LLM early.
+    \end{itemize}
+    \src{Fu et al., ``MME,'' \href{https://arxiv.org/abs/2306.13394}{arXiv:2306.13394}. Yu et al., ``MM-Vet,'' ICML 2024, \href{https://arxiv.org/abs/2308.02490}{arXiv:2308.02490}. Chen et al., ``Are We on the Right Way for Evaluating Large Vision-Language Models?'' \href{https://arxiv.org/abs/2403.20330}{arXiv:2403.20330}. Zhang et al., \href{https://arxiv.org/abs/2407.12772}{arXiv:2407.12772}. Tong et al., \href{https://arxiv.org/abs/2406.16860v2}{arXiv:2406.16860v2}.}
+\end{frame}
+
+\begin{frame}{Resumable and Sharded Checkpoints}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+            blk/.style={draw, rounded corners=2pt, minimum width=6.2cm, minimum height=0.82cm, align=center}]
+            \node[blk, fill=KAUSTblue!14, font=\footnotesize\ttfamily] at (0,0) {checkpoint/step\_12000/};
+            \node[blk, fill=KAUSTcyan!16] at (0,-0.95) {\textbf{Model weights}\\or only LoRA + connector weights};
+            \node[blk, fill=KAred!10] at (0,-1.9) {\textbf{Optimizer state}\\Adam moments, to continue exactly};
+            \node[blk, fill=darkorange!14] at (0,-2.85) {\textbf{LR scheduler state}\\position in warmup and decay};
+            \node[blk, fill=gray!12] at (0,-3.8) {\textbf{Global step, data position, RNG states}\\of every rank};
+            \node[blk, fill=green!12] at (0,-4.75) {\textbf{Config, code commit, data manifest}\\to know what produced it};
+        \end{tikzpicture}\end{adjustbox}
+        \column{0.58\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Every rank writes its own shard.} It is fast, and no single GPU must hold the full model.
+            \item \textbf{PyTorch Distributed Checkpoint} writes one \texttt{.distcp} file per rank plus a \texttt{.metadata} file, and can reshard on load to a different number of GPUs.
+            \item \textbf{DeepSpeed} writes a \texttt{zero\_to\_fp32.py} script into the checkpoint folder that consolidates the shards into one fp32 state dict.
+            \item \textbf{For LoRA runs,} save adapters and connector separately. They are small and can be merged later.
+            \item \textbf{Retention.} Keep the last $k$ checkpoints for recovery and the best $k$ by a validation metric. Set the save interval from the cluster's failure rate.
+            \item \textbf{Test resumption early.} Restart from a checkpoint and check that the loss curve continues smoothly.
+            \item \textbf{EMA.} An exponential moving average of the weights smooths the noise of the last steps; save it if it is evaluated.
+        \end{itemize}
+    \end{columns}
+    \src{PyTorch tutorials, ``Getting Started with Distributed Checkpoint (DCP),'' \href{https://pytorch.org/tutorials/recipes/distributed_checkpoint_recipe.html}{pytorch.org/tutorials/recipes/distributed\_checkpoint\_recipe.html}.}
+\end{frame}
+
+\begin{frame}{What to Hand Off, Beyond the Weights}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.2cm}}
+        \toprule
+        \textbf{Artifact} & \textbf{Content} & \textbf{Common failure if missing} \\
+        \midrule
+        Weights & safetensors, sharded, with an index; stated dtype & pickle files; wrong dtype doubles memory \\
+        Model config & architecture, vision and projector settings, RoPE type & loads, but generates nonsense \\
+        Tokenizer and chat template & special tokens, image placeholders, roles & the model never sees the image tokens it was trained with \\
+        Image processor config & resize rule, min and max pixels, normalization mean and std & silent accuracy drop \\
+        Generation config & stop tokens, default temperature, max length & endless or truncated answers \\
+        Model card and evaluation report & intended use, data, results, limitations, licence & misuse; no baseline to compare against \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item \textbf{A VLM's model card adds:} image resolution and token budget, supported languages, hallucination rates, and known failure modes (OCR, counting, small objects), with results broken down by image domain and language.
+    \end{itemize}
+    \src{Wolf et al., ``HuggingFace's Transformers,'' \href{https://arxiv.org/abs/1910.03771}{arXiv:1910.03771}. Hugging Face, \texttt{safetensors}, \href{https://github.com/huggingface/safetensors}{github.com/huggingface/safetensors}.}
+\end{frame}
+
+\begin{frame}{From a Training Checkpoint to a Release Checkpoint}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{11.0cm}}
+        \toprule
+        \textbf{Step} & \textbf{What to do} \\
+        \midrule
+        1. Consolidate & gather FSDP or ZeRO shards into full weights \\
+        2. Drop training state & remove optimizer states, schedulers and EMA copies that are not shipped \\
+        3. Merge adapters & merge LoRA weights into the base, or ship them separately with the exact base version \\
+        4. Cast & save in BF16 or FP16; quantize afterwards, with a calibration set that includes images \\
+        5. Save & safetensors shards with config, tokenizer, chat template and processor config \\
+        6. Verify parity & same inputs through the original and the exported model; check architecture, modalities, quantization and runtime version against the target's support matrix \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.5em}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item \textbf{Parity test:}
+        $\max \bigl|\mathrm{logits}_{\mathrm{export}} - \mathrm{logits}_{\mathrm{train}}\bigr| < \varepsilon$ with a dtype-specific $\varepsilon$, \emph{and} matching task quality on a fixed test set. Near-tied logits can change greedy outputs, so the logit check alone is not enough.
+        \item \textbf{GGUF targets} (llama.cpp and tools built on it, for laptops and CPUs) ship the vision projector as a separate \texttt{mmproj} file.
+    \end{itemize}
+    \src{Hugging Face Transformers documentation, ``Processors,'' \href{https://huggingface.co/docs/transformers/main/en/processors}{huggingface.co/docs/transformers}. llama.cpp, multimodal documentation, \href{https://github.com/ggml-org/llama.cpp/blob/master/docs/multimodal.md}{github.com/ggml-org/llama.cpp}.}
+\end{frame}
+
+\begin{frame}{VLM-Specific Serving Details}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{10.4cm}}
+        \toprule
+        \textbf{Topic} & \textbf{Check} \\
+        \midrule
+        Pre-processing parity & same resize, tiling and normalization as in training; test with one image end to end \\
+        Token limits & maximum pixels, tiles and images per request bound memory and latency \\
+        Vision encoder in prefill & it runs once per image; batch it; caching of repeated images depends on the engine \\
+        Chat template & image placeholders in the right position and count \\
+        Multi-image and video & frames per video and tokens per frame set explicitly \\
+        Quantization & keep the vision encoder and projector at higher precision unless evaluated \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \caveat{\textbf{The most common bug} is a serving stack that resizes images differently from training. The model still answers fluently, only less accurately, so nothing crashes.}
+    \src{Wang et al., \href{https://arxiv.org/abs/2409.12191}{arXiv:2409.12191}. Chen et al., \href{https://arxiv.org/abs/2404.16821}{arXiv:2404.16821}. vLLM documentation, ``Supported Models,'' \href{https://docs.vllm.ai/en/latest/models/supported_models.html}{docs.vllm.ai}.}
+\end{frame}

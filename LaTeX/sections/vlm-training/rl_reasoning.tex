@@ -1,0 +1,64 @@
+\section{Reinforcement Learning for Multimodal Reasoning}
+
+\begin{frame}{Visual-RFT: Verifiable Rewards for Vision Tasks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \vspace{0.1em}
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/vlm-training/visual_rft_fig2_overview.png}
+        \column{0.42\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Replace SFT on answers} by sampling several answers, scoring each with a rule, and updating with GRPO.
+            \item \textbf{Rewards are checkable:} IoU against the reference box for detection and grounding, exact class match for classification.
+            \item \textbf{Data-efficient.} One-shot fine-grained classification rose from 56.0\% to \textbf{80.3\%} (+24.3 points) with about 100 samples.
+            \item \textbf{Detection.} +21.9 AP over the baseline in COCO two-shot detection and +15.4 AP on LVIS, under the paper's protocol.
+            \item \textbf{Lesson.} Any task with a checkable output (boxes, counts, chart values) is a candidate for RL. Validate it in a pilot.
+        \end{itemize}
+    \end{columns}
+    \src{Liu et al., ``Visual-RFT: Visual Reinforcement Fine-Tuning,'' ICCV 2025, \href{https://arxiv.org/abs/2503.01785v1}{arXiv:2503.01785v1}, Figure 2. Base model: Qwen2-VL-2B.}
+\end{frame}
+
+\begin{frame}{Vision-R1: Cold Start, Then RL}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/vlm-training/vision_r1_fig1_pipeline_results.png}
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/vlm-training/vision_r1_fig3_ptst.png}
+    \end{columns}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{RL alone} from a VLM rarely produced long, useful reasoning.
+        \item \textbf{Cold start.} A 200K multimodal chain-of-thought dataset, built by turning images into detailed text for a text-only reasoning model (modality bridging), initializes the model by supervised training.
+        \item \textbf{Overthinking} follows the cold start: long, wrong chains.
+        \item \textbf{PTST,} progressive thinking suppression training: GRPO with a short length limit first (4K tokens), then a longer one (8K). A planned 16K stage was not needed.
+    \end{itemize}
+    \src{Huang et al., ``Vision-R1: Incentivizing Reasoning Capability in Multimodal Large Language Models,'' ICLR 2026, \href{https://arxiv.org/abs/2503.06749v4}{arXiv:2503.06749v4}, Figure 1 (left) and Figure 3 (right).}
+\end{frame}
+
+\begin{frame}{Pitfalls of RL for VLMs, and a Starting Recipe}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.0}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{5.1cm}>{\raggedright\arraybackslash}p{6.2cm}}
+        \toprule
+        \textbf{Pitfall} & \textbf{What happens} & \textbf{Mitigation} \\
+        \midrule
+        Reward hacking & guessing on multiple choice; well-formatted wrong reasoning & open-ended answers, checks on reasoning, held-out evaluation \\
+        Length explosion & chains grow without accuracy gains & length penalty or limit, staged length schedule \\
+        Perception bottleneck & correct logic on misread values & include perception tasks with rewards (boxes, values) \\
+        Narrower outputs & RL raised Maj@K but not Pass@K in DeepSeekMath & RL sharpens existing skills; new skills need data \\
+        Entropy collapse & all samples identical, zero advantage & clip-higher, dynamic sampling \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.4em}
+    \begin{itemize}\footnotesize\itemsep0.12em
+        \item \textbf{Start} from a strong SFT model, with a short reasoning cold start if long chains are wanted.
+        \item \textbf{Prompts} with checkable answers: diagrams, charts, counting, boxes. Drop questions the model always or never solves, since equal rewards in a group give zero advantage.
+        \item \textbf{Reward:} correctness (exact, numeric tolerance, IoU) plus a small format reward. \textbf{Group size:} 8 to 16 samples per question (64 in DeepSeekMath). \textbf{Learning rate} about $10^{-6}$, KL term small or absent.
+        \item \textbf{Monitor} reward, response length, entropy, held-out accuracy and hallucination rate. Most compute goes to rollouts, so sample with a fast inference engine and train separately.
+    \end{itemize}
+    \src{Pilot defaults. Group size, learning rate, KL: Shao et al., \href{https://arxiv.org/abs/2402.03300}{arXiv:2402.03300} (64 samples, $10^{-6}$, KL 0.04); Yu et al., ``DAPO,'' \href{https://arxiv.org/abs/2503.14476}{arXiv:2503.14476} (16, $10^{-6}$, no KL); Huang et al., \href{https://arxiv.org/abs/2503.06749v4}{arXiv:2503.06749v4} (16, then 8). Rewards: Liu et al., \href{https://arxiv.org/abs/2503.01785v1}{arXiv:2503.01785v1}. Maj@K: majority vote over $K$ samples is correct. Pass@K: any of $K$ is.}
+\end{frame}
