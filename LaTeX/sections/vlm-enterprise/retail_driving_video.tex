@@ -1,0 +1,147 @@
+\section{Retail, Driving, and Video Analytics}
+
+\begin{frame}{}
+    \LARGE Enterprise VLM Systems: \textbf{Retail, Driving, and Video}
+
+    \vspace{1em}
+    \normalsize Dense scenes, real-time loops, and cameras pointed at people.
+\end{frame}
+
+\begin{frame}{Retail Shelf Analytics: Densely Packed Scenes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-enterprise/sku110k_fig1_dense_shelf_detection.png}
+        \column{0.51\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Tasks:} out-of-stock detection, facing counts, planogram compliance, price-tag reading and promotion checks.
+            \item \textbf{Why it is hard:} many nearly identical products in close proximity. Standard detectors merge or duplicate boxes (panels a and c).
+            \item \textbf{SKU-110K:} a dataset of packed retail shelves. The method adds a learned Jaccard (IoU) quality score and an EM-merging unit to resolve overlaps (panels b and d).
+            \item \textbf{Changing catalogues:} open-vocabulary detectors such as OWL-ViT and YOLO-World add a product by name or reference text without retraining.
+            \item \textbf{Where a VLM fits:} reading tags and packaging text, answering questions such as ``which promotions are missing?'', and writing store reports from detector output.
+            \item \textbf{Practical split:} a fast detector counts and localises. A VLM interprets a few crops.
+        \end{itemize}
+    \end{columns}
+    \src{Goldman et al. (2019), ``Precise Detection in Densely Packed Scenes,'' \href{https://arxiv.org/abs/1904.00853v3}{arXiv:1904.00853v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Driving as Graph-Structured Question Answering}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/vlm-enterprise/drivelm_fig2_graph_vqa_data.png}\\[0.1em]
+        {\scriptsize How the two DriveLM datasets are annotated.}
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/vlm-enterprise/drivelm_fig3_agent.png}\\[0.1em]
+        {\scriptsize DriveLM-Agent answers the graph stage by stage.}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{DriveLM:} Graph VQA links question-answer pairs for perception, prediction and planning, following how drivers reason: find key objects, estimate interactions, then act.
+        \item \textbf{Data:} DriveLM-nuScenes (human-annotated and rule-based QA) and DriveLM-CARLA.
+        \item \textbf{DriveLM-Agent:} a VLM baseline that answers the graph and predicts the trajectory. Benefits are largest zero-shot, on unseen objects or sensor setups.
+        \item \textbf{Value:} intermediate answers that an engineer can inspect.
+    \end{itemize}
+    \src{Sima et al. (2023), ``DriveLM: Driving with Graph Visual Question Answering,'' \href{https://arxiv.org/abs/2312.14150v3}{arXiv:2312.14150v3}, Figures 2 and 3.}
+\end{frame}
+
+\begin{frame}{Slow Reasoning, Fast Control: DriveVLM-Dual}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-enterprise/drivevlm_fig1_dual_system.png}
+        \column{0.46\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{DriveVLM:} chain-of-thought modules for scene description, scene analysis and hierarchical planning.
+            \item \textbf{Limitations it admits:} weak spatial reasoning and heavy compute for a VLM in the control loop.
+            \item \textbf{DriveVLM-Dual:} the VLM runs at low frequency and refines the plan of a traditional perception and planning pipeline that runs at high frequency.
+            \item \textbf{Deployment:} tested on nuScenes and the SUP-AD long-tail dataset, and deployed on a production vehicle.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \takeaway{\footnotesize A pattern for any safety-critical loop: the VLM advises, and a verified fast system acts.}
+    \src{Tian et al. (2024), ``DriveVLM: The Convergence of Autonomous Driving and Large Vision-Language Models,'' \href{https://arxiv.org/abs/2402.12289v5}{arXiv:2402.12289v5}, Figure 1.}
+\end{frame}
+
+\begin{frame}{End-to-End Multimodal Driving: EMMA}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.34\textheight,keepaspectratio]{images/vlm-enterprise/emma_fig1_overview.png}
+
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Inputs:} raw camera images, a high-level routing command and ego history, with all non-image inputs written as text.
+        \item \textbf{Outputs:} planner trajectories, 3D objects and road-graph elements, also expressed as text, with an optional chain-of-thought driving rationale.
+        \item \textbf{Results:} state of the art in motion planning on nuScenes, competitive on the Waymo Open Motion Dataset, and competitive camera-primary 3D detection on the Waymo Open Dataset. Co-training the three tasks helps all of them.
+        \item \textbf{Open issues:} camera-only input, few frames of memory, and the cost of large models in the car.
+    \end{itemize}
+    \src{Hwang et al. (2024), ``EMMA: End-to-End Multimodal Model for Autonomous Driving,'' \href{https://arxiv.org/abs/2410.23262v3}{arXiv:2410.23262v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Evaluating Driving VLMs}
+    \centering
+    \includegraphics[width=0.74\textwidth,height=0.30\textheight,keepaspectratio]{images/vlm-enterprise/lingoqa_fig1_examples.png}
+
+    \vspace{0.2em}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.12}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{5.4cm}}
+        \toprule
+        \textbf{Benchmark} & \textbf{Scale} & \textbf{Finding} \\
+        \midrule
+        NuScenes-QA & 34K scenes, 460K template-generated QA pairs, camera and LiDAR & multi-frame, multi-modal outdoor VQA is hard \\
+        LingoQA & 28K short video scenarios, 419K annotations & GPT-4V truthful on 59.6\% of questions, humans on 96.6\% \\
+        Lingo-Judge & learned truthfulness classifier & 0.95 Spearman correlation with human ratings \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{-0.2em}
+    {\footnotesize Free-form answers need a judge. LingoQA shows that a small trained judge can track humans better than BLEU, CIDEr or GPT-4.}
+    \src{Marcu et al. (2023), ``LingoQA: Visual Question Answering for Autonomous Driving,'' \href{https://arxiv.org/abs/2312.14115v4}{arXiv:2312.14115v4}, Figure 1. Qian et al. (2023), ``NuScenes-QA,'' \href{https://arxiv.org/abs/2305.14836}{arXiv:2305.14836}.}
+\end{frame}
+
+\begin{frame}{Video Anomaly Detection for Surveillance}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.46\textheight,keepaspectratio]{images/vlm-enterprise/ucf_crime_fig1_mil_ranking.png}
+
+    \vspace{0.4em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Weak labels:} only video-level labels (normal or anomalous) are needed. Each video is a bag of segments, and a ranking loss pushes the top-scoring segment of an anomalous video above the top-scoring segment of a normal one.
+        \item \textbf{UCF-Crime:} 1,900 untrimmed surveillance videos, 128 hours, 13 anomaly types such as fighting, road accidents and burglary.
+    \end{itemize}
+    \src{Sultani et al. (2018), ``Real-world Anomaly Detection in Surveillance Videos,'' \href{https://arxiv.org/abs/1801.04264v3}{arXiv:1801.04264v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Training-Free Video Anomaly Detection with Language}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{images/vlm-enterprise/lavad_fig4_pipeline.png}
+        \column{0.46\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{LAVAD:} a captioning VLM describes each frame. Captions are cleaned with image-text similarity. An LLM scores anomaly from temporal summaries. Scores are refined across similar frames.
+            \item \textbf{No training data from the target domain,} yet better than unsupervised and one-class methods on UCF-Crime and XD-Violence.
+            \item \textbf{Benefit:} each alert comes with a textual explanation an operator can read.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \caveat{\footnotesize \textbf{Bias and accountability.} Anomaly alerts on people can encode bias and lead to unjustified interventions. Keep humans in the decision, and audit alert rates across groups and locations.}
+    \src{Zanella et al. (2024), ``Harnessing Large Language Models for Training-free Video Anomaly Detection,'' \href{https://arxiv.org/abs/2404.01014v1}{arXiv:2404.01014v1}, Figure 4.}
+\end{frame}
+
+\begin{frame}{Privacy-Aware Video Analytics}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-enterprise/stprivacy_fig1_video_level_privacy.png}
+        \column{0.54\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{STPrivacy:} video-level privacy preservation for action recognition. It drops action-irrelevant tubelets (sparsification) and adversarially removes identity cues from the rest (anonymisation).
+            \item \textbf{Why video-level:} frame-wise blurring can be defeated by attackers who aggregate a whole video.
+            \item \textbf{Engineering patterns:} process on the edge device, blur faces and plates before storage, keep events instead of raw footage, short retention.
+            \item Collect the least video the purpose needs, and remove identity as early in the pipeline as possible.
+        \end{itemize}
+    \end{columns}
+    \src{Li et al. (2023), ``STPrivacy: Spatio-Temporal Privacy-Preserving Action Recognition,'' \href{https://arxiv.org/abs/2301.03046v2}{arXiv:2301.03046v2}, Figure 1.}
+\end{frame}

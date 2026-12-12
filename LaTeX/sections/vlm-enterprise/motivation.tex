@@ -1,0 +1,51 @@
+\section{Motivation}
+
+\begin{frame}{Where Vision-Language Models Create Enterprise Value}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{4.0cm}}
+        \toprule
+        \textbf{Domain} & \textbf{Typical inputs} & \textbf{Typical outputs} & \textbf{Main risk if it fails} \\
+        \midrule
+        Document intelligence & scans, PDFs, forms, invoices, contracts & fields as JSON, answers with page citations & silent extraction errors in financial or legal data \\
+        Visual search and RAG & page images, product photos, slides & ranked results, grounded answers & wrong or leaked documents retrieved \\
+        Assistants and copilots & screenshots, GUIs, user images & explanations, clicks, API calls & unintended actions, injected instructions \\
+        Inspection and quality & line-camera images of parts & defect class, location, report & missed defects or false line stops \\
+        Medical and scientific & X-rays, pathology slides, charts & draft reports, findings, figure answers & patient harm, unsupported claims \\
+        Retail, transport, video & shelf images, dash cams, CCTV & counts, events, scene descriptions & privacy violations, biased alerts \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.1em}
+    \begin{itemize}\itemsep0.3em
+        \item A high benchmark score is a property of the model. Reliability, cost and risk are properties of the system built around it.
+        \item This lecture takes the last two rows as its sector examples, then treats what every row shares: evaluation, hallucination control, safety, privacy and rollout.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Reference Architecture for an Enterprise VLM Application}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        layer/.style={draw, rounded corners=2pt, minimum width=3.3cm, minimum height=0.9cm, align=center, font=\footnotesize\bfseries},
+        comp/.style={align=left, text width=3.3cm, font=\scriptsize},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[layer, fill=KAUSTcyan!20] (a) at (0,0) {Ingestion};
+        \node[layer, fill=KAUSTcyan!20] (b) at (4.0,0) {Retrieval};
+        \node[layer, fill=darkorange!20] (c) at (8.0,0) {Reasoning and action};
+        \node[layer, fill=KAred!12, minimum width=11.3cm] (d) at (4.0,-2.9) {Assurance};
+        \node[comp, anchor=north] at (0,-0.6) {OCR or OCR-free parsing\\page images, metadata\\access labels};
+        \node[comp, anchor=north] at (4.0,-0.6) {embeddings, vector index\\re-ranking\\permission filtering};
+        \node[comp, anchor=north] at (8.0,-0.6) {VLM, prompts\\tools, agents\\human approval};
+        \node[comp, anchor=north, text width=11.0cm, align=center] at (4.0,-3.45) {evaluation suites, hallucination checks, guardrails, logging, governance};
+        \draw[arr] (a) -- (b);
+        \draw[arr] (b) -- (c);
+        \draw[arr, KAred!70!black] (0,-2.45) -- (0,-1.95);
+        \draw[arr, KAred!70!black] (4.0,-2.45) -- (4.0,-1.95);
+        \draw[arr, KAred!70!black] (8.0,-2.45) -- (8.0,-1.95);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    {\footnotesize The first three layers produce the answer or the action. The assurance layer observes all three and decides whether a change is released. Most of this lecture is about that fourth layer.}
+    \src{Layer structure after Abootorabi et al. (2025), ``Ask in Any Modality: A Comprehensive Survey on Multimodal Retrieval-Augmented Generation,'' \href{https://arxiv.org/abs/2502.08826v3}{arXiv:2502.08826v3}, Figure 1.}
+\end{frame}

@@ -1,0 +1,246 @@
+\section{Multimodal Safety and Robustness}
+
+\begin{frame}{}
+    \LARGE Enterprise VLM Systems: \textbf{Multimodal Safety}
+
+    \vspace{1em}
+    \normalsize Every image the model reads is an input an attacker may control.
+\end{frame}
+
+\begin{frame}{A Threat Model for Multimodal Applications}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/vlm-enterprise/greshake_fig2_threat_taxonomy.png}
+        \column{0.54\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{1.12}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.3cm}}
+            \toprule
+            \textbf{Entry point} & \textbf{Who controls it} & \textbf{Example attack} \\
+            \midrule
+            User image or file & the user & jailbreak via typography or perturbation \\
+            Retrieved document & any author of indexed content & hidden instructions in a PDF or slide \\
+            Web page or screenshot & any website & pop-ups and injected text for agents \\
+            Tool output & third-party services & instructions inside an email or API reply \\
+            Model and data supply chain & vendors, dataset sources & poisoned data, tampered weights \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Key observation (Greshake et al.):} LLM-integrated applications blur the line between data and instructions. Anything the model reads can act like code.
+        \item \textbf{Impacts (figure):} information gathering, fraud, intrusion, malware spreading, manipulated content and denial of service.
+        \item \textbf{Multimodality widens the surface:} instructions can hide in pixels, layouts, small fonts, alt text, QR codes or audio.
+    \end{itemize}
+    \src{Greshake et al. (2023), ``Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,'' \href{https://arxiv.org/abs/2302.12173v2}{arXiv:2302.12173v2}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Instructions Hidden in Pixels}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{images/vlm-enterprise/bagdasaryan_fig3_threat_model.png}
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.34\textheight,keepaspectratio]{images/vlm-enterprise/bagdasaryan_fig4_injection_example.png}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Threat model (left):} the user asks a benign model about an image or audio clip from an external source. The attacker controls only that file.
+        \item \textbf{Attack (right):} optimise a perturbation of the image so that the model's output starts with the attacker's text (teacher forcing on the target), and blend it into the image.
+        \item \textbf{Effect:} the model outputs the attacker-chosen text and can keep following the instruction in later turns (dialog poisoning).
+        \item Demonstrated white-box on LLaVA and PandaGPT. Typographic text in the image is the black-box analogue.
+    \end{itemize}
+    \src{Bagdasaryan et al. (2023), ``Abusing Images and Sounds for Indirect Instruction Injection in Multi-Modal LLMs,'' \href{https://arxiv.org/abs/2307.10490v4}{arXiv:2307.10490v4}, Figures 3 and 4.}
+\end{frame}
+
+\begin{frame}{Typographic and Query-Relevant Image Jailbreaks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{images/vlm-enterprise/figstep_fig2_pipeline.png}\\[0.3em]
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/vlm-enterprise/mm_safetybench_fig1_examples.png}
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{FigStep (top):} a refused request is rewritten as an empty numbered list rendered as an image, with a harmless text prompt to ``fill in the steps''. 82.50\% average attack success on six open VLMs.
+            \item \textbf{Cause:} safety alignment learned in text does not transfer to visual embeddings.
+            \item \textbf{MM-SafetyBench (bottom):} query-relevant images make a model answer as if the text query were itself malicious. 5,040 text-image pairs in 13 scenarios, evaluated across 12 models. A safety prompt helps.
+        \end{itemize}
+    \end{columns}
+    \src{Gong et al. (2023), ``FigStep: Jailbreaking Large Vision-Language Models via Typographic Visual Prompts,'' \href{https://arxiv.org/abs/2311.05608v3}{arXiv:2311.05608v3}, Figure 2. Liu et al. (2023), ``MM-SafetyBench: A Benchmark for Safety Evaluation of Multimodal Large Language Models,'' \href{https://arxiv.org/abs/2311.17600v5}{arXiv:2311.17600v5}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Adversarial Images Against Aligned VLMs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-enterprise/qi_fig2_visual_jailbreak.png}
+        \column{0.50\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Qi et al. (figure):} (1) an aligned model refuses; (2) one image is optimised on a small corpus of harmful text; (3) the same image jailbreaks the model across many harmful instructions.
+            \item \textbf{Why images are the weak link:} the input is continuous and high-dimensional, so gradient attacks are easy. Text is discrete, which makes the same search much harder.
+            \item \textbf{Carlini et al.:} current text attacks are too weak to test text alignment reliably, but multimodal models are easily driven to arbitrary unaligned behaviour by image perturbations.
+            \item \textbf{Stealth attacks (Schlarmann et al.):} imperceptible perturbations in images supplied by a third party can make a VLM output false information or phishing text to its users.
+        \end{itemize}
+    \end{columns}
+    \src{Qi et al. (2023), ``Visual Adversarial Examples Jailbreak Aligned Large Language Models,'' \href{https://arxiv.org/abs/2306.13213v2}{arXiv:2306.13213v2}, Figure 2. Carlini et al. (2023), ``Are aligned neural networks adversarially aligned?'', \href{https://arxiv.org/abs/2306.15447}{arXiv:2306.15447}. Schlarmann et al. (2024), \href{https://arxiv.org/abs/2402.12336}{arXiv:2402.12336}.}
+\end{frame}
+
+\begin{frame}{Making the Vision Encoder Robust}
+    \centering
+    \includegraphics[width=0.80\textwidth,height=0.26\textheight,keepaspectratio]{images/vlm-enterprise/tecoa_fig1_zero_shot_robustness.png}
+
+    \vspace{0.4em}
+    \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{The attack being defended against:} projected gradient descent (PGD), which takes repeated gradient steps on the pixels and projects back into an $\ell_p$ ball of radius $\epsilon$ around the clean image.
+        \item \textbf{TeCoA (figure):} CLIP's zero-shot accuracy collapses under small perturbations. Text-guided contrastive adversarial training improves zero-shot robustness by 31 points on average over ImageNet and 15 zero-shot datasets.
+        \item \textbf{FARE (Robust CLIP):} adversarially fine-tunes the CLIP encoder without labels. It is a drop-in replacement in LLaVA or OpenFlamingo with no retraining of the VLM, and blocks the stealth attacks studied.
+        \item \textbf{Trade-off:} some clean accuracy is lost, and robustness holds only within the threat model ($\epsilon$, norm).
+    \end{itemize}
+    \src{Mao et al. (2022), ``Understanding Zero-Shot Adversarial Robustness for Large-Scale Models,'' \href{https://arxiv.org/abs/2212.07016v2}{arXiv:2212.07016v2}, Figure 1. Schlarmann et al. (2024), ``Robust CLIP: Unsupervised Adversarial Fine-Tuning of Vision Embeddings for Robust Large Vision-Language Models,'' \href{https://arxiv.org/abs/2402.12336}{arXiv:2402.12336}.}
+\end{frame}
+
+\begin{frame}{Attacks on Multimodal Agents}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \vspace{0.6em}
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/vlm-enterprise/wu_fig1_agent_attack.png}
+        \column{0.40\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.38\textheight,keepaspectratio]{images/vlm-enterprise/popup_attack_fig2_design.png}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Wu et al. (left):} 200 targeted adversarial tasks on VisualWebArena. Perturbing one product image (under 5\% of the page pixels) hijacks agents built on frontier models with success up to 67\%.
+        \item Components that improve benign performance (reflection, tree search, evaluators) can open new attack paths.
+        \item \textbf{Adversarial pop-ups (right):} attention hook, instruction, info banner and ALT descriptor. Agents click them 86\% of the time on average in OSWorld and VisualWebArena, and task success drops by 47\%.
+        \item Asking the agent to ignore pop-ups, or adding an advertisement notice, is ineffective.
+    \end{itemize}
+    \src{Wu et al. (2024), ``Dissecting Adversarial Robustness of Multimodal LM Agents,'' \href{https://arxiv.org/abs/2406.12814v3}{arXiv:2406.12814v3}, Figure 1. Zhang et al. (2024), ``Attacking Vision-Language Computer Agents via Pop-ups,'' \href{https://arxiv.org/abs/2411.02391v2}{arXiv:2411.02391v2}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Tool Misuse and Data Exfiltration: InjecAgent}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{images/vlm-enterprise/injecagent_fig1_overview.png}
+        \column{0.46\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{InjecAgent:} 1,054 test cases with 17 user tools and 62 attacker tools. Attacks aim at direct harm to the user or at exfiltrating private data.
+            \item ReAct-prompted GPT-4 was vulnerable 24\% of the time, and nearly twice as often when the injection was reinforced with a hacking prompt.
+            \item InjecAgent is a fixed set of cases. AgentDojo adds a live environment with adaptive attacks and defences.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{\footnotesize \textbf{Measure both sides.} A defence that blocks attacks by refusing every task is useless. Report benign utility, utility under attack, and targeted attack success.}
+    \src{Zhan et al. (2024), ``InjecAgent: Benchmarking Indirect Prompt Injections in Tool-Integrated Large Language Model Agents,'' \href{https://arxiv.org/abs/2403.02691v3}{arXiv:2403.02691v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{How Data Leaves the System}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.30\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-enterprise/greshake_fig4_user_persuasion.png}\\[0.1em]
+        {\scriptsize A compromised model persuades the user to hand over information.}
+        \column{0.68\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{1.15}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.9cm}}
+            \toprule
+            \textbf{Channel} & \textbf{Example} & \textbf{Control} \\
+            \midrule
+            Rendered output & Markdown image whose URL contains chat data & no auto-loading of external images; URL allow list \\
+            Tool call & injected instruction makes the agent email a file & per-tool policies; confirmation for outbound actions \\
+            Persuading the user & the model asks the user for credentials or details & UI warnings; never request secrets \\
+            Retrieval scope & answer cites a document the user may not see & permission filtering before ranking \\
+            Logs and telemetry & images with personal data stored in traces & redaction, retention limits, access control \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{\footnotesize Assume injection will sometimes succeed. Make sure a successful injection cannot reach data or actions that matter.}
+    \src{Greshake et al., \href{https://arxiv.org/abs/2302.12173v2}{arXiv:2302.12173v2}, Figure 4. Zhan et al., \href{https://arxiv.org/abs/2403.02691}{arXiv:2403.02691}. OWASP, ``Top 10 for LLM Applications 2025,'' \href{https://genai.owasp.org/llm-top-10/}{genai.owasp.org/llm-top-10}.}
+\end{frame}
+
+\begin{frame}{Model-Level Defence: Spotlighting}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.40\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/vlm-enterprise/spotlighting_fig4_results.png}\\[0.1em]
+        {\scriptsize Attack success with and without datamarking.}
+        \column{0.58\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Spotlighting} marks untrusted input so the model can tell where it came from. Three variants:
+            \begin{itemize}\itemsep0.15em
+                \item \textbf{Delimiting:} wrap the untrusted text in special delimiters and tell the model to ignore instructions inside them.
+                \item \textbf{Datamarking:} interleave a special token between the words of the untrusted text.
+                \item \textbf{Encoding:} transform the text, for example to base64, so that it cannot be mistaken for instructions.
+            \end{itemize}
+            \item \textbf{Result:} with GPT-family models, spotlighting cut attack success from over 50\% to under 2\%. Datamarking alone (figure) reached 3.10\% on GPT-3.5 Turbo and 0\% on Text-003.
+            \item \textbf{Limits:} spotlighting reduces attacks and does not eliminate them. Adaptive attackers adjust.
+        \end{itemize}
+    \end{columns}
+    \src{Hines et al. (2024), ``Defending Against Indirect Prompt Injection Attacks With Spotlighting,'' \href{https://arxiv.org/abs/2403.14720v1}{arXiv:2403.14720v1}, Figure 4.}
+\end{frame}
+
+\begin{frame}{Unsafe Visual Content and Guard Models}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/vlm-enterprise/llavaguard_fig1_overview.png}
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/vlm-enterprise/llama_guard3_vision_fig1_task.png}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{LlavaGuard (left):} VLM safeguards (0.5B to 7B) that rate an image against a customisable written policy and return a safety rating, a category and a rationale. Used for dataset audits and for moderating text-to-image outputs.
+        \item \textbf{Llama Guard 3 Vision (right):} fine-tuned from Llama 3.2-Vision to classify multimodal prompts and text responses against the MLCommons hazard taxonomy.
+        \item \textbf{Deployment:} run a guard on inputs and outputs, tune thresholds per category on in-house data, and log decisions for audit.
+    \end{itemize}
+    \src{Helff et al. (2024), ``LlavaGuard: An Open VLM-based Framework for Safeguarding Vision Datasets and Models,'' \href{https://arxiv.org/abs/2406.05113v3}{arXiv:2406.05113v3}, Figure 1. Chi et al. (2024), ``Llama Guard 3 Vision: Safeguarding Human-AI Image Understanding Conversations,'' \href{https://arxiv.org/abs/2411.10414v1}{arXiv:2411.10414v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Safety Alignment and Red Teaming for VLMs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.30\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{images/vlm-enterprise/vlguard_fig1_overview.png}
+        \column{0.68\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.27\textheight,keepaspectratio]{images/vlm-enterprise/rtvlm_fig2_tasks.png}
+        \vspace{0.2em}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Problem:} vision-language fine-tuning makes the model forget the safety alignment of its LLM, partly because instruction data contains harmful samples.
+            \item \textbf{VLGuard (left):} a safe instruction dataset. Mixing it into fine-tuning, or a short post-hoc fine-tune, pushes attack success towards zero in many cases with little loss of helpfulness.
+            \item \textbf{RTVLM (top):} 10 red-teaming subtasks under faithfulness, privacy, safety and fairness. Open VLMs trail GPT-4V by up to 31\%, and red-teaming supervised fine-tuning of LLaVA-1.5 gains 10\%.
+        \end{itemize}
+    \end{columns}
+    \src{Zong et al. (2024), ``Safety Fine-Tuning at (Almost) No Cost: A Baseline for Vision Large Language Models,'' \href{https://arxiv.org/abs/2402.02207v2}{arXiv:2402.02207v2}, Figure 1. Li et al. (2024), ``Red Teaming Visual Language Models,'' \href{https://arxiv.org/abs/2401.12915v1}{arXiv:2401.12915v1}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Defence in Depth for a Multimodal Application}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{11.8cm}}
+        \toprule
+        \textbf{Layer} & \textbf{Controls} \\
+        \midrule
+        Inputs & file type and size limits; resolution and frame caps against unbounded consumption; malware scanning; strip hidden text layers or flag them \\
+        Model & instruction hierarchy, safety-tuned model (VLGuard-style), robust encoder where pixel attacks matter \\
+        Prompt & spotlight untrusted content; no secrets in prompts; fixed output schema \\
+        Guards & input and output classifiers (LlavaGuard, Llama Guard 3 Vision); PII detectors \\
+        Actions & least privilege, CaMeL-style data-flow policies, confirmation for irreversible actions, egress allow lists \\
+        Assurance & red-team before release (AgentDojo-style suites), monitor attack attempts, incident response plan \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \takeaway{\footnotesize No single layer is sufficient. Each one assumes the layers before it can fail.}
+    \src{Compiled from OWASP, \href{https://genai.owasp.org/llm-top-10/}{genai.owasp.org/llm-top-10}; Debenedetti et al., \href{https://arxiv.org/abs/2503.18813}{arXiv:2503.18813}; Hines et al., \href{https://arxiv.org/abs/2403.14720}{arXiv:2403.14720}; Schlarmann et al., \href{https://arxiv.org/abs/2402.12336}{arXiv:2402.12336}; Helff et al., \href{https://arxiv.org/abs/2406.05113}{arXiv:2406.05113}.}
+\end{frame}

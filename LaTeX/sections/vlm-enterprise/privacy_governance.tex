@@ -1,0 +1,127 @@
+\section{Privacy, Fairness, and Provenance}
+
+\begin{frame}{}
+    \LARGE Enterprise VLM Systems: \textbf{Privacy, Fairness, and Provenance}
+
+    \vspace{1em}
+    \normalsize Images carry faces, documents and locations that nobody typed in.
+\end{frame}
+
+\begin{frame}{Where Personal Data Appears in a Multimodal System}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{5.4cm}}
+        \toprule
+        \textbf{Stage} & \textbf{Personal data present} & \textbf{Risk} \\
+        \midrule
+        Training data & faces, documents, medical images in web or customer data & memorisation and regurgitation; membership inference \\
+        Inputs at inference & ID cards, invoices with names, screenshots, CCTV frames & over-collection; disclosure in answers \\
+        Model inferences & location, identity, health or other attributes inferred from images & sensitive inference the user never provided \\
+        Retrieval index & embeddings of every page and photo & cross-user leakage; embeddings can reveal content \\
+        Logs and evaluation sets & stored prompts, images and outputs & retention beyond purpose; access by staff and vendors \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \takeaway{\footnotesize Map each data flow before deployment. The same map is the basis of a privacy impact assessment.}
+    \src{Compiled from Carlini et al., \href{https://arxiv.org/abs/2301.13188}{arXiv:2301.13188}; Li et al., \href{https://arxiv.org/abs/2411.02902}{arXiv:2411.02902}; Chen et al., \href{https://arxiv.org/abs/2310.02224}{arXiv:2310.02224}.}
+\end{frame}
+
+\begin{frame}{Memorisation: Models Can Emit Training Images}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-enterprise/carlini_fig1_extracted_training_image.png}
+        \column{0.56\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{Finding:} with a generate-and-filter pipeline, over a thousand training images were extracted from state-of-the-art diffusion models, from photos of individuals to trademarked logos. The figure shows a training image and a generation.
+            \item \textbf{Duplication matters:} images repeated in the training set are extracted far more often, so de-duplication reduces risk.
+            \item Diffusion models were found much less private than GANs.
+            \item \textbf{Scope of the evidence:} these experiments are on diffusion models and do not test VLMs. For a VLM fine-tuned on customer documents, treat the weights as possibly containing that data.
+        \end{itemize}
+    \end{columns}
+    \src{Carlini et al. (2023), ``Extracting Training Data from Diffusion Models,'' \href{https://arxiv.org/abs/2301.13188v1}{arXiv:2301.13188v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Privacy at Inference Time}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.28\textheight,keepaspectratio]{images/vlm-enterprise/privqa_fig1_task.png}\\[0.4em]
+        \includegraphics[width=0.86\linewidth,height=0.40\textheight,keepaspectratio]{images/vlm-enterprise/privbench_fig1_overview.png}
+        \column{0.42\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{PrivQA (top):} the model is instructed to protect categories of people or information. Iterative self-moderation improves protection, but simple text or image jailbreaks circumvent it.
+            \item \textbf{Privacy-aware VLMs (bottom):} PrivBench and PrivBench-H cover categories of sensitive personal information. Tuning on a few hundred PrivTune samples improved privacy recognition beyond GPT-4 on these benchmarks while keeping other skills.
+            \item \textbf{Lesson:} instructions alone are a weak privacy control. Combine them with redaction and access control.
+        \end{itemize}
+    \end{columns}
+    \src{Chen et al. (2023), ``Can Language Models be Instructed to Protect Personal Information?'', \href{https://arxiv.org/abs/2310.02224v1}{arXiv:2310.02224v1}, Figure 1. Samson et al. (2024), ``Privacy-Aware Visual Language Models,'' \href{https://arxiv.org/abs/2405.17423v4}{arXiv:2405.17423v4}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Privacy Engineering Controls for Visual Data}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{10.4cm}}
+        \toprule
+        \textbf{Principle} & \textbf{Control for a VLM system} \\
+        \midrule
+        Minimisation & Process only the pages, regions and frames the task needs. Crop before sending to the model. \\
+        Redaction & Detect and mask faces, plates, signatures and ID numbers (OCR plus PII detection) before storage or third-party APIs. \\
+        Processing location & Run detection and blurring on the edge device where possible, and keep events instead of raw footage. \\
+        Access control & Enforce document permissions on page-image indexes. Isolate tenants in indexes and caches. \\
+        Retention & Short retention for images and prompts. Separate, access-controlled evaluation sets. \\
+        Assessment & Privacy impact assessment before processing sensitive images at scale. \\
+        Data subject rights & Be able to find and delete a person's images in logs, indexes and fine-tuning sets. \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \src{Compiled from Samson et al., \href{https://arxiv.org/abs/2405.17423}{arXiv:2405.17423}; Li et al., \href{https://arxiv.org/abs/2301.03046}{arXiv:2301.03046}.}
+\end{frame}
+
+\begin{frame}{Bias and Fairness in Vision-Language Systems}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{Open-vocabulary classes shift bias.} With CLIP, the labels a deployer writes change how bias appears. Probes found it can inherit biases of earlier vision systems (Agarwal et al.).
+            \item \textbf{Web-scale data.} An audit of LAION-400M found explicit content, malign stereotypes and slurs in image-alt-text pairs (Birhane et al.).
+            \item \textbf{Model size is no guarantee.} VHELM found efficiency-focused models much worse on bias than their full versions.
+            \item \textbf{Red teaming.} RTVLM includes face fairness tasks across gender and race.
+        \end{itemize}
+        \column{0.51\textwidth}
+        \centering
+        \scriptsize
+        \renewcommand{\arraystretch}{1.2}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.0cm}}
+            \toprule
+            \textbf{How to measure} & \textbf{Example} \\
+            \midrule
+            Slice metrics & error rates by skin tone, age, gender presentation, language, region \\
+            Counterfactual pairs & same image with one attribute edited; outputs should not change \\
+            Association tests & which labels or adjectives a model attaches to which groups \\
+            Human review & affected users or domain experts review samples \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}
+
+        \vspace{0.6em}
+        \takeaway{\scriptsize Fairness is measured on the deployer's own population and labels. A model card does not transfer it.}
+    \end{columns}
+    \src{Agarwal et al. (2021), ``Evaluating CLIP,'' \href{https://arxiv.org/abs/2108.02818}{arXiv:2108.02818}. Birhane et al. (2021), ``Multimodal datasets: misogyny, pornography, and malignant stereotypes,'' \href{https://arxiv.org/abs/2110.01963}{arXiv:2110.01963}. Lee et al., \href{https://arxiv.org/abs/2410.07112}{arXiv:2410.07112}. Li et al., \href{https://arxiv.org/abs/2401.12915}{arXiv:2401.12915}.}
+\end{frame}
+
+\begin{frame}{Content Provenance and Watermarking}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-enterprise/tree_ring_fig1_pipeline.png}
+        \column{0.50\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{Tree-Ring:} embeds a key pattern in the Fourier transform of the initial noise of a diffusion model. Detection inverts the diffusion to recover the noise and checks the pattern.
+            \item Robust in the authors' tests to convolutions, crops, dilations, flips and rotations, with negligible FID loss.
+            \item \textbf{For analytics systems:} be ready to detect synthetic or manipulated inputs, such as forged documents and edited photos.
+        \end{itemize}
+    \end{columns}
+    \src{Wen et al. (2023), ``Tree-Ring Watermarks: Fingerprints for Diffusion Images that are Invisible and Robust,'' \href{https://arxiv.org/abs/2305.20030v3}{arXiv:2305.20030v3}, Figure 1.}
+\end{frame}

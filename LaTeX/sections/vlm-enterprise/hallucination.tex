@@ -1,0 +1,165 @@
+\section{Hallucination Detection and Mitigation at Inference}
+
+\begin{frame}{}
+    \LARGE Enterprise VLM Systems: \textbf{Hallucination at Inference}
+
+    \vspace{1em}
+    \normalsize Detect it, decode around it, correct it afterwards, and catch what remains.
+\end{frame}
+
+\begin{frame}{What a Multimodal Hallucination Is}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.40\textheight,keepaspectratio]{images/vlm-enterprise/mllm_hallucination_survey_fig3_types.png}
+
+    \vspace{0.2em}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.12}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{5.8cm}}
+        \toprule
+        \textbf{Type} & \textbf{Example} & \textbf{Enterprise counterpart} \\
+        \midrule
+        Category (object) & ``a man holding an umbrella'' when there is none & a stamp, signature or defect that is not there \\
+        Attribute & wrong colour, count or state & wrong amount, date or unit in an extracted field \\
+        Relation & wrong spatial or action relation & value assigned to the wrong row or column of a table \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \src{Bai et al. (2024), ``Hallucination of Multimodal Large Language Models: A Survey,'' \href{https://arxiv.org/abs/2404.18930v2}{arXiv:2404.18930v2}, Figure 3.}
+\end{frame}
+
+\begin{frame}{Beyond Objects: AMBER and FaithScore}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.50\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{images/vlm-enterprise/amber_fig3_pipeline.png}\\[0.1em]
+        {\scriptsize AMBER}
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{images/vlm-enterprise/faithscore_fig2_pipeline.png}\\[0.1em]
+        {\scriptsize FaithScore}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{AMBER:} needs no LLM judge and is cheap to run. It covers generative descriptions and discriminative yes or no questions for existence, attribute and relation hallucination.
+        \item \textbf{FaithScore:} find the descriptive sub-sentences of an answer, decompose them into atomic facts, and verify each fact against the image with a visual entailment model.
+    \end{itemize}
+    \src{Wang et al. (2023), ``AMBER: An LLM-free Multi-dimensional Benchmark for MLLMs Hallucination Evaluation,'' \href{https://arxiv.org/abs/2311.07397v2}{arXiv:2311.07397v2}, Figure 3. Jing et al. (2023), ``FaithScore: Fine-grained Evaluations of Hallucinations in Large Vision-Language Models,'' \href{https://arxiv.org/abs/2311.01477v2}{arXiv:2311.01477v2}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Fine-Grained Detection with Trained Detectors}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.34\textheight,keepaspectratio]{images/vlm-enterprise/mhaldetect_fig1_annotation_example.png}
+
+    \vspace{0.4em}
+    \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{M-HalDetect:} 16k fine-grained annotations on detailed image descriptions, labelling sub-sentences as accurate, inaccurate or analysis.
+        \item \textbf{Scale of the problem:} even InstructBLIP produced about 30\% hallucinatory text: non-existent objects, unfaithful descriptions, wrong relations.
+        \item \textbf{Uses:} sentence-level reward models for best-of-$n$ rejection sampling, and fine-grained DPO (FDPO) for training.
+        \item \textbf{In production:} a small detector flags sentences for removal or for human review before a report is sent.
+    \end{itemize}
+    \src{Gunjal et al. (2023), ``Detecting and Preventing Hallucinations in Large Vision Language Models,'' \href{https://arxiv.org/abs/2308.06394v3}{arXiv:2308.06394v3}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Tool-Based Verification: UniHD}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-enterprise/unihd_fig5_framework.png}
+        \column{0.40\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.45em
+            \item \textbf{Pipeline:} (1) extract atomic claims from the answer, (2) choose tools per claim, (3) run them in parallel, (4) verify each claim with the evidence and give a rationale.
+            \item \textbf{Tools:} open-vocabulary object detection for existence and counts, OCR for scene text, and web search for factual claims.
+            \item \textbf{MHaluBench:} a meta-evaluation benchmark for hallucination detectors across image-to-text and text-to-image tasks.
+            \item \textbf{Design rule:} verify each claim type with the most reliable specialist available.
+        \end{itemize}
+    \end{columns}
+    \src{Chen et al. (2024), ``Unified Hallucination Detection for Multimodal Large Language Models,'' \href{https://arxiv.org/abs/2402.03190v4}{arXiv:2402.03190v4}, Figure 5.}
+\end{frame}
+
+\begin{frame}{Decoding-Time Mitigation: Visual Contrastive Decoding}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.42\textheight,keepaspectratio]{images/vlm-enterprise/vcd_fig1_contrastive_decoding.png}
+
+    \vspace{0.4em}
+    \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Idea:} a token whose probability stays high even when the image is distorted comes from the language prior and from dataset statistics. Subtract that part.
+        \item \textbf{Figure:} ``surfboards'' is favoured under both the clean and the noisy beach image, so visual contrastive decoding (VCD) suppresses it.
+        \item \textbf{Properties:} training-free, no external tools, works across VLM families, and gives fewer POPE hallucinations in the tested models.
+    \end{itemize}
+    \src{Leng et al. (2023), ``Mitigating Object Hallucinations in Large Vision-Language Models through Visual Contrastive Decoding,'' \href{https://arxiv.org/abs/2311.16922v1}{arXiv:2311.16922v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Visual Contrastive Decoding: The Rule}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item \textbf{Distorted image.} $v'$ is the image $v$ after $T$ steps of Gaussian noise, $q(v_t \mid v_{t-1}) = \mathcal{N}\big(v_t;\ \sqrt{1-\gamma}\,v_{t-1},\ \gamma I\big)$, with $v_0 = v$ and $v' = v_T$.
+        \item \textbf{Contrastive distribution.} With text prompt $x$ and logits of the model $\theta$:
+        \[
+            p_{\text{vcd}}(y \mid v, v', x) \;=\; \operatorname{softmax}\!\big[(1+\alpha)\,\operatorname{logit}_\theta(y \mid v, x) \;-\; \alpha\,\operatorname{logit}_\theta(y \mid v', x)\big]
+        \]
+        $\alpha \geq 0$ sets the strength. $\alpha = 0$ is ordinary decoding.
+        \item \textbf{Adaptive plausibility constraint.} Only tokens the clean-image model already finds likely may be chosen:
+        \[
+            \mathcal{V}_{\text{head}}(y_{<t}) \;=\; \Big\{\, y_t \in \mathcal{V} \;:\; p_\theta(y_t \mid v, x, y_{<t}) \;\geq\; \beta \max_{w}\, p_\theta(w \mid v, x, y_{<t}) \Big\}
+        \]
+        Tokens outside $\mathcal{V}_{\text{head}}$ get probability zero, so an implausible token cannot win because the subtraction happened to favour it.
+        \item \textbf{Defaults:} $\alpha = 1$, $\beta = 0.1$ and $\gamma = 0.1$ in the paper's experiments unless stated otherwise.
+        \item \textbf{Cost:} two forward passes per generated token, one with $v$ and one with $v'$. Gains vary by model.
+    \end{itemize}
+    \src{Leng et al., \href{https://arxiv.org/abs/2311.16922v1}{arXiv:2311.16922v1}, Equations 2 to 4 and Section 4.1.}
+\end{frame}
+
+\begin{frame}{Decoding-Time Mitigation: OPERA}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-enterprise/opera_fig2_aggregation_pattern.png}
+        \column{0.62\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=0.30\textheight,keepaspectratio]{images/vlm-enterprise/opera_fig5_overtrust_penalty.png}
+        \vspace{0.2em}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Observation (left):} hallucinated phrases appear shortly after a columnar ``knowledge aggregation'' pattern in self-attention, where new tokens attend to one summary token.
+            \item \textbf{Over-trust penalty (top):} during beam search, a local window of attention weights is scored, and the penalty lowers candidates that over-trust a summary token.
+            \item \textbf{Retrospection:} if the pattern persists, roll back to the summary token and choose a different continuation.
+            \item No extra data or training. Rollback slows decoding.
+        \end{itemize}
+    \end{columns}
+    \src{Huang et al. (2023), ``OPERA: Alleviating Hallucination in Multi-Modal Large Language Models via Over-Trust Penalty and Retrospection-Allocation,'' \href{https://arxiv.org/abs/2311.17911v3}{arXiv:2311.17911v3}, Figures 2 and 5.}
+\end{frame}
+
+\begin{frame}{Post-Hoc Correction: Woodpecker and LURE}
+    \centering
+    \includegraphics[width=0.80\textwidth,height=0.34\textheight,keepaspectratio]{images/vlm-enterprise/woodpecker_fig3_pipeline.png}
+
+    \vspace{0.4em}
+    \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Woodpecker, five stages:} key concept extraction, question formulation, visual validation with a detector and a VQA model, visual claim generation, then correction with boxes.
+        \item POPE accuracy rises from 54.67\% to 85.33\% (MiniGPT-4) and from 62\% to 86.33\% (mPLUG-Owl). The result depends on detector quality.
+        \item \textbf{LURE:} a revisor trained on statistics of co-occurrence, uncertainty and position rewrites descriptions. A reported 23\% improvement on general object hallucination metrics over the previous best approach.
+        \item Both run after generation, so they work with any model, including one behind an API.
+    \end{itemize}
+    \src{Yin et al. (2023), ``Woodpecker: Hallucination Correction for Multimodal Large Language Models,'' \href{https://arxiv.org/abs/2310.16045v2}{arXiv:2310.16045v2}, Figure 3. Zhou et al. (2023), ``Analyzing and Mitigating Object Hallucination in Large Vision-Language Models,'' \href{https://arxiv.org/abs/2310.00754}{arXiv:2310.00754}.}
+\end{frame}
+
+\begin{frame}{A Layered Hallucination Control Stack}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{4.5cm}}
+        \toprule
+        \textbf{Layer} & \textbf{Control} & \textbf{Metric to monitor} \\
+        \midrule
+        Input & enough resolution; retrieve the right pages; reject unreadable images & retrieval recall; image-quality rejects \\
+        Prompt and output & schema, ``answer only from the image or say not found'', cite page and box & refusal rate on unanswerable items \\
+        Decoding & low temperature; VCD or OPERA for self-hosted models & POPE or AMBER on a domain sample \\
+        Verification & tool checks (OCR, detector), business rules, self-consistency & flag rate, precision of flags \\
+        Human review & route flagged or high-impact outputs & reviewer correction rate \\
+        Monitoring & sample production outputs weekly for expert audit & audited hallucination rate per slice \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.1em}
+    \takeaway{\footnotesize No model has a zero hallucination rate. Design the workflow so that a hallucination is caught before it causes harm.}
+    \src{Compiled from Faysse et al., \href{https://arxiv.org/abs/2407.01449}{arXiv:2407.01449}; Chen et al., \href{https://arxiv.org/abs/2402.03190}{arXiv:2402.03190}; Kuhn et al., \href{https://arxiv.org/abs/2302.09664}{arXiv:2302.09664}; Leng et al., \href{https://arxiv.org/abs/2311.16922}{arXiv:2311.16922}; Li et al., \href{https://arxiv.org/abs/2305.10355}{arXiv:2305.10355}.}
+\end{frame}

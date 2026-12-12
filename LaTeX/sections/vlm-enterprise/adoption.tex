@@ -1,0 +1,133 @@
+\section{Enterprise Adoption}
+
+\begin{frame}{}
+    \LARGE Enterprise VLM Systems: \textbf{Adoption}
+
+    \vspace{1em}
+    \normalsize Which use case first, which model, which gates, and what to watch in production.
+\end{frame}
+
+\begin{frame}{Choosing the First Use Cases}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{5.9cm}>{\raggedright\arraybackslash}p{5.5cm}}
+        \toprule
+        \textbf{Criterion} & \textbf{Good first use case} & \textbf{Defer} \\
+        \midrule
+        Verifiability & output can be checked quickly (fields with page links) & free-form judgments nobody can verify \\
+        Error cost & a human reviews before impact & autonomous, irreversible decisions \\
+        Volume & many similar documents or images per day & rare, one-off tasks \\
+        Data access & data already digitised and permissioned & data locked in systems without APIs \\
+        Baseline & a manual process with measured time and error & no way to compare \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.1em}
+    \begin{itemize}\footnotesize\itemsep0.3em
+        \item \textbf{Evidence that drafting assistants pay off:} CheXagent drafts saved residents 36\% of time. olmOCR converts PDF pages to text at about 176 USD per million pages.
+        \item \textbf{Evidence of limits:} on the MMAD industrial anomaly benchmark, GPT-4o, the best model tested, averages 74.9\% accuracy, far short of industrial requirements, so inspection needs specialist detectors.
+    \end{itemize}
+    \src{Poznanski et al. (2025), ``olmOCR,'' \href{https://arxiv.org/abs/2502.18443v3}{arXiv:2502.18443v3}. Chen et al., \href{https://arxiv.org/abs/2401.12208}{arXiv:2401.12208}. Jiang et al. (2024), ``MMAD,'' \href{https://arxiv.org/abs/2410.09453}{arXiv:2410.09453}.}
+\end{frame}
+
+\begin{frame}{Build, Buy, or Adapt}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.3cm}}
+        \toprule
+        \textbf{Option} & \textbf{Strengths} & \textbf{Weaknesses} & \textbf{Choose when} \\
+        \midrule
+        Proprietary API (GPT-4 class, Gemini) & strongest general quality; no infrastructure & per-token cost; data leaves premises; model changes without notice & prototyping; non-sensitive data; low volume \\
+        Open-weight, self-hosted (Qwen2.5-VL, InternVL 2.5) & data control; fixed cost at scale; version pinning & serving and security are yours; quality gap on hard tasks & regulated data; high volume; latency needs \\
+        Adapted (LoRA or full fine-tune) & best on narrow domains; smaller models suffice & needs labelled data, evaluation and safety re-testing & stable task with measurable gains \\
+        Specialist non-VLM (OCR, detector, PatchCore) & fast, cheap, predictable & narrow; no reasoning or explanation & a sub-step with a crisp metric \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.2em}
+    \takeaway{\footnotesize Most production systems combine them: specialists for perception, a VLM for reasoning, and an API or an open model chosen per data class.}
+    \src{Compiled from Bai et al. (2025), ``Qwen2.5-VL Technical Report,'' \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}; Chen et al. (2024), \href{https://arxiv.org/abs/2412.05271}{arXiv:2412.05271}; OpenAI (2023), \href{https://arxiv.org/abs/2303.08774}{arXiv:2303.08774}; Gemini Team (2024), \href{https://arxiv.org/abs/2403.05530}{arXiv:2403.05530}.}
+\end{frame}
+
+\begin{frame}{A Staged Rollout with Release Gates}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.2}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{5.2cm}}
+        \toprule
+        \textbf{Stage} & \textbf{Activities} & \textbf{Gate to pass} \\
+        \midrule
+        0. Frame & use case, users, error costs, data map & owner, risk and privacy assessments signed off \\
+        1. Golden set & collect and label representative inputs; define metrics and slices & baseline of the current process measured \\
+        2. Prototype & compare 2 to 3 pipelines offline & target metric met on all critical slices \\
+        3. Red team & injection, adversarial, privacy and bias tests & no open critical findings \\
+        4. Shadow mode & run on live traffic without affecting outcomes & live metrics match offline metrics \\
+        5. Pilot & human-in-the-loop with a small user group & time saved, error rate, user feedback \\
+        6. Scale & monitoring, incident response, periodic re-evaluation & ongoing: drift and incident thresholds \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \vspace{0.1em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item Each gate is a written criterion, fixed before its stage starts.
+    \end{itemize}
+    \src{Stages constructed for this slide. Injection red-team suite for stage 3: Debenedetti et al. (AgentDojo), \href{https://arxiv.org/abs/2406.13352}{arXiv:2406.13352}.}
+\end{frame}
+
+\begin{frame}{Operating in Production: Cost, Quality, and Incidents}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.50\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Visual tokens per image (Qwen2.5-VL):}
+            \[ N_{\text{vis}} = \frac{H'}{28}\cdot\frac{W'}{28} \]
+            $H'$, $W'$: image size after resizing to multiples of 28 within the configured pixel limits. One token covers $28 \times 28$ pixels.
+            \item \textbf{Worked example:} an A4 page rendered at $1{,}000 \times 1{,}400$ pixels is processed at $1{,}008 \times 1{,}400$, giving $36 \times 50 = 1{,}800$ visual tokens. One million pages is 1.8 billion input tokens before any text, so resolution is the main cost lever.
+            \item \textbf{Cost per item:}
+            \[ \big(\text{tok}_{\text{in}}\, c_{\text{in}} + \text{tok}_{\text{out}}\, c_{\text{out}}\big)\,(1 + r_{\text{retry}}) \]
+            $c$: price per token. $r_{\text{retry}}$: expected extra attempts per item. Add review time $\times$ hourly cost $\times$ review rate.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        \footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{4.9cm}}
+            \toprule
+            \textbf{Monitor} & \textbf{Signal} \\
+            \midrule
+            Quality & audited accuracy on weekly samples; reviewer edit rate \\
+            Drift & input statistics (resolution, language, document types); score distributions \\
+            Safety & guard flags, injection attempts, refusal rate \\
+            Cost and latency & tokens per item, p95 latency, retries \\
+            Incidents & severity levels, rollback to a pinned version, post-mortems \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}
+
+        \vspace{0.6em}
+        \takeaway{\footnotesize Pin model versions and keep the previous version deployable for rollback.}
+    \end{columns}
+    \src{Token rule from Bai et al., \href{https://arxiv.org/abs/2502.13923}{arXiv:2502.13923}, Section 2.1. The page example and the cost formula are constructed for this slide.}
+\end{frame}
+
+\begin{frame}{Enterprise VLM Adoption Checklist}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{11.2cm}}
+        \toprule
+        \textbf{Area} & \textbf{Checklist item} \\
+        \midrule
+        Value & use case with owner, baseline and target; human-in-the-loop design \\
+        Data & data map, minimisation, redaction, retention, residency \\
+        Model & documented choice (API, open, adapted); version pinned; model and system cards \\
+        Evaluation & golden set with slices; hallucination and refusal metrics; confidence intervals \\
+        Security & threat model; OWASP review; injection and adversarial red team; least-privilege tools \\
+        Responsible AI & bias slices; guard models; transparency to users; provenance where content is generated \\
+        Governance & named owner; approvals and audit logs; periodic review \\
+        Operations & monitoring, incident response, rollback, periodic re-assessment \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \src{Compiled from OWASP, \href{https://genai.owasp.org/llm-top-10/}{genai.owasp.org/llm-top-10}.}
+\end{frame}
