@@ -1,0 +1,327 @@
+\section{Multimodal Retrieval-Augmented Generation}
+
+\begin{frame}{}
+    \LARGE Part 1: \textbf{Multimodal Retrieval-Augmented Generation}
+
+    \vspace{1em}
+    \normalsize Open-book answering over pages, figures, slides and tables, with the evidence kept as images.
+\end{frame}
+
+\begin{frame}{Two Families of Multimodal RAG}
+    \centering
+    \begin{adjustbox}{max width=0.98\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, minimum height=0.85cm, align=center},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[blk, fill=KAUSTcyan!18, minimum width=2.4cm] (p1) at (0,1.5) {PDF pages,\\slides, photos};
+        \node[blk, fill=gray!15, minimum width=2.9cm] (parse) at (3.2,1.5) {parse: OCR,\\captions, tables};
+        \node[blk, fill=KAUSTblue!12, minimum width=2.0cm] (te) at (6.2,1.5) {text\\embedder};
+        \node[blk, minimum width=1.9cm] (ti) at (8.8,1.5) {text index};
+        \node[anchor=west, align=left, text width=5.0cm] at (10.2,1.5) {\textbf{A. Text-first.} Mature tooling, cheap search. Layout, figures and charts are lost at parse time.};
+        \draw[arr] (p1) -- (parse);
+        \draw[arr] (parse) -- (te);
+        \draw[arr] (te) -- (ti);
+        \draw[dashed, gray] (-1.3,0.75) -- (15.2,0.75);
+        \node[blk, fill=KAUSTcyan!18, minimum width=2.4cm] (p2) at (0,0) {PDF pages,\\slides, photos};
+        \node[blk, fill=KAUSTblue!12, minimum width=5.2cm] (ve) at (4.55,0) {VLM or CLIP-style embedder\\on the page image};
+        \node[blk, minimum width=1.9cm] (ii) at (8.8,0) {image index};
+        \node[anchor=west, align=left, text width=5.0cm] at (10.2,0) {\textbf{B. Vision-native.} Visual evidence is kept. The index is larger and a VLM is needed at query time.};
+        \draw[arr] (p2) -- (ve);
+        \draw[arr] (ve) -- (ii);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{A. Text-first:} OCR, captions and table extraction turn everything into text, then standard text RAG runs. A parsing error or a dropped chart cannot be recovered downstream.
+        \item \textbf{B. Vision-native:} embed page or figure images directly and hand the retrieved images to a VLM (ColPali, VisRAG).
+        \item \textbf{Before page images:} MuRAG retrieved image-text pairs from a multimodal memory for question answering; RA-CM3 retrieved text and images to generate both.
+        \item Production systems usually run both and merge the result lists.
+    \end{itemize}
+    \src{Chen et al., ``MuRAG,'' EMNLP 2022, \href{https://arxiv.org/abs/2210.02928}{arXiv:2210.02928}. Yasunaga et al., ``Retrieval-Augmented Multimodal Language Modeling,'' ICML 2023, \href{https://arxiv.org/abs/2211.12561}{arXiv:2211.12561}.}
+\end{frame}
+
+\begin{frame}{VisRAG and Screenshot Embeddings}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/visrag_fig2_textrag_vs_visrag.png}
+        \column{0.42\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{TextRAG (left):} the page is parsed. The key information is in a figure and is lost, so the generator answers ``No related information''.
+            \item \textbf{VisRAG (right):} a VLM-based retriever embeds the page image, and the retrieved page images go to a VLM generator.
+            \item \textbf{Result:} a 20 to 40\% end-to-end gain over a text-based RAG pipeline.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize\itemsep0.25em
+        \item \textbf{Document Screenshot Embedding (DSE):} a VLM encodes a document screenshot into one dense vector. On 1.3M Wikipedia page screenshots it beats BM25 by 17 points of top-1 accuracy; on slide retrieval it beats OCR-text retrieval by over 15 nDCG@10 points.
+        \item \textbf{Several retrieved pages:} concatenate the page images, limited by the generator's image budget, or answer per page and merge. VisRAG evaluates both.
+    \end{itemize}
+    \src{Yu et al., ``VisRAG: Vision-based Retrieval-augmented Generation on Multi-modality Documents,'' ICLR 2025, \href{https://arxiv.org/abs/2410.10594v2}{arXiv:2410.10594v2}, Figure 2. Ma et al., ``Unifying Multimodal Retrieval via Document Screenshot Embedding,'' EMNLP 2024, \href{https://arxiv.org/abs/2406.11251}{arXiv:2406.11251}.}
+\end{frame}
+
+\begin{frame}{The Pipeline at a Glance}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, minimum width=2.7cm, minimum height=1.25cm, align=center},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[anchor=west, font=\footnotesize\bfseries] at (-1.4,3.35) {Offline: indexing};
+        \node[blk, fill=KAUSTcyan!18] (s1) at (0,2.3) {\textbf{1. Parse}\\layout, OCR,\\tables, figures};
+        \node[blk, fill=KAUSTcyan!18] (s2) at (3.3,2.3) {\textbf{2. Chunk}\\regions with\\page and box};
+        \node[blk, fill=KAUSTblue!12] (s3) at (6.6,2.3) {\textbf{3. Embed}\\text, image or\\multi-vector};
+        \node[blk, fill=KAUSTblue!12] (s4) at (9.9,2.3) {\textbf{4. Index}\\vectors and\\metadata};
+        \node[blk, fill=gray!15] (s9) at (13.2,2.3) {\textbf{9. Evaluate}\\page recall,\\faithfulness};
+        \node[anchor=west, font=\footnotesize\bfseries] at (-1.4,0.85) {Online: answering};
+        \node[blk, fill=darkorange!18] (q) at (0,-0.2) {\textbf{query}\\text, image\\or both};
+        \node[blk, fill=KAUSTcyan!18] (s5) at (3.3,-0.2) {\textbf{5. Retrieve}\\dense and sparse,\\top-$k$};
+        \node[blk, fill=treegreen!14] (s6) at (6.6,-0.2) {\textbf{6. Rerank}\\cross-encoder\\or VLM};
+        \node[blk, fill=KAred!10] (s7) at (9.9,-0.2) {\textbf{7. Generate}\\VLM reads the\\evidence};
+        \node[blk, fill=KAred!10] (s8) at (13.2,-0.2) {\textbf{8. Ground, cite}\\page, region,\\quote};
+        \draw[arr] (s1) -- (s2);
+        \draw[arr] (s2) -- (s3);
+        \draw[arr] (s3) -- (s4);
+        \draw[arr] (q) -- (s5);
+        \draw[arr] (s5) -- (s6);
+        \draw[arr] (s6) -- (s7);
+        \draw[arr] (s7) -- (s8);
+        \draw[arr] (s4.south) -- (9.9,1.15) -- (3.3,1.15) -- (s5.north);
+        \draw[arr, dashed] (s8) -- (s9);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.6em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{Scope.} Steps 5 and 6 are standard hybrid retrieval and reranking. The frames that follow cover what changes when the evidence is an image: steps 1 to 4, 7 to 9.
+        \item Every item carries its provenance from step 1 to step 8: document, page, bounding box, element type.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Step 1: Parsing Pages into Regions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\itemsep0.55em
+            \item \textbf{Detect regions.} Layout models are trained on sets such as DocLayNet: 80,863 human-annotated pages, 11 layout classes (text, title, table, picture, caption, footnote and others).
+            \item \textbf{Read the text.} Take the embedded PDF text where it exists, OCR otherwise, and infer reading order around columns and spanning blocks.
+            \item \textbf{Keep the visuals.} Preserve table structure and save a crop of every figure and table.
+            \item \textbf{Keep provenance.} Store document ID, page, bounding box and element type with every extracted item.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/doclaynet_fig1_page_layout_examples.png}
+    \end{columns}
+    \src{Pfitzmann et al., ``DocLayNet: A Large Human-Annotated Dataset for Document-Layout Analysis,'' KDD 2022, \href{https://arxiv.org/abs/2206.01062v1}{arXiv:2206.01062v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Step 2: Region-Aware Chunking and Indexing}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.33\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/docling_fig1_processing_pipeline.png}
+
+    \vspace{0.3em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{The parser's output defines the chunks.} Docling runs OCR, layout analysis and table structure per page, then assembles one structured document.
+        \item \textbf{Chunk by region.} A figure with its caption is one chunk. A large table becomes linked sub-chunks that repeat the header row and point to a parent region.
+        \item \textbf{Attach context.} Each chunk keeps its caption, section heading, page and crop coordinates, and source ID.
+        \item \textbf{Two granularities.} Index whole pages for recall and regions for precision.
+    \end{itemize}
+    \src{Auer et al., ``Docling Technical Report,'' 2024, \href{https://arxiv.org/abs/2408.09869v5}{arXiv:2408.09869v5}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Step 3: One Vector per Page or One per Patch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \[ s(q,d) = \frac{q^{\top} d}{\lVert q\rVert\,\lVert d\rVert} \]
+        {\footnotesize single vector per item (CLIP, SigLIP, DSE)}
+        \column{0.48\textwidth}
+        \centering
+        \[ s(q,D) = \sum_{i}\,\max_{j}\; q_i^{\top} d_j \]
+        {\footnotesize multi-vector late interaction (ColPali)}
+    \end{columns}
+    \vspace{0.5em}
+    {\footnotesize $q$, $d$: one embedding for the query and one for the page. $q_i$: embedding of query token $i$. $d_j$: embedding of page patch $j$.\par}
+    \vspace{0.3em}
+    \begin{center}
+    \small
+    \renewcommand{\arraystretch}{1.12}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lll}
+        \toprule
+        & \textbf{Single vector} & \textbf{Multi-vector} \\
+        \midrule
+        Vectors per page & 1 & about 1,000, one per patch \\
+        Storage & small & large; pool or compress \\
+        Fine detail & averaged away & kept per patch \\
+        Interpretability & low & token-to-patch similarity maps \\
+        Good fit & photos, short captions & text-heavy pages, tables, charts \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \src{Faysse et al., ``ColPali: Efficient Document Retrieval with Vision Language Models,'' ICLR 2025, \href{https://arxiv.org/abs/2407.01449v6}{arXiv:2407.01449v6}.}
+\end{frame}
+
+\begin{frame}{MaxSim on Page Patches: A Worked Example}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lccccc}
+            \toprule
+            \textbf{Query token} & \textbf{patch 1} & \textbf{patch 2} & \textbf{patch 3} & \textbf{patch 4} & \textbf{max} \\
+            \midrule
+            ``revenue'' & \textbf{0.82} & 0.10 & 0.35 & 0.20 & 0.82 \\
+            ``2023'' & 0.15 & \textbf{0.71} & 0.40 & 0.05 & 0.71 \\
+            ``Asia'' & 0.30 & 0.22 & 0.12 & \textbf{0.64} & 0.64 \\
+            \midrule
+            \rowcolor{KAUSTcyan!12} Page score & & & & & \textbf{2.17} \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}
+
+        \vspace{0.6em}
+        {\footnotesize Similarities are illustrative. A real page has about 1,000 patches.\par}
+        \column{0.43\textwidth}
+        \begin{itemize}\itemsep0.5em
+            \item Each query token keeps only its best-matching patch: the row maximum.
+            \item The page score is the sum of the maxima: $0.82 + 0.71 + 0.64 = 2.17$.
+            \item A page that matches ``revenue'' well but has no ``2023'' or ``Asia'' region scores lower, even when its average similarity is the same.
+            \item The three winning patches are also the regions to highlight for the user.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Late Interaction: Indexing Speed, Storage, Similarity Maps}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.66\textwidth}
+        \centering
+        \includegraphics[width=0.92\linewidth,height=0.26\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/colpali_fig2_indexing_latency.png}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Indexing:} 0.39\,s per page for ColPali against 7.22\,s for a parser with layout detection, OCR and captioning.
+            \item \textbf{Storage:} about one thousand 128-dimensional vectors per page, 257.5\,KB. One million pages need about 258\,GB before compression.
+            \item \textbf{Mitigations:} token pooling, binarisation or product quantisation, and a cheap single-vector first stage.
+            \item \textbf{Similarity maps (right):} the per-patch scores of one query token show where the match came from. Here the token ``Kazakhstan'' scores highest on the patches that contain that word.
+        \end{itemize}
+        \column{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/colpali_fig6_similarity_map.png}
+    \end{columns}
+    \src{Faysse et al., \href{https://arxiv.org/abs/2407.01449v6}{arXiv:2407.01449v6}, Figure 2 (left) and Figure 6 (right); storage from the paper's latency and memory analysis.}
+\end{frame}
+
+\begin{frame}{Open-Domain Question Answering over Many PDFs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/m3docrag_fig3_framework.png}
+        \column{0.42\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{M3DocRAG:} (1) embed every page with ColPali, (2) retrieve the top-$K$ pages with MaxSim, (3) answer with a VLM, Qwen2-VL 7B, over the retrieved page images.
+            \item \textbf{Open domain:} an inverted-file (IVF) index replaces exhaustive search over all pages.
+            \item \textbf{M3DocVQA:} questions over 3,000+ PDFs and 40,000+ pages, including multi-hop questions and answers found only in figures.
+            \item Retrieval turns a long-document problem into a short one: the VLM reads only the few pages that matter.
+        \end{itemize}
+    \end{columns}
+    \src{Cho et al., ``M3DocRAG: Multi-modal Retrieval is What You Need for Multi-page Multi-document Understanding,'' 2024, \href{https://arxiv.org/abs/2411.04952v1}{arXiv:2411.04952v1}, Figure 3.}
+\end{frame}
+
+\begin{frame}{Universal Multimodal Embeddings}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/gme_fig1_retrieval_settings.png}
+        \column{0.48\textwidth}
+        \begin{itemize}\small\itemsep0.4em
+            \item \textbf{Goal:} one embedding model for text, image and fused (image plus text) queries and candidates.
+            \item \textbf{UniIR:} an instruction-guided retriever for eight retrieval tasks, trained jointly on ten datasets; introduces the M-BEIR benchmark.
+            \item \textbf{VLM2Vec:} contrastive training turns a VLM into an embedder that follows task instructions. Its benchmark, MMEB, has 36 datasets in 4 meta-tasks.
+            \item \textbf{E5-V:} prompts an MLLM for embeddings and trains on text pairs only.
+            \item \textbf{GME:} synthesises fused-modal training data so that no modality is under-represented.
+        \end{itemize}
+    \end{columns}
+    \src{Zhang et al., ``GME: Improving Universal Multimodal Retrieval by Multimodal LLMs,'' CVPR 2025, \href{https://arxiv.org/abs/2412.16855v2}{arXiv:2412.16855v2}, Figure 1. Wei et al., ``UniIR,'' \href{https://arxiv.org/abs/2311.17136}{arXiv:2311.17136}. Jiang et al., ``VLM2Vec,'' \href{https://arxiv.org/abs/2410.05160}{arXiv:2410.05160}. Jiang et al., ``E5-V,'' \href{https://arxiv.org/abs/2407.12580}{arXiv:2407.12580}.}
+\end{frame}
+
+\begin{frame}{Step 7: Designing the Visual Context}
+    \begin{itemize}\itemsep0.5em
+        \item \textbf{Images are expensive context.} Each retrieved page image costs hundreds to thousands of visual tokens. Retrieve broadly, rerank, and pass a few pages to the generator.
+        \item \textbf{Order the evidence.} Put the strongest page first or last in the prompt, with the question next to it.
+        \item \textbf{Send crops at full resolution.} When the reranker points to a table or a chart, pass the region crop as well as the page. A page downscaled to fit the budget loses its digits.
+        \item \textbf{Mix modalities deliberately.} Parsed text is cheap and exact for strings and numbers; the image carries layout, charts and stamps. Give both for the same region when the budget allows.
+        \item \textbf{Freshness and access.} Re-index a document when it changes. Carry its access labels from the source through the index to the answer, so retrieval never returns a page the user may not open.
+    \end{itemize}
+    \src{Abootorabi et al., ``Ask in Any Modality: A Comprehensive Survey on Multimodal Retrieval-Augmented Generation,'' 2025, \href{https://arxiv.org/abs/2502.08826}{arXiv:2502.08826}.}
+\end{frame}
+
+\begin{frame}{Step 8: Answers Cited to a Page and a Box}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{tcolorbox}[colframe=KAUSTblue, colback=gray!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\footnotesize Prompt to the generator}]
+            \footnotesize\ttfamily
+            Evidence [1]: (crop of report p.\,7, Table 3)\\
+            Evidence [2]: (text of report p.\,8, Sec.\ 3.2)\\
+            Question: How much did revenue grow in 2023?\\
+            Rules: answer only from the evidence; cite [n] after each claim; if the evidence is insufficient, say so.
+        \end{tcolorbox}
+        \begin{tcolorbox}[colframe=treegreen, colback=gray!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\footnotesize Answer}]
+            \footnotesize\ttfamily
+            Revenue grew from 3.6B to 4.1B (+14\%) [1], driven mainly by the Asia region [2].
+        \end{tcolorbox}
+        \column{0.47\textwidth}
+        \begin{itemize}\itemsep0.55em
+            \item \textbf{Show the source.} Each citation links to its page and highlights the bounding box, so the reader checks the claim in one click.
+            \item \textbf{Verify the claims.} Every sentence must be supported by the evidence it cites. Measure citation recall and citation precision, as in the ALCE benchmark.
+            \item \textbf{Abstain} when no retrieved page supports an answer.
+        \end{itemize}
+        \vspace{0.3em}
+        {\footnotesize The example is illustrative. The provenance stored at parse time is what makes the highlighted box possible.\par}
+    \end{columns}
+    \src{Gao et al., ``Enabling Large Language Models to Generate Text with Citations,'' EMNLP 2023, \href{https://arxiv.org/abs/2305.14627}{arXiv:2305.14627}.}
+\end{frame}
+
+\begin{frame}{Step 9: Evaluating a Multimodal RAG System}
+    \begin{itemize}\small\itemsep0.35em
+        \item \textbf{Retrieval, at page level:} is the page that holds the answer in the top $k$? Report Recall@$k$ and nDCG@$k$ over pages, split by evidence type: text, table, chart, figure.
+        \item \textbf{Generation:} answer accuracy, faithfulness to the retrieved pages, citation precision and recall, and abstention when the evidence is missing.
+        \item \textbf{Benchmarks:} ViDoRe for visual document retrieval; M3DocVQA for open-domain questions over many PDFs. Neither replaces a test set drawn from the documents the system will serve.
+    \end{itemize}
+    \begin{center}
+    \small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lll}
+        \toprule
+        \textbf{Observation} & \textbf{Failing stage} & \textbf{First thing to try} \\
+        \midrule
+        Gold page not in the top $k$ & retrieval & index page images, add a sparse retriever \\
+        Gold page retrieved, ranked low & reranking & VLM reranker on the page image \\
+        Gold page passed, answer wrong & reading & region crop at higher resolution \\
+        Answer right, citation wrong & attribution & verify each sentence against its cited box \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \takeaway{Score the two halves separately. No generator can fix a page that was never retrieved.}
+    \src{Faysse et al., \href{https://arxiv.org/abs/2407.01449v6}{arXiv:2407.01449v6} (ViDoRe). Cho et al., \href{https://arxiv.org/abs/2411.04952v1}{arXiv:2411.04952v1} (M3DocVQA).}
+\end{frame}
+
+\begin{frame}{Design Checklist and Visual Failure Modes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colframe=treegreen, colback=gray!4, boxrule=0.5pt, left=3pt, right=4pt, top=3pt, bottom=3pt, title={\small Checklist}]
+            \begin{itemize}\footnotesize\itemsep0.35em
+                \item Parse with layout; keep document, page, box and element type.
+                \item Chunk by region; attach captions and headings.
+                \item Index text and page images; search both.
+                \item Rerank a short list; pass crops at high resolution.
+                \item Require citations, verify them, allow ``not found''.
+                \item Evaluate retrieval and generation separately, on your own documents.
+            \end{itemize}
+        \end{tcolorbox}
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colframe=KAred, colback=gray!4, boxrule=0.5pt, left=3pt, right=4pt, top=3pt, bottom=3pt, title={\small Failure modes}]
+            \begin{itemize}\footnotesize\itemsep0.35em
+                \item The answer is in a chart that was indexed only by its caption.
+                \item A table split across two chunks loses its header row.
+                \item The right page is retrieved, then downscaled until the digits are unreadable.
+                \item A citation points to a page that does not contain the claim.
+                \item A retrieved page carries instructions written for the model: indirect prompt injection through the index.
+            \end{itemize}
+        \end{tcolorbox}
+    \end{columns}
+\end{frame}

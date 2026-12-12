@@ -6,7 +6,7 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | | |
 |---|---|
 | **Courses** | 5 |
-| **Lecture decks** | 82 (`.tex` sources + built PDFs) |
+| **Lecture decks** | 83 (`.tex` sources + built PDFs) |
 | **Slides** | ~6,100 pages |
 | **Notebooks** | 306 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
@@ -23,7 +23,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
 | Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [59](Labs/Computer_Vision) |
-| Natural Language Processing | 33 | 2,520 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
+| Natural Language Processing | 34 | 2,568 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 10 | 696 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
@@ -65,7 +65,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
-<summary><b>Natural Language Processing</b> — 33 decks</summary>
+<summary><b>Natural Language Processing</b> — 34 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
@@ -102,6 +102,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 31 | Vision-Language Model Architectures and Efficiency | 43 |
 | 32 | Training Vision-Language Models: Data, Instruction Tuning, and Alignment | 69 |
 | 33 | Visual Reasoning, Grounding, and Document Understanding | 63 |
+| 34 | Multimodal Retrieval, GUI Agents, and Embodied AI | 48 |
 
 </details>
 
@@ -195,7 +196,7 @@ need `curl` and ImageMagick if you add a macro-fetched figure.
 Run from the repository root.
 
 ```bash
-./build.sh                                              # all 82 decks
+./build.sh                                              # all 83 decks
 ./build.sh --file Computer_Vision/04_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
@@ -215,7 +216,7 @@ or a `FAILED` line, with the full log copied to `build/logs/<deck>.log`. The scr
 non-zero if any deck failed.
 
 > **`build.sh` writes PDFs flat into `Lectures/`, but the committed layout is
-> `Lectures/<Course>/`.** A plain `./build.sh` will leave 82 PDFs at the root of `Lectures/`
+> `Lectures/<Course>/`.** A plain `./build.sh` will leave 83 PDFs at the root of `Lectures/`
 > alongside the course folders, rather than updating them in place. Build into the right
 > folder explicitly:
 > ```bash
@@ -253,17 +254,17 @@ No path anywhere in the repo contains a space.
 
 ## How a deck is assembled
 
-A deck main file is a thin shell — all content lives in `sections/`. Every one of the 82
+A deck main file is a thin shell — all content lives in `sections/`. Every one of the 83
 decks follows the same shape:
 
 ```latex
 \documentclass[10pt, aspectratio=169]{beamer}
-\input{preamble/packages}          % all 82 decks
-\input{preamble/commands}          % all 82 decks
-\input{preamble/beamer_settings}   % all 82 decks
+\input{preamble/packages}          % all 83 decks
+\input{preamble/commands}          % all 83 decks
+\input{preamble/beamer_settings}   % all 83 decks
 \begin{document}
-\input{sections/cover}             % all 82 decks
-\input{sections/toc}               % 36 of 82
+\input{sections/cover}             % all 83 decks
+\input{sections/toc}               % 37 of 83
 \input{sections/<topic>/<file>}    % ~13 of these per deck
 \end{document}
 ```
@@ -329,7 +330,7 @@ There is no commit linter, and a malformed prefix fails silently — `feat(slide
 ## Things that will catch you out
 
 - **`Lectures/` is build output but is committed.** Because a plain `./build.sh` writes flat
-  (see above), it does *not* update the committed PDFs — it drops 82 new files at the root of
+  (see above), it does *not* update the committed PDFs — it drops 83 new files at the root of
   `Lectures/`, next to the course folders. Build with `--output Lectures/<Course>` and you get
   the opposite problem: hundreds of MB of binary diffs, most differing from `HEAD` only by an
   embedded timestamp. Either way, don't reflexively `git add -A`; stage the decks you changed.

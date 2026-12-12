@@ -1,0 +1,264 @@
+\section{Tool-Using and GUI Agents}
+
+\begin{frame}{}
+    \LARGE Part 2: \textbf{Tool-Using and GUI Agents}
+
+    \vspace{1em}
+    \normalsize From answering about an image to calling vision tools and operating a screen.
+\end{frame}
+
+\begin{frame}{Three Ways a VLM System Uses Tools}
+    \begin{center}
+    \small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{3.6cm}}
+        \toprule
+        \textbf{Pattern} & \textbf{How it works} & \textbf{Examples} \\
+        \midrule
+        LLM controller with vision experts & A language model reads tool descriptions and calls detectors, captioners, OCR or image editors. Results come back as text. & Visual ChatGPT, MM-REACT, HuggingGPT \\
+        Visual programming & The model writes a program that composes vision modules. An interpreter runs it. & VisProg, ViperGPT \\
+        Trained tool use & The model is fine-tuned to decide when and how to call tools. & Toolformer, LLaVA-Plus \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \begin{itemize}\itemsep0.4em
+        \item \textbf{Tools add abilities the VLM lacks:} exact counting with a detector, exact arithmetic with code, fresh facts with search.
+        \item \textbf{Tools add inspectability:} every intermediate result, a box, a crop, a number, can be looked at.
+    \end{itemize}
+    \src{Wu et al., \href{https://arxiv.org/abs/2303.04671v1}{arXiv:2303.04671v1}. Yang et al., ``MM-REACT,'' \href{https://arxiv.org/abs/2303.11381}{arXiv:2303.11381}. Shen et al., ``HuggingGPT,'' \href{https://arxiv.org/abs/2303.17580}{arXiv:2303.17580}. Gupta and Kembhavi, \href{https://arxiv.org/abs/2211.11559v1}{arXiv:2211.11559v1}. Sur{\accent19 i}s et al., \href{https://arxiv.org/abs/2303.08128}{arXiv:2303.08128}. Schick et al., ``Toolformer,'' \href{https://arxiv.org/abs/2302.04761}{arXiv:2302.04761}. Liu et al., ``LLaVA-Plus,'' \href{https://arxiv.org/abs/2311.05437}{arXiv:2311.05437}.}
+\end{frame}
+
+\begin{frame}{Visual Programming: The Plan Is Code}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/visprog_fig1_vqa_and_nlvr_programs.png}
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.4em
+            \item \textbf{VisProg:} an LLM prompted with a few examples writes a short program over modules such as \texttt{Loc}, \texttt{Count}, \texttt{Crop}, \texttt{Vqa} and \texttt{Replace}. The planner is not trained.
+            \item \textbf{ViperGPT:} a code LLM writes Python against an API of vision functions (\texttt{find}, \texttt{exists}, \texttt{simple\_query}), and the code is executed.
+            \item ``Are there both ties and glasses?'' becomes: locate ties, locate glasses, check that both counts are above zero.
+            \item The program is a rationale that determines the answer, which a free-text reasoning trace does not.
+        \end{itemize}
+    \end{columns}
+    \src{Gupta and Kembhavi, ``Visual Programming: Compositional Visual Reasoning without Training,'' CVPR 2023, \href{https://arxiv.org/abs/2211.11559v1}{arXiv:2211.11559v1}, Figure 1 (two of its four task panels). Sur{\accent19 i}s et al., ``ViperGPT,'' ICCV 2023, \href{https://arxiv.org/abs/2303.08128}{arXiv:2303.08128}.}
+\end{frame}
+
+\begin{frame}{An LLM Controller over Visual Foundation Models}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/visual_chatgpt_fig2_overview.png}
+        \column{0.38\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{Prompt manager:} describes each visual foundation model (name, purpose, inputs, outputs), keeps the dialogue history and tracks intermediate image files by name.
+            \item \textbf{At each step} the LLM decides whether a tool is needed, which one, and with which inputs.
+            \item \textbf{Outputs feed the next step} until the request is met. Here: replace the sofa with a desk, then restyle the result as a watercolour.
+            \item \textbf{MM-REACT} uses the same pattern and passes coordinates and file names to the LLM as text.
+        \end{itemize}
+    \end{columns}
+    \src{Wu et al., ``Visual ChatGPT: Talking, Drawing and Editing with Visual Foundation Models,'' 2023, \href{https://arxiv.org/abs/2303.04671v1}{arXiv:2303.04671v1}, Figure 2. Yang et al., \href{https://arxiv.org/abs/2303.11381}{arXiv:2303.11381}.}
+\end{frame}
+
+\begin{frame}{Three Levels of Autonomy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/uitars_fig2_gui_agent_evolution.png}
+        \column{0.5\textwidth}
+        \footnotesize
+        \renewcommand{\arraystretch}{1.2}
+        \begin{adjustbox}{max width=\linewidth}\begin{tabular}{>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{2.5cm}}
+            \toprule
+            \textbf{Level} & \textbf{What it does} & \textbf{Example} \\
+            \midrule
+            Assistant & answers about images, screenshots, documents & explains an error dialog \\
+            Copilot & drafts inside an application; a human accepts each change & fills a form, proposes a reply \\
+            Agent & plans and executes actions on tools or screens & books a trip across three websites \\
+            \bottomrule
+        \end{tabular}\end{adjustbox}
+        \vspace{0.4em}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{Evolution (figure):} rule-based agents, then agent frameworks around commercial models, then native agent models trained end to end.
+            \item \textbf{Risk grows with autonomy:} an agent's errors become actions.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.1em}
+    \takeaway{Give the system the lowest level of autonomy that solves the task. Move up only when the errors can be measured and contained.}
+    \src{Qin et al., ``UI-TARS: Pioneering Automated GUI Interaction with Native Agents,'' 2025, \href{https://arxiv.org/abs/2501.12326v1}{arXiv:2501.12326v1}, Figure 2.}
+\end{frame}
+
+\begin{frame}{GUI Agents: Seeing and Operating Screens}
+    \centering
+    \begin{adjustbox}{max width=0.95\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        ui/.style={draw=KAUSTblue, minimum height=0.55cm, align=left, inner xsep=4pt, font=\scriptsize},
+        blk/.style={draw, rounded corners=2pt, minimum height=1.0cm, align=center},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \draw[thick] (-0.2,-0.3) rectangle (4.9,2.5);
+        \fill[KAUSTblue] (-0.2,2.2) rectangle (4.9,2.5);
+        \node[ui, anchor=west, minimum width=2.6cm] at (0,1.75) {\textbf{1} Search flights};
+        \node[ui, anchor=west, minimum width=2.2cm] at (0,1.0) {\textbf{2} From: Jeddah};
+        \node[ui, anchor=west, minimum width=2.2cm] at (2.5,1.0) {\textbf{3} To: Riyadh};
+        \node[ui, anchor=west, draw=KAred, fill=KAred!10, minimum width=1.6cm] at (2.8,0.2) {\textbf{4} Search};
+        \node[font=\scriptsize\itshape] at (2.35,-0.6) {screenshot with numbered marks};
+        \node[blk, fill=KAUSTblue!12, minimum width=2.6cm] (agent) at (7.3,1.75) {\textbf{VLM agent}\\plan, then ground};
+        \node[blk, fill=gray!10, minimum width=6.2cm, align=left, font=\scriptsize\ttfamily] (act) at (13.0,1.75) {\{"action": "type", "mark": 3, "text": "Riyadh"\}\\\{"action": "click", "mark": 4\}};
+        \node[blk, fill=gray!15, minimum width=3.6cm] (exec) at (13.0,0.0) {\textbf{executor} (browser or OS)};
+        \draw[arr] (4.9,1.75) -- (agent);
+        \draw[arr] (agent) -- (act);
+        \draw[arr] (act) -- (exec);
+        \draw[arr, dashed] (exec.west) -- (4.9,0.0);
+        \node[font=\scriptsize\itshape] at (8.3,0.2) {new screenshot};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    \begin{itemize}\small\itemsep0.35em
+        \item \textbf{Observation:} a screenshot, optionally with the HTML or the accessibility tree.
+        \item \textbf{Action:} click, type, scroll or key press, addressed to a mark, an element or a pixel coordinate.
+        \item \textbf{Grounding is the bottleneck:} mapping a correct plan to the right element is the main source of failure.
+    \end{itemize}
+    \src{Schematic drawn for this slide. Zheng et al., \href{https://arxiv.org/abs/2401.01614v2}{arXiv:2401.01614v2}.}
+\end{frame}
+
+\begin{frame}{GUI Grounding: SeeClick and ScreenSpot}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/seeclick_fig2_framework_and_screenspot.png}
+        \column{0.52\textwidth}
+        \begin{itemize}\small\itemsep0.5em
+            \item \textbf{Grounding} maps an instruction (``open the settings'') to the pixel location of the element to click.
+            \item \textbf{SeeClick} uses screenshots only, with no HTML and no accessibility tree. It adds GUI grounding pre-training on automatically collected web data.
+            \item \textbf{ScreenSpot:} over 600 screenshots and 1,200 instructions across mobile, desktop and web.
+            \item \textbf{Finding:} better grounding on ScreenSpot goes with higher success on downstream agent tasks.
+            \item \textbf{OSWorld agrees:} its error analysis attributes most failures to GUI grounding and operational knowledge.
+        \end{itemize}
+    \end{columns}
+    \src{Cheng et al., ``SeeClick: Harnessing GUI Grounding for Advanced Visual GUI Agents,'' ACL 2024, \href{https://arxiv.org/abs/2401.10935v2}{arXiv:2401.10935v2}, Figure 2. Xie et al., ``OSWorld,'' NeurIPS 2024, \href{https://arxiv.org/abs/2404.07972}{arXiv:2404.07972}.}
+\end{frame}
+
+\begin{frame}{Screen-Specialised VLMs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/cogagent_fig2_architecture.png}
+        \column{0.58\textwidth}
+        \begin{itemize}\small\itemsep0.45em
+            \item \textbf{CogAgent (18B, figure):} a low-resolution encoder gives the global view; a light high-resolution cross-attention module keeps the tiny text and icons of a $1120 \times 1120$ screenshot readable.
+            \item \textbf{Ferret-UI:} splits each screen into two sub-images along its long side. Trained on elementary tasks (icon recognition, find text, widget listing) and advanced ones (description, function inference).
+            \item \textbf{ScreenAI (5B):} the PaLI architecture with Pix2Struct-style flexible patching. A screen annotation task, the type and location of every UI element, is used to generate QA, navigation and summarisation data at scale.
+            \item \textbf{Common lesson:} resolution and region-level supervision matter more than model size for UI understanding.
+        \end{itemize}
+    \end{columns}
+    \src{Hong et al., ``CogAgent: A Visual Language Model for GUI Agents,'' CVPR 2024, \href{https://arxiv.org/abs/2312.08914v3}{arXiv:2312.08914v3}, Figure 2. You et al., ``Ferret-UI,'' \href{https://arxiv.org/abs/2404.05719}{arXiv:2404.05719}. Baechler et al., ``ScreenAI,'' IJCAI 2024, \href{https://arxiv.org/abs/2402.04615}{arXiv:2402.04615}.}
+\end{frame}
+
+\begin{frame}{Screen Parsing: OmniParser}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/omniparser_fig1_parsed_screenshots.png}
+        \column{0.54\textwidth}
+        \begin{itemize}\itemsep0.55em
+            \item \textbf{Idea:} parse the screenshot into structured elements before the VLM sees it, using vision only.
+            \item \textbf{Detector:} a model fine-tuned on an interactable-region dataset, built from the DOM bounding boxes of popular web pages, finds what can be clicked.
+            \item \textbf{Captioner:} a fine-tuned caption model describes the function of each icon (``a toggle switch in the off position'').
+            \item \textbf{Result:} the VLM receives a marked screenshot and a list of labelled boxes, and picks a box ID. It no longer has to guess coordinates. GPT-4V improves on ScreenSpot with these inputs.
+        \end{itemize}
+    \end{columns}
+    \src{Lu et al., ``OmniParser for Pure Vision Based GUI Agent,'' 2024, \href{https://arxiv.org/abs/2408.00203v1}{arXiv:2408.00203v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{SeeAct: Plan First, Then Ground}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/seeact_fig1_plan_then_ground.png}
+        \column{0.52\textwidth}
+        \begin{itemize}\itemsep0.55em
+            \item \textbf{Two steps:} the large multimodal model (LMM) writes a textual plan from the screenshot; a grounding step maps the plan to an HTML element and an operation.
+            \item \textbf{With oracle grounding,} a human choosing the element, GPT-4V completed 51.1\% of tasks on live websites.
+            \item \textbf{Automatic grounding} (element attributes, textual choices, image annotation) leaves a 20 to 30\% gap to the oracle.
+            \item \textbf{Lesson:} evaluate planning and grounding separately. A weak end-to-end score does not say which one failed.
+        \end{itemize}
+    \end{columns}
+    \src{Zheng et al., ``GPT-4V(ision) is a Generalist Web Agent, if Grounded,'' ICML 2024, \href{https://arxiv.org/abs/2401.01614v2}{arXiv:2401.01614v2}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Native Agent Models: UI-TARS}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/uitars_fig4_overview.png}
+        \column{0.54\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.3em
+            \item \textbf{End to end:} screenshots in, keyboard and mouse actions out. No wrapper around a commercial model.
+            \item \textbf{Perception:} large-scale screenshot data for element descriptions and dense captions.
+            \item \textbf{Unified action space} across desktop, web and mobile, trained on large-scale action traces.
+            \item \textbf{System-2 reasoning:} task decomposition, reflection and milestone recognition before each action.
+            \item \textbf{Iterative training:} new traces are collected on hundreds of virtual machines, filtered and corrected, then used for further tuning, including DPO on corrected errors.
+            \item \textbf{Results at release:} AndroidWorld 46.6 against 34.5 for GPT-4o; OSWorld 24.6 at 50 steps against 22.0 for Claude.
+        \end{itemize}
+    \end{columns}
+    \src{Qin et al., \href{https://arxiv.org/abs/2501.12326v1}{arXiv:2501.12326v1}, Figure 4.}
+\end{frame}
+
+\begin{frame}{Professional, High-Resolution Screens}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.36\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/screenspot_pro_fig1_tasks_and_results.png}
+
+    \begin{itemize}\small\itemsep0.2em
+        \item \textbf{ScreenSpot-Pro:} 1,581 instructions on authentic screenshots from 23 applications in five industries (CAD, development, creative, scientific, office) and three operating systems. Targets are tiny relative to the screen.
+        \item \textbf{Finding:} shrinking the search area helps. ScreenSeekeR uses a planner to guide a cascaded visual search and raises accuracy from 18.9\% to 48.1\% without training.
+        \item \textbf{Implication:} a demonstration on a phone screen says little about a dense engineering or finance application. Test on your own screens at native resolution.
+    \end{itemize}
+    \src{Li et al., ``ScreenSpot-Pro: GUI Grounding for Professional High-Resolution Computer Use,'' 2025, \href{https://arxiv.org/abs/2504.07981v1}{arXiv:2504.07981v1}, Figure 1.}
+\end{frame}
+
+\begin{frame}{Benchmarks for Screenshot-Based Agents}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{l>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.3cm}}
+        \toprule
+        \textbf{Benchmark} & \textbf{Setting} & \textbf{Scale} & \textbf{What is scored} \\
+        \midrule
+        Mind2Web & recorded tasks on real websites & 2,000+ tasks, 137 sites, 31 domains & offline action prediction \\
+        VisualWebArena & self-hosted sites, tasks that need the images & 910 tasks & executed outcome \\
+        AndroidWorld & live Android apps & 116 tasks, 20 apps & device state after the run \\
+        ScreenSpot & mobile, desktop and web screenshots & 600+ screenshots, 1,200+ instructions & click inside the target \\
+        ScreenSpot-Pro & professional software, high resolution & 1,581 instructions, 23 applications & click inside the target \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \begin{itemize}\small\itemsep0.25em
+        \item \textbf{Two kinds of score.} Grounding benchmarks test one click. Task benchmarks check the final state: was the item added to the cart?
+        \item \textbf{Report} the success rate, the number of steps and the cost per task.
+        \item \textbf{Before a pilot:} replay your own workflows in sandboxed machines with scripted end-state checks.
+    \end{itemize}
+    \src{Deng et al., ``Mind2Web,'' NeurIPS 2023, \href{https://arxiv.org/abs/2306.06070}{arXiv:2306.06070}. Koh et al., ``VisualWebArena,'' ACL 2024, \href{https://arxiv.org/abs/2401.13649}{arXiv:2401.13649}. Rawles et al., ``AndroidWorld,'' \href{https://arxiv.org/abs/2405.14573}{arXiv:2405.14573}. Cheng et al., \href{https://arxiv.org/abs/2401.10935v2}{arXiv:2401.10935v2}. Li et al., \href{https://arxiv.org/abs/2504.07981v1}{arXiv:2504.07981v1}.}
+\end{frame}
+
+\begin{frame}{Designing a Copilot People Can Trust}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{l>{\raggedright\arraybackslash}p{6.0cm}>{\raggedright\arraybackslash}p{4.4cm}}
+        \toprule
+        \textbf{Design choice} & \textbf{Recommended default} & \textbf{Why} \\
+        \midrule
+        Interface to systems & APIs and structured tools first; GUI actions only where no API exists & APIs are verifiable and permissioned \\
+        Permissions & least privilege, scoped tokens, per-task allow lists & limits damage from errors or injection \\
+        Irreversible actions & explicit human confirmation (send, pay, delete, submit) & guards against excessive agency \\
+        Execution environment & sandboxed VM or browser profile, no stored credentials & contains side effects \\
+        Observability & log screenshots, prompts, tool calls and final state & audit and incident analysis \\
+        Evaluation & scripted end-state checks on replayed workflows & measures real task success \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \caveat{Everything a copilot reads, web pages, emails, screenshots, may contain instructions written by an attacker.}
+    \src{Defaults compiled from the evaluation design of OSWorld (Xie et al., \href{https://arxiv.org/abs/2404.07972}{arXiv:2404.07972}), Greshake et al., \href{https://arxiv.org/abs/2302.12173}{arXiv:2302.12173}, and the OWASP Top 10 for LLM Applications 2025, \href{https://genai.owasp.org/llm-top-10/}{genai.owasp.org/llm-top-10}.}
+\end{frame}

@@ -1,0 +1,242 @@
+\section{Robotics and Embodied AI}
+
+\begin{frame}{}
+    \LARGE Part 3: \textbf{Robotics and Embodied AI}
+
+    \vspace{1em}
+    \normalsize From language models that plan for a robot to vision-language-action models that drive it.
+\end{frame}
+
+\begin{frame}{Embodied AI: The Control Loop}
+    \centering
+    \begin{adjustbox}{max width=0.95\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, minimum width=3.0cm, minimum height=1.15cm, align=center},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[blk, fill=darkorange!18] (ins) at (0,1.6) {``put the apple\\in the bowl''};
+        \node[blk, fill=KAUSTcyan!18] (obs) at (0,0) {\textbf{camera images,}\\robot state};
+        \node[blk, fill=KAUSTblue!12] (hi) at (4.3,0.8) {\textbf{high level}\\VLM or LLM planner\\(SayCan, PaLM-E)};
+        \node[blk, fill=KAred!10] (lo) at (8.9,0.8) {\textbf{low level}\\policy or VLA\\(RT-2, OpenVLA, $\pi_0$)};
+        \node[blk, fill=treegreen!14] (act) at (13.2,0.8) {\textbf{robot actions}\\about 1 to 50\,Hz};
+        \draw[arr] (ins.east) -- (hi.west);
+        \draw[arr] (obs.east) -- (hi.west);
+        \draw[arr] (hi) -- node[above, font=\scriptsize\itshape] {sub-goal} (lo);
+        \draw[arr] (lo) -- (act);
+        \draw[arr, dashed] (act.south) -- (13.2,-1.1) -- (0,-1.1) -- (obs.south);
+        \node[font=\scriptsize\itshape] at (6.6,-0.9) {the world changes: new observation};
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.1em}
+    \begin{itemize}\footnotesize\itemsep0.2em
+        \item \textbf{Closed loop:} every action changes what the camera sees next.
+        \item \textbf{Real time:} from 1 to 3 commands per second (RT-2 at 55B) to 50 ($\pi_0$).
+        \item \textbf{Scarce data, physical consequences:} robot demonstrations are expensive compared with web images, and an error moves a real object.
+        \item \textbf{Division of labour:} the language side supplies common sense (``a sponge cleans spills''); the policy turns it into precise motion many times per second.
+        \item \textbf{Earlier task:} Embodied Question Answering (2018) asked an agent to move through a 3D scene before answering.
+    \end{itemize}
+    \src{Schematic drawn for this slide. Das et al., ``Embodied Question Answering,'' CVPR 2018, \href{https://arxiv.org/abs/1711.11543}{arXiv:1711.11543}.}
+\end{frame}
+
+\begin{frame}{Language Models as High-Level Planners: SayCan}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.35\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/saycan_fig1_llm_vs_saycan.png}
+
+    \begin{itemize}\small\itemsep0.2em
+        \item \textbf{Problem (left):} a plain LLM gives fluent advice that the robot cannot execute.
+        \item \textbf{SayCan (right):} the LLM scores each of the robot's skills for usefulness (``say''); a learned value function scores whether the skill can succeed from the current state (``can''). The product selects the next skill.
+        \item \textbf{Code as Policies:} the LLM writes robot code that calls perception and control APIs.
+        \item \textbf{VoxPoser:} an LLM and a VLM compose 3D value maps, where to go and what to avoid, for a motion planner.
+    \end{itemize}
+    \src{Ahn et al., ``Do As I Can, Not As I Say: Grounding Language in Robotic Affordances,'' CoRL 2022, \href{https://arxiv.org/abs/2204.01691v2}{arXiv:2204.01691v2}, Figure 1. Liang et al., ``Code as Policies,'' \href{https://arxiv.org/abs/2209.07753}{arXiv:2209.07753}. Huang et al., ``VoxPoser,'' \href{https://arxiv.org/abs/2307.05973}{arXiv:2307.05973}.}
+\end{frame}
+
+\begin{frame}{SayCan Scoring, Step by Step}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        {\small \textbf{Instruction:} ``I spilled my drink, can you help?''\par}
+        \centering
+        \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}
+            \begin{axis}[xbar, width=8.6cm, height=6.0cm, bar width=0.17cm,
+                xmin=0, xmax=1.05, xtick={0,0.2,0.4,0.6,0.8,1.0},
+                symbolic y coords={sponge,apple,trash,vacuum}, ytick=data,
+                yticklabels={find a sponge, pick up the apple, go to the trash can, find a vacuum},
+                y tick label style={font=\scriptsize}, x tick label style={font=\scriptsize},
+                nodes near coords, nodes near coords style={font=\tiny, /pgf/number format/.cd, fixed, precision=2},
+                legend style={font=\tiny, at={(0.5,-0.12)}, anchor=north, legend columns=3, draw=none},
+                axis lines=left, enlarge y limits=0.18]
+                \addplot[fill=KAUSTblue!80, draw=KAUSTblue] coordinates {(0.62,sponge) (0.08,apple) (0.20,trash) (0.10,vacuum)};
+                \addplot[fill=treegreen!70, draw=treegreen!80!black] coordinates {(0.80,sponge) (0.90,apple) (0.70,trash) (0.05,vacuum)};
+                \addplot[fill=KAred!80, draw=KAred] coordinates {(0.50,sponge) (0.07,apple) (0.14,trash) (0.01,vacuum)};
+                \legend{LLM: useful?, value: possible?, combined}
+            \end{axis}
+        \end{tikzpicture}\end{adjustbox}
+        \column{0.43\textwidth}
+        {\small\[ \text{score}(s) = p_{\text{LLM}}(s \mid i) \cdot p_{\text{value}}(\text{success} \mid s, x) \]}
+        {\footnotesize $s$: a skill; $i$: the instruction and the steps so far; $x$: the robot's current state.\par}
+        \vspace{0.2em}
+        \begin{itemize}\small\itemsep0.3em
+            \item ``Find a vacuum'' is useful but impossible here: $0.10 \times 0.05 = 0.005$.
+            \item ``Pick up the apple'' is easy but useless: $0.08 \times 0.90 = 0.072$.
+            \item ``Find a sponge'' is both: $0.62 \times 0.80 = 0.496$, so it is executed.
+            \item Then repeat: append the chosen skill to the prompt and score the next step.
+        \end{itemize}
+    \end{columns}
+    \src{Values are illustrative. Method: Ahn et al., \href{https://arxiv.org/abs/2204.01691v2}{arXiv:2204.01691v2}.}
+\end{frame}
+
+\begin{frame}{PaLM-E: An Embodied Multimodal Language Model}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small\itemsep0.4em
+            \item \textbf{Multimodal sentences:} continuous observations (images, robot state estimates, 3D scene representations) are encoded into the word-embedding space and interleaved with text.
+            \item \textbf{Input:} a prompt such as ``Human: Bring me the rice chips from the drawer. Robot: 1. Go to the drawers, 2. Open top drawer. I see \texttt{<img>}.''
+            \item \textbf{Output:} the next step of the plan as text, executed by a low-level policy.
+            \item \textbf{Positive transfer:} joint training on language, vision-language and robot data helps the robot tasks.
+            \item \textbf{PaLM-E-562B} also set the state of the art on OK-VQA as a general VLM and kept its language abilities.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \vspace{0.6em}
+        \takeaway{The interface is the one LLaVA uses, visual tokens inside the text. What changes is the question (what to do next) and the consumer of the answer (a robot).}
+        \vspace{0.4em}
+        \caveat{\textbf{Limitation.} A text plan still needs separate low-level controllers, and a 562B model cannot run on the robot in real time.}
+    \end{columns}
+    \src{Driess et al., ``PaLM-E: An Embodied Multimodal Language Model,'' ICML 2023, \href{https://arxiv.org/abs/2303.03378v1}{arXiv:2303.03378v1}; prompt from Figure 1.}
+\end{frame}
+
+\begin{frame}{Vision-Language-Action Models: Actions as Tokens}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.41\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/rt2_fig1_overview.png}
+
+    \vspace{0.2em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{RT-1:} a Transformer policy trained on about 130k real episodes covering 700+ instructions, collected with 13 robots over 17 months.
+        \item \textbf{RT-2:} start from a web-scale VLM (PaLI-X or PaLM-E), discretise each action dimension into 256 bins, write the bins as text tokens, and co-fine-tune on robot data and web vision-language data.
+        \item \textbf{Generalisation:} averaged over unseen objects, backgrounds and environments, both RT-2 variants reached 62\% success against 32\% for RT-1 (Table 4).
+    \end{itemize}
+    \src{Brohan et al., ``RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control,'' CoRL 2023, \href{https://arxiv.org/abs/2307.15818v1}{arXiv:2307.15818v1}, Figure 1. Brohan et al., ``RT-1: Robotics Transformer for Real-World Control at Scale,'' \href{https://arxiv.org/abs/2212.06817}{arXiv:2212.06817}.}
+\end{frame}
+
+\begin{frame}{Action Tokenization: A Worked Example}
+    \centering
+    \begin{adjustbox}{max width=0.95\linewidth}\begin{tikzpicture}[font=\footnotesize,
+        blk/.style={draw, rounded corners=2pt, align=center, minimum height=1.3cm},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[blk, fill=KAUSTcyan!18, minimum width=3.8cm] (a) at (0,0) {\textbf{Continuous action (7-D)}\\$\Delta x, \Delta y, \Delta z$ position\\$\Delta\phi, \Delta\theta, \Delta\psi$ rotation, gripper};
+        \draw[thick] (3.2,0) -- (9.2,0);
+        \foreach \x in {3.2,3.8,...,9.3} \draw (\x,-0.12) -- (\x,0.12);
+        % bin 179 of 256 on a 6 cm axis: 3.2 + 6*(179.5/256) = 7.41
+        \fill[KAred] (7.33,-0.2) rectangle (7.49,0.2);
+        \node[font=\scriptsize] at (3.2,-0.45) {$-0.05$\,m};
+        \node[font=\scriptsize] at (9.2,-0.45) {$+0.05$\,m};
+        \node[font=\scriptsize, KAred] at (7.41,0.45) {bin 179};
+        \node[font=\scriptsize] at (6.2,0.9) {$\Delta x = 0.02$\,m on a 256-bin axis};
+        \node[blk, fill=gray!10, minimum width=4.6cm] (t) at (12.6,0) {\textbf{action as tokens}\\{\ttfamily 1 128 91 241 5 101 179 255}};
+        \draw[arr] (a.east) -- (3.1,0);
+        \draw[arr] (9.3,0) -- (t.west);
+    \end{tikzpicture}\end{adjustbox}
+    \vspace{0.1em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \[ \text{bin} = \min\!\left(\left\lfloor \frac{a - a_{\min}}{a_{\max} - a_{\min}} \cdot 256 \right\rfloor,\; 255\right) \]
+        {\footnotesize Tokenize: $(0.02 + 0.05)/0.10 \cdot 256 = 179.2$, so bin 179.\par}
+        \column{0.49\textwidth}
+        \[ \hat{a} = a_{\min} + \frac{(\text{bin} + 0.5)\,(a_{\max} - a_{\min})}{256} \]
+        {\footnotesize De-tokenize: $-0.05 + 179.5 \times 0.10/256 = 0.0201$\,m.\par}
+    \end{columns}
+    \vspace{0.1em}
+    \begin{itemize}\footnotesize\itemsep0.15em
+        \item $a$: one action dimension, with range $[a_{\min}, a_{\max}]$ (illustrative here); $\hat{a}$: the value the robot receives, the bin centre.
+        \item \textbf{Quantisation error} is at most half a bin: $0.10/512 \approx 0.2$\,mm in this example.
+        \item \textbf{Which tokens:} RT-2 on PaLI-X reuses the existing integer tokens; OpenVLA overwrites the 256 least-used tokens of the Llama vocabulary.
+        \item \textbf{Cost:} one action takes 7 or 8 decoding steps, which caps the control frequency of a large model.
+    \end{itemize}
+    \src{Brohan et al., \href{https://arxiv.org/abs/2307.15818v1}{arXiv:2307.15818v1}. Kim et al., \href{https://arxiv.org/abs/2406.09246v3}{arXiv:2406.09246v3}.}
+\end{frame}
+
+\begin{frame}{Open X-Embodiment: Pooling Robot Data Across Labs}
+    \centering
+    \includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/open_x_embodiment_fig1_dataset.png}
+
+    \vspace{0.2em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{The dataset:} more than one million trajectories from 22 robot embodiments, pooled from 60 existing datasets of 34 research labs in a 21-institution collaboration, covering 527 skills (160,266 tasks) in one standard format.
+        \item \textbf{Positive transfer:} RT-1-X, trained on the mixture, has a 50\% higher mean success rate than the original method of each lab or RT-1 trained on that lab's data alone.
+        \item \textbf{Octo:} an open generalist transformer policy trained on 800k trajectories from this collection.
+    \end{itemize}
+    \src{Open X-Embodiment Collaboration, ``Open X-Embodiment: Robotic Learning Datasets and RT-X Models,'' ICRA 2024, \href{https://arxiv.org/abs/2310.08864v9}{arXiv:2310.08864v9}, Fig.~1. Octo Model Team, ``Octo: An Open-Source Generalist Robot Policy,'' RSS 2024, \href{https://arxiv.org/abs/2405.12213}{arXiv:2405.12213}.}
+\end{frame}
+
+\begin{frame}{OpenVLA: An Open 7B Vision-Language-Action Model}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.42\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/openvla_fig2_architecture.png}
+
+    \vspace{0.2em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{Architecture:} DINOv2 and SigLIP visual features are fused, passed through an MLP projector into Llama 2 7B; actions are predicted as discrete tokens and de-tokenized into a 7-D command.
+        \item \textbf{Data:} 970k real robot demonstrations from Open X-Embodiment.
+        \item \textbf{Result:} 16.5\% higher absolute task success than RT-2-X (55B) across 29 tasks, with 7x fewer parameters. LoRA fine-tuning and quantised serving are supported.
+        \item \textbf{Speed:} about 6\,Hz on one RTX 4090 in bfloat16.
+    \end{itemize}
+    \src{Kim et al., ``OpenVLA: An Open-Source Vision-Language-Action Model,'' CoRL 2024, \href{https://arxiv.org/abs/2406.09246v3}{arXiv:2406.09246v3}, Figure 2.}
+\end{frame}
+
+\begin{frame}{Beyond Discrete Tokens: $\pi_0$ and Flow Matching}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.34\textheight,keepaspectratio]{images/vlm-retrieval-agents-embodied/pi0_fig3_framework.png}
+
+    \vspace{0.2em}
+    \begin{itemize}\small\itemsep0.3em
+        \item \textbf{Backbone:} PaliGemma, a pre-trained 3B VLM (SigLIP 400M and Gemma 2.6B), plus a 300M-parameter action expert, 3.3B parameters in total.
+        \item \textbf{Output:} a chunk of future continuous actions $a_t, \dots, a_{t+H}$. The action expert learns a vector field with flow matching; at inference it integrates that field from noise in a few steps.
+        \item \textbf{Why it is fast:} one pass over the VLM prefix, then a few passes of the small expert, yields many actions at once. No per-dimension decoding.
+        \item \textbf{Control up to 50\,Hz} for dexterous tasks such as laundry folding, table bussing and box assembly.
+    \end{itemize}
+    \src{Black et al., ``$\pi_0$: A Vision-Language-Action Flow Model for General Robot Control,'' RSS 2025, \href{https://arxiv.org/abs/2410.24164v4}{arXiv:2410.24164v4}, Fig.~3.}
+\end{frame}
+
+\begin{frame}{Discrete Versus Continuous Action Heads}
+    \begin{center}
+    \footnotesize
+    \renewcommand{\arraystretch}{1.1}
+    \begin{adjustbox}{max width=\linewidth}\begin{tabular}{l>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.6cm}}
+        \toprule
+        \textbf{Model} & \textbf{Backbone} & \textbf{Action representation} & \textbf{Reported speed} \\
+        \midrule
+        RT-2 & PaLI-X (5B, 55B) or PaLM-E (12B) & 256 bins per dimension, as text tokens & 1 to 3\,Hz at 55B; about 5\,Hz at 5B \\
+        OpenVLA & Llama 2 7B with DINOv2 and SigLIP & 256 bins per dimension, as tokens & about 6\,Hz (RTX 4090) \\
+        Octo & small transformer policy & diffusion action head & fine-tunes in hours on a consumer GPU \\
+        $\pi_0$ & SigLIP and Gemma (3B), 300M action expert & flow matching over action chunks & up to 50\,Hz \\
+        \bottomrule
+    \end{tabular}\end{adjustbox}
+    \end{center}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colframe=KAUSTblue, colback=gray!4, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\small Discrete}]
+            \small Simple: reuses the LLM head and its training recipe. Coarse and slow for smooth, fast motion.
+        \end{tcolorbox}
+        \column{0.48\textwidth}
+        \begin{tcolorbox}[colframe=treegreen, colback=gray!4, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt, title={\small Continuous}]
+            \small Smoother and higher frequency. Needs a separate generative head and sampling steps.
+        \end{tcolorbox}
+    \end{columns}
+    \src{Brohan et al., \href{https://arxiv.org/abs/2307.15818v1}{arXiv:2307.15818v1}. Kim et al., \href{https://arxiv.org/abs/2406.09246v3}{arXiv:2406.09246v3}. Octo Model Team, \href{https://arxiv.org/abs/2405.12213}{arXiv:2405.12213}. Black et al., \href{https://arxiv.org/abs/2410.24164v4}{arXiv:2410.24164v4}.}
+\end{frame}
+
+\begin{frame}{Open Challenges for Embodied VLMs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\footnotesize\itemsep0.35em
+            \item \textbf{Data:} the largest robot datasets are tiny next to web data. Simulation and human video help but leave gaps.
+            \item \textbf{Generalisation:} new objects, rooms, lighting and robot bodies still cause failures.
+            \item \textbf{Evaluation:} real-world success depends on the lab, the robot and the trial set-up, so results are hard to reproduce.
+            \item \textbf{Speed:} billion-parameter models must emit commands fast enough for control.
+            \item \textbf{Spatial precision:} the spatial-reasoning gaps of VLMs become physical mistakes.
+            \item \textbf{Current direction:} Gemini Robotics (2025) builds a VLA on Gemini 2.0. Its 1.5 release pairs an embodied-reasoning model, for task planning and progress estimation, with a VLA that reasons in language before it acts.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \vspace{0.3em}
+        \caveat{\textbf{Safety first.}\\ Hard limits on speed, force and workspace that the model cannot override.\\ Emergency stop and human supervision.\\ Refuse or ask when the instruction is ambiguous or unsafe.}
+        \vspace{0.3em}
+        {\footnotesize A chatbot's mistake is a wrong sentence. A robot's mistake is a broken glass, or worse, so the bar for reliability is higher.\par}
+    \end{columns}
+    \src{Gemini Robotics Team, ``Gemini Robotics: Bringing AI into the Physical World,'' 2025, \href{https://arxiv.org/abs/2503.20020}{arXiv:2503.20020}; ``Gemini Robotics 1.5,'' 2025, \href{https://arxiv.org/abs/2510.03342}{arXiv:2510.03342}.}
+\end{frame}

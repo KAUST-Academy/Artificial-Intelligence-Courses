@@ -1,0 +1,46 @@
+\section{Motivation}
+
+\begin{frame}{When the Output Is Checked Against the World}
+    \begin{itemize}\small\itemsep0.3em
+        \item A vision-language model that describes an image can be wrong without consequence. Three uses remove that slack.
+        \item \textbf{Search.} The answer must come from the right page. When the evidence sits in a figure, a text-only index never sees it: retrieving page images gives a \textbf{20 to 40\%} end-to-end gain over a parse-then-retrieve pipeline.
+        \item \textbf{Screens.} The plan must land on the right pixel. With a human choosing the element, GPT-4V completed \textbf{51.1\%} of live web tasks; on professional software, the best grounding model at release found \textbf{18.9\%} of the targets.
+        \item \textbf{Robots.} The command must arrive in time. A 55B vision-language-action model runs at 1 to 3\,Hz; dexterous manipulation needs up to \textbf{50\,Hz}.
+    \end{itemize}
+    \vspace{0.2em}
+    \takeaway{In all three, a second system checks the output: the retrieved page, the screen after the click, the scene after the motion. The lecture follows that order.}
+    \src{Yu et al., ``VisRAG,'' ICLR 2025, \href{https://arxiv.org/abs/2410.10594v2}{arXiv:2410.10594v2}. Zheng et al., ``GPT-4V(ision) is a Generalist Web Agent, if Grounded,'' ICML 2024, \href{https://arxiv.org/abs/2401.01614v2}{arXiv:2401.01614v2}. Li et al., ``ScreenSpot-Pro,'' \href{https://arxiv.org/abs/2504.07981v1}{arXiv:2504.07981v1}. Brohan et al., ``RT-2,'' \href{https://arxiv.org/abs/2307.15818v1}{arXiv:2307.15818v1}. Black et al., ``$\pi_0$,'' \href{https://arxiv.org/abs/2410.24164v4}{arXiv:2410.24164v4}.}
+\end{frame}
+
+\begin{frame}{Three Kinds of Output, Rising Cost of Error}
+    \centering
+    \begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[font=\small,
+        part/.style={align=left, text width=3.4cm, font=\footnotesize},
+        blk/.style={draw, rounded corners=2pt, minimum width=3.3cm, minimum height=0.95cm, align=center, font=\footnotesize},
+        arr/.style={-{Stealth}, thick, KAUSTblue}]
+        \node[font=\footnotesize\bfseries] at (-0.9,4.55) {The model reads};
+        \node[font=\footnotesize\bfseries] at (2.9,4.55) {The model emits};
+        \node[font=\footnotesize\bfseries] at (6.7,4.55) {An error costs};
+        \node[part, anchor=west] at (-6.3,3.6) {\textbf{1. Multimodal RAG}\\search, then answer};
+        \node[blk, fill=KAUSTcyan!20] (a1) at (-0.9,3.6) {page images,\\figures, tables};
+        \node[blk, fill=KAUSTcyan!20] (a2) at (2.9,3.6) {an answer with\\page and box citations};
+        \node[blk, fill=KAUSTcyan!20] (a3) at (6.7,3.6) {a wrong sentence\\a reader can check};
+        \node[part, anchor=west] at (-6.3,2.2) {\textbf{2. Tool and GUI agents}\\decide, then operate};
+        \node[blk, fill=darkorange!20] (b1) at (-0.9,2.2) {screenshots,\\tool results};
+        \node[blk, fill=darkorange!20] (b2) at (2.9,2.2) {tool calls, clicks,\\keystrokes};
+        \node[blk, fill=darkorange!20] (b3) at (6.7,2.2) {a sent message,\\a deleted file};
+        \node[part, anchor=west] at (-6.3,0.8) {\textbf{3. Embodied AI}\\perceive, then move};
+        \node[blk, fill=KAred!12] (c1) at (-0.9,0.8) {camera frames,\\robot state};
+        \node[blk, fill=KAred!12] (c2) at (2.9,0.8) {motor commands,\\1 to 50 per second};
+        \node[blk, fill=KAred!12] (c3) at (6.7,0.8) {a physical\\mistake};
+        \draw[arr] (a1) -- (a2);
+        \draw[arr] (a2) -- (a3);
+        \draw[arr] (b1) -- (b2);
+        \draw[arr] (b2) -- (b3);
+        \draw[arr] (c1) -- (c2);
+        \draw[arr] (c2) -- (c3);
+    \end{tikzpicture}\end{adjustbox}
+
+    \vspace{0.5em}
+    {\footnotesize Each row keeps the same vision-language backbone and changes what its tokens mean. The controls around the model grow with the cost in the last column.}
+\end{frame}
