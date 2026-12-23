@@ -1,0 +1,116 @@
+\section{Local Outlier Factor}
+
+\begin{frame}{One Distance Threshold Cannot Fit Two Densities}
+    \centering
+    \includegraphics[width=0.72\linewidth,height=0.47\textheight,keepaspectratio]{images/gmm-anomaly-detection/lof_vs_knn.pdf}\\[0.1em]
+    {\scriptsize The 20 highest-scoring of the 720 points under two scores.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A simple score is the distance to the 20th nearest neighbour. Its median is 0.14 in the tight group and 0.60 in the wide one.
+        \item The anomaly at $(3.3, 2.1)$, beside the tight group, has a distance of 0.88: six times what is normal next to it, yet 71 of the 300 points of the wide group have a larger one.
+        \item The distance score finds none of the 6 anomalies near the tight group and flags 7 normal points at the edge of the wide group.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Local Density}
+    The local outlier factor, LOF (Breunig, Kriegel, Ng and Sander, 2000), compares the density around a point with the density around \textbf{its neighbours}. Fix a number of neighbours $k$.
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item \textbf{$k$-distance} of a point $o$: the distance from $o$ to its $k$-th nearest neighbour. $N_k(p)$ is the set of the $k$ nearest neighbours of $p$.
+        \item \textbf{Reachability distance} of $p$ from $o$:
+        \[ \text{reach}_k(p, o) = \max\{\, k\text{-distance}(o),\; d(p, o) \,\} . \]
+        The true distance, except that all points inside the neighbourhood of $o$ count as equally far, which smooths out the random variation of very small distances.
+        \item \textbf{Local reachability density} of $p$: the inverse of its average reachability distance from its neighbours,
+        \[ \text{lrd}_k(p) = \left( \frac{1}{k} \sum_{o \in N_k(p)} \text{reach}_k(p, o) \right)^{-1} . \]
+        A point whose neighbours are far away has a low density.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Factor}
+    \[ \text{LOF}_k(p) = \frac{1}{k} \sum_{o \in N_k(p)} \frac{\text{lrd}_k(o)}{\text{lrd}_k(p)} \]
+    The average density of the neighbours of $p$, divided by the density of $p$ itself.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{About 1:} as dense as its neighbours: inside a group.
+            \item \textbf{Well above 1:} sparser than its neighbours: an outlier relative to the nearest group.
+            \item \textbf{Below 1:} denser than its neighbours.
+        \end{itemize}
+        \column{0.57\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{L{0.5\textwidth} c c}
+            \toprule
+            \textbf{Point, $k = 20$} & \textbf{$k$-distance} & \textbf{LOF} \\
+            \midrule
+            Centre of the tight group & 0.11 & 1.09 \\
+            Centre of the wide group & 0.39 & 0.99 \\
+            Anomaly at $(3.3, 2.1)$ & 0.88 & 3.48 \\
+            Outermost point of the wide group & 2.48 & 1.81 \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The two centres have $k$-distances that differ by a factor of 3.5 and the same factor of about 1: the score no longer depends on the density of the group.
+        \item The anomaly has a smaller distance than the outermost normal point and the larger factor: its neighbours are on average 3.48 times as dense as it is.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Factor on the Example}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.55em}
+            \item With the 20 highest factors flagged, 17 of the 20 anomalies are found: all 6 beside the tight group, 2 of the 4 between the groups, 9 of the 10 far ones.
+            \item All 20 anomalies have a factor above 1.5. So do 28 of the 700 normal points, most of them at the edge of the wide group, where the density drops off.
+            \item The six anomalies beside the tight group have factors between 2.94 and 4.26.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{c c c}
+            \toprule
+            $k$ & \textbf{Average precision} & \textbf{Found in top 20} \\
+            \midrule
+            5 & 0.765 & 14 \\
+            10 & 0.831 & 16 \\
+            20 & 0.967 & 17 \\
+            50 & 0.995 & 19 \\
+            100 & 0.995 & 19 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The same data scored with different numbers of neighbours.\par}
+    \end{columns}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item \textbf{The choice of $k$ matters.} With $k = 5$ a handful of nearby anomalies are each other's neighbours and look like a small normal group. $k$ should exceed the size of any group of anomalies that is to be found.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Local Outlier Factor: Strengths and Limits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Strengths}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Finds anomalies relative to their surroundings, in data with groups of different density.
+            \item No assumption about the shape of the groups.
+            \item One main hyperparameter, $k$.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{Limits}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Built on distances: features must be scaled, and in many dimensions distances lose their contrast.
+            \item Neighbour searches make it slow on large data sets.
+            \item The factor has no fixed scale. A value of 1.5 is alarming in one data set and ordinary in another.
+            \item Points at the edge of a group get raised factors.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    {\footnotesize The factor is defined for the points it was fitted on. Scoring points that arrive later uses the novelty mode of the method, fitted on clean data.\par}
+\end{frame}

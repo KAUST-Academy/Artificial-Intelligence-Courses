@@ -1,0 +1,205 @@
+\section{Fitting a Mixture: The EM Algorithm}
+
+\begin{frame}{Maximum Likelihood for a Mixture}
+    For $N$ independent points the log-likelihood of the parameters is
+    \[ \ell(\theta) = \sum_{n=1}^{N} \log \left( \sum_{k=1}^{K} \pi_k \, \Normal(\bx_n \mid \bmu_k, \bSigma_k) \right) . \]
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item For a single Gaussian the logarithm meets the exponential directly, and setting the derivatives to zero gives the sample mean and the sample covariance.
+        \item Here the logarithm acts on a \textbf{sum}. It cannot be taken inside, and the derivatives do not separate.
+        \item Setting the derivative with respect to $\bmu_k$ to zero gives
+        \[ \bmu_k = \frac{\sum_n r_{nk} \, \bx_n}{\sum_n r_{nk}} , \]
+        which is no solution yet: the responsibilities $r_{nk}$ on the right depend on $\bmu_k$ and on every other parameter.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Two Easy Problems}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{If the labels were known}
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item Split the points by label.
+            \item Fit each Gaussian by maximum likelihood: mean and covariance of its points.
+            \item The weight is the share of points with that label.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{If the parameters were known}
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item Compute the responsibilities of every component for every point with Bayes' rule.
+            \item No optimisation is involved.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\small, thick, >=latex,
+        box/.style={draw, rounded corners=2pt, minimum height=0.95cm, minimum width=4.2cm, align=center}]
+        \node[box, fill=blue!10] (e) at (0,0) {\textbf{E step}\\responsibilities from parameters};
+        \node[box, fill=orange!18] (m) at (7.2,0) {\textbf{M step}\\parameters from responsibilities};
+        \draw[->] (e.north east) to[bend left=18] (m.north west);
+        \draw[->] (m.south west) to[bend left=18] (e.south east);
+    \end{tikzpicture}\\[0.5em]
+    \raggedright
+    The \textbf{expectation-maximisation (EM) algorithm} (Dempster, Laird and Rubin, 1977) starts from a guess of the parameters and alternates between the two easy problems until nothing changes.
+\end{frame}
+
+\begin{frame}{The E Step}
+    \textbf{Expectation step:} with the current parameters fixed, compute the responsibility of every component for every point.
+    \[ r_{nk} = \frac{\pi_k \, \Normal(\bx_n \mid \bmu_k, \bSigma_k)}{\sum_{j=1}^{K} \pi_j \, \Normal(\bx_n \mid \bmu_j, \bSigma_j)} \qquad n = 1, \dots, N, \quad k = 1, \dots, K . \]
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item The result is an $N \times K$ table. Each row sums to 1.
+        \item The column sums are the \textbf{effective counts}
+        \[ N_k = \sum_{n=1}^{N} r_{nk} , \qquad \sum_{k=1}^{K} N_k = N . \]
+        $N_k$ is the number of points component $k$ is responsible for. It need not be a whole number.
+        \item The step fills in the missing labels with their probabilities, in place of a single guess.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The M Step}
+    \textbf{Maximisation step:} with the responsibilities fixed, re-estimate the parameters. Each point counts for component $k$ with the fraction $r_{nk}$.
+    \[ \pi_k = \frac{N_k}{N} , \qquad \bmu_k = \frac{1}{N_k} \sum_{n=1}^{N} r_{nk} \, \bx_n , \qquad \bSigma_k = \frac{1}{N_k} \sum_{n=1}^{N} r_{nk} \, (\bx_n - \bmu_k)(\bx_n - \bmu_k)^{\top} . \]
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item These are the maximum likelihood formulas of a Gaussian with \textbf{weighted} points. With responsibilities of 0 and 1 they reduce to the mean and covariance of each group.
+        \item The new weight of a component is its share of the total responsibility.
+        \item All three updates are in closed form: no step size, no gradient.
+        \item The new $\bSigma_k$ uses the new $\bmu_k$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Iteration by Hand}
+    Six values: 1, 2, 3, 6, 7, 9. Start with $\pi = (0.5, 0.5)$, means 2 and 5, both variances 1.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \begin{tabular}{c c c}
+            \toprule
+            $x_n$ & $r_{n1}$ & $r_{n2}$ \\
+            \midrule
+            1 & 0.999 & 0.001 \\
+            2 & 0.989 & 0.011 \\
+            3 & 0.818 & 0.182 \\
+            6 & 0.001 & 0.999 \\
+            7 & 0.000 & 1.000 \\
+            9 & 0.000 & 1.000 \\
+            \midrule
+            $N_k$ & 2.807 & 3.193 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize E step: responsibilities and their column sums.\par}
+        \column{0.6\textwidth}
+        \textbf{M step}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Weights: $2.807/6 = 0.468$ and $3.193/6 = 0.532$.
+            \item Mean of component 1:
+            \[ \frac{0.999 \cdot 1 + 0.989 \cdot 2 + 0.818 \cdot 3 + 0.001 \cdot 6}{2.807} = 1.936 \]
+            from the unrounded responsibilities.
+            \item Mean of component 2: 7.067. Standard deviations: 0.804 and 1.602.
+            \item The second mean moved from 5 to 7.067 in one step, and its component widened to cover 6, 7 and 9.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize The log-likelihood rose from $-20.959$ to $-12.894$. At convergence: weights 0.499 and 0.501, means 1.999 and 7.328, standard deviations 0.816 and 1.256, log-likelihood $-12.724$.\par}
+\end{frame}
+
+\begin{frame}{EM on the Three Groups}
+    \centering
+    \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/gmm-anomaly-detection/em_iterations.pdf}\\[0.1em]
+    {\scriptsize The 500 points with a deliberately poor start. Crosses: means. Ellipses: two standard deviations. Each point is coloured by mixing the three component colours in proportion to its responsibilities.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item At the start all three components have the covariance of the whole data set, and the colours are blurred: no component owns any region.
+        \item After five iterations two components still share the lower groups. The ellipses then rotate and narrow, and at convergence each one covers one group.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Likelihood Never Decreases}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/gmm-anomaly-detection/em_loglik.pdf}\\[0.1em]
+        {\scriptsize Log-likelihood of the 500 points after each EM iteration of the same run.\par}
+        \column{0.51\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Guarantee:} an EM iteration never lowers the log-likelihood.
+            \item Here: $-2402.1$ at the start, $-1978.2$ after one iteration, $-1877.2$ after 5, $-1770.9$ after 10, $-1717.5$ after 20.
+            \item Progress is uneven. A slow stretch is followed by a faster one when a component lets go of a group it was sharing.
+            \item \textbf{Stopping rule:} stop when the increase falls below a tolerance. Here it first falls below 0.001 at iteration 25.
+            \item A log-likelihood that goes down signals a programming error.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why the Likelihood Goes Up: A Sketch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The log-likelihood $\ell(\theta)$ is hard to maximise directly.
+            \item \textbf{E step:} from the current parameters $\theta^{\text{old}}$, the responsibilities define a simpler function $Q(\theta)$ that lies \textbf{below} $\ell(\theta)$ everywhere and \textbf{touches} it at $\theta^{\text{old}}$.
+            \item \textbf{M step:} maximise $Q$. For Gaussians this is the closed-form update.
+            \item At the new parameters $Q$ is at least as high as it was at $\theta^{\text{old}}$, and $\ell$ is above $Q$. So $\ell$ did not fall.
+            \item Repeating this climbs to a point where no such step helps: a \textbf{local} maximum.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}[font=\sffamily\scriptsize, thick, >=latex, xscale=0.95, yscale=0.9]
+            \draw[->] (0,0) -- (6.0,0) node[below left] {$\theta$};
+            \draw[->] (0,0) -- (0,4.3);
+            \draw[KAUSTblue, very thick, domain=0.3:5.7, samples=60, smooth] plot (\x, {3.6 - 0.22*(\x-3.9)*(\x-3.9) + 0.6*exp(-3*(\x-5)*(\x-5))});
+            \draw[KAUSTred, very thick, domain=0.5:4.4, samples=40, smooth] plot (\x, {2.72 + 0.88*(\x-1.9) - 0.62*(\x-1.9)*(\x-1.9)});
+            \draw[dashed, gray] (1.9,0) -- (1.9,2.72);
+            \draw[dashed, gray] (2.61,0) -- (2.61,3.23);
+            \fill (1.9,2.72) circle (1.6pt);
+            \fill[KAUSTred] (2.61,3.03) circle (1.6pt);
+            \fill (2.61,3.23) circle (1.6pt);
+            \node[below] at (1.75,0) {$\theta^{\text{old}}$};
+            \node[below] at (2.85,0) {$\theta^{\text{new}}$};
+            \node[KAUSTblue, anchor=east] at (3.3,3.75) {$\ell(\theta)$};
+            \node[KAUSTred, anchor=west] at (4.45,1.0) {$Q(\theta)$};
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Schematic. The bound $Q$ touches $\ell$ at the old parameters; its maximum gives the new ones, where $\ell$ is higher.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Local Maxima and the Starting Point}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/gmm-anomaly-detection/em_restarts.pdf}\\[0.1em]
+        {\scriptsize Final log-likelihood of 100 EM runs on the 500 points. Each run starts with three data points chosen at random as the means.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The log-likelihood of a mixture has many local maxima, and EM stops at the one its starting point leads to.
+            \item 83 of the 100 runs reach the best value found, $-1717.5$. The other 17 stop at 11 different lower values, the worst at $-1957.0$.
+            \item \textbf{Several starts:} run EM from several starting points and keep the fit with the highest log-likelihood.
+            \item \textbf{A better start:} use the centres of a $k$-means run as the first means. scikit-learn does this by default.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When the Likelihood Blows Up}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Place the mean of one component exactly on a data point and let its variance shrink. The density at that point grows without limit, and so does the likelihood.
+        \item The highest likelihood therefore belongs to a degenerate fit, a spike on a single point. The fit that is wanted is a good \textbf{local} maximum with components of sensible width.
+        \item \textbf{Symptoms:} a component with a weight near $1/N$, a variance near zero, or a numerical error when a covariance matrix is inverted.
+    \end{itemize}
+    \vspace{0.2em}
+    \textbf{Remedies}
+    \begin{itemize}
+        \setlength\itemsep{0.2em}
+        \item Add a small constant to the diagonal of every covariance matrix. scikit-learn does this by default.
+        \item Restrict the covariance structure, use fewer components, or restart from another point.
+    \end{itemize}
+    {\footnotesize The numbering of the components is arbitrary: component 1 of one run need not be component 1 of the next.\par}
+\end{frame}

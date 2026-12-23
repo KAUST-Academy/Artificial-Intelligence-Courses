@@ -1,0 +1,61 @@
+\section{Detection with a Density Model}
+
+\begin{frame}{One Gaussian as a Model of Normal}
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item Fit a multivariate Gaussian to the data by maximum likelihood: the sample mean $\hat{\bmu}$ and the sample covariance $\hat{\bSigma}$.
+        \item Score a point by how improbable it is: $s(\bx) = -\log \Normal(\bx \mid \hat{\bmu}, \hat{\bSigma})$.
+    \end{enumerate}
+    \vspace{0.3em}
+    Up to a constant the score is half the squared \textbf{Mahalanobis distance}
+    \[ D^2(\bx) = (\bx - \hat{\bmu})^{\top} \hat{\bSigma}^{-1} (\bx - \hat{\bmu}) . \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item $D$ measures distance from the mean in units of standard deviation, along the directions in which the data varies. In one dimension it is the absolute $z$-score.
+        \item Contours of equal $D$ are the ellipses of the Gaussian.
+        \item If the data is Gaussian in $d$ dimensions, $D^2$ follows a chi-squared distribution with $d$ degrees of freedom. This gives a threshold with a known false-alarm rate: for $d = 2$, 99\% of normal points have $D^2 \leq 9.21$, that is $D \leq 3.03$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Two Sensors}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/gmm-anomaly-detection/gaussian_density.pdf}\\[0.1em]
+        {\scriptsize 500 simulated readings of two correlated sensors, with the 99\% contour of the fitted Gaussian.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Fitted means 49.82 and 29.98, standard deviations 6.04 and 3.97, correlation 0.897.
+            \item 8 of the 500 readings fall outside the 99\% contour; 5 are expected.
+            \item \textbf{Reading A} (58, 24): $z$-scores 1.36 and $-1.51$. Neither sensor alone is unusual. $D = 6.29$: flagged.
+            \item \textbf{Reading B} (62, 38): $z$-scores 2.02 and 2.02, and further from the mean in a straight line (14.59 against 10.13). $D = 2.07$: not flagged.
+            \item A is anomalous because of the \textbf{combination}: a high temperature with a low vibration, when the two normally rise together.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    {\footnotesize A rule on each feature separately cannot find A. The covariance matrix is what encodes the normal relationship.\par}
+\end{frame}
+
+\begin{frame}{When One Gaussian Is the Wrong Model}
+    \centering
+    \includegraphics[width=0.74\linewidth,height=0.52\textheight,keepaspectratio]{images/gmm-anomaly-detection/one_gaussian_fails.pdf}\\[0.1em]
+    {\scriptsize 720 simulated points: a tight group of 400, a wide group of 300 and 20 anomalies (red). Shading: log-density of the fitted model, darker is higher.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item One Gaussian puts its mean at $(4.17, 3.73)$, between the groups, where there is almost no data. The anomaly at $(3.9, 3.5)$ gets the highest density of all 720 points.
+        \item A mixture of two Gaussians follows the two groups. The score becomes $s(\bx) = -\log \sum_k \pi_k \Normal(\bx \mid \bmu_k, \bSigma_k)$, and the same point is now the 22nd most anomalous.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Density Detection in Practice}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{The mixture is the general tool.} One Gaussian is the case $K = 1$. The number of components is chosen with BIC, as for clustering.
+        \item \textbf{The threshold.} With a mixture $D^2$ no longer applies. Flag the points whose density is below a chosen quantile of the densities of the training points, for example the lowest 1\%.
+        \item \textbf{Anomalies in the training data distort the model.} Extreme points pull the mean towards them and inflate the covariance, so the ellipse grows until it covers them. One remedy: fit, remove the most extreme points, fit again.
+        \item \textbf{A group of anomalies can earn its own component.} Ten faulty readings that lie close together look like a small, legitimate cluster to the likelihood. Components with very small weights deserve a look.
+        \item \textbf{Many dimensions.} A full covariance in $d$ dimensions has $d(d+1)/2$ parameters, and densities become hard to estimate. Restrict the covariance, or reduce the dimension first.
+    \end{itemize}
+\end{frame}

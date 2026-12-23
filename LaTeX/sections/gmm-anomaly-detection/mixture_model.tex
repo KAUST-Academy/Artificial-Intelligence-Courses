@@ -1,0 +1,153 @@
+\section{The Gaussian Mixture Model}
+
+\begin{frame}{The Mixture Density}
+    A \textbf{Gaussian mixture model} (GMM) with $K$ components has the density
+    \[ p(\bx) = \sum_{k=1}^{K} \pi_k \, \Normal(\bx \mid \bmu_k, \bSigma_k) . \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item $\Normal(\bx \mid \bmu_k, \bSigma_k)$ is the Gaussian density of \textbf{component} $k$, with mean vector $\bmu_k$ and covariance matrix $\bSigma_k$.
+        \item $\pi_k$ is the \textbf{mixing weight} of component $k$: the share of the data it accounts for.
+        \[ \pi_k \geq 0, \qquad \sum_{k=1}^{K} \pi_k = 1 . \]
+        \item The weights sum to 1, so $p(\bx)$ integrates to 1 and is a valid density.
+        \item The parameters are $\theta = \{\pi_k, \bmu_k, \bSigma_k\}_{k=1}^{K}$. The number of components $K$ is chosen by the user.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Mixture in One Dimension}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/gmm-anomaly-detection/mixture_1d.pdf}\\[0.1em]
+        {\scriptsize Two weighted Gaussian components and their sum. Dotted lines: the points $x = 2$, $3.5$ and $6$ of the worked example.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.6em}
+            \item Weights $\pi = (0.6, 0.4)$, means 2 and 5, standard deviations 1 and 1.5.
+            \item The mixture is itself \textbf{not Gaussian}: it has a peak and a shoulder, and with means further apart it would have two peaks.
+            \item A single Gaussian has one peak and is symmetric. Sums of Gaussians can take many shapes, which is why mixtures are also used to estimate densities with no cluster interpretation.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Generative Story}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        The model describes how one point is produced, in two steps:
+        \begin{enumerate}
+            \setlength\itemsep{0.5em}
+            \item Draw a component label $z \in \{1, \dots, K\}$ with $p(z = k) = \pi_k$.
+            \item Draw the point from that component: $\bx \mid z = k \sim \Normal(\bmu_k, \bSigma_k)$.
+        \end{enumerate}
+        \vspace{0.4em}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Summing over the possible labels gives back the mixture:
+            \[ p(\bx) = \sum_{k=1}^{K} p(z = k)\, p(\bx \mid z = k) . \]
+            \item Only $\bx$ is recorded. The label $z$ is a \textbf{latent variable}: part of the model, never observed.
+        \end{itemize}
+        \column{0.34\textwidth}
+        \centering
+        \vspace{1.2em}
+        \begin{tikzpicture}[font=\sffamily\small, thick, >=latex,
+            var/.style={draw, circle, minimum size=1.0cm, inner sep=0pt}]
+            \node[var] (z) at (0,2.2) {$z$};
+            \node[var, fill=gray!25] (x) at (0,0) {$\bx$};
+            \draw[->] (z) -- (x);
+            \node[anchor=west, font=\sffamily\scriptsize, align=left] at (0.7,2.2) {label\\(hidden)};
+            \node[anchor=west, font=\sffamily\scriptsize, align=left] at (0.7,0) {point\\(observed)};
+            \node[anchor=east, font=\sffamily\scriptsize] at (-0.7,2.2) {$\pi$};
+            \node[anchor=east, font=\sffamily\scriptsize] at (-0.7,0) {$\bmu_k, \bSigma_k$};
+        \end{tikzpicture}\\[0.6em]
+        {\scriptsize Shaded: observed. White: hidden.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Responsibilities}
+    Given a point $\bx_n$ and the parameters, Bayes' rule gives the probability that component $k$ produced it:
+    \[ r_{nk} = p(z_n = k \mid \bx_n) = \frac{\pi_k \, \Normal(\bx_n \mid \bmu_k, \bSigma_k)}{\sum_{j=1}^{K} \pi_j \, \Normal(\bx_n \mid \bmu_j, \bSigma_j)} . \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item $r_{nk}$ is the \textbf{responsibility} of component $k$ for point $n$. For each point the responsibilities are non-negative and sum to 1 over $k$.
+        \item The numerator is prior times likelihood: how common the component is, times how well it explains the point. The denominator is the mixture density $p(\bx_n)$.
+        \item This is the \textbf{soft assignment}. A hard label, when one is needed, is the component with the largest responsibility.
+        \item A heavy component can claim a point that lies nearer to the mean of a light one, and a wide component can claim a point that a narrow one cannot reach.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Responsibilities: Worked Example}
+    The one-dimensional mixture with $\pi = (0.6, 0.4)$, means 2 and 5, standard deviations 1 and 1.5.
+    \vspace{0.3em}
+    \begin{center}
+    {\small
+    \begin{tabular}{c c c c c c}
+        \toprule
+        $x$ & $\pi_1 \Normal(x \mid 2, 1^2)$ & $\pi_2 \Normal(x \mid 5, 1.5^2)$ & $p(x)$ & $r_1$ & $r_2$ \\
+        \midrule
+        2.0 & 0.2394 & 0.0144 & 0.2538 & 0.943 & 0.057 \\
+        3.5 & 0.0777 & 0.0645 & 0.1422 & 0.546 & 0.454 \\
+        6.0 & 0.0001 & 0.0852 & 0.0853 & 0.001 & 0.999 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item For $x = 3.5$: $r_1 = 0.0777 / (0.0777 + 0.0645) = 0.546$.
+        \item The point 3.5 is exactly halfway between the two means, and yet component 1 is the more probable source. The density of component 2 is the higher one there (0.161 against 0.130), but the weight 0.6 of component 1 decides.
+        \item At $x = 2$, the mean of component 1, component 2 still holds 5.7\% of the responsibility: its tail reaches that far.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Soft Assignments on the Three Groups}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/gmm-anomaly-detection/soft_assignments.pdf}\\[0.1em]
+        {\scriptsize Each point is coloured by its largest responsibility under the fitted mixture of three Gaussians.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.6em}
+            \item Most points are claimed almost entirely by one component.
+            \item 28 of the 500 points (5.6\%) have a largest responsibility below 0.9, and 4 have one below 0.6. They lie where two ellipses overlap.
+            \item These are the points a hard clustering would label with false confidence. A report can list them separately, or a later decision can weigh them less.
+            \item The fitted weights are 0.494, 0.297 and 0.209, close to the true shares 0.5, 0.3 and 0.2.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Shape of a Component}
+    The covariance matrix sets the shape of a component. Restricting it reduces the number of parameters.
+    \vspace{0.2em}
+    \begin{center}
+    {\footnotesize
+    \begin{tabular}{L{0.11\textwidth} L{0.3\textwidth} c c c}
+        \toprule
+        \textbf{Structure} & \textbf{Shape of each component} & \textbf{Covariance} & \textbf{Total, $d = 2$} & \textbf{Total, $d = 50$} \\
+        \midrule
+        Spherical & a circle; its own radius & $K$ & 11 & 155 \\
+        Diagonal & an ellipse along the axes & $Kd$ & 14 & 302 \\
+        Tied & any ellipse, the same for all components & $d(d+1)/2$ & 11 & 1,427 \\
+        Full & any ellipse, one per component & $K d(d+1)/2$ & 17 & 3,977 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    {\scriptsize Covariance: number of free covariance parameters. Totals for $K = 3$ components in $d$ dimensions: these plus $K - 1$ free weights and $Kd$ mean coordinates.\par}
+    \vspace{0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item A full covariance matrix is symmetric, so it has $d(d+1)/2$ free entries.
+        \item In 50 dimensions a full model with three components has 3,977 parameters. With a few hundred points they cannot be estimated, and a restricted structure is the only workable choice.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{$k$-Means as a Limiting Case}
+    Take a mixture in which every component is spherical with the same variance, $\bSigma_k = \sigma^2 I$, and every weight is $\pi_k = 1/K$. The responsibilities become
+    \[ r_{nk} = \frac{\exp\!\left( -\lVert \bx_n - \bmu_k \rVert^2 / 2\sigma^2 \right)}{\sum_{j} \exp\!\left( -\lVert \bx_n - \bmu_j \rVert^2 / 2\sigma^2 \right)} . \]
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item Only the distances to the means matter.
+        \item As $\sigma^2 \to 0$ the nearest mean takes all of the responsibility: $r_{nk} \to 1$ for the closest $\bmu_k$ and 0 for the others.
+        \item The soft assignment becomes the assignment step of $k$-means, and the weighted mean of a component becomes the mean of its assigned points.
+    \end{itemize}
+    \vspace{0.4em}
+    $k$-means is a Gaussian mixture with round components of equal size and equal weight, and no doubt. A general mixture removes these restrictions on shape, size and certainty.
+\end{frame}

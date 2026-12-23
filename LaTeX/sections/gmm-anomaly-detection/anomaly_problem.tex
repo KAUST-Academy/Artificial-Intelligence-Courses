@@ -1,0 +1,64 @@
+\section{The Anomaly Detection Problem}
+
+\begin{frame}{What Is an Anomaly?}
+    An \textbf{anomaly} (or outlier) is an observation so unlike the rest of the data that it is suspected of coming from a different process.
+    \vspace{0.2em}
+    \begin{center}
+    {\small
+    \begin{tabular}{L{0.22\textwidth} L{0.32\textwidth} L{0.34\textwidth}}
+        \toprule
+        \textbf{Application} & \textbf{Normal data} & \textbf{Anomaly} \\
+        \midrule
+        Payment monitoring & a customer's usual purchases & a stolen card in use \\
+        Machine condition & sensor readings of a healthy pump & a bearing starting to fail \\
+        Network security & ordinary traffic & an intrusion \\
+        Data quality & correctly entered records & a wrong unit, a duplicated row \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Chandola, Banerjee and Kumar (2009) separate \textbf{point} anomalies (one unusual record), \textbf{contextual} anomalies (a value that is unusual for its time or place, such as 30 degrees at night in winter) and \textbf{collective} anomalies (a group of records that is unusual together).
+        \item The methods here detect point anomalies in a table of numerical features.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why Not an Ordinary Classifier?}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Anomalies are rare.} One fraud in a thousand payments leaves too few positive examples to learn from.
+        \item \textbf{Labels are missing or late.} A fault is confirmed weeks after the readings that announced it, if it is confirmed at all.
+        \item \textbf{The next anomaly is new.} A classifier learns the kinds of fraud it was shown. The next kind looks different.
+    \end{itemize}
+    \vspace{0.5em}
+    {\color{KAUSTblue} The approach}\\
+    Describe what normal data looks like, and flag what does not fit the description. No anomaly labels are used for training.
+    \vspace{0.5em}
+    \begin{center}
+    {\small
+    \begin{tabular}{L{0.2\textwidth} L{0.36\textwidth} L{0.32\textwidth}}
+        \toprule
+        \textbf{Setting} & \textbf{Training data} & \textbf{Task} \\
+        \midrule
+        Outlier detection & unlabelled, contains some anomalies & find the anomalies in it \\
+        Novelty detection & known to be clean & judge new points \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Scores, Thresholds and Evaluation}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item A detector assigns every point an \textbf{anomaly score} $s(\bx)$: the higher, the more unusual. Three scores follow: a low density, a short isolation path, a low local density.
+        \item A point is flagged when $s(\bx) > \tau$. The threshold $\tau$ is set by one of:
+        \begin{itemize}
+            \setlength\itemsep{0.15em}
+            \item the fraction of anomalies expected in the data (the \textbf{contamination});
+            \item the number of alerts the people who review them can handle per day;
+            \item a small labelled sample, on which precision and recall can be measured.
+        \end{itemize}
+        \item \textbf{Evaluation needs some labels,} even if training does not. With them a detector is a ranking of the points, judged by precision, recall and average precision.
+        \item Accuracy is useless here. With 20 anomalies in 720 points, flagging nothing is 97.2\% accurate.
+    \end{itemize}
+\end{frame}

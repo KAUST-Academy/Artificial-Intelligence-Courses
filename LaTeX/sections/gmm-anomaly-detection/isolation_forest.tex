@@ -1,0 +1,95 @@
+\section{Isolation Forest}
+
+\begin{frame}{Isolate Instead of Describe}
+    \centering
+    \includegraphics[width=0.74\linewidth,height=0.5\textheight,keepaspectratio]{images/gmm-anomaly-detection/isolation_splits.pdf}\\[0.1em]
+    {\scriptsize A random sample of 256 of the 720 points. Lines: random axis-parallel cuts, each applied to the region that still contains the red point, until that point is alone.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A density model describes the normal data and looks for points that do not fit. The isolation forest (Liu, Ting and Zhou, 2008) skips the description.
+        \item Anomalies are few, and their values differ from the rest. A few random cuts are enough to separate one from all other points: 5 cuts here. A point inside a dense group needs many more: 13 here.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Isolation Trees}
+    An \textbf{isolation tree} is a binary tree grown on a random subsample of $\psi$ points, with no labels.
+    \begin{enumerate}
+        \setlength\itemsep{0.2em}
+        \item Choose one feature at random.
+        \item Choose a split value uniformly at random between the smallest and the largest value of that feature among the points in the node.
+        \item Send the points below the value to the left child and the others to the right.
+        \item Repeat in each child until a node holds one point, or a depth limit is reached.
+    \end{enumerate}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The \textbf{path length} $h(\bx)$ is the number of splits between the root and the leaf that $\bx$ falls into.
+        \item No impurity measure and no search: each split is a random draw.
+        \item One tree is a poor detector. An \textbf{isolation forest} averages the path length over many trees, each grown on its own subsample. scikit-learn uses 100 trees and $\psi = 256$ by default.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{From Path Length to a Score}
+    \[ s(\bx) = 2^{\,-\,\mathbb{E}[h(\bx)] \,/\, c(\psi)} , \qquad c(\psi) = 2 H(\psi - 1) - \frac{2(\psi - 1)}{\psi} , \qquad H(i) \approx \ln i + 0.5772 . \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item $\mathbb{E}[h(\bx)]$ is the path length averaged over the trees.
+            \item $c(\psi)$ is the average path length of an unsuccessful search in a binary search tree of $\psi$ points. It puts path lengths from different sample sizes on one scale. $c(256) = 10.24$.
+            \item $s$ near 1: isolated much sooner than average, an anomaly. $s$ well below 0.5: a normal point. If every point scores near 0.5, the data has no distinct anomalies.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{c c}
+            \toprule
+            \textbf{Average path length} & \textbf{Score} \\
+            \midrule
+            4 & 0.763 \\
+            7 & 0.623 \\
+            10.24 & 0.500 \\
+            14 & 0.388 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Scores for $\psi = 256$.\par}
+    \end{columns}
+    \vspace{0.4em}
+    {\footnotesize In the example, over 1,000 trees grown to full depth: the anomaly at $(9.5, 1.0)$ is isolated after 4.5 splits on average, score 0.738. The point at the centre of the tight group needs 15.0 splits, score 0.363.\par}
+\end{frame}
+
+\begin{frame}{Why Small Subsamples Work}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Speed.} A tree on 256 points has a depth of about 8 when balanced. Training costs do not grow with the size of the data set, and scoring a point is one walk down each tree. No distance between points is ever computed.
+        \item \textbf{Masking.} When anomalies form a small cluster of their own, they shield each other: isolating one of them takes many cuts. A subsample holds only a few of them, so each is easy to isolate again.
+        \item \textbf{Swamping.} Normal points that lie close to anomalies are hard to tell from them and are flagged by mistake. A subsample thins out both, which makes the anomalies easier to separate.
+        \item \textbf{Depth limit.} Anomalies sit near the root, so the trees need not be grown to the bottom. Growth stops at depth $\log_2 \psi$, and a point still sharing its node there is given the average remaining path length.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize Masking and swamping are the terms used by Liu, Ting and Zhou for the two effects.\par}
+\end{frame}
+
+\begin{frame}{Isolation Forest: Strengths and Limits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Strengths}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Fast on large tables, in rows and in columns.
+            \item No distances, so no feature scaling is needed.
+            \item No assumption about the shape of the normal data.
+            \item Two hyperparameters with defaults that usually work: the number of trees and the subsample size.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{Limits}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item It finds points that are far from everything. A point just outside a dense group is hard to isolate, because the cuts that would do it must fall in a narrow gap.
+            \item Cuts are parallel to the axes. An anomaly that is unusual only in the combination of two features is ranked lower: sensor reading A, first of 502 by Mahalanobis distance, is 15th here.
+            \item The score is a ranking, without a probability attached.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    {\footnotesize On the 720 points, with the 20 highest scores flagged: all 10 of the far anomalies are found, 2 of the 6 that sit just outside the tight group, and none of the 4 between the groups.\par}
+\end{frame}

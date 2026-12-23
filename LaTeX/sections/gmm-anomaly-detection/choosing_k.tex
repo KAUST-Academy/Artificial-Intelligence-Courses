@@ -1,0 +1,165 @@
+\section{Choosing the Number of Components}
+
+\begin{frame}{More Components Always Fit Better}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.6em}
+            \item A mixture with $K + 1$ components contains every mixture with $K$: give the extra component a weight of zero.
+            \item So the best log-likelihood on the training data can only rise with $K$. It cannot be used to choose $K$, for the same reason that training error cannot choose the depth of a tree.
+            \item On the 500 points, generated from three groups, the log-likelihood jumps until $K = 3$ and creeps upwards after it. The later gains are components fitted to accidents of this sample.
+            \item A criterion is needed that charges for the parameters added.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \begin{tabular}{c c c}
+            \toprule
+            $K$ & \textbf{Log-likelihood} & \textbf{Gain} \\
+            \midrule
+            1 & $-2054.0$ & \\
+            2 & $-1824.5$ & 229.5 \\
+            3 & $-1717.5$ & 107.0 \\
+            4 & $-1717.3$ & 0.2 \\
+            5 & $-1709.8$ & 7.5 \\
+            6 & $-1706.3$ & 3.5 \\
+            8 & $-1702.6$ & \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Training log-likelihood of full-covariance mixtures, best of 10 starts each.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Counting the Parameters}
+    A mixture of $K$ full-covariance Gaussians in $d$ dimensions has
+    \[ p = \underbrace{(K - 1)}_{\text{weights}} + \underbrace{K d}_{\text{means}} + \underbrace{K \, \frac{d(d+1)}{2}}_{\text{covariances}} \]
+    free parameters. The weights sum to 1, so only $K - 1$ of them are free.
+    \vspace{0.4em}
+    \begin{center}
+    {\small
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        $K$ & 1 & 2 & 3 & 4 & 5 & 8 \\
+        \midrule
+        Parameters for $d = 2$ & 5 & 11 & 17 & 23 & 29 & 47 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item In two dimensions each component costs 6 parameters: 1 weight, 2 mean coordinates, 3 covariance entries.
+        \item The count grows with $d^2$. In 20 dimensions one full component costs $1 + 20 + 210 = 231$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Two Information Criteria}
+    Each charges the maximised log-likelihood $\hat{\ell}$ for its $p$ parameters. \textbf{Lower is better.}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Akaike criterion, AIC} (Akaike, 1974)
+        \[ \text{AIC} = 2p - 2\hat{\ell} \]
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item Each parameter costs 2.
+            \item Built to estimate how well the fitted model predicts new data.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{Bayesian criterion, BIC} (Schwarz, 1978)
+        \[ \text{BIC} = p \log N - 2\hat{\ell} \]
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item Each parameter costs $\log N$.
+            \item Approximates the probability of the model given the data, for large $N$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item $\log N > 2$ as soon as $N \geq 8$, so BIC charges more per parameter and chooses the same or a smaller model. For $N = 500$, $\log N = 6.215$.
+        \item A parameter is worth adding only if it raises the log-likelihood by more than 1 (AIC) or by more than $\tfrac{1}{2} \log N$ (BIC).
+        \item Neither needs a validation set: the model is fitted once per candidate on all the data.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Choosing $K$}
+    \centering
+    \includegraphics[width=0.8\linewidth,height=0.46\textheight,keepaspectratio]{images/gmm-anomaly-detection/choose_k.pdf}\\[0.1em]
+    {\scriptsize Left: log-likelihood per point on the 500 training points and on 500 fresh points from the same three groups. Right: AIC and BIC on the training points.\par}
+    \vspace{0.2em}
+    {\footnotesize
+    \begin{tabular}{c c c c c c}
+        \toprule
+        $K$ & $p$ & \textbf{Training log-likelihood} & \textbf{Validation log-likelihood} & \textbf{AIC} & \textbf{BIC} \\
+        \midrule
+        2 & 11 & $-1824.5$ & $-1900.4$ & 3671.0 & 3717.3 \\
+        3 & 17 & $-1717.5$ & $-1815.7$ & 3469.0 & 3540.7 \\
+        4 & 23 & $-1717.3$ & $-1819.0$ & 3480.6 & 3577.6 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item For $K = 3$: $\text{AIC} = 2 \cdot 17 + 2 \cdot 1717.5 = 3469.0$ and $\text{BIC} = 17 \cdot 6.215 + 2 \cdot 1717.5 = 3540.7$.
+        \item All three guides agree on $K = 3$. The fourth component gains 0.2 in log-likelihood and costs 6 parameters.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Covariance Structure}
+    The same criteria compare covariance structures, since each structure is a model with its own parameter count.
+    \vspace{0.2em}
+    \begin{center}
+    {\small
+    \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Structure, $K = 3$} & $p$ & \textbf{Log-likelihood} & \textbf{BIC} & \textbf{Adjusted Rand index} \\
+        \midrule
+        Spherical & 11 & $-1913.7$ & 3895.7 & 0.574 \\
+        Diagonal & 14 & $-1888.7$ & 3864.3 & 0.692 \\
+        Tied & 11 & $-1914.8$ & 3898.0 & 0.740 \\
+        Full & 17 & $-1717.5$ & 3540.7 & 0.924 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The three groups are tilted ellipses of different shapes. Only the full structure can represent them: its 6 extra parameters buy about 196 units of log-likelihood over the spherical model.
+        \item BIC ranks the structures without the true labels. The adjusted Rand index, which needs them, confirms the choice here.
+        \item In practice $K$ and the structure are searched together, and the pair with the lowest BIC is kept.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading the Criteria with Care}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{AIC and BIC can disagree.} AIC leans towards larger models, BIC towards smaller ones. When they differ, the BIC choice is the usual one for clustering, and the held-out log-likelihood is a direct third opinion.
+        \item \textbf{A component is not a cluster.} The criteria count the Gaussians needed to describe the density. A group shaped like a banana needs several Gaussians, and the criterion will ask for them. The number chosen can exceed the number of meaningful groups.
+        \item \textbf{The curve matters as much as the minimum.} A flat stretch around the minimum means several values of $K$ describe the data almost equally well.
+        \item \textbf{The criteria assume the fit is the maximum.} A run stuck in a poor local maximum reports a criterion that is too high. Use several starts for every candidate.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Gaussian Mixtures: Strengths and Limits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Strengths}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Soft assignments that state their own doubt.
+            \item Elliptical clusters of different size, shape and weight.
+            \item A density for new points, usable for anomaly detection and for generating data.
+            \item A principled way to choose $K$ and the covariance structure.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{Limits}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Each component is an ellipse. Curved or ring-shaped groups are covered by several components.
+            \item Local maxima and collapsing components: several starts and regularisation are needed.
+            \item Parameters grow with $d^2$. In many dimensions the covariance must be restricted or the dimension reduced first.
+            \item Means and covariances are pulled by extreme points.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.7em}
+    {\footnotesize Cost of one EM iteration with full covariances: about $N K d^2$ operations for the responsibilities, plus $K d^3$ for the matrix factorisations.\par}
+\end{frame}

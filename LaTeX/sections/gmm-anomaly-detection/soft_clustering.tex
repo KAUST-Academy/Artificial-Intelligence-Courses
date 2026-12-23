@@ -1,0 +1,51 @@
+\section{From Hard to Soft Clustering}
+
+\begin{frame}{Where a Hard Assignment Falls Short}
+    \centering
+    \includegraphics[width=0.74\linewidth,height=0.52\textheight,keepaspectratio]{images/gmm-anomaly-detection/kmeans_vs_gmm.pdf}\\[0.1em]
+    {\scriptsize 500 simulated points from three overlapping groups of 250, 150 and 100 points, coloured by the cluster each method assigns. Crosses: $k$-means centres. Ellipses: two standard deviations of each fitted Gaussian.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item $k$-means gives each point to the nearest centre, so its boundaries are straight lines halfway between centres. It cuts the long group in two places.
+        \item Adjusted Rand index against the true groups: 0.658 for $k$-means, 0.924 for the Gaussian mixture.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Things $k$-Means Cannot Express}
+    \begin{itemize}
+        \setlength\itemsep{0.7em}
+        \item \textbf{Shape.} Distance to a centre is the same in every direction. A cluster that is long in one direction and thin in another is split or merged.
+        \item \textbf{Size.} A boundary sits halfway between two centres whatever the number of points on each side. A group of 250 and a group of 100 are treated alike.
+        \item \textbf{Doubt.} A point halfway between two centres is assigned to one of them with the same certainty as a point at a centre. Nothing in the output says the assignment was a close call.
+    \end{itemize}
+    \vspace{0.6em}
+    {\color{KAUSTblue} A fourth gap}\\
+    $k$-means returns labels and centres. It gives no statement of how probable a new point is under the data, so it cannot say that a point belongs to no cluster at all.
+\end{frame}
+
+\begin{frame}{A Cluster as a Probability Distribution}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Treat each cluster as a \textbf{probability distribution} that generates points. The data set is what results when several such distributions are mixed.
+        \item Clustering then becomes inference: given a point, which distribution produced it? The answer is a probability for each cluster.
+    \end{itemize}
+    \vspace{0.1em}
+    \centering
+    {\small
+    \begin{tabular}{L{0.26\textwidth} L{0.3\textwidth} L{0.34\textwidth}}
+        \toprule
+        & \textbf{Hard clustering} & \textbf{Soft clustering with a mixture} \\
+        \midrule
+        Output for a point & one label & a probability for each cluster \\
+        A cluster is & a centre & a mean, a covariance matrix and a weight \\
+        New point & nearest centre & a density $p(\bx)$ and cluster probabilities \\
+        Objective & sum of squared distances & likelihood of the data \\
+        Number of clusters & elbow, silhouette & information criteria, held-out likelihood \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.3em}
+    \begin{itemize}
+        \item The density $p(\bx)$ is a second product of the model: points of very low density are candidates for \textbf{anomalies}.
+    \end{itemize}
+\end{frame}

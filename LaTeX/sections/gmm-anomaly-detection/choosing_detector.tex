@@ -1,0 +1,87 @@
+\section{Choosing a Detector}
+
+\begin{frame}{Four Detectors on One Data Set}
+    \centering
+    \includegraphics[width=0.92\linewidth,height=0.33\textheight,keepaspectratio]{images/gmm-anomaly-detection/detector_comparison.pdf}\\[0.1em]
+    {\scriptsize The 20 highest-scoring points under each detector. Red dot: anomaly found. Ring: anomaly missed. Blue square: normal point flagged.\par}
+    \vspace{0.1em}
+    {\footnotesize\setlength\tabcolsep{4pt}
+    \begin{tabular}{l c c c c c}
+        \toprule
+        & & \multicolumn{4}{c}{\textbf{Anomalies among the 20 points flagged}} \\
+        \cmidrule(lr){3-6}
+        \textbf{Detector} & \textbf{Average precision} & \textbf{all (20)} & \textbf{near tight group (6)} & \textbf{between (4)} & \textbf{far (10)} \\
+        \midrule
+        One Gaussian & 0.477 & 9 & 0 & 0 & 9 \\
+        Mixture of two Gaussians & 0.978 & 18 & 6 & 2 & 10 \\
+        Isolation forest & 0.734 & 12 & 2 & 0 & 10 \\
+        Local outlier factor, $k = 20$ & 0.967 & 17 & 6 & 2 & 9 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0em}
+        \item All four find the far anomalies. They differ on those that are unusual only relative to their surroundings.
+        \item One simulated data set of two Gaussian groups, which suits the mixture: an illustration, no ranking of the methods.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Threshold Is a Decision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\footnotesize
+        \begin{tabular}{c c c c}
+            \toprule
+            \textbf{Flagged} & \textbf{Anomalies} & \textbf{Precision} & \textbf{Recall} \\
+            \midrule
+            10 & 10 & 1.00 & 0.50 \\
+            20 & 18 & 0.90 & 0.90 \\
+            40 & 20 & 0.50 & 1.00 \\
+            80 & 20 & 0.25 & 1.00 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The mixture of two Gaussians on the 720 points, flagging the points of lowest density.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The detector produces a ranking. Where to cut it is a separate choice.
+            \item Flagging 10 points gives no false alarm and misses half of the anomalies. Flagging 40 finds all of them, and every second alert is false.
+            \item The right cut depends on what a missed anomaly costs and on what a reviewed false alarm costs. A missed fraud and a missed typing error are not the same.
+            \item The contamination setting of a library fixes the cut as a fraction of the data. It is an assumption about the data, and the detector does not estimate it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Which Detector for Which Problem}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{0.14\textwidth} L{0.21\textwidth} L{0.26\textwidth} L{0.24\textwidth}}
+        \toprule
+        \textbf{Detector} & \textbf{An anomaly is a point} & \textbf{A good first choice when} & \textbf{Watch for} \\
+        \midrule
+        One Gaussian & far from the mean, in standard deviations & the normal data is one elliptical group in few dimensions & several groups; anomalies in the training data \\
+        Gaussian mixture & of low density under the model & the normal data has a few elliptical modes; a density or a probability is wanted & choice of $K$; many dimensions; small anomalous clusters \\
+        Isolation forest & separated by few random cuts & the table is large or has many features; a fast baseline is needed & anomalies close to dense groups; unusual combinations \\
+        Local outlier factor & sparser than its neighbours & the groups differ in density; the table is of moderate size & choice of $k$; scaling; cost of neighbour searches \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The detectors disagree most on the points of interest, so running two of them and inspecting the points on which they differ is informative.
+        \item If reliable labels for both classes exist in sufficient number, the problem is a classification with rare positives, and a supervised model will usually do better.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Working Without Labels}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Look at the top of the ranking.} Inspect the 20 or 50 highest-scoring points with someone who knows the data. If they are not interesting, a better threshold will not help.
+        \item \textbf{Label a small sample.} A few hundred labelled points, including the highest-scoring ones, are enough to estimate precision at the chosen cut.
+        \item \textbf{Plant known anomalies.} Insert records that are wrong by construction, such as a swapped pair of columns or an impossible combination, and check that the detector ranks them high.
+        \item \textbf{Check stability.} Refit on another sample or with another seed. A detector whose top 20 changes completely has found noise.
+        \item \textbf{Remember what the features can show.} A detector can only find anomalies that are visible in the features it is given. A fraud that looks like an ordinary payment in every recorded column is invisible to all four methods.
+    \end{itemize}
+\end{frame}
