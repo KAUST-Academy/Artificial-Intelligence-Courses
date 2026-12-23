@@ -1,0 +1,114 @@
+\section{The Limits of k-NN}
+
+\begin{frame}{High Dimensions: Neighbourhoods Are Not Local}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The \textbf{curse of dimensionality}: methods that rely on nearby points break down as the number of features $D$ grows.
+            \item Spread data uniformly in the unit cube $[0, 1]^D$. To capture a fraction $r$ of the data, a small cube around a query needs volume $r$, hence edge length
+            \[ e_D(r) = r^{1/D} . \]
+        \end{itemize}
+        \vspace{0.2em}
+        \centering
+        {\footnotesize
+        \begin{tabular}{l c c c}
+            \toprule
+            dimensions $D$ & 2 & 10 & 100 \\
+            \midrule
+            edge for 1\% of the data & 0.10 & 0.63 & 0.955 \\
+            edge for 10\% of the data & 0.32 & 0.79 & 0.977 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \raggedright
+        {\footnotesize In 10 dimensions the ``neighbourhood'' holding 1\% of the points spans 63\% of the range of every feature. It is no longer a small region around the query.\par}
+        \column{0.42\textwidth}
+        \begin{block}{Why this matters}
+            $k$-NN assumes that nearby points have similar labels. If the nearest points are far away, their labels say little about the query.
+        \end{block}
+        \vspace{0.3em}
+        {\footnotesize To keep neighbourhoods small, the number of training points must grow exponentially with $D$. Ten points per axis means $10^D$ points.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{High Dimensions: Distances Become Alike}
+    \centering
+    \includegraphics[width=0.82\linewidth,height=0.42\textheight,keepaspectratio]{images/k-nearest-neighbours/curse_of_dimensionality.pdf}\\[0.2em]
+    {\scriptsize Left: $e_D(r) = r^{1/D}$. Right: distance to the nearest point divided by distance to the farthest, average over 20 random queries.}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item With 1,000 uniform points the nearest neighbour is 77 times closer than the farthest point in 2 dimensions (ratio 0.013). In 100 dimensions the ratio is 0.69, and in 1,000 it is 0.90.
+        \item When all points are almost equally far, ``nearest'' carries little information (Beyer et al., 1999).
+        \item Real data is rarely uniform. It often lies near a surface of much lower dimension, and $k$-NN can then work with many raw features. Irrelevant features still hurt: each adds noise to every distance. Remedies: select features, reduce the dimension, or learn a representation in which distance is meaningful.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost of a Prediction}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.4cm} L{4.2cm} L{4.2cm}}
+        \toprule
+        & \textbf{$k$-NN (brute force)} & \textbf{Logistic regression} \\
+        \midrule
+        Training time & none: store the data & iterative optimisation \\
+        Memory at prediction & $N \times D$ numbers & $D + 1$ numbers \\
+        Time per query & proportional to $N D$ & proportional to $D$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \begin{exampleblock}{Example}
+            \footnotesize $N = 10^6$ stored examples with $D = 100$ features: each query needs about $10^8$ multiply-add operations, and the training set takes 0.4 GB as 32-bit floats. The logistic model needs 101 numbers and 100 multiply-adds.
+        \end{exampleblock}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item The costs are the reverse of most models: training is free and prediction is expensive.
+            \item Prediction cost grows with the training set. More data makes the model both better and slower.
+            \item This matters when predictions must be made in milliseconds, or on a small device.
+            \item The whole training set must be shipped with the model, which can also be a privacy concern.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Faster Neighbour Search}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Space-partitioning trees.} A \textbf{KD-tree} (short for $K$-dimensional tree) splits the data recursively along one feature at a time; a \textbf{ball tree} groups points into nested spheres. A query descends the tree and skips whole regions that cannot contain a nearer point.
+        \begin{itemize}
+            \item Building the tree is done once, at training time.
+            \item In few dimensions a query costs roughly $\log N$ distance computations in place of $N$.
+            \item In many dimensions few regions can be skipped and the search falls back towards brute force.
+        \end{itemize}
+        \item \textbf{Approximate nearest neighbours.} Accept neighbours that are almost the nearest in exchange for a large speed-up. Methods based on hashing, quantisation or neighbour graphs search millions of high-dimensional vectors in milliseconds.
+        \item \textbf{Fewer stored points.} Remove training points that never change a prediction, or replace groups of points by prototypes.
+    \end{itemize}
+    \vspace{0.2em}
+    {\footnotesize In scikit-learn: \texttt{algorithm="brute"}, \texttt{"kd\_tree"} or \texttt{"ball\_tree"}; the default \texttt{"auto"} picks one from the data.\par}
+\end{frame}
+
+\begin{frame}{k-NN: Strengths and Limits}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{5.8cm} L{5.8cm}}
+        \toprule
+        \textbf{Strengths} & \textbf{Limits} \\
+        \midrule
+        No assumption about the shape of the boundary; it can follow any curve & Needs a meaningful distance and scaled features \\
+        \addlinespace[0.3em]
+        Nothing to train; new data is added by storing it & Prediction is slow and memory-hungry for large $N$ \\
+        \addlinespace[0.3em]
+        Handles several classes without change & Degrades in high dimensions and with irrelevant features \\
+        \addlinespace[0.3em]
+        A prediction can be explained by showing the neighbours & Gives no summary of how features relate to the class \\
+        \addlinespace[0.3em]
+        One main hyperparameter, $k$ & Rare classes are outvoted when $k$ is large \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    {\footnotesize \textbf{A guarantee.} With unlimited training data, the error rate of the 1-nearest-neighbour rule is at most twice the Bayes error, the lowest error any classifier can reach (Cover and Hart, 1967). The limit is rarely reached in high dimensions.\par}
+\end{frame}

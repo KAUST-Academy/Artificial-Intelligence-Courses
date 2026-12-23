@@ -1,0 +1,77 @@
+\section{Parametric and Non-Parametric Models}
+
+\begin{frame}{Two Families of Models}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.7cm} L{4.5cm} L{4.5cm}}
+        \toprule
+        & \textbf{Parametric} & \textbf{Non-parametric} \\
+        \midrule
+        Definition & A fixed number of parameters, whatever the size of the training set & The complexity of the model grows with the training set \\
+        \addlinespace[0.3em]
+        Assumption & A functional form is chosen in advance (for example a linear boundary) & Only that nearby inputs behave alike \\
+        \addlinespace[0.3em]
+        After training & The data can be discarded & The data is the model \\
+        \addlinespace[0.3em]
+        If the assumption is wrong & Bias that no amount of data removes & Little bias, given enough data \\
+        \addlinespace[0.3em]
+        Data needed & Little & Much, and more with every feature \\
+        \addlinespace[0.3em]
+        Examples & Linear and logistic regression, naive Bayes, a neural network of fixed size & $k$-nearest neighbours, decision trees, kernel density estimation \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    {\footnotesize ``Non-parametric'' does not mean ``no parameters''. It means the model is not confined to a fixed, finite set of them.\par}
+\end{frame}
+
+\begin{frame}{The Same Two Models on Two Problems}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{images/k-nearest-neighbours/parametric_against_nonparametric.pdf}\\[0.2em]
+        {\scriptsize Decision regions and test accuracy, 200 training and 200 test points per problem (synthetic).}
+        \column{0.4\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.5em}
+            \item \textbf{Top:} the best boundary is a line. Logistic regression assumes exactly that and scores 0.88. $k$-NN has to discover the line from the data and reaches 0.87 with a ragged boundary.
+            \item \textbf{Bottom:} the best boundary is curved. Logistic regression is stuck at 0.83, and more data would not help. $k$-NN follows the curve and scores 0.935.
+            \item A correct assumption is worth a great deal of data. A wrong one cannot be repaired by data.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Side by Side}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.4cm} L{4.3cm} L{4.3cm}}
+        \toprule
+        & \textbf{Logistic regression} & \textbf{$k$-NN} \\
+        \midrule
+        Decision boundary & Linear in the features & Any shape \\
+        Training & Iterative optimisation & Store the data \\
+        Prediction cost & One dot product & Search over the training set \\
+        Hyperparameters & Regularisation strength & $k$, distance, weighting \\
+        Feature scaling & Needed when penalised & Essential \\
+        Many irrelevant features & Tolerated with an $\ell_1$ or $\ell_2$ penalty & Harmful \\
+        Output & Probabilities from a fitted model & Vote fractions: coarse for small $k$ \\
+        Interpretation & One weight for each feature & The neighbours of each prediction \\
+        Adding new training data & Retrain & Append \\
+        \bottomrule
+    \end{tabular}\par}
+\end{frame}
+
+\begin{frame}{Choosing Between Them}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{How many examples for each feature?} Few examples or many features favour logistic regression. Many examples and few features leave room for $k$-NN.
+        \item \textbf{Is a roughly linear boundary plausible?} If yes, use the model that assumes it. If the classes interleave in ways no engineered feature captures, $k$-NN adapts.
+        \item \textbf{How fast must a prediction be, and where does it run?} A tight time or memory budget favours logistic regression.
+        \item \textbf{Is an explanation of the features required?} The weights describe the whole model. Neighbours explain one prediction at a time.
+        \item \textbf{Is there a trustworthy notion of distance?} Without one, $k$-NN has nothing to work with.
+    \end{enumerate}
+    \vspace{0.3em}
+    \begin{block}{In practice}
+        Train both, with scaled features, and compare them by cross-validation. They fail in different ways, so the comparison itself shows whether the problem is close to linear.
+    \end{block}
+\end{frame}

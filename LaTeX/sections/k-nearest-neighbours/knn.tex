@@ -1,0 +1,205 @@
+\section{The k-NN Method}
+
+\begin{frame}{Similar Inputs, Similar Labels}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item A model such as logistic regression summarises the training set in a few weights and then discards it.
+            \item \textbf{$k$-nearest neighbours} ($k$-NN) keeps the training set and uses it directly:
+            \begin{enumerate}
+                \setlength\itemsep{0.2em}
+                \item store all training examples;
+                \item for a new point, find the $k$ training examples closest to it;
+                \item predict the class that most of them have.
+            \end{enumerate}
+            \item There are no weights and no loss to minimise. ``Training'' is storing the data. All the work happens at prediction time.
+            \item The method needs three choices: a \textbf{distance}, a \textbf{scaling} of the features, and \textbf{$k$}.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}[scale=0.76, font=\sffamily\footnotesize]
+            \draw[gray!60] (0,0) rectangle (5,4.4);
+            \foreach \x/\y in {0.9/3.4, 1.5/2.6, 0.7/2.0, 1.9/3.7, 2.3/2.9, 1.2/1.2} \fill[blue!70!black] (\x,\y) circle (2.2pt);
+            \foreach \x/\y in {4.2/0.8, 3.2/1.7, 4.3/2.0, 3.6/2.9, 2.9/0.7, 4.4/3.5} \node[fill=red!80!black, inner sep=1.9pt] at (\x,\y) {};
+            \node[star, star points=5, fill=orange, inner sep=1.6pt] (q) at (2.75,2.25) {};
+            \draw[orange!80!black, dashed, thick] (2.75,2.25) circle (1.17);
+            \draw[orange!80!black, dotted, thick] (2.75,2.25) circle (1.76);
+            \node[orange!60!black] at (2.5,-0.35) {dashed: $k = 3$ \quad dotted: $k = 7$};
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize The query (star) with its 3 nearest training points (2 squares, 1 circle) and its 7 nearest (4 squares, 3 circles).}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The k-NN Classifier}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Let $\mathcal{N}_k(\mathbf{x})$ be the set of the $k$ training examples nearest to $\mathbf{x}$ under a distance $d$.
+        \item \textbf{Class probabilities} are the fractions of neighbours in each class:
+        \[ p(y = c \mid \mathbf{x}) = \frac{1}{k} \sum_{n \in \mathcal{N}_k(\mathbf{x})} \mathbb{I}(y_n = c) . \]
+        \item \textbf{Prediction} is the majority class:
+        \[ \hat{y}(\mathbf{x}) = \operatorname*{arg\,max}_{c}\ \sum_{n \in \mathcal{N}_k(\mathbf{x})} \mathbb{I}(y_n = c) . \]
+        \item $\mathbb{I}(\cdot)$ is 1 when its argument is true and 0 otherwise. Several classes need no special treatment: the vote simply has more candidates. For two classes an odd $k$ avoids ties.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Classifying One Point}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Query $\mathbf{x} = (3,\ 2.5)$. Euclidean distance to each of the six training points:
+
+        \vspace{0.3em}
+        \centering
+        {\footnotesize
+        \begin{tabular}{c c c c}
+            \toprule
+            point & class & distance & rank \\
+            \midrule
+            $(2,\ 1.5)$ & A & 1.414 & 1 \\
+            $(1.5,\ 3)$ & A & 1.581 & 2 \\
+            $(4,\ 4)$ & B & 1.803 & 3 \\
+            $(4.5,\ 1.5)$ & B & 1.803 & 3 \\
+            $(5,\ 3.5)$ & B & 2.236 & 5 \\
+            $(1,\ 1)$ & A & 2.500 & 6 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        \raggedright
+        {\scriptsize For example $\sqrt{(3 - 2)^2 + (2.5 - 1.5)^2} = \sqrt{2} = 1.414$.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item $k = 1$: nearest point is A. Predict \textbf{A}.
+            \item $k = 3$: two A and one B. Predict \textbf{A}, with estimated probability $2/3$.
+            \item $k = 5$: two A and three B. Predict \textbf{B}, with estimated probability $3/5$.
+        \end{itemize}
+        \vspace{0.4em}
+        \begin{block}{What the example shows}
+            The answer depends on $k$. Two points are tied for third place; either gives the same vote here, but an implementation needs a rule for ties.
+        \end{block}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Distance Metrics}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.5cm} L{5.0cm} L{4.6cm}}
+        \toprule
+        \textbf{Distance} & \textbf{Definition} & \textbf{Typical use} \\
+        \midrule
+        Euclidean ($\ell_2$) & $\sqrt{\sum_{j} (x_j - z_j)^2}$ & Default for real-valued features on a common scale \\
+        \addlinespace[0.3em]
+        Manhattan ($\ell_1$) & $\sum_{j} \lvert x_j - z_j \rvert$ & Less dominated by one large difference \\
+        \addlinespace[0.3em]
+        Minkowski ($\ell_p$) & $\big( \sum_{j} \lvert x_j - z_j \rvert^p \big)^{1/p}$ & Family containing both: $p = 1$ and $p = 2$ \\
+        \addlinespace[0.3em]
+        Chebyshev ($\ell_\infty$) & $\max_{j} \lvert x_j - z_j \rvert$ & Limit $p \to \infty$: the largest single difference \\
+        \addlinespace[0.3em]
+        Cosine distance & $1 - \dfrac{\mathbf{x}^\top \mathbf{z}}{\lVert \mathbf{x} \rVert\, \lVert \mathbf{z} \rVert}$ & Direction matters, length does not: text and embedding vectors \\
+        \addlinespace[0.3em]
+        Hamming & number of positions that differ & Binary or categorical features \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    {\footnotesize \textbf{Example.} Between $(1, 2)$ and $(4, 6)$ the differences are 3 and 4: Manhattan 7, Euclidean 5, Chebyshev 4. The cosine distance is 0.008, because the two vectors point in almost the same direction.\par}
+\end{frame}
+
+\begin{frame}{What ``Near'' Means Under Each Distance}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[scale=1.25, font=\sffamily\footnotesize]
+            \draw[->, gray] (-1.5,0) -- (1.6,0) node[right] {$x_1$};
+            \draw[->, gray] (0,-1.5) -- (0,1.6) node[above] {$x_2$};
+            \draw[thick, red!80!black] (-1,-1) rectangle (1,1);
+            \draw[thick, blue!70!black] (0,0) circle (1);
+            \draw[thick, green!50!black] (1,0) -- (0,1) -- (-1,0) -- (0,-1) -- cycle;
+            \node[red!80!black] at (1.25,1.2) {$\ell_\infty$};
+            \node[blue!70!black] at (0.98,0.62) {$\ell_2$};
+            \node[green!40!black] at (0.3,0.32) {$\ell_1$};
+            \fill (0,0) circle (1.2pt);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize All points at distance 1 from the origin under three distances.}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The distance defines the shape of a neighbourhood: a circle for $\ell_2$, a diamond for $\ell_1$, a square for $\ell_\infty$.
+            \item Different shapes can select different neighbours and so give different predictions.
+            \item The distance is part of the model. It encodes what ``similar'' means for the problem, and it can be chosen on validation data like any hyperparameter.
+            \item Every one of these distances depends on the units of the features.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Feature Scaling Decides Who the Neighbours Are}
+    \centering
+    \includegraphics[width=0.84\linewidth,height=0.46\textheight,keepaspectratio]{images/k-nearest-neighbours/knn_scaling.pdf}\\[0.2em]
+    {\scriptsize The five nearest neighbours of one customer (star), found with raw features and with standardised features. Synthetic data.}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item In raw units a gap of 10 years adds $10^2 = 100$ to the squared distance, and a gap of 10,000 riyals (SAR) adds $10^8$. Income decides everything; age is ignored.
+        \item \textbf{Standardise} each feature, $z = (x - \text{mean}) / \text{standard deviation}$, with the mean and standard deviation of the training set.
+        \item In a synthetic test where the class depends on age only, 5-NN scores 0.55 on raw features and 0.88 after standardising.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Choice of k}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.54\textheight,keepaspectratio]{images/k-nearest-neighbours/knn_boundaries.pdf}\\[0.2em]
+    {\scriptsize $k$-NN decision regions on 200 training points from two overlapping classes (synthetic).}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item $k = 1$: every training point is its own neighbour. Training error 0, islands around single noisy points, test error 0.110.
+        \item $k = 15$: a smooth boundary that follows the shape of the classes. Test error 0.065.
+        \item $k = 151$: most of the training set votes on every query. The boundary is nearly straight and misses the curve. Test error 0.245.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{k Controls the Complexity of the Model}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/k-nearest-neighbours/knn_error_against_k.pdf}\\[0.2em]
+        {\scriptsize Training and test error against $k$ for the same data. The axis is reversed: small $k$ is on the right.}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item \textbf{Small $k$:} low bias, high variance. The prediction follows individual points, noise included. Overfitting.
+            \item \textbf{Large $k$:} low variance, high bias. The vote averages over a wide region and blurs real structure. Underfitting. At $k = N$ every query gets the majority class.
+            \item Training error is no guide: it is zero at $k = 1$.
+            \item Choose $k$ by cross-validation. Here the test error is lowest near $k = 11$.
+            \item A common starting point is $k \approx \sqrt{N}$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Weighted Votes}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item In the plain vote the $k$-th neighbour counts as much as the first, however far away it is.
+        \item \textbf{Distance-weighted $k$-NN} gives each neighbour a weight that falls with its distance, most often
+        \[ \omega_n = \frac{1}{d(\mathbf{x}, \mathbf{x}_n)} , \]
+        and predicts the class with the largest total weight.
+        \item In the worked example with $k = 5$: class A collects $\tfrac{1}{1.414} + \tfrac{1}{1.581} = 1.340$ and class B collects $\tfrac{1}{1.803} + \tfrac{1}{1.803} + \tfrac{1}{2.236} = 1.557$. B still wins, by a smaller margin than 3 votes to 2.
+        \item Weighting makes the result less sensitive to $k$, since distant neighbours matter less.
+        \item A training point at distance zero gets all the weight, so the training error is zero for every $k$, as with $k = 1$.
+    \end{itemize}
+    {\footnotesize In scikit-learn: \texttt{KNeighborsClassifier(weights="distance")}. The default is \texttt{"uniform"}.\par}
+\end{frame}
+
+\begin{frame}{k-NN for Regression}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.5\textheight,keepaspectratio]{images/k-nearest-neighbours/knn_regression.pdf}\\[0.2em]
+    {\scriptsize $k$-NN regression (red) on 60 noisy samples of a sine curve (dashed).}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item Replace the vote by an average: $\hat{y}(\mathbf{x}) = \frac{1}{k} \sum_{n \in \mathcal{N}_k(\mathbf{x})} y_n$.
+        \item The prediction is a step function. $k = 1$ passes through every point; $k = 40$ flattens the curve; a value in between follows it.
+        \item $k$-NN regression cannot extrapolate. Outside the range of the training data the prediction stays at the average of the outermost $k$ points.
+    \end{itemize}
+\end{frame}
