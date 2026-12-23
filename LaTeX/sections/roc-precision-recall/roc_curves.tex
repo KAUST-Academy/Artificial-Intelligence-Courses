@@ -1,0 +1,162 @@
+\section{Thresholds and the ROC Curve}
+
+\begin{frame}{Four Counts and the Rates Built on Them}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        {\footnotesize \textbf{Screening test, 1,000 people}}\\[0.4em]
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.4}
+        \begin{tabular}{l | c c | r}
+            & \textbf{predicted} & \textbf{predicted} & \\
+            & \textbf{positive} & \textbf{negative} & \textbf{total} \\
+            \hline
+            \textbf{positive} & TP = 60 & FN = 20 & 80 \\
+            \textbf{negative} & FP = 90 & TN = 830 & 920 \\
+            \hline
+            \textbf{total} & 150 & 850 & 1,000 \\
+        \end{tabular}\par}
+        \vspace{0.6em}
+        {\scriptsize Illustrative counts. Rows are the truth, columns are the predictions.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item \textbf{True positive rate} (TPR), the recall: of the actual positives, the share that is flagged.
+            \[ \text{TPR} = \frac{TP}{TP + FN} = \frac{60}{80} = 0.75 \]
+            \item \textbf{False positive rate} (FPR): of the actual negatives, the share that is flagged.
+            \[ \text{FPR} = \frac{FP}{FP + TN} = \frac{90}{920} = 0.098 \]
+            \item \textbf{Precision}: of the flagged examples, the share that is positive.
+            \[ \text{precision} = \frac{TP}{TP + FP} = \frac{60}{150} = 0.40 \]
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize TPR and FPR are each computed inside one true class. Precision mixes the two classes, so it moves when the share of positives moves.\par}
+\end{frame}
+
+\begin{frame}{From Scores to Decisions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{images/roc-precision-recall/score_distributions.pdf}\\[0.1em]
+        {\scriptsize Logistic regression scores on a synthetic test set: 2,000 examples, 416 positive.}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Most classifiers output a \textbf{score}. A decision appears only when the score is compared with a \textbf{threshold} $t$: predict positive when the score is at least $t$.
+            \item The two classes overlap, so every threshold makes both kinds of error. Moving it trades one for the other.
+        \end{itemize}
+        \vspace{0.2em}
+        \centering
+        {\scriptsize
+        \begin{tabular}{c c c c c c}
+            \toprule
+            $t$ & TP & FP & precision & recall & accuracy \\
+            \midrule
+            0.5 & 155 & 70 & 0.689 & 0.373 & 0.835 \\
+            0.3 & 258 & 205 & 0.557 & 0.620 & 0.819 \\
+            0.2 & 320 & 370 & 0.464 & 0.769 & 0.767 \\
+            0.1 & 371 & 699 & 0.347 & 0.892 & 0.628 \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+    \vspace{0.5em}
+    {\footnotesize A confusion matrix describes one model \textbf{at one threshold}. To describe the model itself, look at all thresholds at once.\par}
+\end{frame}
+
+\begin{frame}{Ten Scored Examples}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        {\scriptsize
+        \begin{tabular}{c c c | c c c c}
+            \toprule
+            \textbf{rank} & \textbf{score} & \textbf{true class} & TP & FP & TPR & FPR \\
+            \midrule
+            1 & 0.95 & $+$ & 1 & 0 & 0.2 & 0.0 \\
+            2 & 0.90 & $+$ & 2 & 0 & 0.4 & 0.0 \\
+            3 & 0.80 & $-$ & 2 & 1 & 0.4 & 0.2 \\
+            4 & 0.70 & $+$ & 3 & 1 & 0.6 & 0.2 \\
+            5 & 0.60 & $+$ & 4 & 1 & 0.8 & 0.2 \\
+            6 & 0.50 & $-$ & 4 & 2 & 0.8 & 0.4 \\
+            7 & 0.40 & $-$ & 4 & 3 & 0.8 & 0.6 \\
+            8 & 0.30 & $+$ & 5 & 3 & 1.0 & 0.6 \\
+            9 & 0.20 & $-$ & 5 & 4 & 1.0 & 0.8 \\
+            10 & 0.10 & $-$ & 5 & 5 & 1.0 & 1.0 \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Sort the test examples by score, highest first. Here 5 are positive and 5 negative.
+            \item Lower the threshold one example at a time. Row $r$ gives the counts when the threshold equals that row's score: the top $r$ examples are predicted positive.
+            \item A positive example adds one to TP; a negative adds one to FP.
+            \item $\text{TPR} = TP / 5$ and $\text{FPR} = FP / 5$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Drawing the ROC Curve}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/roc-precision-recall/roc_ten_examples.pdf}\\[0.1em]
+        {\scriptsize The ROC curve of the ten examples. Each dot is one threshold.}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The \textbf{receiver operating characteristic (ROC) curve} plots the true positive rate against the false positive rate for every threshold.
+            \item Start at $(0, 0)$: threshold above all scores, nothing flagged. Walk down the sorted list:
+            \begin{itemize}
+                \item a positive example: one step \textbf{up};
+                \item a negative example: one step \textbf{right}.
+            \end{itemize}
+            End at $(1, 1)$: everything flagged.
+            \item A perfect ranking goes straight up, then right: it passes through the top-left corner $(0, 1)$.
+            \item Scores unrelated to the class give the diagonal: flagging more examples catches positives and negatives at the same rate.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Area Under the ROC Curve}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The \textbf{area under the curve (AUC)} summarises the whole curve in one number: 1 for a perfect ranking, 0.5 for random scores.
+        \item It has a direct meaning: AUC is the probability that a randomly chosen positive example gets a higher score than a randomly chosen negative one.
+        \item \textbf{Check on the ten examples.} There are $5 \times 5 = 25$ pairs of one positive and one negative. Count the pairs in which the negative is ranked above the positive:
+        \begin{itemize}
+            \item the negative at rank 3 is above the positives at ranks 4, 5 and 8: 3 pairs;
+            \item the negatives at ranks 6 and 7 are above the positive at rank 8: 2 pairs.
+        \end{itemize}
+        Five pairs are in the wrong order and 20 in the right order: $\text{AUC} = 20 / 25 = 0.80$, the shaded area of the curve.
+        \item AUC depends only on the \textbf{order} of the scores. Any increasing transformation of the scores leaves it unchanged, so it says nothing about whether the probabilities are right.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Comparing Models with ROC Curves}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/roc-precision-recall/roc_two_models.pdf}\\[0.1em]
+        {\scriptsize Two models on the synthetic test set of 2,000 examples.}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The random forest's curve lies above the logistic regression's at every false positive rate. It is the better ranker at any threshold; its AUC is 0.936 against 0.833.
+            \item When two curves \textbf{cross}, neither model is better everywhere. The AUC can then favour a model that is worse in the region that will be used.
+            \item Read the curve where the application operates. A screening programme that tolerates a false positive rate of at most 0.1 cares only about the left edge.
+            \item With real test sets the curve is a staircase and the AUC is an estimate, like any other score.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the ROC Curve Does Not Show}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item Both axes are rates inside one true class. TPR looks only at the positives, FPR only at the negatives.
+        \item Consequence: the curve does not change when the proportion of positives changes. That is useful for comparing rankers across datasets, and it hides something important.
+        \item With rare positives, a small false positive rate still produces many false alarms. At $\text{FPR} = 0.05$ with 10,000 negatives and 100 positives:
+        \[ FP = 0.05 \times 10{,}000 = 500, \qquad TP \leq 100 , \]
+        so at most one flagged case in six is real. The ROC curve looks the same as it would with 100 negatives.
+        \item A person who has to act on the flagged cases asks ``how many of these are real?''. That is precision, and it needs a curve of its own.
+    \end{itemize}
+\end{frame}

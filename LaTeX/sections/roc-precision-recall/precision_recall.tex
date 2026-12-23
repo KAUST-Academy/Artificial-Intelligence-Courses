@@ -1,0 +1,73 @@
+\section{Precision-Recall Curves}
+
+\begin{frame}{The Precision-Recall Curve}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/roc-precision-recall/pr_ten_examples.pdf}\\[0.1em]
+        {\scriptsize Precision against recall for the ten scored examples.}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Plot precision against recall for every threshold. With the top $r$ examples flagged, $\text{precision} = TP / r$ and $\text{recall} = TP / 5$.
+            \item From the table: top 2 flagged gives precision $2/2 = 1$, recall 0.4. Top 5 gives $4/5 = 0.8$, recall 0.8. All 10 gives $5/10 = 0.5$, recall 1.
+            \item The curve is a saw-tooth. A positive example raises both recall and precision; a negative one lowers precision and leaves recall where it was.
+            \item The ideal point is the top-right corner: everything found, no false alarms.
+            \item Random scores give a horizontal line at the \textbf{prevalence}, the share of positives. Here that is 0.5.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Average Precision}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Average precision (AP)} summarises the curve: the mean of the precision values at the ranks where a positive example is found,
+        \[ \text{AP} = \frac{1}{\text{number of positives}} \sum_{r \,:\, \text{rank } r \text{ is positive}} \text{precision at rank } r . \]
+        \item \textbf{For the ten examples} the positives sit at ranks 1, 2, 4, 5 and 8:
+        \[ \text{AP} = \frac{1}{5} \Big( \frac{1}{1} + \frac{2}{2} + \frac{3}{4} + \frac{4}{5} + \frac{5}{8} \Big) = \frac{4.175}{5} = 0.835 . \]
+        \item AP is 1 for a perfect ranking. For random scores it is about the prevalence, so the baseline moves with the data: 0.5 here, 0.01 when one example in a hundred is positive.
+        \item An AP is therefore always read against the prevalence of the same test set. An AP of 0.3 is poor at a prevalence of 0.25 and strong at 0.01.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Same Scorer on Balanced and on Rare Positives}
+    \centering
+    \includegraphics[width=0.8\linewidth,height=0.5\textheight,keepaspectratio]{images/roc-precision-recall/roc_and_pr_under_imbalance.pdf}\\[0.1em]
+    {\scriptsize Simulated scores: normal with mean 1.5 for positives and mean 0 for negatives, standard deviation 1. Only the number of negatives differs between the two test sets. Dotted lines: prevalence.\par}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item The ROC curves coincide: AUC 0.852 and 0.853. By this measure nothing has changed.
+        \item The precision-recall curves do not: AP falls from 0.848 to 0.188.
+        \item At a recall of 0.8 the false positive rate is about 0.26 in both cases. With 2\% positives that leaves a precision of 0.058: about 17 flagged cases for every real one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{ROC or Precision-Recall}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.3cm} L{4.3cm} L{4.3cm}}
+        \toprule
+        & \textbf{ROC curve and AUC} & \textbf{Precision-recall curve and AP} \\
+        \midrule
+        Axes & TPR against FPR & Precision against recall \\
+        \addlinespace[0.3em]
+        Uses true negatives & Yes, through FPR & No \\
+        \addlinespace[0.3em]
+        Effect of class balance & None & Strong; the baseline is the prevalence \\
+        \addlinespace[0.3em]
+        Random scores & Diagonal, AUC 0.5 & Horizontal line at the prevalence \\
+        \addlinespace[0.3em]
+        Good for & Comparing rankers; classes of similar size; both classes of interest & Rare positives; work is done on the flagged cases \\
+        \addlinespace[0.3em]
+        Can mislead when & Positives are rare: a high AUC with unusable precision & Results are compared across test sets with different prevalence \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item The two views are tied together: on one test set, a model whose ROC curve lies above another's everywhere also has the higher precision-recall curve everywhere (Davis and Goadrich, 2006).
+        \item For strongly imbalanced problems the precision-recall view is the more informative one (Saito and Rehmsmeier, 2015).
+    \end{itemize}
+\end{frame}

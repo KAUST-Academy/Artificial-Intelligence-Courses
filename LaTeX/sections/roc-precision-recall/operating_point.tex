@@ -1,0 +1,53 @@
+\section{Choosing an Operating Point}
+
+\begin{frame}{A Curve Is Not a Classifier}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item AUC and AP describe a model over all thresholds. A deployed system uses \textbf{one} threshold, its \textbf{operating point}: one dot on each curve, one confusion matrix.
+        \item The default of 0.5 is a convention. It is the right choice only when the probabilities are accurate and the two errors cost the same.
+        \item Three common ways to choose:
+        \begin{enumerate}
+            \setlength\itemsep{0.35em}
+            \item \textbf{From costs.} Give each error a cost and pick the threshold with the lowest total cost.
+            \item \textbf{From a constraint.} Fix what must hold, such as a recall of at least 0.75, and take the threshold with the best precision among those that satisfy it.
+            \item \textbf{From capacity.} If the team can review 50 cases a day, flag the 50 highest scores.
+        \end{enumerate}
+        \item The threshold is a choice made with data. It is selected on validation data and then confirmed on the test set, like any other setting.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Threshold from Costs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/roc-precision-recall/cost_against_threshold.pdf}\\[0.1em]
+        {\scriptsize Total cost of the logistic regression on the 2,000 test examples, with a miss costing 10 and a false alarm costing 1.}
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Total cost at threshold $t$:
+            \[ \text{cost}(t) = c_{\mathrm{FN}} \, FN(t) + c_{\mathrm{FP}} \, FP(t) . \]
+            \item At $t = 0.5$: $10 \times 261 + 70 = 2{,}680$.
+            \item The lowest cost, 1,144, is at $t = 0.09$, where recall is 0.90 and precision 0.34.
+            \item Reference points: flagging nobody costs 4,160; flagging everybody costs 1,584.
+            \item With accurate probabilities the best threshold is $c_{\mathrm{FP}} / (c_{\mathrm{FP}} + c_{\mathrm{FN}}) = 1/11 = 0.091$. The curve found the same value from the data.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Can the Probabilities Be Trusted?}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/roc-precision-recall/reliability_diagram.pdf}\\[0.1em]
+        {\scriptsize Reliability diagram on the synthetic test set, ten bins with equal numbers of examples.}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item A model is \textbf{calibrated} if, among the examples it gives probability 0.8, about 80\% are positive.
+            \item A \textbf{reliability diagram} checks this: group the test examples by predicted probability and plot the observed share of positives in each group. Calibrated models follow the diagonal.
+            \item Here the two models have the same AUC, 0.833, and rank equally well. Their probabilities differ: of the 113 examples to which naive Bayes gives 0.9 or more, 79.6\% are positive; for logistic regression it is 95.1\% of 41.
+            \item Calibration matters whenever the number itself is used: in a cost rule, in a risk shown to a person, or as input to another system.
+        \end{itemize}
+    \end{columns}
+\end{frame}
