@@ -1,0 +1,299 @@
+\section{Naive Bayes}
+
+\begin{frame}{The Naive Bayes Assumption}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Assumption:} once the class is known, the features are independent of each other,
+            \[ p(\mathbf{x} \mid y = c) = \prod_{d=1}^{D} p(x_d \mid y = c) . \]
+            \item This is \textbf{conditional independence}. The features may still be related overall, through the class.
+            \item Each factor involves one feature only. For binary features that is one parameter per feature and class: $D$ parameters per class in place of $2^D - 1$.
+            \item With 30 features: 30 parameters per class, down from over a billion.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.8em}
+        \begin{tikzpicture}[font=\sffamily\footnotesize, >=latex, thick,
+            rv/.style={circle, draw, minimum size=0.85cm, inner sep=0pt}]
+            \node[rv, fill=orange!20] (y) at (0,1.8) {$y$};
+            \node[rv, fill=blue!10] (x1) at (-1.8,0) {$x_1$};
+            \node[rv, fill=blue!10] (x2) at (-0.6,0) {$x_2$};
+            \node at (0.5,0) {$\cdots$};
+            \node[rv, fill=blue!10] (xd) at (1.6,0) {$x_D$};
+            \draw[->] (y) -- (x1);
+            \draw[->] (y) -- (x2);
+            \draw[->] (y) -- (xd);
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize The class influences every feature. No arrow joins two features: given $y$, they carry no further information about each other.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Naive Bayes Classifier}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Put the assumption into Bayes' rule:
+        \[ p(y = c \mid \mathbf{x}) \;\propto\; \pi_c \prod_{d=1}^{D} p(x_d \mid y = c) . \]
+        \item Predict the class with the largest value. In logarithms:
+        \[ \hat{y}(\mathbf{x}) = \operatorname*{arg\,max}_{c} \; \Big[ \log \pi_c + \sum_{d=1}^{D} \log p(x_d \mid y = c) \Big] . \]
+        \item Every feature adds its own evidence for or against each class, and the evidence is summed.
+        \item The model is fixed by the choice of distribution for $p(x_d \mid y = c)$: Bernoulli for binary features, multinomial for counts such as word counts, Gaussian for real-valued features.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why It Is Called Naive}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The assumption is rarely true. In spam, the words ``free'' and ``offer'' tend to appear together. Knowing that an email is spam and contains ``free'' does make ``offer'' more likely.
+        \item Under the assumption the two words are counted as two independent pieces of evidence, although the second adds little that is new.
+        \item The model is used all the same, for two reasons:
+        \begin{itemize}
+            \setlength\itemsep{0.2em}
+            \item it can be estimated reliably from little data, because each parameter depends on one feature;
+            \item classification needs only the \textit{order} of the class scores to be right, and the order often survives a wrong assumption.
+        \end{itemize}
+    \end{itemize}
+    \vspace{0.4em}
+    \begin{block}{A trade}
+        Naive Bayes accepts a wrong model of the features in exchange for very few parameters. In the language of model selection: more bias, much less variance.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Training Is Counting}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Maximum likelihood for naive Bayes separates into one small problem per parameter, each solved by a fraction.
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item \textbf{Class priors:} $\hat{\pi}_c = \dfrac{N_c}{N}$, the fraction of training examples in class $c$.
+            \item \textbf{Binary feature $d$:} $\hat{\theta}_{dc} = \dfrac{N_{dc}}{N_c}$, the fraction of class-$c$ examples in which feature $d$ is present.
+        \end{itemize}
+        \vspace{0.3em}
+
+        {\footnotesize One pass over the data. No iterations and no learning rate.\par}
+        \column{0.46\textwidth}
+        \centering
+        {\footnotesize \textbf{Training set: 10 emails}}\\[0.3em]
+        {\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            & \textbf{spam} & \textbf{not spam} \\
+            \midrule
+            emails $N_c$ & 4 & 6 \\
+            contain ``free'' & 3 & 1 \\
+            contain ``offer'' & 3 & 2 \\
+            contain ``meeting'' & 0 & 4 \\
+            \midrule
+            $\hat{\pi}_c$ & 0.40 & 0.60 \\
+            $\hat{\theta}_{\text{free}}$ & 3/4 & 1/6 \\
+            $\hat{\theta}_{\text{offer}}$ & 3/4 & 2/6 \\
+            $\hat{\theta}_{\text{meeting}}$ & 0/4 & 4/6 \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Example: Classifying an Email}
+    A new email contains ``free'' and ``offer'' and does not contain ``meeting'': $\mathbf{x} = (1, 1, 0)$.
+    \vspace{0.3em}
+
+    A present feature contributes $\hat{\theta}_{dc}$; an absent feature contributes $1 - \hat{\theta}_{dc}$.
+    \begin{align*}
+        \text{spam:} \quad & 0.40 \times \tfrac{3}{4} \times \tfrac{3}{4} \times \big(1 - \tfrac{0}{4}\big) = 0.2250 \\[0.3em]
+        \text{not spam:} \quad & 0.60 \times \tfrac{1}{6} \times \tfrac{2}{6} \times \big(1 - \tfrac{4}{6}\big) = 0.0111
+    \end{align*}
+    Normalise:
+    \[ p(\text{spam} \mid \mathbf{x}) = \frac{0.2250}{0.2250 + 0.0111} = 0.953 . \]
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item The email is classified as spam.
+        \item The absence of ``meeting'' counts as evidence too: it is three times as probable in spam ($1$) as in other email ($1/3$).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Zero-Frequency Problem}
+    A second email contains all three words: $\mathbf{x} = (1, 1, 1)$.
+    \begin{align*}
+        \text{spam:} \quad & 0.40 \times \tfrac{3}{4} \times \tfrac{3}{4} \times \tfrac{0}{4} = 0 \\[0.3em]
+        \text{not spam:} \quad & 0.60 \times \tfrac{1}{6} \times \tfrac{2}{6} \times \tfrac{4}{6} = 0.0222
+    \end{align*}
+    \[ p(\text{spam} \mid \mathbf{x}) = 0 . \]
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item ``meeting'' never occurred in the four spam emails of the training set, so its estimated probability in spam is exactly zero.
+        \item One zero factor wipes out all other evidence. The model is certain that the email is not spam, on the strength of four examples.
+        \item This is the zero-count problem of maximum likelihood, and in a product it is at its most damaging.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Laplace Smoothing}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Replace the maximum likelihood estimate by the MAP estimate with pseudo-count $\alpha$:
+            \[ \hat{\theta}_{dc} = \frac{N_{dc} + \alpha}{N_c + 2\alpha} \]
+            for a binary feature. $\alpha = 1$ is Laplace smoothing.
+            \item For a feature with $K$ values the denominator is $N_c + \alpha K$.
+            \item $\alpha$ is a hyperparameter. It can be chosen by cross-validation; smaller values smooth less.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        {\footnotesize \textbf{Estimates with $\alpha = 1$}}\\[0.3em]
+        {\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            & \textbf{spam} & \textbf{not spam} \\
+            \midrule
+            $\hat{\theta}_{\text{free}}$ & 4/6 & 2/8 \\
+            $\hat{\theta}_{\text{offer}}$ & 4/6 & 3/8 \\
+            $\hat{\theta}_{\text{meeting}}$ & 1/6 & 5/8 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        {\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            $p(\text{spam} \mid \mathbf{x})$ & $\alpha = 0$ & $\alpha = 1$ \\
+            \midrule
+            $\mathbf{x} = (1, 1, 0)$ & 0.953 & 0.875 \\
+            $\mathbf{x} = (1, 1, 1)$ & 0 & 0.457 \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+    \vspace{0.5em}
+    {\footnotesize For $(1, 1, 1)$: spam $0.40 \times \tfrac{4}{6} \times \tfrac{4}{6} \times \tfrac{1}{6} = 0.0296$, not spam $0.60 \times \tfrac{2}{8} \times \tfrac{3}{8} \times \tfrac{5}{8} = 0.0352$. The email is now a close call, which is what three conflicting words should give.\par}
+\end{frame}
+
+\begin{frame}{Compute with Logarithms}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item A document with 200 words multiplies 200 probabilities. If each is about $0.01$, the product is $10^{-400}$.
+        \item A 64-bit float cannot hold a positive number that small: below about $10^{-324}$ it becomes exactly zero. The product is zero for every class, and the classes can no longer be compared. This is \textbf{underflow}.
+        \item The remedy is to add logarithms:
+        \[ \log \pi_c + \sum_{d=1}^{D} \log p(x_d \mid y = c) . \]
+        Here $200 \times \log 0.01 = -921$, an ordinary number.
+        \item To predict, compare the log scores directly. If probabilities are needed, subtract the largest log score from all of them before exponentiating, then normalise.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Multinomial Naive Bayes for Text}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Represent a document by its \textbf{word counts}: $x_v$ is the number of times word $v$ of the vocabulary occurs. Word order is ignored. This is the \textbf{bag-of-words} representation.
+        \item Each class has a distribution over the $V$ words of the vocabulary, $\theta_{1c}, \dots, \theta_{Vc}$, summing to one. A document of class $c$ is modelled as a sequence of independent draws from it:
+        \[ p(\mathbf{x} \mid y = c) \;\propto\; \prod_{v=1}^{V} \theta_{vc}^{\,x_v} . \]
+        \item \textbf{Smoothed estimate:}
+        \[ \hat{\theta}_{vc} = \frac{N_{vc} + \alpha}{N_c + \alpha V} , \]
+        where $N_{vc}$ is the number of occurrences of word $v$ in all training documents of class $c$, and $N_c = \sum_v N_{vc}$ is the total number of words in that class.
+    \end{itemize}
+    {\footnotesize Unlike the Bernoulli model, repeated words count more than once, and words that are absent contribute nothing.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: Word Counts}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{l r r r r}
+            \toprule
+            & \multicolumn{2}{c}{\textbf{count} $N_{vc}$} & \multicolumn{2}{c}{$\hat{\theta}_{vc}$, $\alpha = 1$} \\
+            \textbf{word} & spam & other & spam & other \\
+            \midrule
+            free & 8 & 2 & 0.360 & 0.103 \\
+            offer & 6 & 3 & 0.280 & 0.138 \\
+            meeting & 1 & 9 & 0.080 & 0.345 \\
+            report & 1 & 10 & 0.080 & 0.379 \\
+            win & 4 & 0 & 0.200 & 0.034 \\
+            \midrule
+            total $N_c$ & 20 & 24 & 1 & 1 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        {\scriptsize $V = 5$. For example $\hat{\theta}_{\text{free, spam}} = (8 + 1)/(20 + 5) = 0.36$.\par}
+        \column{0.46\textwidth}
+        Classify the document ``free free offer win'', with priors 0.4 (spam) and 0.6 (other).
+        \vspace{0.2em}
+        {\footnotesize
+        \begin{align*}
+            \text{spam:}\;\; & \log 0.4 + 2 \log 0.36 + \log 0.28 + \log 0.2 \\
+                             & = -5.84 \\[0.2em]
+            \text{other:}\;\; & \log 0.6 + 2 \log 0.103 + \log 0.138 + \log 0.034 \\
+                             & = -10.40
+        \end{align*}}
+        \vspace{-0.6em}
+        \begin{itemize}\footnotesize
+            \item Spam has the larger score. Normalising gives $p(\text{spam} \mid \mathbf{x}) = 0.990$.
+            \item ``win'' never occurred outside spam. Without smoothing, the score of the other class would be $\log 0 = -\infty$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Gaussian Naive Bayes}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item For real-valued features, model each feature within each class by a Gaussian:
+        \[ p(x_d \mid y = c) = \mathcal{N}(x_d \mid \mu_{dc}, \sigma_{dc}^2) . \]
+        \item \textbf{Training:} for each class and each feature, the maximum likelihood estimates are the mean and the variance of that feature over the training examples of that class,
+        \[ \hat{\mu}_{dc} = \frac{1}{N_c} \sum_{n : \, y_n = c} x_{nd} , \qquad \hat{\sigma}_{dc}^2 = \frac{1}{N_c} \sum_{n : \, y_n = c} (x_{nd} - \hat{\mu}_{dc})^2 . \]
+        \item That is $2D$ numbers per class. A full Gaussian with correlations between features would need $D + D(D + 1)/2$.
+        \item \textbf{Prediction:} the log score of class $c$ is
+        \[ \log \pi_c - \sum_{d=1}^{D} \Big[ \tfrac{1}{2} \log (2\pi\sigma_{dc}^2) + \frac{(x_d - \mu_{dc})^2}{2\sigma_{dc}^2} \Big] . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Gaussian Naive Bayes Looks Like}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/probabilistic-learning/gaussian_nb_boundary.pdf}\\[0.2em]
+        {\scriptsize Two classes, the fitted class densities (thin contours) and the decision boundary (thick line).}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Each class density is a product of one-dimensional Gaussians. Its contours are ellipses whose axes are parallel to the coordinate axes: no tilt is possible.
+            \item The boundary is where the two log scores are equal. The scores are quadratic in $\mathbf{x}$, so the boundary is a curve.
+            \item If both classes are given the same variance for each feature, the quadratic terms cancel and the boundary becomes a straight line.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When the Assumption Fails}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/probabilistic-learning/naive_assumption_correlated.pdf}\\[0.2em]
+        {\scriptsize One class with two strongly correlated features, and the density naive Bayes fits to it.}
+        \column{0.44\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The fitted density cannot follow the correlation. It spreads probability over regions with no data.
+            \item Correlated features repeat the same evidence, and naive Bayes counts it each time. The posterior probabilities are pushed towards 0 and 1: the model is \textbf{overconfident}.
+            \item The predicted class is often still correct, because only the order of the scores matters (Domingos and Pazzani, 1997).
+            \item Use the labels with more trust than the probabilities.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Naive Bayes in Practice}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{5.6cm} L{6.2cm}}
+        \toprule
+        \textbf{Strengths} & \textbf{Limits} \\
+        \midrule
+        Training is one pass of counting: time proportional to $N \times D$ & Cannot represent interactions between features within a class \\
+        \addlinespace[0.3em]
+        Few parameters, so it works with small training sets and many features & Probabilities are poorly calibrated when features are correlated \\
+        \addlinespace[0.3em]
+        A missing feature is handled by leaving its factor out of the product & Gaussian version assumes bell-shaped features; skewed features need a transformation first \\
+        \addlinespace[0.3em]
+        New data can be added by updating the counts & With enough data, more flexible models usually overtake it \\
+        \addlinespace[0.3em]
+        A strong and fast baseline for text classification & Needs smoothing; the amount is a hyperparameter \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    {\footnotesize \textbf{Which variant:} Bernoulli for presence or absence, multinomial for counts, Gaussian for real values. Mixed feature types can be combined, since the log scores of separate groups of features simply add.\par}
+\end{frame}

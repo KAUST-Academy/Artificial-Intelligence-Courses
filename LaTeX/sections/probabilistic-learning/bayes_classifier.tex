@@ -1,0 +1,92 @@
+\section{Classification with Bayes' Rule}
+
+\begin{frame}{From Probabilities to Decisions}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Suppose the posterior class probabilities $p(y = c \mid \mathbf{x})$ are known. Which class should be predicted?
+        \item \textbf{Bayes decision rule:} predict the most probable class,
+        \[ \hat{y}(\mathbf{x}) = \operatorname*{arg\,max}_{c} \; p(y = c \mid \mathbf{x}) . \]
+        \item No rule has a lower probability of error. The error that remains is called the \textbf{Bayes error}. It is above zero whenever the classes overlap, and no classifier can go below it.
+        \item When the errors have different costs, the rule changes to: predict the class with the lowest expected cost. With a cost of 10 for missing a disease and 1 for a false alarm, a probability of disease of 0.2 is already enough to act on, since $0.2 \times 10 > 0.8 \times 1$.
+    \end{itemize}
+    \vspace{0.2em}
+    {\footnotesize In practice the true probabilities are unknown. Every probabilistic classifier is a way of estimating them from data.\par}
+\end{frame}
+
+\begin{frame}{Two Routes to the Posterior}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\footnotesize, >=latex, thick,
+        box/.style={draw, rounded corners=3pt, align=center, text width=3.4cm, minimum height=1.0cm}]
+        \node[box, fill=gray!16] (data) at (0,0) {Training data\\$\{(\mathbf{x}_n, y_n)\}$};
+        \node[box, fill=blue!10] (disc) at (5.2,1.0) {Model $p(y \mid \mathbf{x})$ directly};
+        \node[box, fill=orange!16] (gen) at (5.2,-1.0) {Model $p(\mathbf{x} \mid y)$ and $p(y)$};
+        \node[box, fill=green!12, text width=2.6cm] (post) at (10.2,0) {Posterior\\$p(y \mid \mathbf{x})$};
+        \draw[->] (data.east) -- (disc.west);
+        \draw[->] (data.east) -- (gen.west);
+        \draw[->] (disc.east) -- (post.west);
+        \draw[->] (gen.east) -- node[below right=-1pt] {Bayes' rule} (post.west);
+        \node[blue!60!black] at (5.2,1.85) {\textbf{discriminative}};
+        \node[orange!70!black] at (5.2,-1.85) {\textbf{generative}};
+    \end{tikzpicture}
+
+    \raggedright
+    The generative route applies Bayes' rule to the classes:
+    \[ p(y = c \mid \mathbf{x}) = \frac{p(\mathbf{x} \mid y = c) \, \pi_c}{\sum_{c'} p(\mathbf{x} \mid y = c') \, \pi_{c'}} . \]
+    {\footnotesize $p(\mathbf{x} \mid y = c)$ is the \textbf{class-conditional} distribution: how the features of class $c$ are distributed. $\pi_c = p(y = c)$ is the \textbf{class prior}.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: One Binary Feature}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Of all emails, 40\% are spam. The word ``free'' appears in 75\% of spam emails and in 1 of every 6 other emails. An email contains ``free''. How probable is it that it is spam?
+        \vspace{0.5em}
+
+        {\centering\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            & \textbf{spam} & \textbf{not spam} \\
+            \midrule
+            prior $\pi_c$ & 0.40 & 0.60 \\
+            $p(\text{free} \mid c)$ & 0.75 & 0.167 \\
+            product & 0.30 & 0.10 \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Numerator for each class: prior times class-conditional probability.
+            \item Divide by their sum:
+            \[ p(\text{spam} \mid \text{free}) = \frac{0.30}{0.30 + 0.10} = 0.75 . \]
+            \item The evidence moved the probability of spam from 0.40 to 0.75.
+            \item The denominator is the same for every class. To pick the most probable class, comparing the numerators is enough.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Difficulty: Too Many Parameters}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Real inputs have many features. Take $D$ binary features: the presence or absence of $D$ words.
+        \item The class-conditional distribution $p(x_1, \dots, x_D \mid y = c)$ must give a probability to each of the $2^D$ possible feature vectors. That is $2^D - 1$ free parameters for every class.
+    \end{itemize}
+    \vspace{0.2em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{r r}
+        \toprule
+        \textbf{Features} $D$ & \textbf{Parameters per class,} $2^D - 1$ \\
+        \midrule
+        3 & 7 \\
+        10 & 1{,}023 \\
+        20 & 1{,}048{,}575 \\
+        30 & 1{,}073{,}741{,}823 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Almost every feature vector will never appear in the training set, so almost every estimate would be zero.
+        \item The generative route needs a simplifying assumption about $p(\mathbf{x} \mid y)$. The simplest useful one gives the naive Bayes classifier.
+    \end{itemize}
+\end{frame}

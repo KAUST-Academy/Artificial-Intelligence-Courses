@@ -1,0 +1,94 @@
+\section{Generative and Discriminative Models}
+
+\begin{frame}{Two Kinds of Classifier}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.6cm} L{4.5cm} L{4.5cm}}
+        \toprule
+        & \textbf{Generative} & \textbf{Discriminative} \\
+        \midrule
+        What is modelled & The joint distribution $p(\mathbf{x}, y) = p(\mathbf{x} \mid y) \, p(y)$ & The conditional $p(y \mid \mathbf{x})$, or the decision boundary alone \\
+        \addlinespace[0.35em]
+        Question it answers & How is the data of each class produced? & Given this input, which class? \\
+        \addlinespace[0.35em]
+        Fitted by maximising & $\sum_n \log p(\mathbf{x}_n, y_n)$ & $\sum_n \log p(y_n \mid \mathbf{x}_n)$ \\
+        \addlinespace[0.35em]
+        Prediction & Through Bayes' rule & Directly \\
+        \addlinespace[0.35em]
+        Examples & Naive Bayes, linear and quadratic discriminant analysis, Gaussian mixture models & Logistic regression, support vector machines, decision trees, nearest neighbours, neural network classifiers \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    {\footnotesize A generative model solves a harder problem than classification requires: it describes the inputs as well. That costs accuracy when its description is wrong, and buys abilities that a discriminative model does not have.\par}
+\end{frame}
+
+\begin{frame}{Naive Bayes and Logistic Regression Are a Pair}
+    Take Gaussian naive Bayes with two classes, and give both classes the same variance $\sigma_d^2$ for each feature. The log-odds of class 1 are
+    \[ \log \frac{p(y = 1 \mid \mathbf{x})}{p(y = 0 \mid \mathbf{x})} = \log \frac{\pi_1}{\pi_0} + \sum_{d=1}^{D} \Big[ \frac{\mu_{d1} - \mu_{d0}}{\sigma_d^2} \, x_d - \frac{\mu_{d1}^2 - \mu_{d0}^2}{2\sigma_d^2} \Big] = \mathbf{w}^\top \mathbf{x} + b . \]
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item The log-odds are linear in $\mathbf{x}$, so
+        \[ p(y = 1 \mid \mathbf{x}) = \frac{1}{1 + e^{-(\mathbf{w}^\top \mathbf{x} + b)}} , \]
+        which is exactly the form of logistic regression.
+        \item The two models describe the same family of posteriors and differ in how $\mathbf{w}$ and $b$ are obtained. Naive Bayes computes them from class means, variances and priors. Logistic regression searches for the $\mathbf{w}$ and $b$ that maximise $\sum_n \log p(y_n \mid \mathbf{x}_n)$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which One Wins Depends on the Amount of Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/probabilistic-learning/nb_against_logreg.pdf}\\[0.2em]
+        {\scriptsize Test error against training-set size on a synthetic two-class problem with 40 Gaussian features, every pair correlated at 0.1. Mean of 40 runs; bands show two standard errors.}
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.4em}
+            \item From 40 to 160 examples naive Bayes has the lower error. At about 320 the two are equal.
+            \item From 640 examples on, logistic regression is better. At 10,240 the errors are 0.298 and 0.335.
+            \item Naive Bayes stops improving early: more data cannot repair the independence assumption.
+            \item This matches the analysis of Ng and Jordan (2001): the discriminative model has the lower error in the limit of unlimited data, and the generative model approaches its own, higher, limit faster.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Each Kind Is Good At}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.3cm} L{4.2cm} L{4.2cm}}
+        \toprule
+        \textbf{Situation} & \textbf{Generative} & \textbf{Discriminative} \\
+        \midrule
+        Small training set & Often better: strong assumptions, few parameters & Needs more data to settle \\
+        \addlinespace[0.3em]
+        Large training set & Limited by the error in its assumptions & Usually more accurate \\
+        \addlinespace[0.3em]
+        Missing feature at prediction time & Leave it out, or sum over its values & Needs imputation first \\
+        \addlinespace[0.3em]
+        Unlabelled data available & Can use it, through $p(\mathbf{x})$ & Cannot use it directly \\
+        \addlinespace[0.3em]
+        Adding a new class & Fit the new class alone & Retrain the whole model \\
+        \addlinespace[0.3em]
+        Detecting an unusual input & Low $p(\mathbf{x})$ flags it & No notion of an unlikely input \\
+        \addlinespace[0.3em]
+        Producing new examples & Sample from $p(\mathbf{x} \mid y)$ & Not possible \\
+        \addlinespace[0.3em]
+        Arbitrary feature preprocessing & Each change needs a new model of the features & Features can be transformed freely \\
+        \bottomrule
+    \end{tabular}\par}
+\end{frame}
+
+\begin{frame}{Choosing Between Them}
+    \begin{enumerate}
+        \setlength\itemsep{0.5em}
+        \item \textbf{How much labelled data is there for each parameter the model must estimate?} Little data favours naive Bayes or another generative model with strong assumptions.
+        \item \textbf{Is a reasonable model of the features available?} Word counts and the multinomial model fit well. For raw images no simple class-conditional model is adequate.
+        \item \textbf{Are well-calibrated probabilities needed?} Logistic regression is usually better calibrated than naive Bayes.
+        \item \textbf{Will features be missing, or will classes be added later?} Both are easier with a generative model.
+        \item \textbf{Is training time a constraint?} Naive Bayes trains in one pass.
+    \end{enumerate}
+    \vspace{0.4em}
+    \begin{block}{A sound default}
+        Fit both. Naive Bayes costs almost nothing and gives a baseline that a more flexible model must beat on validation data.
+    \end{block}
+\end{frame}

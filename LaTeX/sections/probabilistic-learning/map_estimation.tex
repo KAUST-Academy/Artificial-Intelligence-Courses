@@ -1,0 +1,138 @@
+\section{MAP Estimation}
+
+\begin{frame}{Bayes' Rule for Parameters}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Treat the parameter $\theta$ as uncertain and describe that uncertainty with a distribution.
+        \item \textbf{Prior} $p(\theta)$: what is believed about $\theta$ before the data is seen.
+        \item \textbf{Posterior} $p(\theta \mid \mathcal{D})$: what is believed after. Bayes' rule connects them:
+        \[ \underbrace{p(\theta \mid \mathcal{D})}_{\text{posterior}} = \frac{\overbrace{p(\mathcal{D} \mid \theta)}^{\text{likelihood}} \; \overbrace{p(\theta)}^{\text{prior}}}{\underbrace{p(\mathcal{D})}_{\text{evidence}}} . \]
+        \item The evidence $p(\mathcal{D}) = \int p(\mathcal{D} \mid \theta) \, p(\theta) \, d\theta$ does not depend on $\theta$. It only rescales, so
+        \[ p(\theta \mid \mathcal{D}) \;\propto\; p(\mathcal{D} \mid \theta) \, p(\theta) . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The MAP Estimate}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The \textbf{maximum a posteriori} (MAP) estimate is the most probable parameter value given the data:
+        \[ \hat{\theta}_{\text{MAP}} = \operatorname*{arg\,max}_{\theta} \; p(\theta \mid \mathcal{D}) = \operatorname*{arg\,max}_{\theta} \; \big[ \log p(\mathcal{D} \mid \theta) + \log p(\theta) \big] . \]
+        \item Compared with maximum likelihood there is one extra term, $\log p(\theta)$. It rewards parameter values that the prior finds plausible.
+        \item With a flat prior, $p(\theta)$ constant, the extra term has no effect and the MAP estimate equals the maximum likelihood estimate.
+        \item The log-likelihood is a sum of $N$ terms and grows with the data. The log-prior is a single term. As $N$ grows the data outweighs the prior.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Prior for the Coin: The Beta Distribution}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item $\theta$ lies between 0 and 1. A convenient family of priors on that interval is the \textbf{Beta distribution}:
+            \[ \text{Beta}(\theta \mid a, b) \;\propto\; \theta^{\,a - 1} (1 - \theta)^{\,b - 1}, \quad a, b > 0 . \]
+            \item Its mean is $a / (a + b)$. Larger $a + b$ means a narrower, more confident prior.
+            \item It has the same form as the Bernoulli likelihood $\theta^{N_1} (1 - \theta)^{N_0}$. One can read $a - 1$ and $b - 1$ as heads and tails seen in imagined earlier tosses, called \textbf{pseudo-counts}.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\footnotesize
+        \begin{tabular}{l L{3.0cm}}
+            \toprule
+            \textbf{Prior} & \textbf{Says} \\
+            \midrule
+            Beta(1, 1) & Flat: every $\theta$ equally plausible \\
+            \addlinespace[0.25em]
+            Beta(2, 2) & Mild preference for values near 0.5 \\
+            \addlinespace[0.25em]
+            Beta(20, 20) & Strong belief that the coin is close to fair \\
+            \addlinespace[0.25em]
+            Beta(8, 2) & Belief that heads is more likely \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Posterior and MAP Estimate for the Coin}
+    \begin{enumerate}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Multiply likelihood and prior:}
+        \[ p(\theta \mid \mathcal{D}) \;\propto\; \theta^{N_1} (1 - \theta)^{N_0} \times \theta^{\,a - 1} (1 - \theta)^{\,b - 1} = \theta^{\,N_1 + a - 1} (1 - \theta)^{\,N_0 + b - 1} . \]
+        \item \textbf{Recognise the result:} the posterior is again a Beta distribution,
+        \[ p(\theta \mid \mathcal{D}) = \text{Beta}(\theta \mid a + N_1, \; b + N_0) . \]
+        The data simply adds its counts to the pseudo-counts of the prior.
+        \item \textbf{Maximise:} the same calculus as for maximum likelihood, with the counts increased, gives
+        \[ \hat{\theta}_{\text{MAP}} = \frac{N_1 + a - 1}{N + a + b - 2} . \]
+    \end{enumerate}
+    \vspace{0.1em}
+    {\footnotesize A prior that gives a posterior of the same family is called a \textbf{conjugate prior}. The Beta is conjugate to the Bernoulli.\par}
+\end{frame}
+
+\begin{frame}{The Prior Matters Less as Data Arrives}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.44\textheight,keepaspectratio]{images/probabilistic-learning/beta_prior_posterior.pdf}\\[0.1em]
+    {\scriptsize Prior Beta(2, 2), likelihood (rescaled to unit area) and posterior for three samples from the same coin.}
+    \vspace{0.3em}
+
+    {\footnotesize
+    \begin{tabular}{l c c c}
+        \toprule
+        \textbf{Data} & \textbf{MLE} $N_1 / N$ & \textbf{MAP} $(N_1 + 1)/(N + 2)$ & \textbf{Difference} \\
+        \midrule
+        3 heads, 0 tails & 1.000 & 0.800 & 0.200 \\
+        7 heads, 3 tails & 0.700 & 0.667 & 0.033 \\
+        70 heads, 30 tails & 0.700 & 0.696 & 0.004 \\
+        \bottomrule
+    \end{tabular}\par}
+\end{frame}
+
+\begin{frame}{Smoothing Is MAP Estimation}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item With the prior Beta(2, 2) the MAP estimate is
+        \[ \hat{\theta}_{\text{MAP}} = \frac{N_1 + 1}{N + 2} . \]
+        This is \textbf{add-one smoothing}, also called \textbf{Laplace smoothing}: pretend that each outcome was seen once more than it was.
+        \item After 3 heads in 3 tosses the estimate is $4/5$, no longer $1$. Tails keeps a probability of $1/5$.
+        \item For a variable with $K$ possible values, adding $\alpha$ to every count gives
+        \[ \hat{\theta}_k = \frac{N_k + \alpha}{N + \alpha K} , \]
+        the MAP estimate under a symmetric Dirichlet prior, the extension of the Beta to $K$ values.
+        \item No estimate is ever exactly zero, which removes the zero-count problem.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Regularisation Is MAP Estimation}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Take linear regression with Gaussian noise of variance $\sigma^2$, and put a Gaussian prior on each weight: $w_j \sim \mathcal{N}(0, \tau^2)$. Small weights are plausible, large ones are not.
+        \item The negative log-posterior, dropping constants, is
+        \[ \frac{1}{2\sigma^2} \sum_{n=1}^{N} \big( y_n - \mathbf{w}^\top \mathbf{x}_n \big)^2 + \frac{1}{2\tau^2} \sum_{j} w_j^2 . \]
+        \item Multiplying by $2\sigma^2$ gives the ridge regression objective,
+        \[ \sum_{n=1}^{N} \big( y_n - \mathbf{w}^\top \mathbf{x}_n \big)^2 + \lambda \, \|\mathbf{w}\|_2^2 , \qquad \lambda = \frac{\sigma^2}{\tau^2} . \]
+        \item A narrow prior (small $\tau$) means a large $\lambda$ and strong shrinkage. A Laplace prior on the weights gives the $L_1$ penalty of the lasso in the same way.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Ways to Use the Data}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.5cm} L{3.0cm} L{3.0cm} L{3.2cm}}
+        \toprule
+        & \textbf{Maximum likelihood} & \textbf{MAP} & \textbf{Full Bayesian} \\
+        \midrule
+        Maximises or uses & $p(\mathcal{D} \mid \theta)$ & $p(\mathcal{D} \mid \theta) \, p(\theta)$ & The whole posterior $p(\theta \mid \mathcal{D})$ \\
+        \addlinespace[0.3em]
+        Result & One value $\hat{\theta}$ & One value $\hat{\theta}$ & A distribution over $\theta$ \\
+        \addlinespace[0.3em]
+        Prior knowledge & Not used & Used & Used \\
+        \addlinespace[0.3em]
+        Small samples & Can be extreme & Pulled towards the prior & Pulled towards the prior, with the remaining uncertainty stated \\
+        \addlinespace[0.3em]
+        Cost & Lowest & About the same as MLE & Often high; needs integration \\
+        \addlinespace[0.3em]
+        In optimisation terms & Minimise a loss & Minimise a loss plus a penalty & Average predictions over all plausible parameters \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    {\footnotesize A MAP estimate is still a single value. It says nothing about how uncertain that value is, and the choice of prior is a modelling decision that should be stated.\par}
+\end{frame}

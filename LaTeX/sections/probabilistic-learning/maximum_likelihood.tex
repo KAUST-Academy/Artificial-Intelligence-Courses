@@ -1,0 +1,197 @@
+\section{Maximum Likelihood Estimation}
+
+\begin{frame}{The Likelihood}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item A model $p(x \mid \theta)$ gives the probability of one observation for a given value of the parameters.
+        \item For $N$ independent observations the probabilities multiply:
+        \[ p(\mathcal{D} \mid \theta) = \prod_{n=1}^{N} p(x_n \mid \theta) . \]
+        \item Once the data is observed, $\mathcal{D}$ is fixed and $\theta$ is the unknown. Read as a function of $\theta$, the same expression is called the \textbf{likelihood}:
+        \[ L(\theta) = p(\mathcal{D} \mid \theta) . \]
+    \end{itemize}
+    \vspace{0.2em}
+    \begin{block}{The likelihood is not a distribution over $\theta$}
+        $L(\theta)$ does not have to sum or integrate to one over $\theta$. It measures how well each value of $\theta$ explains the data, and only comparisons between values are meaningful.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Maximum Likelihood Estimation}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The \textbf{maximum likelihood estimate} (MLE) is the parameter value under which the observed data is most probable:
+        \[ \hat{\theta}_{\text{MLE}} = \operatorname*{arg\,max}_{\theta} \; p(\mathcal{D} \mid \theta) . \]
+        \item A product of many numbers below one is awkward to differentiate and underflows on a computer. The logarithm is increasing, so it has the same maximiser and turns the product into a sum. This is the \textbf{log-likelihood}:
+        \[ \ell(\theta) = \log p(\mathcal{D} \mid \theta) = \sum_{n=1}^{N} \log p(x_n \mid \theta) . \]
+        \item Optimisers minimise, so in practice one minimises the \textbf{negative log-likelihood} (NLL):
+        \[ \hat{\theta}_{\text{MLE}} = \operatorname*{arg\,min}_{\theta} \; \Big( - \sum_{n=1}^{N} \log p(x_n \mid \theta) \Big) . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: A Biased Coin}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        A coin lands heads with unknown probability $\theta$. It is tossed 10 times and gives 7 heads and 3 tails.
+        \vspace{0.4em}
+
+        Each toss is a Bernoulli trial, so
+        \[ L(\theta) = \theta^{7} (1 - \theta)^{3} . \]
+        \vspace{-0.6em}
+
+        {\centering\footnotesize
+        \begin{tabular}{c c c}
+            \toprule
+            $\theta$ & $L(\theta)$ & $\log L(\theta)$ \\
+            \midrule
+            0.5 & 0.00098 & $-6.93$ \\
+            0.7 & 0.00222 & $-6.11$ \\
+            0.9 & 0.00048 & $-7.65$ \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/probabilistic-learning/bernoulli_likelihood.pdf}\\[0.2em]
+        {\scriptsize Likelihood and log-likelihood of $\theta$ for 7 heads in 10 tosses. Both peak at the same value, $\theta = 0.7$.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Deriving the Bernoulli Estimate}
+    Let $N_1$ be the number of heads and $N_0$ the number of tails, with $N = N_1 + N_0$.
+    \begin{enumerate}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Log-likelihood:}
+        \[ \ell(\theta) = N_1 \log \theta + N_0 \log (1 - \theta) . \]
+        \item \textbf{Differentiate and set to zero:}
+        \[ \frac{d\ell}{d\theta} = \frac{N_1}{\theta} - \frac{N_0}{1 - \theta} = 0 \quad\Longrightarrow\quad N_1 (1 - \theta) = N_0 \, \theta . \]
+        \item \textbf{Solve:}
+        \[ \hat{\theta}_{\text{MLE}} = \frac{N_1}{N_1 + N_0} = \frac{N_1}{N} . \]
+        \item \textbf{Check that it is a maximum:} $\dfrac{d^2\ell}{d\theta^2} = -\dfrac{N_1}{\theta^2} - \dfrac{N_0}{(1-\theta)^2} < 0$.
+    \end{enumerate}
+    \vspace{0.2em}
+    {\footnotesize The estimate is the observed fraction of heads. With 7 heads in 10 tosses, $\hat{\theta} = 0.7$.\par}
+\end{frame}
+
+\begin{frame}{More Than Two Outcomes: The Categorical Model}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item An observation takes one of $K$ values, with probabilities $\theta_1, \dots, \theta_K$ that sum to one.
+            \item Let $N_k$ be the number of times value $k$ was observed. Then
+            \[ \ell(\boldsymbol{\theta}) = \sum_{k=1}^{K} N_k \log \theta_k . \]
+            \item Maximising subject to $\sum_k \theta_k = 1$ (with a Lagrange multiplier) gives
+            \[ \hat{\theta}_k = \frac{N_k}{N} . \]
+            \item Again the estimate is the observed fraction. The Bernoulli result is the case $K = 2$.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.4em}
+        {\footnotesize
+        \begin{tabular}{l r r}
+            \toprule
+            \textbf{Blood group} & $N_k$ & $\hat{\theta}_k$ \\
+            \midrule
+            O & 88 & 0.44 \\
+            A & 62 & 0.31 \\
+            B & 38 & 0.19 \\
+            AB & 12 & 0.06 \\
+            \midrule
+            Total & 200 & 1.00 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        {\scriptsize Illustrative counts for 200 donors.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Gaussian Model}
+    The model is $p(x \mid \mu, \sigma^2) = \dfrac{1}{\sqrt{2\pi\sigma^2}} \exp\!\Big( -\dfrac{(x - \mu)^2}{2\sigma^2} \Big)$, with mean $\mu$ and variance $\sigma^2$.
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Log-likelihood:}
+        \[ \ell(\mu, \sigma^2) = -\frac{N}{2} \log (2\pi\sigma^2) - \frac{1}{2\sigma^2} \sum_{n=1}^{N} (x_n - \mu)^2 . \]
+        \item \textbf{Setting $\partial\ell / \partial\mu = 0$} gives the sample mean:
+        \[ \hat{\mu} = \frac{1}{N} \sum_{n=1}^{N} x_n . \]
+        \item \textbf{Setting $\partial\ell / \partial\sigma^2 = 0$} gives the average squared deviation:
+        \[ \hat{\sigma}^2 = \frac{1}{N} \sum_{n=1}^{N} (x_n - \hat{\mu})^2 . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Fitting a Gaussian to Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/probabilistic-learning/gaussian_mle_fit.pdf}\\[0.2em]
+        {\scriptsize 40 values drawn from a Gaussian with mean 170 and standard deviation 8, with the maximum likelihood fit.}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item From this sample: $\hat{\mu} = 169.35$ and $\hat{\sigma} = 6.77$.
+            \item The variance estimate divides by $N$. On average it is too small:
+            \[ \mathbb{E}[\hat{\sigma}^2] = \frac{N - 1}{N} \, \sigma^2 . \]
+            \item Dividing by $N - 1$ removes this bias and gives $6.86$ here. The two agree as $N$ grows.
+            \item The data was used twice, once for $\hat{\mu}$ and again to measure spread around it. That is why the spread comes out too small.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Logistic Loss Is Maximum Likelihood}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Model.} With labels $y \in \{0, 1\}$, logistic regression sets
+        \[ p(y = 1 \mid \mathbf{x}, \mathbf{w}) = \mu(\mathbf{x}) = \frac{1}{1 + e^{-\mathbf{w}^\top \mathbf{x}}} . \]
+        Each label is a Bernoulli trial with its own probability $\mu_n = \mu(\mathbf{x}_n)$.
+        \item \textbf{Likelihood} of the training labels: $L(\mathbf{w}) = \prod_{n=1}^{N} \mu_n^{\,y_n} (1 - \mu_n)^{1 - y_n}$.
+        \item \textbf{Negative log-likelihood:}
+        \[ -\ell(\mathbf{w}) = -\sum_{n=1}^{N} \big[ y_n \log \mu_n + (1 - y_n) \log (1 - \mu_n) \big] . \]
+    \end{itemize}
+    {\footnotesize This is the \textbf{cross-entropy} or \textbf{log loss}. No closed form exists for its minimiser, so it is found by gradient descent.\par}
+\end{frame}
+
+\begin{frame}{A Loss Function Is a Noise Model}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.3cm} L{5.3cm} L{3.0cm}}
+        \toprule
+        \textbf{Assumed distribution of the target} & \textbf{Negative log-likelihood, up to constants} & \textbf{Known as} \\
+        \midrule
+        Gaussian around the prediction & $\sum_n (y_n - \hat{y}_n)^2$ & Squared error \\
+        \addlinespace[0.35em]
+        Laplace around the prediction & $\sum_n |y_n - \hat{y}_n|$ & Absolute error \\
+        \addlinespace[0.35em]
+        Bernoulli with probability $\mu_n$ & $-\sum_n [\, y_n \log \mu_n + (1 - y_n) \log (1 - \mu_n) ]$ & Log loss, binary cross-entropy \\
+        \addlinespace[0.35em]
+        Categorical with probabilities $\mu_{nc}$ & $-\sum_n \log \mu_{n, y_n}$ & Cross-entropy \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Choosing a loss is choosing an assumption about how the targets scatter around the prediction.
+        \item The Laplace density has heavier tails than the Gaussian, so the absolute error is less affected by outliers.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Where Maximum Likelihood Goes Wrong}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Toss a coin 3 times and see 3 heads. Then
+            \[ \hat{\theta}_{\text{MLE}} = \frac{3}{3} = 1 . \]
+            The model now says that tails can never happen.
+            \item An outcome that did not occur in the sample gets probability exactly zero. This is the \textbf{zero-count problem}.
+            \item Maximum likelihood trusts the sample completely. With little data it overfits, in the same sense as a model that is too flexible.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \begin{block}{What is good about it}
+            \begin{itemize}
+                \item Simple, and often available in closed form.
+                \item \textbf{Consistent:} if the model is correct, the estimate approaches the true value as $N$ grows.
+            \end{itemize}
+        \end{block}
+        \begin{block}{What it lacks}
+            Any way to say that some parameter values were implausible before the data arrived.
+        \end{block}
+    \end{columns}
+\end{frame}
