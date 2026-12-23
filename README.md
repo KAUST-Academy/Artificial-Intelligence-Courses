@@ -141,14 +141,14 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 08 | Support Vector Machines (SVMs) | 50 |
 | 09 | Probabilistic Learning and Naive Bayes | 51 |
 | 10 | k-Nearest Neighbours | 26 |
-| 11 | Responsible AI and Model Interpretability | 75 |
-| 12 | MLOps Foundations: From Notebook to Production | 69 |
-| 13 | ROC and Precision-Recall Curves | 21 |
-| 14 | Model Selection and Model Comparison | 50 |
-| 15 | Hyperparameter Search and Diagnostic Curves | 26 |
-| 16 | Cluster Validity | 25 |
-| 17 | Gaussian Mixture Models and Anomaly Detection | 57 |
-| 18 | The Perceptron | 23 |
+| 11 | The Perceptron | 23 |
+| 12 | ROC and Precision-Recall Curves | 21 |
+| 13 | Model Selection and Model Comparison | 50 |
+| 14 | Hyperparameter Search and Diagnostic Curves | 26 |
+| 15 | Cluster Validity | 25 |
+| 16 | Gaussian Mixture Models and Anomaly Detection | 57 |
+| 17 | Responsible AI and Model Interpretability | 75 |
+| 18 | MLOps Foundations: From Notebook to Production | 69 |
 
 </details>
 
