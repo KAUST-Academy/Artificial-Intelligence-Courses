@@ -1,0 +1,98 @@
+\section{Pitfalls}
+
+\begin{frame}{Every Algorithm Returns Clusters}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.39\textheight,keepaspectratio]{images/cluster-validity/no_structure.pdf}\\[0.2em]
+    {\scriptsize Left: $k$-means with $K = 4$ on 400 points drawn uniformly in a square. Right: the mean silhouette against $K$ for these points and for the four round groups.\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The uniform points contain no groups. $k$-means still returns four tidy quarters, with a mean silhouette of 0.43. Taken alone that looks respectable; it is what a square cut into four gives.
+        \item Their curve is flat, between 0.37 and 0.43 for every $K$. Data with groups shows a clear peak.
+        \item A score means something only next to the score of the same method on structureless data.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Scale of the Features Decides}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.39\textheight,keepaspectratio]{images/cluster-validity/scaling.pdf}\\[0.2em]
+    {\scriptsize 300 simulated customers: two age groups, and a monthly income unrelated to age. $k$-means with $K = 2$ on the raw and on the standardised features.\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Raw features: income has a standard deviation of 3,926 SAR, age of 12.2 years. The distance is income alone, and the clusters are ``low income'' and ``high income'' (ARI with the age groups 0.00).
+        \item Standardised features: both count equally and the two age groups are found (ARI 1.00).
+        \item Writing income in thousands of SAR would also change the answer. The unit of a feature is a modelling choice.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Many Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item All the methods of this lecture rest on distances. In many dimensions distances lose contrast: the nearest and the farthest point are almost equally far.
+            \item With 1,000 features the farthest of 1,000 uniform points is only 1.1 times as far as the nearest. ``Close'' and ``far'' stop meaning much.
+            \item Features that carry no group structure add noise to every distance and can hide the structure in the others.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \small
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            $d$ & \textbf{Nearest} & \textbf{Farthest} & \textbf{Ratio} \\
+            \midrule
+            2 & 0.01 & 0.95 & 165 \\
+            10 & 0.57 & 1.97 & 3.5 \\
+            100 & 3.41 & 4.87 & 1.4 \\
+            1,000 & 12.18 & 13.54 & 1.1 \\
+            \bottomrule
+        \end{tabular}\\[0.4em]
+        {\scriptsize Euclidean distances from one point to 999 others, all uniform in the unit cube of dimension $d$.\par}
+    \end{columns}
+    \vspace{0.5em}
+    \begin{block}{In practice}
+        Choose the features that matter for the purpose, drop the rest, and reduce the dimension before clustering when there are many.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Testing Clusters on the Features That Made Them}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item A common report: ``the two clusters differ significantly in feature 1 ($p < 0.001$), which confirms that they are distinct groups.''
+            \item The clusters were built to differ in the features. The test then asks a question whose answer was fixed by the construction.
+            \item The same data was used twice: once to form the groups and once to test them.
+            \item A fair test uses information the algorithm did not see: a variable left out of the clustering, an outcome measured later, or new data assigned to the existing clusters.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \begin{block}{Simulation}
+            200 datasets of 200 points from \textbf{one} Gaussian group, so there is nothing to find.
+
+            \vspace{0.3em}
+            Each is split by $k$-means with $K = 2$, and a $t$-test compares the two clusters on the features.
+
+            \vspace{0.3em}
+            Share of datasets with $p < 0.05$: \textbf{100\%}. The largest $p$-value of all is about $10^{-19}$.
+        \end{block}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Before Trusting a Clustering}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Purpose.} What will the clusters be used for? It fixes the features, the distance and how many groups are useful.
+        \item \textbf{Scale.} Were the features put on comparable scales, and is equal weight what is wanted?
+        \item \textbf{Method.} Does the method's idea of a cluster fit the shapes that can be expected? Try a second method with a different idea.
+        \item \textbf{Number of clusters.} Is it supported by more than one view: elbow, silhouette, stability? If several $K$ are defensible, say so.
+        \item \textbf{Reference.} How does the score compare with data that has no structure?
+        \item \textbf{Stability.} Do the clusters survive resampling, another start, a small change of settings?
+        \item \textbf{Meaning.} Describe each cluster by its typical members. Can someone who knows the domain recognise the groups?
+        \item \textbf{Outside evidence.} Do the clusters differ on something that was not used to build them?
+    \end{enumerate}
+    \vspace{0.2em}
+    {\footnotesize A name given to a cluster (``young savers'') is an interpretation added afterwards. The algorithm found a region of feature space.\par}
+\end{frame}

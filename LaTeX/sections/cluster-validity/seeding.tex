@@ -1,0 +1,60 @@
+\section{Choosing the Starting Centroids}
+
+\begin{frame}{Choosing the Start: $k$-means++}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \textbf{Idea:} spread the starting centroids out, with some randomness.
+        \begin{enumerate}
+            \setlength\itemsep{0.4em}
+            \item Pick the first centroid uniformly at random among the data points.
+            \item For each point, compute $D(\xv_n)$, its distance to the nearest centroid chosen so far.
+            \item Pick the next centroid among the data points with probability
+            \[ p(\xv_n) = \frac{D(\xv_n)^2}{\sum_{m} D(\xv_m)^2} . \]
+            \item Repeat steps 2 and 3 until $K$ centroids are chosen, then run $k$-means from these centroids.
+        \end{enumerate}
+        \column{0.43\textwidth}
+        \textbf{On the points 1, 2, 4, 7, 8, 10}, with the first centroid at 1:
+        \vspace{0.3em}
+
+        {\centering\small
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            $x$ & $D$ & $D^2$ & $p$ \\
+            \midrule
+            1 & 0 & 0 & 0 \\
+            2 & 1 & 1 & 0.006 \\
+            4 & 3 & 9 & 0.051 \\
+            7 & 6 & 36 & 0.205 \\
+            8 & 7 & 49 & 0.278 \\
+            10 & 9 & 81 & 0.460 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        {\footnotesize The second centroid lands in the far group $\{7, 8, 10\}$ with probability 0.94.\par}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize Arthur and Vassilvitskii (2007) proved that this seeding alone gives an expected $J$ within a factor $O(\log K)$ of the optimum.\par}
+\end{frame}
+
+\begin{frame}{Does the Seeding Matter?}
+    \centering
+    \small
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Starting centroids} & \textbf{Runs that reach the best $J$} & \textbf{Mean $J$} & \textbf{Worst $J$} \\
+        \midrule
+        $K$ data points chosen uniformly at random & 75.0\% & 1,269 & 4,527 \\
+        $k$-means++ & 99.8\% & 823 & 2,535 \\
+        \bottomrule
+    \end{tabular}\\[0.3em]
+    {\scriptsize 500 simulated points in five groups, $K = 5$, 500 runs of each kind with different random seeds. The best $J$ found is 820; a run ``reaches'' it if its $J$ is within 1\%.\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item With uniform starts one run in four ends in a poor local minimum. With $k$-means++ it is one run in 500.
+        \item \textbf{Restarts} are the second defence: run the algorithm several times from different starts and keep the solution with the lowest $J$. Ten uniform restarts here miss the best solution with probability $0.25^{10}$, about one in a million.
+        \item Comparing runs by $J$ is valid only for the same $K$ and the same data.
+        \item Libraries combine both: $k$-means++ seeding is the default in scikit-learn, with the number of restarts as a setting.
+    \end{itemize}
+\end{frame}
