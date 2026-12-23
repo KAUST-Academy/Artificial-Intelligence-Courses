@@ -1,0 +1,215 @@
+\section{Comparing Two Models}
+
+\begin{frame}{The Question}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Models A and B are scored on the same $n$ test examples. B is ahead by
+        \[ \hat{\Delta} = \hat{p}_B - \hat{p}_A . \]
+        \item \textbf{Null hypothesis:} the two models have the same true accuracy, and the measured gap is an accident of this test sample.
+        \item The gap is credible if it is large compared with its own standard error. Everything depends on getting that standard error right.
+        \item Two situations must be kept apart:
+        \begin{itemize}
+            \setlength\itemsep{0.2em}
+            \item comparing two \textbf{fitted models} on one test set;
+            \item comparing two \textbf{learning algorithms}, each trained several times.
+        \end{itemize}
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize Running example: A (logistic regression) scores 0.809 and B (a random forest) scores 0.838 on the same 1,000 examples, so $\hat{\Delta} = 0.029$.\par}
+\end{frame}
+
+\begin{frame}{The Wrong Check: Do the Intervals Overlap?}
+    \centering
+    \includegraphics[width=0.8\linewidth,height=0.42\textheight,keepaspectratio]{images/model-comparison/paired_difference.pdf}\\[0.1em]
+    {\scriptsize Left: separate bootstrap intervals of A and B. Right: bootstrap distribution of the difference, each resample scoring both models on the same examples (dashed: 95\% interval; red: observed gap).\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item The separate intervals, 0.785 to 0.833 and 0.815 to 0.860, overlap. It is tempting to conclude ``no real difference''.
+        \item That reasoning treats the two scores as independent. They are not: both models meet the \textit{same} examples, and an example that is hard for one is usually hard for the other. The two models agree on 89.9\% of the test set.
+        \item The interval of the \textit{difference} is 0.009 to 0.048. It excludes 0.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Paired Differences}
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item Score both models on each test example and keep the per-example difference
+        \[ d_i = \mathbb{I}(\text{B correct on } i) - \mathbb{I}(\text{A correct on } i) \in \{-1, 0, +1\} . \]
+        \item The gap is the mean of these differences, $\hat{\Delta} = \frac{1}{n} \sum_i d_i$, and its standard error is
+        \[ \mathrm{SE}(\hat{\Delta}) = \frac{s_d}{\sqrt{n}} , \qquad s_d = \text{standard deviation of the } d_i . \]
+        \item Examples on which the models agree have $d_i = 0$. Only the disagreements carry the comparison.
+    \end{itemize}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c}
+        \toprule
+        \textbf{Treatment of the two scores} & \textbf{SE of the gap} & $\hat{\Delta} / \mathrm{SE}$ \\
+        \midrule
+        Independent: $\sqrt{\mathrm{SE}_A^2 + \mathrm{SE}_B^2}$ & 0.0170 & 1.70 \\
+        Paired: $s_d / \sqrt{n}$ & 0.0100 & 2.90 \\
+        \bottomrule
+    \end{tabular}\par}
+    {\footnotesize Pairing removes the variation that both models share, and an inconclusive result becomes a clear one.\par}
+\end{frame}
+
+\begin{frame}{The Paired Bootstrap}
+    \begin{enumerate}
+        \setlength\itemsep{0.45em}
+        \item Store the predictions of \textbf{both} models on the $n$ test examples.
+        \item For $b = 1, \dots, B$: draw $n$ indices with replacement, and compute the metric of A and of B on \textbf{the same indices}. Record $\hat{\Delta}^{*}_{b} = \hat{\theta}^{*}_{B,b} - \hat{\theta}^{*}_{A,b}$.
+        \item The percentile interval of the $\hat{\Delta}^{*}_{b}$ is a confidence interval for the difference.
+        \item If the interval excludes 0, the difference is significant at the matching level.
+    \end{enumerate}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item In the example, 5,000 resamples give a standard error of 0.0099 and the interval 0.009 to 0.048. B was not ahead in 0.24\% of the resamples.
+        \item The method works unchanged for a difference in $F_1$, in the area under the curve, or in RMSE.
+        \item Drawing separate resamples for A and for B would discard the pairing and return the too-wide independent answer.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{McNemar's Test}
+    For accuracy the paired comparison has a closed form (McNemar, 1947):
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c}
+        \toprule
+        & \textbf{B correct} & \textbf{B wrong} \\
+        \midrule
+        \textbf{A correct} & $a$ & $b$ \\
+        \textbf{A wrong} & $c$ & $d$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.1em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item $a$ and $d$ are the examples on which the models agree. They cancel in $\hat{p}_B - \hat{p}_A = (c - b)/n$.
+        \item Under the null hypothesis a disagreement is equally likely to go either way: $b$ and $c$ should be about equal.
+        \item \textbf{Test statistic}, with a continuity correction:
+        \[ \chi^2 = \frac{(|b - c| - 1)^2}{b + c} , \]
+        compared with a chi-squared distribution with one degree of freedom. Values above 3.84 reject the null hypothesis at the 5\% level. With fewer than about 25 disagreements, use the exact binomial test on $b$ out of $b + c$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: McNemar's Test on A and B}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\footnotesize
+        \begin{tabular}{l c c c}
+            \toprule
+            & \textbf{B correct} & \textbf{B wrong} & total \\
+            \midrule
+            \textbf{A correct} & 773 & 36 & 809 \\
+            \textbf{A wrong} & 65 & 126 & 191 \\
+            \midrule
+            total & 838 & 162 & 1,000 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        {\scriptsize The models agree on $773 + 126 = 899$ examples and disagree on 101.\par}
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Disagreements: A alone is right 36 times, B alone 65 times.
+            \item Statistic:
+            \[ \chi^2 = \frac{(|36 - 65| - 1)^2}{36 + 65} = \frac{28^2}{101} = 7.76 . \]
+            \item $7.76 > 3.84$. The $p$-value is 0.005 (the exact binomial test gives 0.005 as well).
+            \item A 36 to 65 split of the disagreements is unlikely if the models were equally accurate.
+            \item The conclusion matches the paired bootstrap, as it should: both use only the paired differences.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Comparing Learning Algorithms: The Paired $t$-Test}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The tests so far compare two fitted models. To compare two \textbf{algorithms}, each is trained and tested on several splits of the data.
+        \item Use the \textit{same} splits for both. Split $j$ gives a difference $d_j$ in the metric, for $j = 1, \dots, J$.
+        \item The textbook paired $t$-test uses
+        \[ t = \frac{\bar{d}}{s_d / \sqrt{J}} , \]
+        with $\bar{d}$ and $s_d$ the mean and standard deviation of the $d_j$, compared with a $t$ distribution with $J - 1$ degrees of freedom.
+        \item The formula $s_d / \sqrt{J}$ assumes the $J$ differences are \textbf{independent}.
+        \item They are not. Any two training sets drawn from the same data share most of their examples, and in repeated random splits the test sets overlap too. The $d_j$ are positively correlated, so $s_d / \sqrt{J}$ is too small and $t$ is too large.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How Badly the Assumption Fails}
+    \textbf{Experiment.} Two learners that are equally good by construction: the same randomised decision tree with two different seeds. 1,000 datasets of 300 examples each. How often does a test at the 5\% level declare a difference?
+    \vspace{0.3em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{7.6cm} c}
+        \toprule
+        \textbf{Procedure} & \textbf{False positive rate} \\
+        \midrule
+        Paired $t$-test over 15 random 90/10 splits & 0.162 \\
+        Paired $t$-test over the 10 folds of cross-validation & 0.118 \\
+        Corrected resampled $t$-test over the same 15 random splits & 0.031 \\
+        \midrule
+        Nominal level & 0.050 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.2em}
+        \item The ordinary test finds a difference that does not exist three times as often as it claims.
+        \item This agrees with Dietterich (1998): the $t$-test over random train-test splits has a high probability of a false positive, and the 10-fold version a somewhat raised one, while McNemar's test stays at its nominal level.
+        \item More splits make it worse: $s_d / \sqrt{J}$ keeps shrinking although no new data arrives.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Corrected Resampled $t$-Test}
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item Nadeau and Bengio (2003) replace the factor $1/J$ by a term that accounts for the overlap between training sets:
+        \[ t = \frac{\bar{d}}{\sqrt{\left( \dfrac{1}{J} + \dfrac{n_{\text{test}}}{n_{\text{train}}} \right) s_d^2}} , \]
+        still compared with a $t$ distribution with $J - 1$ degrees of freedom.
+        \item With $J = 15$ splits of 270 training and 30 test examples the standard error grows by the factor
+        \[ \sqrt{\frac{1/15 + 30/270}{1/15}} = 1.63 . \]
+        \item As $J$ grows, the standard error no longer falls to zero. It levels off at $s_d \sqrt{n_{\text{test}} / n_{\text{train}}}$: repeating splits cannot remove the uncertainty of having only this data.
+    \end{itemize}
+    {\footnotesize The correction is a heuristic. In the experiment above it is slightly conservative (0.031 against 0.05).\par}
+\end{frame}
+
+\begin{frame}{Statistical and Practical Significance}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item A $p$-value answers one question: could chance alone produce a gap this large? It says nothing about whether the gap \textit{matters}.
+        \item \textbf{Large test sets make small gaps significant.} On a million test examples a difference of 0.1 points is significant, and may be irrelevant next to a tenfold difference in prediction cost.
+        \item \textbf{Small test sets hide large gaps.} ``Not significant'' means the test set could not decide. It does not mean the models are equal.
+        \item \textbf{Report the effect size with its interval}: ``B is ahead by 2.9 points, 95\% interval 0.9 to 4.8''. The reader sees both how large the gap may be and how sure it is.
+        \item Then weigh the gap against what the better model costs: training time, prediction time, memory, the effort to maintain it, the ability to explain it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which Test When}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{4.3cm} L{3.9cm} L{3.9cm}}
+        \toprule
+        \textbf{Situation} & \textbf{Use} & \textbf{Avoid} \\
+        \midrule
+        Two fitted classifiers, one test set, accuracy & McNemar's test, or the paired bootstrap & Comparing two separate intervals \\
+        \addlinespace[0.35em]
+        Two fitted models, any metric ($F_1$, AUC, RMSE) & Paired bootstrap of the difference & A two-sample test that ignores the pairing \\
+        \addlinespace[0.35em]
+        Two algorithms, training is cheap & Repeated splits with the corrected resampled $t$-test & The ordinary paired $t$-test over the splits \\
+        \addlinespace[0.35em]
+        Two algorithms, each can be trained only once & One large test set and McNemar's test & Claims about the algorithm in general \\
+        \addlinespace[0.35em]
+        Dependent test examples (patients, sessions) & Resample or split by group & Treating rows as independent \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    {\footnotesize In every row the two candidates are scored on the same examples, and the analysis uses the per-example or per-split differences.\par}
+\end{frame}

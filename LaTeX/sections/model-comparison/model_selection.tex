@@ -1,0 +1,140 @@
+\section{Model Selection}
+
+\begin{frame}{Selecting a Model Is Itself Learning}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Model selection} chooses among candidates: polynomial degrees, values of a regularisation constant, numbers of neighbours, or different algorithms.
+        \item The training error cannot choose. It always prefers the most flexible candidate.
+        \item The choice is made on data that the candidates were not fitted to:
+        \begin{itemize}
+            \setlength\itemsep{0.2em}
+            \item a \textbf{validation set}, when data is plentiful;
+            \item \textbf{$K$-fold cross-validation}, when it is not.
+        \end{itemize}
+        \item Picking the candidate with the best validation score is a second, small fitting step. Its ``parameter'' is the choice of candidate, and the validation data is what it is fitted to.
+    \end{itemize}
+    \vspace{0.4em}
+    \begin{block}{Consequence}
+        The validation score of the selected model has been used to make a decision. It can no longer serve as an unbiased estimate of that model's performance.
+    \end{block}
+\end{frame}
+
+\begin{frame}{The Selected Score Is Optimistic}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \textbf{Experiment.} Fit polynomials of degree 0 to 9 on 30 points, score each on 20 validation points, select the degree with the lowest validation error. Repeat 4,000 times.
+        \vspace{0.6em}
+
+        \centering
+        {\footnotesize
+        \begin{tabular}{L{3.3cm} c c}
+            \toprule
+            & \textbf{Validation} & \textbf{True test} \\
+            \midrule
+            Degree 3, fixed in advance & 0.107 & 0.107 \\
+            Degree selected on the validation set & 0.099 & 0.111 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        {\scriptsize Mean squared errors, averaged over the repetitions. The true test error is computed from the known function.\par}
+        \column{0.43\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item For a model fixed in advance, the validation error is right on average.
+            \item For the selected model it is too low: the true error is 12\% higher.
+            \item Selection also costs something real. The selected model is slightly worse (0.111) than always using degree 3 (0.107), because the validation set sometimes picks the wrong degree.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why: The Minimum of Noisy Estimates}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Each validation score is the true error of its candidate plus an estimation error that is zero on average.
+        \item The selected candidate is the one with the lowest score. A candidate is more likely to be lowest when its estimation error happens to be negative.
+        \item So, conditional on being selected, the estimation error is negative on average:
+        \[ \E\Big[ \min_{m} \widehat{\mathrm{Err}}_m \Big] \;\leq\; \min_{m} \, \E\big[ \widehat{\mathrm{Err}}_m \big] . \]
+        \item The optimism grows with the number of candidates compared, with the noise of each estimate (a small validation set), and with how close the candidates are to each other.
+        \item With enough candidates, the selection itself overfits the validation data (Cawley and Talbot, 2010).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Honest Estimate After Selection}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\footnotesize, >=latex, thick,
+        part/.style={draw, minimum height=0.75cm, align=center}]
+        \node[part, fill=blue!12, minimum width=6.2cm] (tr) at (0,0) {training set};
+        \node[part, fill=orange!22, minimum width=2.2cm, right=0pt of tr] (va) {validation set};
+        \node[part, fill=red!16, minimum width=2.2cm, right=0pt of va] (te) {test set};
+        \node[below=0.2cm of tr, align=center, text width=5.8cm] {fit every candidate};
+        \node[below=0.2cm of va, align=center, text width=2.0cm] {compare and select};
+        \node[below=0.2cm of te, align=center, text width=2.0cm] {score the winner, once};
+    \end{tikzpicture}
+    \vspace{0.6em}
+
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item The test set plays no part in any decision, so its score is an unbiased estimate for the model that was finally chosen.
+        \item \textbf{``Once'' is the condition.} If the test score is used to choose between two final candidates, the test set has become a validation set and a new one is needed.
+        \item After selection the chosen model is usually refitted on training and validation data together before it is tested or deployed.
+        \item With cross-validation in place of a validation set the picture is the same: cross-validate on everything except the test set.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Nested Cross-Validation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[font=\sffamily\scriptsize, thick, x=1.12cm, y=0.62cm]
+            \node[anchor=west] at (0,1.2) {\textbf{outer loop:} 5 folds, each used once for testing};
+            \foreach \r in {0,...,4} {
+                \foreach \c in {0,...,4} {
+                    \ifnum\r=\c
+                        \draw[fill=red!22] (\c,-\r) rectangle ++(1,0.72);
+                    \else
+                        \draw[fill=blue!10] (\c,-\r) rectangle ++(1,0.72);
+                    \fi
+                }
+            }
+            \draw[very thick, orange!80!black] (-0.06,-2.08) rectangle (5.06,-1.2);
+            \node[anchor=west] at (0,-5.0) {\textbf{inner loop} on the 4 training folds of one row:};
+            \foreach \c in {0,...,3} {
+                \ifnum\c=1
+                    \draw[fill=orange!30] (\c*1.0,-6.3) rectangle ++(1,0.72);
+                \else
+                    \draw[fill=blue!10] (\c*1.0,-6.3) rectangle ++(1,0.72);
+                \fi
+            }
+            \node[anchor=west] at (4.15,-5.94) {select};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Red: outer test fold. Orange: inner validation fold. Blue: used for fitting.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item With little data, one small test set gives a noisy score. Nested cross-validation uses every example for testing once.
+            \item \textbf{Inner loop:} selects the model or the hyperparameters, using the outer training folds only.
+            \item \textbf{Outer loop:} scores whatever the inner loop selected, on a fold it never saw.
+            \item The result estimates the performance of the \textit{whole procedure}, selection included. Different outer folds may select different candidates.
+            \item Cost: outer folds times inner folds times candidates.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The One-Standard-Error Rule}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/model-comparison/one_standard_error_rule.pdf}\\[0.1em]
+        {\scriptsize 10-fold cross-validation error of polynomial degrees 3 to 9 on one sample of 40 points. Bars: one standard error of the mean over the folds. Dotted: the lowest error plus one standard error.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The lowest error is at degree 5: $0.062 \pm 0.013$.
+            \item Degrees 3 to 9 all lie within one standard error of it, below $0.062 + 0.013 = 0.075$. The data cannot tell them apart.
+            \item \textbf{Rule:} among the candidates within one standard error of the best, choose the simplest. Here that is degree 3 (0.067).
+            \item The rule trades a difference that is not supported by the data for a simpler and more stable model.
+        \end{itemize}
+    \end{columns}
+\end{frame}

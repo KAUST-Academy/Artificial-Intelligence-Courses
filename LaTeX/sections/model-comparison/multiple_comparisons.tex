@@ -1,0 +1,55 @@
+\section{Multiple Comparisons}
+
+\begin{frame}{The Best of Many Equal Models}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/model-comparison/best_of_k_models.pdf}\\[0.1em]
+        {\scriptsize Simulation: $k$ models, each with a true accuracy of exactly 0.80 and errors independent of the others, scored on one test set. Mean of the highest observed score over 20,000 repetitions.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item No model is better than any other. The best \textit{observed} score still rises with the number tried.
+            \item On 200 test examples, the best of 10 scores 0.843 on average and the best of 100 scores 0.868.
+            \item A larger test set shrinks the effect: with 5,000 examples the best of 100 reaches 0.814.
+            \item This is the optimism of selection again, now on the test set.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where It Happens in Practice}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Hyperparameter search.} A grid of 100 settings scored on one validation set: the winning score is inflated, which is why the winner is scored again on a test set.
+        \item \textbf{Repeated use of one test set.} Each look at the test score that influences a later decision is one more comparison. After twenty rounds of ``try, look, adjust'', the test score describes the adjusting as much as the model.
+        \item \textbf{Shared benchmarks.} When many groups report on the same public test set over years, part of the published progress is selection.
+        \item \textbf{Many metrics or many subgroups.} Testing one model pair on ten metrics and reporting the one that came out significant.
+        \item \textbf{Trying seeds.} Rerunning with new seeds until the new method wins.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize Real candidates are usually correlated, such as neighbouring hyperparameter values, and then the inflation is smaller than in the independent simulation. It does not vanish.\par}
+\end{frame}
+
+\begin{frame}{The Honest Remedy and What to Report}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Remedies}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.35em}
+            \item \textbf{Fresh test data} settles the matter. A model selected on one sample and confirmed on another has passed a test that selection could not influence.
+            \item Decide the comparison, the metric and the test before looking at test results.
+            \item Do the searching on validation data or by cross-validation, and keep the number of looks at the test set at one.
+            \item Correct for the number of comparisons when several must be reported, for example with the Bonferroni or the Holm procedure.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{A complete report states}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.35em}
+            \item the size of the test set, and of each class in it;
+            \item each score with an interval, and how the interval was obtained;
+            \item for a comparison: the difference, its interval, the test used, and that it was paired;
+            \item how many models, settings and seeds were tried, and on which data the choice was made;
+            \item the spread over seeds or splits when the algorithm is random.
+        \end{itemize}
+    \end{columns}
+\end{frame}

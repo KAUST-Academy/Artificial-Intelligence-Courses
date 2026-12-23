@@ -1,0 +1,103 @@
+\section{The Uncertainty of a Test Score}
+
+\begin{frame}{A Test Score Is a Random Variable}
+    A reported accuracy depends on several things that could have come out differently:
+    \vspace{0.3em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.4cm} L{4.7cm} L{3.9cm}}
+        \toprule
+        \textbf{Source of variation} & \textbf{What changes} & \textbf{How it is measured} \\
+        \midrule
+        The test sample & Which examples the model is scored on & Standard error; bootstrap of the test set \\
+        \addlinespace[0.3em]
+        The training sample & Which examples the model learned from & Repeated splits, cross-validation \\
+        \addlinespace[0.3em]
+        Randomness of the algorithm & Initial weights, shuffling, sampled features & Repeating with several seeds \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Two different questions hide here:
+        \begin{itemize}
+            \setlength\itemsep{0.15em}
+            \item ``How good is \textit{this fitted model}?'' Only the test sample varies.
+            \item ``How good is \textit{this learning algorithm} on problems like this one?'' All three vary.
+        \end{itemize}
+        \item State which question a reported interval answers.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Standard Error of an Accuracy}
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item Fix the model. Each of the $n$ test examples is classified correctly with probability $p$, the true accuracy, independently of the others.
+        \item The number of correct predictions is then binomial, and the measured accuracy $\hat{p}$ has
+        \[ \E[\hat{p}] = p , \qquad \mathrm{Var}(\hat{p}) = \frac{p(1 - p)}{n} . \]
+        \item \textbf{Standard error}, with $\hat{p}$ in place of the unknown $p$:
+        \[ \mathrm{SE}(\hat{p}) = \sqrt{\frac{\hat{p}\,(1 - \hat{p})}{n}} . \]
+        \item \textbf{Approximate 95\% confidence interval:}
+        \[ \hat{p} \pm 1.96 \; \mathrm{SE}(\hat{p}) . \]
+    \end{itemize}
+    {\footnotesize The same formula holds for any metric that is a proportion of test examples: error rate, recall (with $n$ the number of positives), precision (with $n$ the number of predicted positives).\par}
+\end{frame}
+
+\begin{frame}{Worked Example: The Same Accuracy on Three Test Sets}
+    A model scores $\hat{p} = 0.90$. How much does the size of the test set matter?
+    \vspace{0.4em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{r c c c}
+        \toprule
+        \textbf{Test examples $n$} & \textbf{Standard error} & \textbf{95\% interval} & \textbf{Half-width} \\
+        \midrule
+        \addlinespace[0.2em]
+        200 & $\sqrt{0.9 \times 0.1 / 200} = 0.0212$ & 0.858 to 0.942 & 4.2 points \\
+        2,000 & 0.0067 & 0.887 to 0.913 & 1.3 points \\
+        20,000 & 0.0021 & 0.896 to 0.904 & 0.4 points \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item On 200 examples, ``0.90'' is compatible with a true accuracy anywhere from 0.86 to 0.94. A second model at 0.92 has not been shown to be better.
+        \item The width falls with $\sqrt{n}$: a hundred times the data buys a ten times narrower interval.
+        \item Quoting 0.9000 from 200 examples reports three digits that carry no information.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Limits of the Normal Interval}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Near 0 or 1 with few examples it breaks.} With 49 of 50 correct, $\hat{p} \pm 1.96\,\mathrm{SE}$ gives 0.941 to 1.019, which includes impossible values. The Wilson interval, a standard replacement, gives 0.895 to 0.996. With no errors at all the standard error is 0, as if the model were certainly perfect.
+        \item \textbf{It needs independent test examples.} Several images of the same patient, or frames of the same video, are not independent. The effective $n$ is the number of patients or videos.
+        \item \textbf{Many metrics are not proportions.} $F_1$, the area under the ROC curve (AUC) and the root mean squared error (RMSE) have no formula this simple.
+        \item \textbf{It covers the test sample only.} The model is held fixed.
+    \end{itemize}
+    \vspace{0.3em}
+    \begin{block}{What is needed}
+        A method that gives an interval for any metric without a formula for its variance. That method is the bootstrap.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Variation Across Splits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/model-comparison/accuracy_across_splits.pdf}\\[0.1em]
+        {\scriptsize Logistic regression on 500 examples of the synthetic problem: 300 random splits into 400 for training and 100 for testing. Red line: the mean.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Same data, same algorithm, 300 different splits: accuracy from 0.67 to 0.88, mean 0.783, standard deviation 0.038.
+            \item Here both the training sample and the test sample change, so the spread answers the question about the algorithm.
+            \item A single split is one draw from this histogram. A lucky draw is easy to mistake for a better model.
+            \item Report the mean and the spread over several splits or seeds, and say how many.
+        \end{itemize}
+    \end{columns}
+\end{frame}

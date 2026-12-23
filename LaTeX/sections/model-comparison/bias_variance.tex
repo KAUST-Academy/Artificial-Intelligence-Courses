@@ -1,0 +1,136 @@
+\section{Bias and Variance}
+
+\begin{frame}{The Setting}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The data follow $y = f(x) + \varepsilon$, with an unknown function $f$ and noise $\varepsilon$ of mean 0 and variance $\sigma^2$.
+        \item A training set $\mathcal{D}$ of $N$ pairs is drawn, and a learning algorithm turns it into a fitted function $\fhat_{\mathcal{D}}$.
+        \item \textbf{The training set is random.} Another sample of the same size gives another fitted function. So the prediction $\fhat_{\mathcal{D}}(x)$ at a fixed input $x$ is a random variable.
+        \item Its mean over training sets is the \textbf{average prediction}
+        \[ \fbar(x) = \E_{\mathcal{D}}\big[ \fhat_{\mathcal{D}}(x) \big] . \]
+        \item \textbf{Quantity of interest:} the expected squared error at $x$, for a new target $y = f(x) + \varepsilon$, averaged over both the training set and the new noise:
+        \[ \E_{\mathcal{D}, \varepsilon}\Big[ \big( y - \fhat_{\mathcal{D}}(x) \big)^2 \Big] . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Sources of Error}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.2cm} L{4.3cm} L{5.6cm}}
+        \toprule
+        \textbf{Term} & \textbf{Definition at input $x$} & \textbf{Meaning} \\
+        \midrule
+        Bias & $\fbar(x) - f(x)$ & How far the average prediction is from the truth. An error that remains however many training sets are averaged. \\
+        \addlinespace[0.4em]
+        Variance & $\E_{\mathcal{D}}\big[ ( \fhat_{\mathcal{D}}(x) - \fbar(x) )^2 \big]$ & How much the prediction changes from one training set to another. \\
+        \addlinespace[0.4em]
+        Noise & $\sigma^2 = \E[\varepsilon^2]$ & Variation of the target that no function of $x$ can predict. \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.9em}
+    \begin{block}{Claim}
+        \[ \E_{\mathcal{D}, \varepsilon}\Big[ \big( y - \fhat_{\mathcal{D}}(x) \big)^2 \Big] \;=\; \underbrace{\big( \fbar(x) - f(x) \big)^2}_{\text{bias}^2} \;+\; \underbrace{\E_{\mathcal{D}}\big[ ( \fhat_{\mathcal{D}}(x) - \fbar(x) )^2 \big]}_{\text{variance}} \;+\; \underbrace{\sigma^2}_{\text{noise}} . \]
+    \end{block}
+\end{frame}
+
+\begin{frame}{Derivation, Step 1: Separate the Noise}
+    Write $f$, $\fhat$, $\fbar$ for the values at the fixed input $x$. Substitute $y = f + \varepsilon$ and expand the square:
+    \[ \E\big[ (f + \varepsilon - \fhat)^2 \big] = \E\big[ \varepsilon^2 \big] + 2\, \E\big[ \varepsilon \, (f - \fhat) \big] + \E\big[ (f - \fhat)^2 \big] . \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{First term:} $\E[\varepsilon^2] = \sigma^2$, because $\varepsilon$ has mean 0.
+        \item \textbf{Cross term:} $\varepsilon$ is the noise of a \textit{new} observation. It is independent of the training set and therefore of $\fhat$. The expectation of a product of independent variables is the product of the expectations:
+        \[ \E\big[ \varepsilon \, (f - \fhat) \big] = \E[\varepsilon] \; \E\big[ f - \fhat \big] = 0 . \]
+        \item \textbf{What is left:}
+        \[ \E\big[ (y - \fhat)^2 \big] = \sigma^2 + \E_{\mathcal{D}}\big[ (f - \fhat)^2 \big] . \]
+    \end{itemize}
+    {\footnotesize The independence fails if the test point was also used for training. That is one reason the training error is not an estimate of this quantity.\par}
+\end{frame}
+
+\begin{frame}{Derivation, Step 2: Separate Bias and Variance}
+    Add and subtract the average prediction $\fbar$ inside the remaining square:
+    \[ \E_{\mathcal{D}}\big[ (f - \fhat)^2 \big] = \E_{\mathcal{D}}\Big[ \big( (f - \fbar) + (\fbar - \fhat) \big)^2 \Big] = (f - \fbar)^2 + 2 (f - \fbar) \, \E_{\mathcal{D}}\big[ \fbar - \fhat \big] + \E_{\mathcal{D}}\big[ (\fbar - \fhat)^2 \big] . \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item $f - \fbar$ does not depend on the training set, so it comes out of the expectation.
+        \item \textbf{Cross term:} by the definition of $\fbar$,
+        \[ \E_{\mathcal{D}}\big[ \fbar - \fhat \big] = \fbar - \E_{\mathcal{D}}[\fhat] = \fbar - \fbar = 0 . \]
+        \item \textbf{Result:}
+        \[ \E\big[ (y - \fhat)^2 \big] = \underbrace{(\fbar - f)^2}_{\text{bias}^2} + \underbrace{\E_{\mathcal{D}}\big[ (\fhat - \fbar)^2 \big]}_{\text{variance}} + \underbrace{\sigma^2}_{\text{noise}} . \]
+    \end{itemize}
+    {\footnotesize Averaging this identity over the inputs $x$ gives the expected test error of the learning algorithm.\par}
+\end{frame}
+
+\begin{frame}{Seeing the Two Terms}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.56\textheight,keepaspectratio]{images/model-comparison/bias_variance_fits.pdf}\\[0.2em]
+    {\scriptsize Polynomial fits to 30 of 2,000 training sets. Each set has 30 points from $y = \sin(2\pi x) + \varepsilon$ with noise standard deviation 0.3.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item \textbf{Degree 1:} the fits agree with each other and are all wrong in the same way. Low variance, high bias.
+        \item \textbf{Degree 9:} the average fit lies on the true function, and the single fits scatter around it. No visible bias, six times the variance.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Trade-off Against Complexity}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/model-comparison/bias_variance_curve.pdf}\\[0.1em]
+        {\scriptsize The terms averaged over $x \in [0, 1]$, from 2,000 simulated training sets.\par}
+        \column{0.47\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{c c c c}
+            \toprule
+            \textbf{Degree} & $\text{bias}^2$ & variance & \textbf{total} \\
+            \midrule
+            0 & 0.498 & 0.003 & 0.591 \\
+            1 & 0.200 & 0.006 & 0.296 \\
+            3 & 0.005 & 0.012 & 0.107 \\
+            5 & 0.000 & 0.019 & 0.109 \\
+            9 & 0.000 & 0.037 & 0.127 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \raggedright
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item Total $=$ $\text{bias}^2$ $+$ variance $+$ noise, with noise $\sigma^2 = 0.09$ in every row.
+            \item Bias falls and variance rises with the degree. The total is smallest at degree 3.
+            \item No model can go below 0.09.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What More Data Changes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/model-comparison/error_against_training_size.pdf}\\[0.1em]
+        {\scriptsize Expected test error of three polynomial degrees against the size of the training set (1,000 simulated sets per point).\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Variance shrinks roughly in proportion to $1/N$. Bias does not move: for degree 1 it is 0.200 at every size.
+            \item With 15 points, degree 9 is the worst of the three (0.305). With 480 it is the best (0.092, against 0.095 for degree 3).
+            \item \textbf{The best complexity depends on the amount of data.} A flexible model that overfits a small sample can be the right choice for a large one.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Limits of the Decomposition}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{It is exact for squared error only.} For the 0/1 loss of classification no additive split into bias and variance holds in general. The vocabulary is still used there, as a description of the same two failure modes.
+        \item \textbf{It describes a learning algorithm.} A single fitted model has no variance; the expectation runs over training sets that are never observed.
+        \item \textbf{It is a tool for reasoning.} It tells which direction to move (more or less flexibility, more data). It does not tell which of two candidate models is better on a given problem.
+        \item That decision is made with held-out data.
+    \end{itemize}
+    \vspace{0.5em}
+    \begin{block}{Where the idea comes from}
+        The decomposition was brought into machine learning by Geman, Bienenstock and Doursat (1992), who used it to explain why very flexible models need very large training sets.
+    \end{block}
+\end{frame}
