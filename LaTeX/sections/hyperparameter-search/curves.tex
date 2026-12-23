@@ -1,0 +1,138 @@
+\section{Validation Curves and Learning Curves}
+
+\begin{frame}{Two Diagnostic Curves}
+    A search returns a best setting. It does not say \textbf{why} the model stops improving, or what to change next. Two plots do.
+    \vspace{0.5em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.6cm} L{4.7cm} L{4.7cm}}
+        \toprule
+        & \textbf{Validation curve} & \textbf{Learning curve} \\
+        \midrule
+        Horizontal axis & One hyperparameter & Number of training examples \\
+        \addlinespace[0.35em]
+        Held fixed & The data & The model and its hyperparameters \\
+        \addlinespace[0.35em]
+        Plotted & Training score and validation score & Training score and validation score \\
+        \addlinespace[0.35em]
+        Answers & Where does this model underfit, where does it overfit, and how sharp is the optimum? & Would more data help, or is the model itself the limit? \\
+        \addlinespace[0.35em]
+        scikit-learn & \texttt{validation\_curve} & \texttt{learning\_curve} \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    {\footnotesize Both need the \textbf{training} score next to the validation score. The gap between the two is the measurement; a validation score alone cannot separate high bias from high variance.\par}
+\end{frame}
+
+\begin{frame}{A Validation Curve}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/hyperparameter-search/validation_curve_tree_depth.pdf}\\[0.2em]
+        {\scriptsize A decision tree on 1,500 examples of a synthetic ten-feature problem; 10-fold cross-validation. The band is one standard deviation across the folds.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Depth 1:} training 0.633, validation 0.609. Both low, close together: the tree is too simple.
+            \item \textbf{Depth 8:} training 0.937, validation 0.815. The best validation score.
+            \item \textbf{Depth 15:} training 0.998, validation 0.793. The training score keeps rising, the validation score falls back: the tree memorises.
+            \item From depth 6 to 10 the validation scores differ by less than the band. Any of them is defensible; prefer the simplest.
+            \item A curve that is still rising at the edge of the plot means the range is too narrow.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{How a Learning Curve Is Computed}
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item Fix the model and all its hyperparameters.
+        \item Choose training sizes, spaced evenly on a logarithmic scale: 30, 60, 125, 250, \dots
+        \item For each size $n$ and each cross-validation fold: train on $n$ examples drawn from the training part of the fold, then score on those same $n$ examples and on the validation part.
+        \item Plot the mean training score and the mean validation score against $n$.
+    \end{enumerate}
+    \vspace{0.3em}
+    \begin{block}{What to expect}
+        \begin{itemize}
+            \setlength\itemsep{0.25em}
+            \item The \textbf{training} score falls as $n$ grows: a few points are easy to fit, many are not.
+            \item The \textbf{validation} score rises as $n$ grows: more data, better estimates.
+            \item The two approach each other. Where they meet, and how fast, is the diagnosis.
+        \end{itemize}
+    \end{block}
+    {\footnotesize With \texttt{return\_times=True}, \texttt{learning\_curve} also returns the fit time at each size. Plotted against $n$, it shows how training cost scales and whether the last points of accuracy are worth their price.\par}
+\end{frame}
+
+\begin{frame}{The High-Bias Signature}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/hyperparameter-search/learning_curve_high_bias.pdf}\\[0.2em]
+        {\scriptsize Logistic regression on a two-class problem with a curved boundary (two interleaved half-moons, 6,000 examples, 5-fold cross-validation).\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The two curves meet early and stay together: at 500 examples, training 0.846 and validation 0.847.
+            \item They meet at a \textbf{low} level. A flexible model reaches 0.91 on the same data (dashed line).
+            \item Eight times more data changes nothing: 0.847 at 4,000 examples.
+        \end{itemize}
+        \vspace{0.3em}
+        \textbf{Reading:} the model cannot represent the pattern. This is \textbf{high bias}.
+
+        \vspace{0.3em}
+        \textbf{Remedies:} a more flexible model, added features (interactions, polynomial terms), less regularisation. Collecting more data is wasted effort.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The High-Variance Signature}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.44\textheight,keepaspectratio]{images/hyperparameter-search/learning_curve_high_variance.pdf}\\[0.1em]
+    {\scriptsize The same data. Right: a tree grown without limit. Left: the same tree limited to depth 6. Dashed line: a well-tuned flexible model, 0.91.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Unlimited tree:} the training score is 1.000 at every size. Validation stalls at 0.868 with 4,000 examples, a gap of 0.132. A large gap is the mark of \textbf{high variance}.
+        \item \textbf{Depth at most 6:} the training score drops to 0.917, validation rises to 0.901, and the gap shrinks to 0.017. The curves are still closing, so more data would still help a little.
+        \item \textbf{Remedies for high variance:} more data, a simpler model, more regularisation, fewer features, or averaging many models (bagging).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Diagnosis at a Glance}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.7cm} L{4.6cm} L{4.6cm}}
+        \toprule
+        & \textbf{High bias (underfitting)} & \textbf{High variance (overfitting)} \\
+        \midrule
+        Training score & Low & High, often near perfect \\
+        \addlinespace[0.3em]
+        Validation score & Low, close to the training score & Clearly below the training score \\
+        \addlinespace[0.3em]
+        Gap & Small & Large \\
+        \addlinespace[0.3em]
+        Learning curve & Flat after a few hundred examples & Validation still rising, or stalled far below training \\
+        \addlinespace[0.3em]
+        More data & Does not help & Helps \\
+        \addlinespace[0.3em]
+        Hyperparameters & Move towards flexibility: deeper trees, smaller $\lambda$, larger $C$, smaller $k$ & Move towards rigidity: shallower trees, larger $\lambda$, smaller $C$, larger $k$ \\
+        \addlinespace[0.3em]
+        Other remedies & Better features, a richer model family & Fewer features, bagging, early stopping \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    {\footnotesize ``Low'' needs a reference: the score of a strong model on the same data, human performance, or the noise level of the labels. Without one, a training score of 0.85 could be either a ceiling or a failure.\par}
+\end{frame}
+
+\begin{frame}{Worked Diagnosis}
+    \examplebox{Example: a large gap}{A gradient boosting model for customer churn: training accuracy 0.99, 5-fold validation accuracy 0.84. The team proposes a larger random search over the same space. Is that the right next step?}
+    \begin{enumerate}
+        \setlength\itemsep{0.3em}
+        \item \textbf{Read the gap.} $0.99 - 0.84 = 0.15$: high variance.
+        \item \textbf{Check the search space.} If the best trial sits at the flexible edge (deepest trees, largest learning rate), the space never offered a rigid enough model. Extend it towards shallower trees and a smaller learning rate with early stopping.
+        \item \textbf{Draw the learning curve.} If validation is still rising at the full training size, more data will help.
+        \item \textbf{Decide.} More trials in the same space would sample more over-flexible settings. Change the space first, then search.
+    \end{enumerate}
+\end{frame}

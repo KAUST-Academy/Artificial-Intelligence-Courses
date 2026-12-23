@@ -1,0 +1,70 @@
+\section{The Tuning Problem}
+
+\begin{frame}{Hyperparameters of Familiar Models}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.2cm} L{4.4cm} L{4.6cm}}
+        \toprule
+        \textbf{Model} & \textbf{Main hyperparameters} & \textbf{What they control} \\
+        \midrule
+        Ridge, lasso, logistic regression & Regularisation strength $\lambda$ (or $C = 1/\lambda$), type of penalty & Size of the weights; with the $L_1$ penalty, how many are zero \\
+        \addlinespace[0.3em]
+        $k$-nearest neighbours & $k$, distance, vote weighting & Smoothness of the decision boundary \\
+        \addlinespace[0.3em]
+        Decision tree & Maximum depth, minimum examples per leaf & Number of regions the tree may cut \\
+        \addlinespace[0.3em]
+        Random forest & Features tried per split, leaf size, number of trees & Correlation between trees, smoothness, stability \\
+        \addlinespace[0.3em]
+        Gradient boosting & Learning rate, number of trees, tree depth & Size of each correction and how many are made \\
+        \addlinespace[0.3em]
+        Support vector machine (SVM) & $C$, kernel, width $\gamma$ of the radial basis function (RBF) kernel & Margin violations allowed, reach of each support vector \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    {\footnotesize Almost every one of these moves the model along the same axis, from rigid (high bias) to flexible (high variance). Tuning looks for the point on that axis that suits the amount of data at hand.\par}
+\end{frame}
+
+\begin{frame}{Tuning Is a Nested Optimisation}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Inner problem (training).} For a fixed hyperparameter setting $\lambda$, find the parameters:
+        \[ \hat{\boldsymbol{\theta}}(\lambda) = \operatorname*{arg\,min}_{\boldsymbol{\theta}} \; \mathcal{L}_{\text{train}}(\boldsymbol{\theta}; \lambda) . \]
+        \item \textbf{Outer problem (tuning).} Find the setting whose trained model does best on data it has not seen:
+        \[ \hat{\lambda} = \operatorname*{arg\,min}_{\lambda \in \Lambda} \; \mathcal{L}_{\text{val}}\big(\hat{\boldsymbol{\theta}}(\lambda)\big) . \]
+        \item $\Lambda$ is the \textbf{search space}: the hyperparameters to tune and the range of each.
+    \end{itemize}
+    \vspace{0.3em}
+    \begin{block}{What makes the outer problem hard}
+        \begin{itemize}
+            \item Each evaluation of the objective costs a full training run, or $K$ of them with cross-validation.
+            \item No gradient is available in general: $\lambda$ may be an integer or a category.
+            \item The objective is noisy. It is an estimate from a finite validation set.
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}{The Protocol: Three Roles for the Data}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\footnotesize, >=latex,
+        seg/.style={draw, thick, minimum height=0.8cm, inner sep=2pt, outer sep=0pt}]
+        \node[seg, fill=blue!12, minimum width=6.6cm] (tr) at (0,0) {training: fit the parameters};
+        \node[seg, fill=orange!22, minimum width=2.6cm, anchor=west] (va) at (tr.east) {validation: choose $\lambda$};
+        \node[seg, fill=red!15, minimum width=2.6cm, anchor=west] (te) at (va.east) {test: report once};
+        \draw[decoration={brace, mirror, amplitude=5pt}, decorate, thick] ([yshift=-3pt]tr.south west) -- ([yshift=-3pt]va.south east)
+            node[midway, below=6pt] {development data: may be replaced by $K$-fold cross-validation};
+    \end{tikzpicture}
+    \vspace{0.6em}
+    \raggedright
+    \begin{enumerate}
+        \setlength\itemsep{0.35em}
+        \item Put the test set aside before anything else.
+        \item For each candidate setting, train on the training part and score on the validation part, or cross-validate on the development data.
+        \item Pick the setting with the best validation score.
+        \item Refit that setting on \textbf{all} development data.
+        \item Score the refitted model on the test set, once, and report that number.
+    \end{enumerate}
+    \vspace{0.2em}
+    {\footnotesize The validation score of the winner is optimistic, because the winner was selected for it. Only the test score is an honest estimate.\par}
+\end{frame}
+

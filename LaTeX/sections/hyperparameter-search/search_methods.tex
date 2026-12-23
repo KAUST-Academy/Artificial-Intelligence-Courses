@@ -1,0 +1,210 @@
+\section{Grid Search and Random Search}
+
+\begin{frame}{Manual Search}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Try a setting, look at the validation score, change something, try again.
+        \item It is how intuition about a model is built, and for one or two hyperparameters an experienced person is efficient at it.
+    \end{itemize}
+    \vspace{0.4em}
+    \begin{block}{What goes wrong}
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item \textbf{Not reproducible.} The sequence of trials lives in one person's head. Nobody else can repeat the search, or even say how many settings were tried.
+            \item \textbf{Unequal effort.} The method one cares about gets fifty trials, the method it is compared with gets three.
+            \item \textbf{Stops when the result looks good.} The stopping rule depends on the outcome, which biases the reported score upwards.
+            \item \textbf{Poor coverage.} People change one hyperparameter at a time and miss settings in which two must change together.
+        \end{itemize}
+    \end{block}
+    \vspace{0.2em}
+    {\footnotesize An automatic search fixes the space, the budget and the selection rule before the first run. That is what makes its result reportable.\par}
+\end{frame}
+
+\begin{frame}{Grid Search}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Choose a list of values for each hyperparameter.
+            \item Evaluate \textbf{every combination} with cross-validation (CV).
+            \item Keep the best one and refit it on all development data.
+        \end{itemize}
+        \vspace{0.1em}
+        \textbf{For it}
+        \begin{itemize}
+            \item Simple, exhaustive on its own grid, fully reproducible.
+            \item Every trial is independent, so all can run in parallel.
+        \end{itemize}
+        \textbf{Against it}
+        \begin{itemize}
+            \item The best value may lie between two grid values.
+            \item The cost multiplies with each hyperparameter.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\footnotesize \textbf{A grid for an SVM with the RBF kernel}}\\[0.4em]
+        {\footnotesize
+        \begin{tabular}{l l}
+            \toprule
+            \textbf{Hyperparameter} & \textbf{Values} \\
+            \midrule
+            $C$ & 0.01, 0.1, 1, 10, 100 \\
+            $\gamma$ & 0.001, 0.01, 0.1, 1 \\
+            \midrule
+            Combinations & $5 \times 4 = 20$ \\
+            With 5 folds & $20 \times 5 = 100$ fits \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.8em}
+        {\scriptsize In scikit-learn: \texttt{GridSearchCV(model, param\_grid, cv=5)}. After \texttt{fit}, it holds the best setting, every score, and the model refitted on all the data it was given.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cost of a Grid}
+    With $V$ values for each of $d$ hyperparameters and $K$ folds, a grid needs $V^d \times K$ training runs.
+    \vspace{0.5em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{c r r r}
+        \toprule
+        \textbf{Hyperparameters $d$} & \textbf{Combinations $5^d$} & \textbf{Fits with 5 folds} & \textbf{Time at 2 s per fit} \\
+        \midrule
+        1 & 5 & 25 & 50 s \\
+        2 & 25 & 125 & 4.2 min \\
+        3 & 125 & 625 & 21 min \\
+        4 & 625 & 3,125 & 1.7 h \\
+        5 & 3,125 & 15,625 & 8.7 h \\
+        6 & 15,625 & 78,125 & 43 h \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item The cost grows exponentially with the number of hyperparameters. A grid is practical for two or three, rarely for more.
+        \item Cutting the cost by taking 3 values per hyperparameter leaves only three distinct settings of each one, however many fits are run.
+        \item A grid treats a hyperparameter that barely matters like the decisive one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Random Search}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Give each hyperparameter a \textbf{distribution} in place of a list.
+        \item Draw $n$ settings at random, evaluate each with cross-validation, keep the best.
+        \item The budget $n$ is chosen freely. It does not depend on the number of hyperparameters.
+    \end{itemize}
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \textbf{How many trials?} Call a setting good if it is among the best 5\% of the search space. Each random trial is good with probability 0.05, so
+        \[ P(\text{at least one good trial in } n) = 1 - 0.95^{\,n} . \]
+        This holds for any number of hyperparameters.
+        \column{0.42\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{r c}
+            \toprule
+            \textbf{Trials $n$} & $1 - 0.95^{\,n}$ \\
+            \midrule
+            10 & 0.40 \\
+            20 & 0.64 \\
+            30 & 0.79 \\
+            60 & 0.95 \\
+            100 & 0.99 \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+    \vspace{0.5em}
+    {\footnotesize Sixty random trials reach the best 5\% of the space with probability 0.95. The guarantee is about the search space as specified: if the good region lies outside the chosen ranges, no number of trials finds it.\par}
+\end{frame}
+
+\begin{frame}{Why Random Search Beats a Grid}
+    \centering
+    \includegraphics[width=0.78\linewidth,height=0.45\textheight,keepaspectratio]{images/hyperparameter-search/grid_vs_random_projection.pdf}\\[0.1em]
+    {\scriptsize Nine trials in a space where the score depends on one hyperparameter only (green curve). Schematic drawn for this slide, after the argument of Bergstra and Bengio (2012).\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The grid tests 3 values of the hyperparameter that matters and repeats each three times. Its best trial reaches 0.29 of a possible 1.01.
+        \item The random trials test 9 different values of it. Their best reaches 0.99.
+        \item Bergstra and Bengio (2012) found that for most datasets only a few hyperparameters matter, and that which ones differs between datasets. One cannot know in advance where to put a fine grid.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Search Spaces and Scales}
+    \centering
+    \includegraphics[width=0.74\linewidth,height=0.3\textheight,keepaspectratio]{images/hyperparameter-search/log_uniform_sampling.pdf}\\[0.1em]
+    {\scriptsize Forty values drawn between $10^{-4}$ and $10^{2}$, uniformly (top) and log-uniformly (bottom), on a logarithmic axis.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item $C$, $\gamma$, $\lambda$ and learning rates act \textbf{multiplicatively}: going from 0.001 to 0.01 changes the model as much as going from 10 to 100.
+        \item A uniform draw puts 1\% of the trials below 1. Here 1 of the 40 landed there, and four of the six decades were never tried.
+        \item A \textbf{log-uniform} draw gives every decade the same share: 23 of the 40 fell below 1, against an expected two thirds.
+        \item Integers such as tree depth or $k$: uniform over a range. Categories such as the kernel: equal probability each.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Experiment: Tuning an RBF Support Vector Machine}
+    \centering
+    \includegraphics[width=0.84\linewidth,height=0.52\textheight,keepaspectratio]{images/hyperparameter-search/svm_surface_grid_random.pdf}\\[0.1em]
+    {\scriptsize Five-fold cross-validated accuracy of an RBF SVM over $C$ and $\gamma$ on 400 examples of a synthetic ten-feature problem. White dots: the 25 settings tried by a $5 \times 5$ grid and by one random search.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The surface was computed on a fine $41 \times 41$ mesh so that it can be shown. A real search sees only its own dots.
+        \item Accuracy ranges from 0.505 to 0.820. Fewer than 1\% of the mesh cells are within 0.01 of the best.
+        \item The good region is a diagonal band: a larger $C$ needs a smaller $\gamma$. The two hyperparameters must be tuned together.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Same Budget, Spent Two Ways}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/hyperparameter-search/grid_vs_random_curves.pdf}\\[0.2em]
+        {\scriptsize Best cross-validated accuracy found so far. Median and 10th to 90th percentile over 500 random searches, and over 500 random orderings of the grid.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item After 25 trials the grid has found 0.797. Random search has found 0.802 in the median run, and between 0.780 and 0.813 in 80\% of runs.
+            \item Random search ends ahead of the grid in 71\% of the runs. The margin is small: with two hyperparameters a $5 \times 5$ grid still covers the space.
+            \item The advantage grows with the number of hyperparameters, as the grid gets coarser in each of them.
+            \item The default setting of the library scores 0.802 here, above the grid. Always include the defaults as one of the trials.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Random Search in scikit-learn}
+\begin{lstlisting}[style=py]
+from scipy.stats import loguniform
+from sklearn.model_selection import RandomizedSearchCV, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+X_dev, X_test, y_dev, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=0)
+
+model = make_pipeline(StandardScaler(), SVC())
+space = {"svc__C": loguniform(1e-2, 1e3),          # five decades
+         "svc__gamma": loguniform(1e-5, 1e1)}      # six decades
+
+search = RandomizedSearchCV(model, space, n_iter=25, cv=5, random_state=0)
+search.fit(X_dev, y_dev)                           # 125 fits, then a refit on all of X_dev
+
+print(search.best_params_, search.best_score_)     # the choice and its validation score
+print(search.score(X_test, y_test))                # the number to report, computed once
+\end{lstlisting}
+    \vspace{-0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The scaler is inside the pipeline, so it is refitted within every fold.
+        \item \texttt{random\_state} fixes the 25 draws. The search can be repeated exactly.
+        \item \texttt{search.cv\_results\_} keeps the score of every trial, for inspection.
+    \end{itemize}
+\end{frame}
