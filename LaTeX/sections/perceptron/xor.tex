@@ -1,0 +1,135 @@
+\section{The XOR Problem}
+
+\begin{frame}{Exclusive Or}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            $x_1$ & $x_2$ & \textbf{AND} & \textbf{OR} \\
+            \midrule
+            0 & 0 & 0 & 0 \\
+            0 & 1 & 0 & 1 \\
+            1 & 0 & 0 & 1 \\
+            1 & 1 & 1 & 1 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.5em}
+
+        {\footnotesize
+        \begin{tabular}{@{}ccc@{}}
+            \toprule
+            $x_1$ & $x_2$ & \textbf{XOR} \\
+            \midrule
+            0 & 0 & 0 \\
+            0 & 1 & 1 \\
+            1 & 0 & 1 \\
+            1 & 1 & 0 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.6\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item A perceptron computes AND with $\vw = (1, 1)$, $b = -1.5$, and OR with $\vw = (1, 1)$, $b = -0.5$. In both cases one line separates the inputs with output 1 from the rest.
+            \item \textbf{Exclusive or} (XOR) is 1 when exactly one input is 1.
+            \item Its four points sit on the corners of a square, with the two classes on opposite diagonals.
+            \item The answer depends on an \textit{interaction} between the inputs: neither input alone says anything about the output.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{No Line Separates XOR}
+    Suppose a perceptron with weights $w_1, w_2$ and bias $b$ computed XOR. The four rows of the table demand:
+    \vspace{0.2em}
+    \begin{center}
+    {\small
+    \begin{tabular}{@{}cccl@{}}
+        \toprule
+        $x_1$ & $x_2$ & \textbf{Output} & \textbf{Condition on the score} \\
+        \midrule
+        0 & 0 & 0 & $b \leq 0$ \\
+        0 & 1 & 1 & $w_2 + b > 0$ \\
+        1 & 0 & 1 & $w_1 + b > 0$ \\
+        1 & 1 & 0 & $w_1 + w_2 + b \leq 0$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Add the second and third conditions: $w_1 + w_2 + 2b > 0$.
+        \item Add the first and fourth: $w_1 + w_2 + 2b \leq 0$.
+        \item The two statements contradict each other, so no such weights exist. The classes of XOR are \textbf{not linearly separable}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Perceptron Rule on XOR}
+    \centering
+    \includegraphics[width=0.74\textwidth,height=0.65\textheight,keepaspectratio]{images/perceptron/xor_perceptron.pdf}\\[0.2em]
+    {\scriptsize Left: the four XOR points. Right: the number of updates in each pass, on XOR and on the 100 separable points.\par}
+    \vspace{0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item On XOR the rule updates on all four points in every one of 40 passes and returns to the same weights again and again.
+        \item The best any line can do is three points of four.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why Four Points Mattered}
+    \begin{itemize}
+        \setlength\itemsep{0.7em}
+        \item Minsky and Papert's book \textit{Perceptrons} (1969) analysed exactly which functions a single layer of adjustable weights can represent. XOR, and its generalisation to many inputs (parity), are the standard examples of functions it cannot.
+        \item The limit is one of \textbf{representation}. More data, more passes or a better learning rule do not help, because the answer is not among the functions the model can express.
+        \item There are two ways out:
+        \begin{itemize}
+            \setlength\itemsep{0.25em}
+            \item give the perceptron a better feature, such as the product $x_1 x_2$;
+            \item put a layer of units \textit{before} the perceptron, so that the features are computed by the model.
+        \end{itemize}
+        \item The perceptron rule cannot train the second. It needs the correct output of every unit it adjusts, and the data does not say what a unit in the middle should have produced.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{XOR from Three Units}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize]
+            \node[inunit] (x1) at (0,1.1) {$x_1$};
+            \node[inunit] (x2) at (0,-1.1) {$x_2$};
+            \node[hidunit] (h1) at (2.1,1.1) {$h_1$};
+            \node[hidunit] (h2) at (2.1,-1.1) {$h_2$};
+            \node[outunit] (y) at (4.2,0) {$\hat{y}$};
+            \draw[conn] (x1) -- node[above] {1} (h1);
+            \draw[conn] (x2) -- node[pos=0.25, above] {1} (h1);
+            \draw[conn] (x1) -- node[pos=0.25, below] {1} (h2);
+            \draw[conn] (x2) -- node[below] {1} (h2);
+            \draw[conn] (h1) -- node[above, sloped] {$1$} (y);
+            \draw[conn] (h2) -- node[below, sloped] {$-1$} (y);
+            \node[above=0.02cm of h1] {$b = -0.5$};
+            \node[below=0.02cm of h2] {$b = -1.5$};
+            \node[above=0.1cm of y] {$b = -0.5$};
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize Every unit is a perceptron with a step output of 0 or 1. $h_1$ computes OR, $h_2$ computes AND.\par}
+        \column{0.52\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}cccccc@{}}
+            \toprule
+            $x_1$ & $x_2$ & $h_1$ & $h_2$ & $h_1 - h_2 - 0.5$ & $\hat{y}$ \\
+            \midrule
+            0 & 0 & 0 & 0 & $-0.5$ & 0 \\
+            0 & 1 & 1 & 0 & $0.5$ & 1 \\
+            1 & 0 & 1 & 0 & $0.5$ & 1 \\
+            1 & 1 & 1 & 1 & $-0.5$ & 0 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.6em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item XOR is ``OR and not AND''. The output unit sees $(h_1, h_2)$ in place of $(x_1, x_2)$.
+            \item In the new coordinates the four inputs land on three points, $(0,0)$, $(1,0)$ and $(1,1)$, and one line separates the middle one from the other two.
+            \item These weights were chosen by hand. \textit{Learning} them from data is the task of backpropagation.
+        \end{itemize}
+    \end{columns}
+\end{frame}

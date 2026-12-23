@@ -1,0 +1,195 @@
+\section{The Perceptron}
+
+\begin{frame}{The Model}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.55em}
+            \item A binary classifier. The two classes are coded $y \in \{-1, +1\}$, which keeps the formulas short.
+            \item The perceptron computes a \textbf{score} and reports its sign:
+            \[ s = \vw^\top \vx + b, \qquad \hat{y} = \begin{cases} +1 & s > 0, \\ -1 & s \leq 0. \end{cases} \]
+            \item The parameters are the weights $\vw$ and the bias $b$. The function that turns the score into the output is a \textbf{step}.
+            \item An example is classified correctly exactly when $y\,s > 0$: the score has the sign of the label.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex]
+            \draw[->, gray] (-0.3,0) -- (4.3,0) node[below] {$x_1$};
+            \draw[->, gray] (0,-0.3) -- (0,3.5) node[left] {$x_2$};
+            \draw[thick] (0.3,3.1) -- (3.9,0.4);
+            \fill[KAUSTblue!8] (0.3,3.1) -- (3.9,0.4) -- (3.9,3.3) -- (0.3,3.3) -- cycle;
+            \draw[thick] (0.3,3.1) -- (3.9,0.4);
+            \draw[->, very thick, KAUSTred] (2.1,1.75) -- (2.85,2.75) node[right] {$\vw$};
+            \node at (3.1,1.9) {$s > 0$};
+            \node at (1.1,0.9) {$s < 0$};
+            \node[rotate=-36.9] at (1.45,2.55) {$s = 0$};
+            \foreach \p in {(2.6,2.9),(3.4,2.4),(3.5,1.5),(2.2,3.1)} { \fill[KAUSTblue] \p circle (2pt); }
+            \foreach \p in {(0.7,1.6),(1.6,0.6),(0.8,0.5),(2.4,0.5)} { \fill[KAUSTred] \p +(-2pt,-2pt) rectangle +(2pt,2pt); }
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The boundary $s = 0$ is a line. The weight vector $\vw$ is perpendicular to it and points to the side where the score is positive.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Learning Rule}
+    Rosenblatt's rule looks at one training example at a time and changes the weights only when that example is misclassified.
+    \vspace{0.3em}
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item Start with $\vw = \mathbf{0}$ and $b = 0$.
+        \item For each training example $(\vx_n, y_n)$ in turn, compute the score $s_n = \vw^\top \vx_n + b$.
+        \item If $y_n s_n \leq 0$ (a mistake), update
+        \[ \vw \leftarrow \vw + y_n \vx_n, \qquad b \leftarrow b + y_n . \]
+        Otherwise change nothing.
+        \item Repeat the passes over the data until one full pass makes no mistake.
+    \end{enumerate}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item A misclassified positive example is \textit{added} to the weights; a misclassified negative example is \textit{subtracted}.
+        \item No derivative, no learning rate to tune, and correct examples cost nothing.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Update Helps}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item Take a misclassified example $(\vx, y)$, so $y\,s \leq 0$. After the update the same example has the score
+        \[ s' = (\vw + y\vx)^\top \vx + (b + y) = s + y\left( \lVert \vx \rVert^2 + 1 \right). \]
+        \item Multiply by $y$ and use $y^2 = 1$:
+        \[ y\,s' = y\,s + \lVert \vx \rVert^2 + 1 . \]
+        \item The quantity $y\,s$, which must become positive, \textbf{rises by $\lVert \vx \rVert^2 + 1$} at every update on that example.
+        \item One update may not be enough to fix the example, and it may break others. The rule only promises a move in the right direction for the example at hand.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: The First Pass}
+    Five points in the plane, visited in order. Start: $\vw = (0, 0)$, $b = 0$.
+    \vspace{0.3em}
+    \begin{center}
+    {\footnotesize
+    \begin{tabular}{@{}cccccc@{}}
+        \toprule
+        \textbf{Point} $\vx$ & \textbf{Label} $y$ & \textbf{Score} $s$ & \textbf{Mistake?} & $\vw$ \textbf{after} & $b$ \textbf{after} \\
+        \midrule
+        $(2, 1)$ & $+1$ & $0$ & yes & $(2, 1)$ & $1$ \\
+        $(1, 3)$ & $+1$ & $2 + 3 + 1 = 6$ & no & $(2, 1)$ & $1$ \\
+        $(-1, -1)$ & $-1$ & $-2 - 1 + 1 = -2$ & no & $(2, 1)$ & $1$ \\
+        $(3, -2)$ & $-1$ & $6 - 2 + 1 = 5$ & yes & $(-1, 3)$ & $0$ \\
+        $(-2, 2)$ & $-1$ & $2 + 6 + 0 = 8$ & yes & $(1, 1)$ & $-1$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item First row: the score is 0, which counts as a mistake, so $\vx$ is added: $\vw = (2, 1)$, $b = 1$.
+        \item Fourth row: a negative example scored $+5$. Subtracting it gives $\vw = (2 - 3,\ 1 + 2) = (-1, 3)$ and $b = 0$. Its score is now $-3 - 6 + 0 = -9$: a change of $-14 = -(\lVert \vx \rVert^2 + 1)$, as predicted.
+        \item Three mistakes in the pass, so another pass is needed.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Until No Mistake Is Left}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}ccc@{}}
+            \toprule
+            \textbf{Pass} & \textbf{Updates} & $\vw,\ b$ \textbf{at the end} \\
+            \midrule
+            1 & 3 & $(1, 1),\ -1$ \\
+            2 & 2 & $(0, 1),\ -3$ \\
+            3 & 3 & $(1, 2),\ -4$ \\
+            4 & 3 & $(2, 3),\ -5$ \\
+            5 & 0 & $(2, 3),\ -5$ \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.8em}
+
+        {\footnotesize
+        \begin{tabular}{@{}ccc@{}}
+            \toprule
+            \textbf{Point} & $y$ & \textbf{Final score} \\
+            \midrule
+            $(2, 1)$ & $+1$ & $2$ \\
+            $(1, 3)$ & $+1$ & $6$ \\
+            $(-1, -1)$ & $-1$ & $-10$ \\
+            $(3, -2)$ & $-1$ & $-5$ \\
+            $(-2, 2)$ & $-1$ & $-3$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.6em}
+            \item The rule stops after 11 updates, in the fifth pass, with
+            \[ \vw = (2, 3), \qquad b = -5 . \]
+            \item Every final score has the sign of its label. The learned boundary is the line $2x_1 + 3x_2 = 5$.
+            \item The number of mistakes per pass did not fall steadily: 3, 2, 3, 3, 0. Fixing one point often breaks another on the way.
+            \item The rule stopped at the first separating line it met. Many other lines separate these five points, and nothing in the rule prefers one of them.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Rule on a Larger Sample}
+    \centering
+    \includegraphics[width=0.76\textwidth,height=0.65\textheight,keepaspectratio]{images/perceptron/perceptron_stages.pdf}\\[0.1em]
+    {\scriptsize 100 simulated points that a line can separate. The black line is the boundary after 1, 2 and 4 updates.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The training errors fall from 38 to 28 to 0. Four updates were enough, and the second pass over the data made no mistake.
+        \item Each update is one addition of a data point to the weights. The final weight vector is a signed sum of the examples on which the rule erred.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Perceptron Convergence Theorem}
+    Treat the bias as one more weight on a constant input 1, so that the parameters form a single vector.
+    \vspace{0.4em}
+
+    {\color{KAUSTblue} Theorem}\\
+    Suppose every example has length at most $R$, and some unit vector $\mathbf{u}$ separates the data with \textbf{margin} $\gamma > 0$: $y_n\, \mathbf{u}^\top \vx_n \geq \gamma$ for all $n$. Then the perceptron rule makes at most
+    \[ \left( \frac{R}{\gamma} \right)^2 \]
+    updates, in whatever order the examples are visited.
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The bound does not depend on the number of examples or on the number of features. It depends on how wide the gap between the classes is, relative to the size of the data.
+        \item On the 100 points of the previous frame, $R = 3.58$ and the line that generated the labels has margin $\gamma = 0.276$. The bound is $(3.58 / 0.276)^2 = 168$ updates. The rule needed 4.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Theorem Does Not Promise}
+    \begin{itemize}
+        \setlength\itemsep{0.7em}
+        \item \textbf{The data must be linearly separable.} If no line separates the classes, some example is always misclassified, the rule always finds it, and the weights keep changing for ever. One mislabelled point is enough.
+        \item \textbf{No particular separating line.} The answer depends on the order of the examples. A line that passes very close to a training point is as acceptable to the rule as one that passes far from all of them.
+        \item \textbf{No probabilities.} The output is a hard $\pm 1$. There is no measure of confidence and no loss that says how wrong a prediction was.
+        \item \textbf{No help with curved boundaries.} The model is linear in the features it is given.
+    \end{itemize}
+    \vspace{0.5em}
+    {\footnotesize The first three points have known remedies within linear models: logistic regression answers the first and third, and the support vector machine answers the second by choosing the line with the largest margin. The fourth needs a new kind of model.\par}
+\end{frame}
+
+\begin{frame}{The Perceptron Beside Logistic Regression}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{2.7cm}L{4.9cm}L{5.3cm}@{}}
+        \toprule
+        & \textbf{Perceptron} & \textbf{Logistic regression} \\
+        \midrule
+        Output & the sign of the score & $p = \sigma(s)$, a probability \\
+        Label coding & $y \in \{-1, +1\}$ & $y \in \{0, 1\}$ \\
+        Loss on one example & $\max(0,\, -y\,s)$ & $-y \log p - (1 - y)\log(1 - p)$ \\
+        Update on one example & $\vw \leftarrow \vw + y\,\vx$ on a mistake, nothing otherwise & $\vw \leftarrow \vw + \eta\,(y - p)\,\vx$ always \\
+        Separable data & stops after finitely many updates & never stops: the weights grow without limit unless regularised \\
+        Data that cannot be separated & never stops & converges to the minimum of the loss \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The perceptron update is one step of gradient descent, with step size 1, on the loss $\max(0, -y\,s)$. That loss is zero for every correctly classified example.
+        \item Both updates add a multiple of $\vx$ to the weights. The sigmoid replaces ``wrong or right'' by ``how far off'', and that smooth error signal is what networks of such units are trained with.
+    \end{itemize}
+\end{frame}

@@ -6,8 +6,8 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | | |
 |---|---|
 | **Courses** | 5 |
-| **Lecture decks** | 92 (`.tex` sources + built PDFs) |
-| **Slides** | ~6,600 pages |
+| **Lecture decks** | 93 (`.tex` sources + built PDFs) |
+| **Slides** | ~6,700 pages |
 | **Notebooks** | 321 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
@@ -25,7 +25,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [60](Labs/Computer_Vision) |
 | Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [67](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
-| Introduction to AI | 18 | 1011 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [29](Labs/Introduction_To_AI) |
+| Introduction to AI | 19 | 1034 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [29](Labs/Introduction_To_AI) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
 
 <details>
@@ -126,7 +126,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
-<summary><b>Introduction to AI</b> — 18 decks</summary>
+<summary><b>Introduction to AI</b> — 19 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
@@ -148,6 +148,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 15 | Hyperparameter Search and Diagnostic Curves | 26 |
 | 16 | Cluster Validity | 25 |
 | 17 | Gaussian Mixture Models and Anomaly Detection | 57 |
+| 18 | The Perceptron | 23 |
 
 </details>
 
@@ -205,7 +206,7 @@ need `curl` and ImageMagick if you add a macro-fetched figure.
 Run from the repository root.
 
 ```bash
-./build.sh                                              # all 92 decks
+./build.sh                                              # all 93 decks
 ./build.sh --file Computer_Vision/04_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
@@ -268,11 +269,11 @@ decks follows the same shape:
 
 ```latex
 \documentclass[10pt, aspectratio=169]{beamer}
-\input{preamble/packages}          % all 92 decks
-\input{preamble/commands}          % all 92 decks
-\input{preamble/beamer_settings}   % all 92 decks
+\input{preamble/packages}          % all 93 decks
+\input{preamble/commands}          % all 93 decks
+\input{preamble/beamer_settings}   % all 93 decks
 \begin{document}
-\input{sections/cover}             % all 92 decks
+\input{sections/cover}             % all 93 decks
 \input{sections/toc}               % 38 of 90
 \input{sections/<topic>/<file>}    % ~13 of these per deck
 \end{document}
