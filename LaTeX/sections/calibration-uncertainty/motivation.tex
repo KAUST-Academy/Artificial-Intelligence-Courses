@@ -1,0 +1,76 @@
+\section{Predictions That Carry Their Uncertainty}
+
+\begin{frame}{Two Predictions That Need More Than a Label}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{A classifier that outputs a probability}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item ``This patch of forest is spruce or fir with probability 0.9.''
+            \item The number is used as a number: in an expected cost, in a ranking of cases for review, in a risk shown to a person.
+            \item First question: \textbf{when 0.9 is said, does it happen 90\% of the time}, and what can be done when it does not?
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{A regressor that outputs one number}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item ``About 560 bicycles will be rented between 17:00 and 18:00.''
+            \item The person who places the bicycles needs to know how far off this can be.
+            \item Second question: \textbf{which range holds the true value 9 times in 10}, and how is that claim checked?
+        \end{itemize}
+    \end{columns}
+    \vspace{0.8em}
+    {\footnotesize Accuracy, the area under the ROC curve (AUC) and the root mean squared error (RMSE) judge labels, rankings and point predictions. None of them answers either question.\par}
+\end{frame}
+
+\begin{frame}{Calibration on Ten Predictions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item A model is \textbf{calibrated} if, among the examples to which it gives probability $p$, a share $p$ is positive, for every $p$.
+            \item The \textbf{reliability diagram} is the check: group the examples by predicted probability and compare the mean prediction of each group with its observed share of positives.
+            \item Ten test examples, three distinct forecasts. This small set is used for every hand calculation of a score or a calibration error.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{c c c c}
+            \toprule
+            \textbf{Forecast} & \textbf{Examples} & \textbf{Positive} & \textbf{Share} \\
+            \midrule
+            0.2 & 4 & 1 & 0.250 \\
+            0.6 & 3 & 2 & 0.667 \\
+            0.9 & 3 & 3 & 1.000 \\
+            \midrule
+            all & 10 & 6 & 0.600 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.8em}
+        \raggedright
+        {\footnotesize Each group's observed share is close to its forecast and none is exact. With three or four examples per group nothing more can be said: the measures that follow need hundreds of examples to show a large gap and thousands to show a small one.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Two Tables Used in This Lecture}
+    \centering
+    {\footnotesize
+    \begin{tabular}{p{0.1\textwidth} >{\raggedright\arraybackslash}p{0.41\textwidth} >{\raggedright\arraybackslash}p{0.39\textwidth}}
+        \toprule
+        & \textbf{Covertype} & \textbf{Bike Sharing}, hourly file \\
+        \midrule
+        Rows & 581,012 patches of forest & 17,379 hours of 2011 and 2012 in one city \\
+        Features & 54: ten measurements and 44 yes/no indicators (4 wilderness areas, 40 soil types) & 11 used: calendar, hour and weather \\
+        Target & Is the cover type spruce or fir? Positive in 36.5\% of the rows & Bicycles rented in the hour \\
+        Source & J. A. Blackard, UCI Machine Learning Repository & H. Fanaee-T, UCI Machine Learning Repository \\
+        Licence & Creative Commons Attribution 4.0 & Creative Commons Attribution 4.0 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item Covertype serves the sections on calibration. It is split at random, once: \textbf{20,000 rows to train} the models, \textbf{5,000 rows to fit calibration maps} and \textbf{20,000 rows as the test set}, of which 36.3\% are positive.
+        \item Every classification score in this lecture is measured on those 20,000 test rows unless the slide says otherwise. Bike Sharing serves the closing study.
+    \end{itemize}
+\end{frame}

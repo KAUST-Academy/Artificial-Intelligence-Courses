@@ -1,0 +1,225 @@
+\section{Study: Hourly Bicycle Rentals}
+
+\begin{frame}{The Question and the Table}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{The question}
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item A bicycle-sharing scheme has to decide, hour by hour, how many bicycles to have on the street and when to move them.
+            \item A forecast of ``564 rentals'' is too little for that decision. The planner needs a range, and needs to know how often the range has been right.
+            \item Deliverable: for each coming hour, a prediction, a 90\% interval, and the measured coverage of such intervals.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{The raw file}
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item Bike Sharing, file \texttt{hour.csv}: 17,379 rows and 17 columns, one row per hour from 1 January 2011 to 31 December 2012 (Fanaee-T and Gama, 2014).
+            \item Target \texttt{cnt}, the rentals in the hour: mean 189.5, median 142, from 1 to 977.
+            \item The mean was 143.8 in 2011 and 234.7 in 2012. The scheme was growing.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Checking the Raw File}
+    \centering
+    {\footnotesize
+    \begin{tabular}{>{\raggedright\arraybackslash}p{0.26\textwidth} >{\raggedright\arraybackslash}p{0.66\textwidth}}
+        \toprule
+        \textbf{Check} & \textbf{What was found and done} \\
+        \midrule
+        Missing values & None in any column. \\
+        \addlinespace[0.2em]
+        Missing rows & Two years have 17,544 hours; 165 are absent from the file, and the file does not say why. Nothing is filled in. \\
+        \addlinespace[0.2em]
+        Columns that leak the target & \texttt{casual} and \texttt{registered} add up to \texttt{cnt} in every row. Both are dropped: they are known only after the hour is over. \\
+        \addlinespace[0.2em]
+        Columns that identify the time & \texttt{instant} (a row counter), \texttt{dteday} (the date) and \texttt{yr} are dropped. A model cannot learn from a counter what its next, unseen value will bring. \\
+        \addlinespace[0.2em]
+        Rare category & Weather code 4 (heavy rain or snow) occurs in 3 rows. Nothing can be measured for it separately. \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item A leaking column is the most damaging of these: with \texttt{registered} as a feature, every score in the study would look excellent and mean nothing.
+        \item The file is checked against a stored checksum when it is fetched, so the study can be repeated on exactly the same bytes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Features, Models and Split}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Features kept, 11:} \texttt{season}, \texttt{mnth}, \texttt{hr}, \texttt{holiday}, \texttt{weekday}, \texttt{workingday}, \texttt{weathersit}, \texttt{temp}, \texttt{atemp}, \texttt{hum}, \texttt{windspeed}. The four weather measurements are already scaled to $[0, 1]$ in the file.
+        \item \textbf{Models:} gradient-boosted trees, which need no scaling or encoding of these columns. One model for the mean, and two for the quantile levels 0.05 and 0.95.
+        \item \textbf{Split:} 60\% training, 20\% calibration, 20\% test, which gives 10,427, 3,475 and 3,477 rows.
+        \item \textbf{Baseline:} the mean count of the same hour of the day and the same day type (working day or other) in the training set. It needs no learning, and any model has to beat it.
+        \item \textbf{Target coverage:} 90\%, so $\alpha = 0.1$. Lower ends below zero are set to zero, since a count cannot be negative.
+    \end{itemize}
+    \vspace{0.4em}
+    {\footnotesize The weather of the hour is taken as known. In real use it would itself be a forecast, with its own error, which this study does not measure.\par}
+\end{frame}
+
+\begin{frame}{The Point Model and Its Baseline}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item An interval is built around a point model, so the point model is checked first.
+        \item First attempt: the rows are shuffled before the split, the common default.
+    \end{itemize}
+    \vspace{0.3em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c}
+        \toprule
+        \textbf{Test set of 3,477 shuffled rows} & \textbf{Mean absolute error} & \textbf{RMSE} \\
+        \midrule
+        Mean of the same hour and day type & 74.0 & 110.1 \\
+        Gradient-boosted trees & 44.7 & 66.4 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The mean count in this test set is 189.7. The model is off by 44.7 rentals on average, about a quarter of a typical hour.
+        \item The model clearly beats the baseline. The error is still large enough that a single number would mislead the planner, which is the case for reporting a range.
+        \item The mean absolute error says how wrong the model is on average. It does not say how wrong it can be at 17:00 on a working day, nor how sure to be at 03:00.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Intervals on Shuffled Rows}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c}
+        \toprule
+        \textbf{90\% intervals, 3,475 calibration rows, 3,477 test rows} & \textbf{Coverage} & \textbf{Mean width} \\
+        \midrule
+        Split conformal around the mean model & 0.894 & 191 \\
+        Quantile regression, levels 0.05 and 0.95 & 0.854 & 192 \\
+        Conformalised quantile regression & 0.904 & 201 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Quantile regression alone falls short of 90\%, by 4.6 percentage points. The conformal step moves each curve outwards by 4.7 rentals and brings the coverage to 0.904.
+        \item Split conformal adds and subtracts the same 109.7 rentals at 03:00 and at 17:00. Only the cut at zero rentals makes its night intervals narrower: a mean width of 123 at 03:00 against 219 at 17:00.
+        \item \textbf{Over 20 repeated shuffled splits}, conformalised quantile regression had a mean coverage of 0.8999, between 0.8818 and 0.9134, with a mean width of 197. Shuffled rows are exchangeable, and the guarantee shows.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize So far everything agrees with the theory. Two checks remain: whether the coverage holds for each kind of hour, and whether the shuffled split resembles the way the model will be used.\par}
+\end{frame}
+
+\begin{frame}{Coverage by Hours of the Day}
+    \centering
+    \includegraphics[width=0.82\linewidth,height=0.5\textheight,keepaspectratio]{images/calibration-uncertainty/bike_coverage_hours.pdf}\\[0.1em]
+    {\scriptsize Coverage of the 90\% intervals in five blocks of the day, on the test set of each split. Dotted line: the target. Each block holds between 557 and 898 test rows.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item \textbf{Shuffled rows.} Split conformal covers 99.9\% of the night hours (0 to 5) and 72.4\% of the evening peak (16 to 19): one width cannot fit both. Conformalised quantile regression stays between 86.9\% and 94.6\%, with a mean width of 46 rentals at night and 361 at the evening peak.
+        \item \textbf{Rows in time order} is the split examined next. There the evening peak drops to 61.3\% for conformalised quantile regression, and quantile regression alone covers between 20\% and 66\% of each block.
+        \item The planner cares most about the peak hours, where the overall figure hides the largest shortfall.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Split That Matches the Use}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The model will predict hours that come \textbf{after} its training data. Second attempt, rows in time order: training to 15 March 2012, calibration to 7 August 2012, test to 31 December 2012.
+    \end{itemize}
+    \vspace{0.1em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c}
+        \toprule
+        & \multicolumn{2}{c}{\textbf{Rows shuffled}} & \multicolumn{2}{c}{\textbf{Rows in time order}} \\
+        & \textbf{Coverage} & \textbf{Mean width} & \textbf{Coverage} & \textbf{Mean width} \\
+        \midrule
+        Split conformal & 0.894 & 191 & 0.887 & 351 \\
+        Quantile regression & 0.854 & 192 & 0.379 & 127 \\
+        Conformalised quantile regression & 0.904 & 201 & 0.872 & 359 \\
+        \midrule
+        Mean absolute error of the point model & \multicolumn{2}{c}{44.7} & \multicolumn{2}{c}{92.3} \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The mean count is 144.8 in the training period, 264.2 in the calibration period and 248.7 in the test period. The model has learned an earlier, smaller scheme: in the test period it predicts 86.3 rentals too few on average.
+        \item Quantile regression alone covers 37.9\%. Its quantiles describe a period that is over.
+        \item The conformal methods stay near 0.9 by almost doubling the width. The likely reason is that the calibration period had already grown: the model is 87.9 too low there, nearly as in the test period.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Keeping the Calibration Set Recent}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/calibration-uncertainty/bike_weekly_coverage.pdf}\\[0.1em]
+        {\scriptsize Coverage of conformalised quantile regression in each of the 21 weeks of the test period, rows in time order. Red: one calibration set, fixed. Green: the calibration set is the 28 days before the week.\par}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item With time-ordered data the examples are not exchangeable, so the guarantee does not apply. Coverage has to be \textbf{monitored}.
+            \item Calibrated once, the weekly coverage falls to 0.756 in its worst week, and the whole test period reaches 0.872.
+            \item A cheap repair: each week, recompute the conformal correction from the last 28 days (635 to 672 rows), leaving the quantile models untouched.
+            \item Measured over the test period: coverage 0.915, lowest week 0.833, mean width 392 against 359.
+            \item This works here because the true count is known one hour later. Where labels arrive months late, the calibration set cannot follow the drift.
+            \item The intervals stay wide because the point model is out of date. Retraining it is the remedy to try next; that experiment was not run here.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Week of Predictions}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.5\textheight,keepaspectratio]{images/calibration-uncertainty/bike_week.pdf}\\[0.1em]
+    {\scriptsize Monday 27 August to Sunday 2 September 2012, in the test period of the time-ordered split. Conformalised quantile regression, calibrated once.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The interval is narrow at night and wide at the peaks, which is the behaviour the planner needs.
+        \item In this week 83.9\% of the 168 hours fall inside their interval. The misses sit mostly at the tops of the peaks, where the observed count is above the upper end.
+        \item The point prediction, trained on the smaller scheme, runs under the peaks all week. The conformal correction stretches the interval upwards and still does not reach them.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Stating the Uncertainty to the Person Who Acts}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Two hours of Tuesday 28 August 2012}
+        \vspace{0.2em}
+
+        {\footnotesize
+        \begin{tabular}{l c c c}
+            \toprule
+            \textbf{Hour} & \textbf{Prediction} & \textbf{90\% interval} & \textbf{Observed} \\
+            \midrule
+            03:00 & 11 & 0 to 169 & 4 \\
+            17:00 & 564 & 87 to 754 & 864 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        \textbf{A statement that can be acted on}
+        \vspace{0.2em}
+
+        {\footnotesize ``For 17:00 we expect about 560 rentals, and between 90 and 750 in most cases. Over the last three weeks (510 hours), ranges of this kind held the true count in 87.5\% of all hours and in 53\% of the 85 hours from 16:00 to 19:00, where every miss was above the range. Plan for more than the upper end at the evening peak.''\par}
+        \column{0.47\textwidth}
+        \textbf{What makes the statement honest}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.3em}
+            \item It gives the range in the units of the decision, rounded to what the data supports.
+            \item It reports the coverage that was \textbf{measured}, on later data than the model was built from, with the period it was measured on: the hours of the test period that came before the forecast.
+            \item It reports the slice the reader will act on. Calling this range ``90\%'' for the evening peak would be false by 37 percentage points. Over the whole test period the same two figures ended at 87.2\% and 61.3\%.
+            \item It says in which direction the misses go.
+            \item It does not call the range a guarantee. The guarantee needs exchangeable data, and this data has a trend.
+        \end{itemize}
+        \vspace{0.2em}
+        {\footnotesize The same holds for a calibrated probability: say what share of such cases turned out positive, on which data, and for which group of cases.\par}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,180 @@
+\section{Split Conformal Prediction}
+
+\begin{frame}{The Idea and the Procedure}
+    \textbf{Idea.} Measure how wrong the model is on examples it has not seen, and assume the next example will be about as wrong as those (Lei et al., 2018).
+    \vspace{0.2em}
+    \begin{enumerate}
+        \setlength\itemsep{0.3em}
+        \item Split the labelled data into a training set and a \textbf{calibration set} of $n$ examples.
+        \item Fit any regression model $\hat{f}$ on the training set.
+        \item Compute a \textbf{score} for each calibration example, here the absolute residual
+        \[ r_i = \bigl| y_i - \hat{f}(\mathbf{x}_i) \bigr| , \qquad i = 1, \dots, n . \]
+        \item Choose the miscoverage level $\alpha$ (0.1 for a 90\% interval). Sort the scores and take the $k$-th smallest,
+        \[ \hat{q} = r_{(k)} , \qquad k = \lceil (n + 1)(1 - \alpha) \rceil . \]
+        If $k > n$, set $\hat{q} = \infty$.
+        \item For a new input $\mathbf{x}$, predict the interval \; $\bigl[\, \hat{f}(\mathbf{x}) - \hat{q}, \;\; \hat{f}(\mathbf{x}) + \hat{q} \,\bigr]$.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Worked Example: Nine Residuals}
+    Nine calibration residuals, sorted: \quad 0.3, \; 0.5, \; 0.8, \; 1.1, \; 1.2, \; 1.6, \; 2.0, \; 2.7, \; 4.1.
+    \vspace{0.5em}
+
+    \centering
+    {\small
+    \begin{tabular}{c c c l}
+        \toprule
+        \textbf{Target coverage} & $\alpha$ & $k = \lceil 10\,(1 - \alpha) \rceil$ & $\hat{q}$ \\
+        \midrule
+        80\% & 0.20 & 8 & the 8th smallest: 2.7 \\
+        90\% & 0.10 & 9 & the 9th smallest: 4.1 \\
+        95\% & 0.05 & 10 & there is no 10th: infinite \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{Why $n + 1$?} The new example's residual is one more number of the same kind. Among the ten residuals, the nine old ones and the new one, each position in the sorted order is equally likely for the new one.
+        \item It is among the 8 smallest of the ten with probability $8/10$. Whenever that happens it is at most the 8th smallest of the nine old ones, 2.7. So the interval $\hat{f}(\mathbf{x}) \pm 2.7$ holds the new target with probability at least 80\%.
+        \item With nine examples a 95\% interval cannot be promised: the new residual is the largest of the ten with probability $1/10 > 0.05$. At least 19 calibration examples are needed for 95\%.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Guarantee and the Assumption It Needs}
+    \textbf{Guarantee.} If the calibration examples and the new example are \textbf{exchangeable}, then
+    \[ 1 - \alpha \;\leq\; P\bigl( y \in [\hat{f}(\mathbf{x}) - \hat{q},\; \hat{f}(\mathbf{x}) + \hat{q}] \bigr) \;\leq\; 1 - \alpha + \frac{1}{n + 1} , \]
+    where the upper bound also needs the scores to have no ties (Lei et al., 2018).
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item \textbf{Exchangeable}: the joint distribution does not change when the examples are reordered. Independent draws from one distribution are exchangeable.
+        \item Nothing is assumed about the model or the noise. A poor model still gets valid intervals; they are wide.
+        \item The assumption fails when the new example comes from a different distribution than the calibration set: a later period, another site, another population. Nothing in the procedure signals it.
+        \item The probability is taken over the calibration set and the new example together. It is an average over all inputs, called \textbf{marginal} coverage: 90\% is promised neither for each kind of input nor for the one calibration set at hand.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Coverage Varies from One Calibration Set to Another}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/calibration-uncertainty/coverage_repeated.pdf}\\[0.1em]
+        {\scriptsize Synthetic problem, one fixed model, $\alpha = 0.1$. Each of 2,000 draws takes a fresh calibration set and a fresh test set of 1,000 points and records the share of test targets inside the interval.\par}
+        \column{0.56\textwidth}
+        {\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            \textbf{Calibration points} & \textbf{100} & \textbf{1,000} \\
+            \midrule
+            Mean coverage & 0.9008 & 0.9002 \\
+            Guaranteed range & 0.90 to 0.9099 & 0.90 to 0.9010 \\
+            Middle 90\% of draws & 0.847 to 0.946 & 0.878 to 0.923 \\
+            Draws below 0.88 & 22.9\% & 6.3\% \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.25em}
+            \item The mean over draws sits inside the guaranteed range for both sizes.
+            \item A single draw can be well off. With 100 calibration points, more than one draw in five gave coverage below 88\%.
+            \item For a fixed calibration set the long-run coverage follows a Beta distribution with parameters $k$ and $n + 1 - k$ (Angelopoulos and Bates, 2023): for $n = 100$ its 5th and 95th percentiles are 0.848 and 0.945. The measured spread also contains the noise of a test set of 1,000.
+            \item Report a coverage figure with the number of calibration points, the number of test points and, where possible, the spread over repeated splits.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Conformalised Quantile Regression}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Split conformal intervals have the same width $2\hat{q}$ for every input. Quantile regression adapts its width and has no guarantee. The two can be combined (Romano, Patterson and Candes, 2019).
+    \end{itemize}
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item On the training set, fit the two quantile models $\hat{q}_{\text{lo}}$ (level $\alpha / 2$) and $\hat{q}_{\text{hi}}$ (level $1 - \alpha / 2$).
+        \item On the calibration set, score each example by how far its target falls \textbf{outside} the fitted interval:
+        \[ e_i = \max\bigl( \hat{q}_{\text{lo}}(\mathbf{x}_i) - y_i , \;\; y_i - \hat{q}_{\text{hi}}(\mathbf{x}_i) \bigr) . \]
+        The score is negative when the target is inside.
+        \item Take $\hat{e}$, the $k$-th smallest score with the same $k = \lceil (n + 1)(1 - \alpha) \rceil$.
+        \item Predict \; $\bigl[\, \hat{q}_{\text{lo}}(\mathbf{x}) - \hat{e}, \;\; \hat{q}_{\text{hi}}(\mathbf{x}) + \hat{e} \,\bigr]$.
+    \end{enumerate}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item $\hat{e} > 0$ widens intervals that were too narrow; $\hat{e} < 0$ tightens intervals that were too wide.
+        \item The same guarantee holds, by the same argument: only the score has changed.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Both Methods in Code}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+def conformal_quantile(scores, alpha):
+    """The value that a new score stays below with
+    probability at least 1 - alpha."""
+    n = len(scores)
+    k = math.ceil((n + 1) * (1 - alpha))
+    if k > n:
+        return np.inf
+    return np.sort(scores)[k - 1]
+
+# split conformal: scores are absolute residuals
+r_cal = np.abs(ys_cal - mean_model.predict(Xs_cal))
+q_hat = conformal_quantile(r_cal, ALPHA)
+lo_sc = mean_model.predict(Xs_te) - q_hat
+hi_sc = mean_model.predict(Xs_te) + q_hat
+
+# conformalised quantile regression: how far outside
+# the two quantile curves the calibration targets fall
+e_cal = np.maximum(q_lo.predict(Xs_cal) - ys_cal,
+                   ys_cal - q_hi.predict(Xs_cal))
+e_hat = conformal_quantile(e_cal, ALPHA)
+lo_cqr = q_lo.predict(Xs_te) - e_hat
+hi_cqr = q_hi.predict(Xs_te) + e_hat
+\end{lstlisting}
+        \column{0.39\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.4em}
+            \item \texttt{mean\_model}, \texttt{q\_lo} and \texttt{q\_hi} are gradient-boosted trees already fitted on the 4,000 synthetic training points.
+            \item \texttt{Xs\_cal}, \texttt{ys\_cal}: the 1,000 calibration points. \texttt{Xs\_te}: the 10,000 test points. \texttt{ALPHA} is 0.1.
+            \item On the nine residuals of the worked example the function returns 2.7, 4.1 and infinity.
+            \item Here \texttt{q\_hat} is 5.484: every split conformal interval is 10.97 wide.
+            \item \texttt{e\_hat} is 0.277: each quantile curve is moved outwards by that amount.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Four Ways to Make an Interval, Measured}
+    \centering
+    \includegraphics[width=0.74\linewidth,height=0.44\textheight,keepaspectratio]{images/calibration-uncertainty/intervals_synthetic.pdf}\\[0.1em]
+    {\scriptsize Synthetic problem with noise that grows with $x$: 90\% intervals of the last three methods in the table, with every 40th test point.\par}
+    {\footnotesize
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        & & & \multicolumn{4}{c}{\textbf{Coverage for $x$ in}} \\
+        \textbf{Method} & \textbf{Coverage} & \textbf{Mean width} & $[0, 2.5)$ & $[2.5, 5)$ & $[5, 7.5)$ & $[7.5, 10]$ \\
+        \midrule
+        Normal formula on training residuals & 0.878 & 10.27 & 1.000 & 0.965 & 0.843 & 0.712 \\
+        Split conformal & 0.893 & 10.97 & 1.000 & 0.974 & 0.866 & 0.739 \\
+        Quantile regression & 0.865 & 9.03 & 0.886 & 0.858 & 0.866 & 0.850 \\
+        Conformalised quantile regression & 0.892 & 9.59 & 0.940 & 0.885 & 0.884 & 0.862 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \raggedright
+    {\scriptsize One calibration set of 1,000 points and 10,000 test points. Both conformal methods are within the spread expected for 1,000 calibration points. The true central 90\% interval has a mean width of 9.63. The first row takes $\hat{f}(\mathbf{x}) \pm 1.645$ standard deviations of the training residuals, which are smaller than the errors on new data.\par}
+\end{frame}
+
+\begin{frame}{Judging Intervals: Coverage, Width and Slices}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{Coverage}: the share of test targets inside their interval. It should be close to the target level. Far above is also a fault: the intervals are wider than they need to be.
+        \item \textbf{Width}: among methods with the right coverage, the narrower one is more useful. An interval from the smallest to the largest value ever seen covers almost everything and says nothing.
+        \item \textbf{Coverage by slice}: the overall figure can hide parts of the input space where the interval fails.
+        \begin{itemize}
+            \setlength\itemsep{0.15em}
+            \item Split conformal reaches 0.893 overall by covering every point at small $x$ and only 73.9\% at large $x$, where the noise is largest.
+            \item Conformalised quantile regression stays between 0.862 and 0.940 across the four slices, with narrower intervals on average (9.59 against 10.97).
+        \end{itemize}
+        \item The guarantee is marginal, so equal coverage across slices has to be measured. Choose the slices before looking at the results, and give each enough test points.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,89 @@
+\section{Scoring a Probability}
+
+\begin{frame}{Two Scores for a Predicted Probability}
+    Let $p_m$ be the predicted probability of the positive class for example $m$, and $y_m \in \{0, 1\}$ its label.
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \textbf{Brier score} (Brier, 1950)
+        \[ \text{BS} = \frac{1}{M} \sum_{m=1}^{M} (p_m - y_m)^2 \]
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item The mean squared error of the probabilities. Between 0 and 1, lower is better.
+            \item The worst single contribution is 1.
+        \end{itemize}
+        \column{0.58\textwidth}
+        \textbf{Log loss}
+        \[ \text{LL} = -\frac{1}{M} \sum_{m=1}^{M} \bigl[ y_m \log p_m + (1 - y_m) \log (1 - p_m) \bigr] \]
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item Lower is better, with no upper limit: a probability of 0 for an event that happens costs infinitely much.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.1em}
+    {\footnotesize
+    \centering
+    \begin{tabular}{l c c c c c c c c c c c}
+        \toprule
+        forecast $p_m$ & 0.2 & 0.2 & 0.2 & 0.2 & 0.6 & 0.6 & 0.6 & 0.9 & 0.9 & 0.9 & mean \\
+        label $y_m$ & 0 & 0 & 0 & 1 & 1 & 1 & 0 & 1 & 1 & 1 & \\
+        \midrule
+        $(p_m - y_m)^2$ & 0.04 & 0.04 & 0.04 & 0.64 & 0.16 & 0.16 & 0.36 & 0.01 & 0.01 & 0.01 & \textbf{0.147} \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.1em}
+    {\footnotesize The ten forecasts have Brier score 0.147 and log loss 0.453. Forecasting the base rate 0.6 for all ten gives 0.240 and 0.673.\par}
+\end{frame}
+
+\begin{frame}{Proper Scoring Rules}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Suppose an event truly has probability 0.7 and the model reports $q$. Which $q$ gives the best score on average?
+            \item A scoring rule is \textbf{proper} if the expected score is best when the reported probability equals the true one, and \textbf{strictly proper} if no other report does as well (Gneiting and Raftery, 2007).
+            \item The Brier score and the log loss are strictly proper: in the figure both curves have their minimum at $q = 0.70$.
+            \item The mean absolute error $|q - y|$ is improper. Its expected value, $0.7(1 - q) + 0.3q$, falls all the way to $q = 1$: it rewards rounding every probability to 0 or 1.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/calibration-uncertainty/proper_scores.pdf}\\[0.1em]
+        {\scriptsize Expected score against the reported probability $q$ when the true probability is 0.7. The log loss is divided by 2 to share the axis.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Splitting the Brier Score}
+    Suppose the forecasts take $K$ distinct values. Group $k$ has $n_k$ examples, forecast $f_k$ and observed share of positives $\bar{o}_k$. The overall share of positives is $\bar{o}$.
+    \[ \text{BS} \;=\; \underbrace{\sum_{k=1}^{K} \frac{n_k}{M} (f_k - \bar{o}_k)^2}_{\text{reliability}} \;-\; \underbrace{\sum_{k=1}^{K} \frac{n_k}{M} (\bar{o}_k - \bar{o})^2}_{\text{resolution}} \;+\; \underbrace{\bar{o}\,(1 - \bar{o})}_{\text{uncertainty}} \]
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item \textbf{Reliability} is the calibration part: how far each forecast is from what happened in its group. Zero for a calibrated forecaster. Lower is better.
+        \item \textbf{Resolution} rewards separating the classes: how far the groups' observed shares are from the base rate. It enters with a minus sign, so higher is better.
+        \item \textbf{Uncertainty} belongs to the data alone. It is the Brier score of always forecasting the base rate.
+    \end{itemize}
+    \vspace{0.2em}
+    {\footnotesize The identity is exact when examples are grouped by distinct forecast value (Murphy, 1973). With continuous probabilities grouped into bins it holds approximately.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: The Three Parts}
+    \centering
+    {\footnotesize
+    \begin{tabular}{c c c c c}
+        \toprule
+        $f_k$ & $n_k / M$ & $\bar{o}_k$ & reliability term $(n_k / M)(f_k - \bar{o}_k)^2$ & resolution term $(n_k / M)(\bar{o}_k - 0.6)^2$ \\
+        \midrule
+        0.2 & 0.4 & 0.250 & $0.4 \times 0.050^2 = 0.00100$ & $0.4 \times 0.350^2 = 0.04900$ \\
+        0.6 & 0.3 & 0.667 & $0.3 \times 0.067^2 = 0.00133$ & $0.3 \times 0.067^2 = 0.00133$ \\
+        0.9 & 0.3 & 1.000 & $0.3 \times 0.100^2 = 0.00300$ & $0.3 \times 0.400^2 = 0.04800$ \\
+        \midrule
+        & & & reliability $= 0.00533$ & resolution $= 0.09833$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \[ \text{BS} = 0.00533 - 0.09833 + 0.6 \times 0.4 = 0.00533 - 0.09833 + 0.24 = 0.147 \]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Almost all of the gain over the base rate (0.240 to 0.147) is resolution. The calibration part is small.
+        \item Replacing each forecast by the observed share of its group sets the reliability to zero, leaves the resolution at 0.09833, and gives a Brier score of 0.142. That figure is flattering: the replacement was fitted and scored on the same ten examples.
+    \end{itemize}
+\end{frame}

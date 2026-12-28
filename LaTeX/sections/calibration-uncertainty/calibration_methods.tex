@@ -1,0 +1,198 @@
+\section{Repairing Calibration}
+
+\begin{frame}{A Calibration Map}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Keep the trained model as it is. Learn a function $g$ of one variable that turns its score $s$ into a probability $g(s)$.
+        \item $g$ is fitted on labelled examples \textbf{the model was not trained on}. On its own training rows the model looks more certain and more accurate than it is, and a map fitted there would learn the wrong correction.
+        \item The calibrated model is then scored on a third set that neither step has touched.
+    \end{itemize}
+    \vspace{0.4em}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\footnotesize, thick, >=latex,
+        part/.style={draw, minimum height=0.75cm, inner sep=2pt, align=center}]
+        \node[part, fill=blue!12, minimum width=4.8cm] (tr) at (0,0) {training set: 20,000 rows};
+        \node[part, fill=orange!25, minimum width=3.6cm, right=0pt of tr] (ca) {calibration: 5,000 rows};
+        \node[part, fill=green!18, minimum width=4.8cm, right=0pt of ca] (te) {test set: 20,000 rows};
+        \node[below=0.5cm of tr, align=center] (a) {fit the model};
+        \node[below=0.5cm of ca, align=center] (b) {fit the map $g$\\on the model's scores};
+        \node[below=0.5cm of te, align=center] (c) {measure every score\\reported in this lecture};
+        \draw[->] (tr) -- (a);
+        \draw[->] (ca) -- (b);
+        \draw[->] (te) -- (c);
+    \end{tikzpicture}
+    \vspace{0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The running case: Gaussian naive Bayes on Covertype, the worst-calibrated of the four models, with its log-odds $s = \log \frac{p}{1 - p}$ as the score.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Platt Scaling}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Fit a logistic regression with one input, the score (Platt, 1999):
+            \[ g(s) = \frac{1}{1 + \exp\bigl(-(A s + B)\bigr)} . \]
+            \item Two parameters, found by minimising the log loss on the calibration set.
+            \item $A$ stretches or compresses the scores; $B$ moves the point that maps to 0.5.
+            \item Fitted on the 5,000 calibration rows: $A = 0.0426$ and $B = -0.7738$. The naive Bayes log-odds are shrunk by a factor of about 23.
+            \item The map is a sigmoid by assumption, the right shape when the scores of the two classes are roughly normal with equal spread.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/calibration-uncertainty/calibration_maps.pdf}\\[0.1em]
+        {\scriptsize The naive Bayes probability as trained (the sigmoid of $s$), and the two maps fitted on the calibration set, over the range of log-odds from $-60$ to 45.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Isotonic Regression}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Assume only that a higher score should never mean a lower probability. Among all \textbf{non-decreasing} functions $g$, choose the one with the smallest squared error on the calibration set (Zadrozny and Elkan, 2002):
+        \[ \min_{g \text{ non-decreasing}} \; \sum_{m} \bigl( g(s_m) - y_m \bigr)^2 . \]
+        \item The solution is a staircase. The \textbf{pool adjacent violators} algorithm finds it:
+        \begin{enumerate}
+            \setlength\itemsep{0.15em}
+            \item sort the calibration examples by score, and start with each label as its own block;
+            \item whenever a block has a higher mean than the block to its right, merge the two and give the merged block the mean of its labels;
+            \item repeat until the block means never decrease from left to right.
+        \end{enumerate}
+        \item No shape is assumed, so the map can correct any monotone distortion.
+        \item The price: the number of steps is free, so the map can fit noise when the calibration set is small, and all scores inside one step receive the same probability.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Isotonic Regression on Six Scores}
+    \centering
+    {\small
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        score $s_m$, sorted & 0.1 & 0.3 & 0.4 & 0.6 & 0.8 & 0.9 \\
+        label $y_m$ & 0 & 1 & 0 & 0 & 1 & 1 \\
+        \midrule
+        start: one block per label & 0 & 1 & 0 & 0 & 1 & 1 \\
+        merge the 2nd and 3rd ($1 > 0$) & 0 & \multicolumn{2}{c}{$\tfrac{1}{2}$} & 0 & 1 & 1 \\
+        merge with the 4th ($\tfrac{1}{2} > 0$) & 0 & \multicolumn{3}{c}{$\tfrac{1}{3}$} & 1 & 1 \\
+        \midrule
+        fitted $g(s_m)$ & 0 & 0.333 & 0.333 & 0.333 & 1 & 1 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item After two merges the block means $0, \tfrac{1}{3}, 1, 1$ never decrease, and the algorithm stops.
+        \item Each merged block gets the share of positives among its examples: one positive in three.
+        \item A new score between two calibration scores is interpolated; a score outside their range takes the value of the nearest end.
+        \item With six examples the map says 0 and 1 at the ends. Probabilities of exactly 0 or 1 make the log loss infinite on the first exception, which is one reason isotonic regression needs many calibration examples.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Before and After}
+    \centering
+    \includegraphics[width=0.8\linewidth,height=0.42\textheight,keepaspectratio]{images/calibration-uncertainty/calibration_before_after.pdf}\\[0.1em]
+    {\scriptsize Naive Bayes on the 20,000 test rows, ten bins with equal numbers of examples. The first three panels share one model; maps were fitted on the 5,000 calibration rows.\par}
+    \vspace{0.3em}
+    {\footnotesize
+    \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Probabilities} & \textbf{Brier score} & \textbf{Log loss} & \textbf{ECE, 10 bins} & \textbf{AUC} \\
+        \midrule
+        As trained & 0.4117 & 5.2997 & 0.4138 & 0.7837 \\
+        Platt scaling & 0.1880 & 0.5455 & 0.0471 & 0.7838 \\
+        Isotonic regression & 0.1780 & 0.5252 & 0.0126 & 0.7842 \\
+        Isotonic, 5-fold cross-validation on 25,000 rows & 0.1768 & 0.5225 & 0.0102 & 0.7861 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \raggedright
+    {\footnotesize Brier score, isotonic minus as trained: $-0.2337$, with a 95\% paired bootstrap interval from $-0.2405$ to $-0.2272$. Isotonic minus Platt: $-0.0100$, interval $-0.0111$ to $-0.0089$ (2,000 resamples of the test set; the training and calibration sets are held fixed).\par}
+\end{frame}
+
+\begin{frame}{Calibration and Ranking Are Separate}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item A strictly increasing map keeps the order of the examples. The AUC depends on the order alone, so such a map leaves it unchanged. A map with flat steps adds ties, which can move it a little in either direction.
+            \item Measured: 0.7837 as trained, 0.7838 after Platt scaling, 0.7842 after isotonic regression. The changes in the fourth decimal come from ties: the staircase gives one value to many rows (67 distinct values on the test set, where the model gave 19,162), and probabilities that round to 1.0 are tied where their log-odds are not.
+            \item In the terms of the Brier score, calibration lowers the reliability part and leaves the resolution where it was.
+        \end{itemize}
+        \column{0.47\textwidth}
+        {\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            & \textbf{Reliability} & \textbf{Resolution} \\
+            \midrule
+            As trained & 0.2346 & 0.0546 \\
+            Platt scaling & 0.0106 & 0.0546 \\
+            Isotonic regression & 0.0004 & 0.0534 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.2em}
+        {\scriptsize Test set, 20 bins with equal numbers of examples. The uncertainty part is 0.2312.\par}
+        \vspace{0.5em}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.3em}
+            \item A weak model stays weak. Calibrated naive Bayes (Brier 0.178) is still behind uncalibrated boosted trees (0.110).
+            \item Decisions at a fixed threshold do change. The accuracy at threshold 0.5 goes from 0.5839 to 0.7264 with isotonic regression, because 0.5 now means what it says.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{How Many Calibration Examples?}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/calibration-uncertainty/calibration_set_size.pdf}\\[0.1em]
+        {\scriptsize Brier score on the test set against the size of the calibration set. Mean and one standard deviation over 50 random draws from a pool of 20,000 rows. As trained: 0.4117.\par}
+        \column{0.53\textwidth}
+        {\footnotesize
+        \begin{tabular}{r c c}
+            \toprule
+            \textbf{Examples} & \textbf{Platt scaling} & \textbf{Isotonic regression} \\
+            \midrule
+            50 & 0.1936 (0.0069) & 0.1967 (0.0106) \\
+            200 & 0.1887 (0.0026) & 0.1850 (0.0029) \\
+            1,000 & 0.1877 (0.0012) & 0.1792 (0.0008) \\
+            20,000 & 0.1875 & 0.1775 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.3em}
+            \item Platt scaling has two parameters and is nearly at its limit with 200 examples. More data does not help it: the sigmoid is the wrong shape for these scores.
+            \item Isotonic regression is the less stable of the two at 50 examples and overtakes from 200 on.
+            \item The usual advice is to prefer Platt scaling when the calibration set is small, below about 200 to 1,000 examples (Niculescu-Mizil and Caruana, 2005). On this model the crossover came below that range, near 100 examples (0.1903 against 0.1899), likely because the sigmoid fits naive Bayes scores poorly here. Measure both on held-out data.
+            \item Either method with 50 examples already removes most of the error of the model as trained.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Calibration in scikit-learn}
+\begin{lstlisting}[style=py]
+# a fitted model, calibrated on rows it has not seen
+frozen = FrozenEstimator(nb)
+platt_sk = CalibratedClassifierCV(frozen, method="sigmoid")
+platt_sk.fit(X_cal, y_cal)
+
+# no rows set aside: five folds, each model calibrated
+# on the fold it did not see; the five are averaged
+X_all = np.vstack([X_train, X_cal])
+y_all = np.concatenate([y_train, y_cal])
+cv_iso = CalibratedClassifierCV(GaussianNB(), method="isotonic",
+                                cv=5)
+cv_iso.fit(X_all, y_all)
+p_cv = cv_iso.predict_proba(X_test)[:, 1]
+print(round(brier_score_loss(y_test, p_cv), 4))
+\end{lstlisting}
+    \vspace{-0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The last line prints 0.1768. Cross-validation uses all 25,000 rows for both jobs and needs no separate calibration set.
+        \item \texttt{FrozenEstimator} tells the calibrator that \texttt{nb} is already fitted and must be left alone.
+        \item In scikit-learn 1.9, used here, \texttt{method="sigmoid"} is fed the predicted probability when the model has no decision function; check this for the installed version. On naive Bayes that gave a Brier score of 0.1992, against 0.1880 for the sigmoid fitted on the log-odds.
+    \end{itemize}
+\end{frame}

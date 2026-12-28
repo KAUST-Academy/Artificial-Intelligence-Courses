@@ -6,8 +6,8 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | | |
 |---|---|
 | **Courses** | 5 |
-| **Lecture decks** | 97 (`.tex` sources + built PDFs) |
-| **Slides** | ~6,700 pages |
+| **Lecture decks** | 98 (`.tex` sources + built PDFs) |
+| **Slides** | ~7,000 pages |
 | **Notebooks** | 323 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
@@ -25,7 +25,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [60](Labs/Computer_Vision) |
 | Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [67](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
-| Introduction to AI | 23 | 1245 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [31](Labs/Introduction_To_AI) |
+| Introduction to AI | 24 | 1299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [31](Labs/Introduction_To_AI) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
 
 <details>
@@ -126,7 +126,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
-<summary><b>Introduction to AI</b> — 23 decks</summary>
+<summary><b>Introduction to AI</b> — 24 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
@@ -151,6 +151,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 18 | Gaussian Discriminant Analysis and Bayesian Learning | 55 |
 | 19 | Splines, Additive Models and Generalised Linear Models | 54 |
 | 20 | Spectral Clustering, Matrix Factorisation and an Unsupervised Study | 55 |
+| 21 | Probability Calibration and Prediction Uncertainty | 54 |
 | 22 | Responsible AI and Model Interpretability | 75 |
 | 23 | MLOps Foundations: From Notebook to Production | 69 |
 
@@ -210,7 +211,7 @@ need `curl` and ImageMagick if you add a macro-fetched figure.
 Run from the repository root.
 
 ```bash
-./build.sh                                              # all 97 decks
+./build.sh                                              # all 98 decks
 ./build.sh --file Computer_Vision/04_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
@@ -251,7 +252,7 @@ non-zero if any deck failed.
     ├── Computer_Vision/            # 28 deck main files
     ├── Natural_Language_Processing/#  35
     ├── Reinforcement_Learning/     #  10
-    ├── Introduction_To_AI/         #  23
+    ├── Introduction_To_AI/         #  24
     ├── Generative_AI/              #   1
     ├── preamble/             # packages, commands, beamer_settings (4 files)
     ├── sections/             # 81 topic dirs, ~1,150 .tex — all slide content
@@ -273,11 +274,11 @@ decks follows the same shape:
 
 ```latex
 \documentclass[10pt, aspectratio=169]{beamer}
-\input{preamble/packages}          % all 97 decks
-\input{preamble/commands}          % all 97 decks
-\input{preamble/beamer_settings}   % all 97 decks
+\input{preamble/packages}          % all 98 decks
+\input{preamble/commands}          % all 98 decks
+\input{preamble/beamer_settings}   % all 98 decks
 \begin{document}
-\input{sections/cover}             % all 97 decks
+\input{sections/cover}             % all 98 decks
 \input{sections/toc}               % 38 of 90
 \input{sections/<topic>/<file>}    % ~13 of these per deck
 \end{document}

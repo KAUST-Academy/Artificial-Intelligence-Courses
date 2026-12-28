@@ -1,0 +1,88 @@
+\section{A Range for a Regression Prediction}
+
+\begin{frame}{Two Intervals, Two Questions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.46\textheight,keepaspectratio]{images/calibration-uncertainty/ci_vs_pi.pdf}\\[0.1em]
+        {\scriptsize A line fitted to 40 synthetic points: $y = 2 + 1.5x$ plus normal noise of standard deviation 2.\par}
+        \vspace{0.2em}
+        {\footnotesize
+        \begin{tabular}{r c c}
+            \toprule
+            $n$ & \textbf{Confidence} & \textbf{Prediction} \\
+            \midrule
+            40 & $\pm 0.64$ & $\pm 4.10$ \\
+            400 & $\pm 0.20$ & $\pm 3.94$ \\
+            4,000 & $\pm 0.06$ & $\pm 3.92$ \\
+            \bottomrule
+        \end{tabular}\par}
+        {\scriptsize\raggedright Half-widths at the mean of $x$ from the formulas, with $s = 2$.\par}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \setlength\abovedisplayskip{0.2em}
+            \setlength\belowdisplayskip{0.2em}
+            \item A \textbf{confidence interval} is about the \textit{average} response at $x$: where is the true line? For least squares,
+            \[ \hat{y}(x) \pm t\, s \sqrt{\frac{1}{n} + \frac{(x - \bar{x})^2}{S_{xx}}} . \]
+            \item A \textbf{prediction interval} is about \textit{one new observation} at $x$: where will the next $y$ fall?
+            \[ \hat{y}(x) \pm t\, s \sqrt{1 + \frac{1}{n} + \frac{(x - \bar{x})^2}{S_{xx}}} . \]
+            \item The extra 1 is the noise of the new observation. More data shrinks the confidence interval towards zero and leaves the prediction interval near $\pm 1.96\, s$.
+            \item In the figure, 39 of the 40 points lie inside the 95\% prediction band and 12 inside the confidence band.
+            \item Both formulas assume a linear mean and normal noise of constant spread. The methods that follow drop those assumptions.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Quantiles and the Pinball Loss}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item The squared error is minimised by the mean and the absolute error by the median. Which loss is minimised by the 95th percentile?
+            \item The \textbf{pinball loss} for the quantile level $\tau$, with $u = y - \hat{q}$ (Koenker and Bassett, 1978):
+            \[ \rho_\tau(u) = \max\bigl( \tau u,\; (\tau - 1)\, u \bigr) . \]
+            \item For $\tau = 0.95$ a prediction that is too low costs $0.95$ per unit and one that is too high costs $0.05$ per unit. The best constant is the value that 95\% of the targets stay below.
+            \item $\tau = 0.5$ gives half the absolute error, and the median.
+            \item A model trained with $\rho_\tau$ estimates the \textbf{conditional quantile}: the level-$\tau$ quantile of $y$ among cases with features $\mathbf{x}$.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/calibration-uncertainty/pinball_loss.pdf}\\[0.1em]
+        {\scriptsize The pinball loss for three quantile levels. The slopes on the two sides are $\tau$ and $\tau - 1$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Example: The Pinball Loss on Ten Numbers}
+    Ten observed values: \quad 1, \; 2, \; 2.5, \; 4, \; 7, \; 8, \; 9.5, \; 12, \; 15, \; 30. \quad Their mean is 9.10.
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{One case.} With $\tau = 0.9$, target $y = 10$:
+        \begin{itemize}
+            \setlength\itemsep{0.15em}
+            \item prediction 6, too low by 4: \quad $\rho_{0.9}(4) = 0.9 \times 4 = 3.6$;
+            \item prediction 14, too high by 4: \quad $\rho_{0.9}(-4) = 0.1 \times 4 = 0.4$.
+        \end{itemize}
+        The same error costs nine times as much on the low side, so the fitted value moves up.
+        \item \textbf{Best constant for $\tau = 0.5$.} The mean pinball loss over the ten values is lowest, at 2.900, for any constant from 7 to 8: the two middle values. That is the median.
+        \item \textbf{Best constant for $\tau = 0.9$.} The loss is lowest, at 2.090, for any constant from 15 to 30: nine of the ten values are at or below it.
+        \item The single large value 30 pulls the mean to 9.10 and does not move the median at all.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Quantile Regression: An Interval Without a Promise}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Train two models with the pinball loss, one for $\tau = 0.05$ and one for $\tau = 0.95$. The interval between their predictions is meant to hold 90\% of the targets.
+        \item The interval adapts: wide where the targets are spread out, narrow where they are not.
+        \item \textbf{Nothing guarantees the 90\%.} The two quantiles were fitted to the training set, and their error on new data is unknown until it is measured.
+    \end{itemize}
+    \vspace{0.3em}
+    \textbf{A synthetic check}, where the truth is known: $y = 5 + 2x + 3 \sin x$ plus normal noise whose standard deviation grows from 0.4 at $x = 0$ to 5.4 at $x = 10$. Gradient-boosted trees, 4,000 training points, 10,000 test points.
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The two fitted quantiles hold \textbf{86.5\%} of the test targets where 90\% was asked for. This is one experiment; the size of the shortfall will differ elsewhere.
+        \item The two models are fitted separately, so their curves may cross. Here they crossed on none of the 10,000 test points.
+    \end{itemize}
+\end{frame}

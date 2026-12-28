@@ -1,0 +1,59 @@
+\section{Measuring Calibration}
+
+\begin{frame}{The Expected Calibration Error}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item Cut $[0, 1]$ into $B$ bins. Bin $b$ holds $n_b$ examples, with mean prediction $\text{conf}_b$ and observed share of positives $\text{pos}_b$.
+        \item The \textbf{expected calibration error} (ECE) is the average gap between the two, weighted by the size of the bin (Naeini, Cooper and Hauskrecht, 2015):
+        \[ \text{ECE} = \sum_{b=1}^{B} \frac{n_b}{M} \,\bigl| \text{conf}_b - \text{pos}_b \bigr| . \]
+        \item It is the reliability diagram reduced to one number. On the ten predictions, with one bin per forecast value:
+        \[ \text{ECE} = 0.4 \times |0.2 - 0.250| + 0.3 \times |0.6 - 0.667| + 0.3 \times |0.9 - 1.000| = 0.02 + 0.02 + 0.03 = 0.07 . \]
+        \item Two choices are hidden in it: how many bins, and whether they have \textbf{equal width} or \textbf{equal numbers of examples}.
+        \item ECE is not a proper score: forecasting the base rate for everyone gives a gap of zero and separates nothing.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{ECE in Code}
+\begin{lstlisting}[style=py]
+def ece(y, p, n_bins=10, equal_mass=False):
+    """Expected calibration error of probabilities p for labels y."""
+    if equal_mass:
+        edges = np.quantile(p, np.linspace(0, 1, n_bins + 1))
+    else:
+        edges = np.linspace(0, 1, n_bins + 1)
+    k = np.clip(np.searchsorted(edges, p, side="right") - 1,
+                0, n_bins - 1)
+    total = 0.0
+    for b in range(n_bins):
+        inside = k == b
+        if inside.any():
+            gap = abs(p[inside].mean() - y[inside].mean())
+            total += inside.mean() * gap
+    return total
+\end{lstlisting}
+    \vspace{-0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \texttt{k} is the bin of each example; \texttt{inside.mean()} is the share $n_b / M$ of the examples in bin \texttt{b}.
+        \item With \texttt{equal\_mass=True} the edges are quantiles of the predictions, so every bin holds about the same number of examples.
+        \item On the ten predictions the function returns 0.070 with its default of ten bins of equal width.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{ECE Depends on the Bins and on the Sample}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/calibration-uncertainty/ece_bins.pdf}\\[0.1em]
+        {\scriptsize ECE with bins of equal width. Red and blue: a forecaster that is calibrated by construction (label drawn with the forecast probability), mean of 200 draws. Green: logistic regression on the Covertype test set.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item A perfectly calibrated forecaster does not score 0. Each bin's observed share is a noisy estimate, and the absolute value turns noise of either sign into a positive gap.
+            \item Calibrated by construction, 1,000 examples: ECE 0.032 with 10 bins and 0.138 with 200 bins. With 20,000 examples: 0.007 and 0.031.
+            \item Logistic regression on 20,000 test rows: 0.016 with 10 bins, 0.037 with 200. On a random 1,000 of those rows, 10 bins give 0.034.
+            \item \textbf{What to report:} the number of bins, their kind, and the number of examples. Compare ECE values only when all three match.
+            \item Report ECE next to a proper score. The Brier score and the log loss need no bins.
+        \end{itemize}
+    \end{columns}
+\end{frame}

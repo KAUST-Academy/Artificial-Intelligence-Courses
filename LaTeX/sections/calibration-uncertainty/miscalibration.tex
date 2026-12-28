@@ -1,0 +1,126 @@
+\section{Which Models Are Miscalibrated}
+
+\begin{frame}{Four Model Families on One Table}
+    \centering
+    \includegraphics[width=0.8\linewidth,height=0.42\textheight,keepaspectratio]{images/calibration-uncertainty/reliability_four.pdf}\\[0.1em]
+    {\scriptsize Reliability diagrams on the 20,000 Covertype test rows, ten bins with equal numbers of examples. Each model was given the same 20,000 training rows and default settings. By default the boosted trees hold out 10\% of them for early stopping and are fitted on the other 18,000.\par}
+    \vspace{0.2em}
+    {\footnotesize
+    \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Model} & \textbf{Brier score} & \textbf{Log loss} & \textbf{ECE, 10 bins} & \textbf{AUC} \\
+        \midrule
+        Gaussian naive Bayes & 0.4117 & 5.2997 & 0.4138 & 0.7837 \\
+        Logistic regression & 0.1546 & 0.4659 & 0.0160 & 0.8428 \\
+        Support vector machine (SVM), rescaled margin & 0.2070 & 0.6022 & 0.1957 & 0.8422 \\
+        Gradient-boosted trees, 100 rounds & 0.1095 & 0.3474 & 0.0331 & 0.9215 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \raggedright
+    {\footnotesize Always forecasting the base rate has Brier score 0.2312. Naive Bayes ranks the rows far better than chance and still scores worse than that forecast: its probabilities do the damage. These are results on one table.\par}
+\end{frame}
+
+\begin{frame}{Naive Bayes: The Same Evidence Counted Many Times}
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item Naive Bayes multiplies one likelihood ratio per feature, as if the features were independent given the class.
+        \item When features carry overlapping information, the same evidence enters the product several times. The log-odds grow too large in size and the probabilities pile up at 0 and 1.
+        \item Measured on the test set:
+        \begin{itemize}
+            \setlength\itemsep{0.15em}
+            \item 96.7\% of the predicted probabilities are below 0.01 or above 0.99;
+            \item of the 14,406 rows given 0.99 or more, 47.8\% are positive;
+            \item of the 4,927 rows given 0.01 or less, 5.8\% are positive.
+        \end{itemize}
+        \item In the diagram, seven of the ten equal-sized bins sit at a mean prediction of 1.0, with observed shares between about 0.3 and 0.7.
+        \item The 44 indicator features, which a Gaussian model fits poorly and which are far from independent, are the likely cause of the size of the effect here. The direction of the error, towards overconfidence, is the general property.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Margins Are Not Probabilities}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A support vector machine outputs a signed distance to its boundary, the \textbf{margin}. Its training loss asks only that examples lie on the correct side with margin at least 1; nothing in it rewards a correct probability.
+            \item A common shortcut rescales the margin linearly onto $[0, 1]$. Here the training margins run from $-3.32$ to $2.32$, so the boundary, margin 0, lands at 0.589.
+            \item The result ranks as well as logistic regression (AUC 0.8422 against 0.8428) with an ECE twelve times as large (0.1957 against 0.0160).
+            \item The diagram (panel ``SVM margin'') is an S, steeper than the diagonal in the middle. An S-shaped diagram calls for an S-shaped correction, which is the idea behind Platt scaling.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \textbf{Signs to recognise}
+        \vspace{0.3em}
+
+        {\footnotesize
+        \begin{tabular}{>{\raggedright\arraybackslash}p{0.38\linewidth} >{\raggedright\arraybackslash}p{0.46\linewidth}}
+            \toprule
+            \textbf{Diagram} & \textbf{Meaning} \\
+            \midrule
+            Below the diagonal at the right, above it at the left & Overconfident: probabilities too extreme \\
+            \addlinespace
+            S shape, steep in the middle & Underconfident: probabilities too close together \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Boosted Trees: Rounds and Learning Rate}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c}
+        \toprule
+        \textbf{Rounds, learning rate} & \textbf{Brier score} & \textbf{Log loss} & \textbf{ECE, 10 bins} & \textbf{AUC} & \textbf{Above 0.99} \\
+        \midrule
+        100, 0.1, early stopping on (the default) & 0.1095 & 0.3474 & 0.0331 & 0.9215 & 0 \\
+        100, 0.1 & 0.1085 & 0.3452 & 0.0360 & 0.9230 & 0 \\
+        500, 0.1 & 0.0835 & 0.2725 & 0.0161 & 0.9509 & 497 \\
+        2,000, 0.1 & 0.0769 & 0.2782 & 0.0381 & 0.9589 & 2,984 \\
+        2,000, 0.3 & 0.0836 & 0.4856 & 0.0719 & 0.9606 & 5,399 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.1em}
+    {\scriptsize\raggedright Test set. The last four rows have early stopping off and fit all 20,000 rows; the default fitted 18,000 and ran all 100 rounds. Last column: test rows given more than 0.99.\par}
+    \vspace{0.1em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item \textbf{Rounds, at learning rate 0.1.} From 100 to 500 rounds every measure improves. From 500 to 2,000 the Brier score and the AUC improve again, while the log loss rises from 0.2725 to 0.2782 and the ECE from 0.016 to 0.038.
+        \item \textbf{Learning rate, at 2,000 rounds.} With 0.3 in place of 0.1 the AUC hardly moves, the log loss rises from 0.278 to 0.486 and the ECE from 0.038 to 0.072.
+        \item Both 2,000-round models reach training accuracy 1.0000. Of the test rows above 0.99, the positive share falls down the table: 99.2\%, 97.6\%, 94.7\%. The log loss charges most for a confident mistake.
+        \item A model can gain AUC while its probabilities get worse: check calibration on held-out data whenever the recipe changes. One table, one seed.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Resampling and Class Weights Shift Every Probability}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.44\textheight,keepaspectratio]{images/calibration-uncertainty/resampling_shift.pdf}\\[0.1em]
+        {\scriptsize Logistic regression on a rare class of Covertype (Ponderosa pine, 6.2\% of the test rows). Ten bins of equal width; bins with fewer than 20 rows are not drawn.\par}
+        \vspace{0.2em}
+        \raggedright
+        {\footnotesize If negatives are kept with probability $\beta$, a probability $p_s$ learned on the sample corresponds to $p = \beta p_s / (\beta p_s - p_s + 1)$ on the full population (Dal Pozzolo et al., 2015).\par}
+        \column{0.58\textwidth}
+        {\footnotesize
+        \begin{tabular}{l c c c c}
+            \toprule
+            \textbf{Training} & \textbf{Mean $p$} & \textbf{Brier} & \textbf{ECE} & \textbf{AUC} \\
+            \midrule
+            All 20,000 rows & 0.0618 & 0.0256 & 0.0046 & 0.9826 \\
+            Undersampled & 0.1253 & 0.0541 & 0.0636 & 0.9814 \\
+            \quad corrected & 0.0639 & 0.0266 & 0.0060 & 0.9814 \\
+            Class weights & 0.1205 & 0.0501 & 0.0588 & 0.9828 \\
+            \quad corrected & 0.0629 & 0.0257 & 0.0082 & 0.9828 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.25em}
+            \item Undersampling kept the 1,170 positives and 1,170 of the 18,830 negatives, so $\beta = 0.0621$. The model sees a world where half the rows are positive.
+            \item Its mean prediction doubles, from 0.062 to 0.125, and so does the Brier score. The AUC hardly moves: the order of the rows is kept.
+            \item Balanced class weights have the same effect.
+            \item The formula undoes the shift: a sampled 0.5 becomes 0.0585. It is a calibration map that is known in advance.
+        \end{itemize}
+    \end{columns}
+\end{frame}
