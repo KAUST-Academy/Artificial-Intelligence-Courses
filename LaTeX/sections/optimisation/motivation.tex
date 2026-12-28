@@ -1,0 +1,84 @@
+\section{Motivation}
+
+\begin{frame}{One Network, One Dataset, Four Learning Rates}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item A network with two hidden layers (128 and 64 ReLU units, 17,226 parameters) is trained on 1,297 images of handwritten digits, 8 by 8 pixels each.
+            \item Mini-batch gradient descent, batches of 32, 20 passes over the data. Only the learning rate $\eta$ changes between the rows.
+            \item The best and the worst row differ by a factor of about 270 in training loss. The loss of the last row is close to that of an untrained network, about 2.6.
+            \item The architecture, the data and the code are identical in all four rows.
+        \end{itemize}
+        \column{0.45\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{cc}
+            \toprule
+            Rate $\eta$ & Loss after 20 epochs \\
+            \midrule
+            0.03 & 0.12 \\
+            0.1 & 0.041 \\
+            0.3 & 0.0060 \\
+            1.0 & 1.6 \\
+            \bottomrule
+        \end{tabular}\\[0.5em]
+        {\scriptsize Training loss, mean over five random starts. This network and this data are used for every training experiment in the lecture.\par}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{Whether a network trains well depends on the optimiser and its settings as much as on the network.}
+\end{frame}
+
+\begin{frame}{The Update to Be Improved}
+    \textbf{Mini-batch gradient descent} with parameters $\vtheta$, loss $J$, learning rate $\eta$ and a batch $\mathcal{B}_t$ of $B$ examples:
+    \[
+        \vg_t = \frac{1}{B} \sum_{i \in \mathcal{B}_t} \nabla_{\vtheta}\, \ell_i(\vtheta_t),
+        \qquad
+        \vtheta_{t+1} = \vtheta_t - \eta\, \vg_t .
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item $\ell_i$ is the loss on example $i$, and $J$ is its mean over the training set. In deep learning this rule is called \textbf{stochastic gradient descent} (SGD) for any batch size. It has three weaknesses:
+    \end{itemize}
+    \centering
+    \renewcommand{\arraystretch}{1.15}
+    {\footnotesize
+    \begin{tabular}{L{0.26\textwidth}L{0.36\textwidth}L{0.26\textwidth}}
+        \toprule
+        Weakness & What goes wrong & Repair \\
+        \midrule
+        One $\eta$ for every direction & Steep directions limit $\eta$, flat ones crawl & Momentum, adaptive rates \\
+        $\vg_t$ is a noisy estimate & The loss stops falling above its minimum & Batch size, schedules \\
+        One $\eta$ for the whole run & Too small early or too large late & Schedules, warm-up \\
+        \bottomrule
+    \end{tabular}}
+\end{frame}
+
+\begin{frame}{What the Optimiser Is Asked to Do}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.6em}
+            \item \textbf{Goal:} bring the training loss down in as few gradient evaluations as possible, on every run.
+            \item \textbf{Budget:} one gradient evaluation costs one forward and one backward pass. Every method in this lecture uses first derivatives only, so a step costs about the same in all of them.
+            \item \textbf{Memory:} a method may keep a few extra numbers per parameter. Momentum keeps one, Adam keeps two.
+            \item \textbf{No guarantee:} the loss of a network is not convex, so the methods are judged by measurement on the task at hand.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \begin{tikzpicture}[
+            box/.style={draw=KAUSTblue, thick, rounded corners=2pt, minimum width=3.6cm, minimum height=0.72cm, font=\sffamily\small, fill=KAUSTblue!6},
+            arr/.style={-{Latex[length=2mm]}, thick, gray}]
+            \node[box] (g) {gradient $\vg_t$ from a batch};
+            \node[box, below=0.55cm of g] (d) {direction: momentum};
+            \node[box, below=0.55cm of d] (s) {scale: adaptive rates, clipping};
+            \node[box, below=0.55cm of s] (r) {rate $\eta_t$: schedule};
+            \node[box, below=0.55cm of r, draw=KAUSTred, fill=KAUSTred!6] (u) {update of $\vtheta$};
+            \draw[arr] (g) -- (d);
+            \draw[arr] (d) -- (s);
+            \draw[arr] (s) -- (r);
+            \draw[arr] (r) -- (u);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The parts of a modern optimiser, in the order they act on a gradient.\par}
+    \end{columns}
+\end{frame}

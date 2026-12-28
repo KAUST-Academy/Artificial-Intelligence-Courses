@@ -1,0 +1,62 @@
+\section{Gradient Clipping}
+
+\begin{frame}{Exploding Gradients}
+    \begin{itemize}
+        \setlength\itemsep{0em}
+        \item When the same weight acts many times in a row, its effect is raised to a power. A one-parameter model of this is
+        \[
+            f(w) = \big( w^{10} - 0.5 \big)^2 ,
+        \]
+        a weight applied ten times with a target of 0.5. The minimum is at $w = 0.933$.
+        \item The surface is nearly flat on one side of the minimum and a wall on the other:
+    \end{itemize}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.05}
+    {\small
+    \begin{tabular}{lccc}
+        \toprule
+        $w$ & 0.8 & 1.0 & 1.2 \\
+        \midrule
+        Gradient $f'(w)$ & $-1.05$ & 10 & 587 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0em}
+        \item Gradient descent with $\eta = 0.01$ from $w = 1.2$, where the loss is 32.4: the first step is $0.01 \times 587 = 5.87$ and lands at $w = -4.67$, where the loss is $2.5 \times 10^{13}$. The second step lands at $w \approx 10^{12}$, and the third overflows.
+        \item One large gradient is enough to destroy a run. Pascanu, Mikolov and Bengio (2013) describe such walls in the loss of recurrent networks and propose to clip the gradient.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Clipping the Gradient Norm}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        Choose a threshold $c$. Before the update, shorten the gradient if it is longer than $c$:
+        \[
+            \vg_t \leftarrow \vg_t \cdot \min\!\left( 1,\; \frac{c}{\lVert \vg_t \rVert} \right).
+        \]
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item The norm is taken over all parameters together. The direction is kept and only the length changes.
+            \item Example: $\vg = (3, 4)$ has norm 5. With $c = 1$ it becomes $(0.6, 0.8)$.
+            \item Gradients shorter than $c$ pass unchanged.
+            \item Clipping each component to $[-c, c]$ instead changes the direction.
+        \end{itemize}
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{images/optimisation/clipping.pdf}\\[0.1em]
+        {\scriptsize The function $f(w) = (w^{10} - 0.5)^2$ from $w = 1.2$ with $\eta = 0.01$. With $c = 1$ the clip is active on 26 of 60 steps, the loss is 0.0097 after 25 steps, and the run ends at the minimum. Without clipping the loss leaves the plot after two steps.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Using Gradient Clipping}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Where the clip goes:} after the backward pass and before the optimiser step, on the raw gradient. Momentum and Adam then build their running means from clipped gradients.
+        \item \textbf{Choosing $c$:} record the gradient norm at every step of a healthy run and set $c$ a little above the values that are usual there. The clip should act on the rare large gradients.
+        \item \textbf{A clip that is active on most steps} turns the method into steps of fixed length $\eta c$. That is a sign that the learning rate is too high or that $c$ is too low.
+        \item \textbf{What it repairs:} rare, very large gradients, typical of networks that apply the same weights many times and of the first steps of training.
+        \item \textbf{What it leaves alone:} gradients that are too small. Clipping only ever shortens a gradient.
+        \item The gradient norm is worth plotting next to the loss in every run, with or without clipping. A spike in the norm explains a jump in the loss that follows it.
+    \end{itemize}
+\end{frame}

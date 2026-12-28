@@ -1,0 +1,119 @@
+\section{A Practical Default Recipe}
+
+\begin{frame}{Six Optimisers, Each with Its Rate Tuned}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/optimisation/optimiser_comparison.pdf}\\[0.1em]
+        {\scriptsize The digits network, batches of 32, 20 epochs, constant rate, mean of five runs. Each method at the best of four rates a factor of about 3 apart. AdamW with $\lambda = 0.01$.\par}
+        \column{0.47\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\footnotesize\setlength\tabcolsep{4pt}
+        \begin{tabular}{lccc}
+            \toprule
+            Method & $\eta$ & Loss & Accuracy \\
+            \midrule
+            SGD & 0.3 & 0.0060 & 97.7\% \\
+            SGD + momentum & 0.1 & 0.00045 & 97.6\% \\
+            SGD + Nesterov & 0.1 & 0.0019 & 97.4\% \\
+            RMSProp & 0.003 & 0.0072 & 97.4\% \\
+            Adam & 0.003 & 0.0033 & 97.7\% \\
+            AdamW & 0.003 & 0.0037 & 97.6\% \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item With tuned rates the test accuracies lie within 0.4 points, two images out of 500.
+            \item The curves are jagged because each point is the mean of only five noisy runs.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{How Sensitive Is Each Method to Its Rate?}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    {\small
+    \begin{tabular}{lcccc}
+        \toprule
+        & \multicolumn{4}{c}{Rate (upper row) and training loss (lower row)} \\
+        \midrule
+        SGD, $\eta =$ & 0.03 & 0.1 & 0.3 & 1.0 \\
+        & 0.12 & 0.041 & \textbf{0.0060} & 1.6 \\
+        SGD + momentum, $\eta =$ & 0.01 & 0.03 & 0.1 & 0.3 \\
+        & 0.040 & 0.0071 & \textbf{0.00045} & 2.0 \\
+        RMSProp, $\eta =$ & 0.0003 & 0.001 & 0.003 & 0.01 \\
+        & 0.11 & 0.021 & \textbf{0.0072} & 0.11 \\
+        Adam, $\eta =$ & 0.0003 & 0.001 & 0.003 & 0.01 \\
+        & 0.11 & 0.023 & \textbf{0.0033} & 0.0089 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}\small
+        \setlength\itemsep{0em}
+        \item \textbf{One step above the best rate}, SGD and momentum fail: a loss of 1.6 or 2.0 is close to that of an untrained network. Adam loses a factor of 2.7.
+        \item \textbf{The best rates sit in different places:} 0.1 to 0.3 for SGD, 0.003 for the adaptive methods. A rate cannot be carried from one family to the other.
+        \item The practical case for Adam is this tolerance and a default rate that is usually close to a good one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Default Procedure}
+    \begin{enumerate}
+        \setlength\itemsep{0em}
+        \item \textbf{Optimiser:} AdamW with $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$ and weight decay $\lambda = 0.01$, the defaults of \texttt{torch.optim.AdamW}.
+        \item \textbf{Batch size:} the largest that fits in memory and still gives hundreds of updates per epoch.
+        \item \textbf{Peak rate:} run the range test. Without it, start at $\eta = 0.001$ and try a factor of 3 on either side.
+        \item \textbf{Schedule:} a linear warm-up over the first few percent of the steps, then cosine decay to zero. The one-cycle schedule is an equivalent choice.
+        \item \textbf{Clipping:} log the gradient norm. Add a clip on the norm if it shows spikes.
+        \item \textbf{Check:} plot the training loss for the first few hundred updates before committing to a long run.
+    \end{enumerate}
+    \vspace{0.2em}
+    {\small \textbf{The common alternative:} SGD with Nesterov momentum 0.9, a tuned peak rate and the same schedule. It is more sensitive to its rate and is still widely used for convolutional networks. In either case, change one setting at a time and compare runs over several random starts.\par}
+\end{frame}
+
+\begin{frame}[fragile]{The Procedure in PyTorch}
+\begin{lstlisting}[style=py]
+opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
+total = epochs * len(loader)                      # one schedule step per batch
+sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=total)
+loss_fn = nn.CrossEntropyLoss()
+
+for epoch in range(epochs):
+    for x, y in loader:
+        opt.zero_grad()
+        loss = loss_fn(model(x), y)
+        loss.backward()
+        norm = nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        opt.step()
+        sched.step()
+\end{lstlisting}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \texttt{OneCycleLR} sets the rate itself: it starts at \texttt{max\_lr/25} and peaks after 30\% of the steps by default. The \texttt{lr} given to the optimiser is overwritten.
+        \item \texttt{clip\_grad\_norm\_} rescales the gradients in place and returns the norm before clipping, which is the number to log.
+        \item The order matters: backward pass, clip, optimiser step, schedule step.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading a Training Curve}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    {\footnotesize
+    \begin{tabular}{L{0.3\textwidth}L{0.29\textwidth}L{0.31\textwidth}}
+        \toprule
+        Symptom & Likely cause & Remedy \\
+        \midrule
+        Loss rises or becomes \texttt{nan} within the first steps & Rate too high for the starting weights & Lower the peak rate, add warm-up \\
+        Loss falls smoothly and very slowly & Rate too low & Raise the rate, run the range test \\
+        Loss falls, then fluctuates at a level without improving & Noise floor of the mini-batch gradient & Decay the rate, or enlarge the batch \\
+        Loss flat for long, gradient norm small, loss still high & Plateau or saddle point & Momentum or Adam, a larger rate, check for inactive units \\
+        Isolated spikes in an otherwise falling loss & Rare very large gradients & Clip the gradient norm \\
+        Loss oscillates from step to step with a large gradient norm & Rate near the stability limit of the steepest direction & Lower the rate, or use momentum with a lower rate \\
+        Training works with one rate and fails with three times that rate & Method sensitive to its rate & Warm-up and decay, or an adaptive method \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.1em}
+    {\footnotesize All of these are read from the \textbf{training} loss and the gradient norm, logged at every step.\par}
+\end{frame}

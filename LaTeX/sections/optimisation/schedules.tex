@@ -1,0 +1,105 @@
+\section{Schedules and the Range Test}
+
+\begin{frame}{Why the Rate Should Change during Training}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/optimisation/noise_floor.pdf}\\[0.1em]
+        {\scriptsize Least-squares regression with 20 weights and 2,000 examples, SGD with batches of 8, mean of 20 runs. The vertical axis is the training loss minus its smallest possible value.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Large rate, $\eta = 0.05$:} within 0.1 of the best loss after 52 steps, then stuck at a floor of about 0.033.
+            \item \textbf{Small rate, $\eta = 0.005$:} a floor ten times lower, 0.0031, but 455 steps to come within 0.1.
+            \item \textbf{Large, then small:} fast at the start and the low floor at the end.
+            \item The floor is the noise of the mini-batch gradient, scaled by $\eta$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{A \textbf{schedule} makes the learning rate a function of the step, $\eta_t$: large while the loss is far from its minimum, small once the noise dominates.}
+\end{frame}
+
+\begin{frame}{Step Decay and Cosine Decay}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{images/optimisation/schedules_decay.pdf}\\[0.1em]
+        {\scriptsize The rate as a fraction of the peak rate $\eta_{\max}$, over a run of $T$ steps.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Step decay:} hold the rate, then divide it by a fixed factor at chosen points. In the figure, by 10 at 50\% and again at 75\% of the run. The points and the factor are extra settings.
+            \item \textbf{Cosine decay} (Loshchilov and Hutter, 2017):
+            \[
+                \eta_t = \tfrac{1}{2}\, \eta_{\max} \left( 1 + \cos \frac{\pi t}{T} \right).
+            \]
+            It needs only $\eta_{\max}$ and $T$. The rate is at 85\% of the peak after a quarter of the run, 50\% at the half and 15\% after three quarters.
+            \item The same paper restarts the cosine several times in one run (``warm restarts'').
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Warm-Up and the One-Cycle Schedule}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item \textbf{Warm-up:} raise the rate in a straight line from near zero to $\eta_{\max}$ over the first $T_{\text{w}}$ steps, $\eta_t = \eta_{\max}\, t / T_{\text{w}}$, and then decay. $T_{\text{w}}$ is typically a few percent of the run.
+            \item \textbf{Why it helps:} at the start the weights are random, the gradients are large and change quickly, and the running means of momentum and Adam hold only a few values. A full-size step on that information can throw the weights far away.
+            \item \textbf{One-cycle} (Smith and Topin, 2017): one long rise from a small fraction of $\eta_{\max}$ to $\eta_{\max}$, then a decay to a value far below the start.
+            \item The long rise lets a run use a higher peak than a constant rate would tolerate.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{images/optimisation/schedules_warmup.pdf}\\[0.1em]
+        {\scriptsize Warm-up over 10\% of the steps followed by cosine decay, and a one-cycle schedule that starts at $\eta_{\max}/25$ and peaks after 30\% of the steps.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Learning-Rate Range Test}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Smith (2017) proposed one short run to locate usable learning rates:
+        \begin{enumerate}
+            \setlength\itemsep{0.35em}
+            \item Start from fresh weights and a very small rate.
+            \item Multiply the rate by a constant factor after every batch, to sweep several powers of ten in a few hundred steps.
+            \item Record the loss of each batch and stop when it rises sharply.
+            \item Plot the smoothed loss against the rate on a logarithmic axis.
+            \item Take the peak rate from the falling part of the curve, at or a little above its steepest point.
+        \end{enumerate}
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.47\textheight,keepaspectratio]{images/optimisation/range_test.pdf}\\[0.1em]
+        {\scriptsize The digits network, SGD with momentum 0.9, batches of 32, the rate raised from $10^{-4}$ to 10 in 300 steps. The loss starts at 2.45, begins to fall near $\eta = 0.0006$, falls fastest at 0.028 and is lowest (0.29) at 0.21.\par}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize Check against full runs of 20 epochs: among $\eta = 0.01, 0.03, 0.1, 0.3$ the best was 0.1, inside the falling part, and 0.3, beyond the minimum, failed.\par}
+\end{frame}
+
+\begin{frame}{Schedules on the Digits Network}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.15}
+    {\small
+    \begin{tabular}{lcccc}
+        \toprule
+        & \multicolumn{2}{c}{Peak rate 0.1} & \multicolumn{2}{c}{Peak rate 0.2} \\
+        \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+        Schedule & Training loss & Test accuracy & Training loss & Test accuracy \\
+        \midrule
+        Constant & 0.0002 & 97.6\% & 0.138 & 94.1\% \\
+        Step & 0.0007 & 97.6\% & 0.079 & 94.2\% \\
+        Cosine & 0.0007 & 97.7\% & 0.0069 & 97.4\% \\
+        Warm-up + cosine & 0.0006 & 97.6\% & 0.0045 & 97.4\% \\
+        One-cycle & 0.0006 & 97.9\% & 0.0051 & 97.3\% \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    {\scriptsize SGD with momentum 0.9, batches of 32, 30 epochs, mean of five runs. One test image is 0.2 percentage points.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{At a well-chosen peak} the five schedules cannot be told apart on this small task: the accuracies differ by less than two test images.
+        \item \textbf{At twice that peak} the constant and the step schedule, which hold the full rate for half the run or longer, lose about three points. The three schedules that leave the peak early lose less than one.
+        \item A schedule widens the range of peak rates that work. Where gradient noise sets a floor, the decay also lowers the final loss.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,134 @@
+\section{Momentum and Nesterov Momentum}
+
+\begin{frame}{Momentum: Remembering Past Gradients}
+    Polyak (1964) proposed to move along a running sum of the gradients, called the \textbf{velocity} $\vv$, in place of the latest gradient alone:
+    \[
+        \vv_t = \beta\, \vv_{t-1} + \vg_t,
+        \qquad
+        \vtheta_{t+1} = \vtheta_t - \eta\, \vv_t,
+        \qquad \vv_0 = \mathbf{0}.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item $\beta \in [0, 1)$ is the \textbf{momentum coefficient}. With $\beta = 0$ the rule is plain gradient descent. The usual value for networks is $\beta = 0.9$.
+        \item Unrolled, the velocity is a weighted sum in which a gradient from $k$ steps ago has weight $\beta^k$:
+        \[
+            \vv_t = \vg_t + \beta\, \vg_{t-1} + \beta^2\, \vg_{t-2} + \dots
+        \]
+        \item Some texts scale the new gradient by $1 - \beta$. The two forms give the same path when the learning rate of this one is $1 - \beta$ times the other.
+        \item The cost is one extra number per parameter and a few arithmetic operations per step.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Velocity Does to Two Kinds of Gradient}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{A gradient that keeps its sign}\\[0.3em]
+        Let $g_t = 1$ at every step and $\beta = 0.9$.
+        \begin{center}
+        \renewcommand{\arraystretch}{1.2}
+        {\small
+        \begin{tabular}{cccccc}
+            \toprule
+            Step & 1 & 2 & 3 & 10 & 50 \\
+            \midrule
+            $v_t$ & 1.00 & 1.90 & 2.71 & 6.51 & 9.95 \\
+            \bottomrule
+        \end{tabular}}
+        \end{center}
+        The velocity tends to $1/(1 - \beta) = 10$. Along a direction of steady descent the steps become ten times longer.
+        \column{0.48\textwidth}
+        \textbf{A gradient that alternates}\\[0.3em]
+        Let $g_t = +1, -1, +1, -1, \dots$ and $\beta = 0.9$.
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Successive terms of the sum cancel.
+            \item The size of the velocity settles at $1/(1 + \beta) = 0.53$.
+            \item Along a direction in which plain gradient descent jumps from side to side, the steps become about half as long.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \takeaway{Momentum lengthens the steps along directions on which successive gradients agree and shortens them along directions on which they disagree. On an ill-conditioned surface these are the flat and the steep directions.}
+\end{frame}
+
+\begin{frame}{Momentum on an Ill-Conditioned Surface}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.44\textheight,keepaspectratio]{images/optimisation/momentum_paths.pdf}\\[0.1em]
+    {\scriptsize The surface with $\kappa = 25$. Titles: steps needed to cut the loss by a factor of one million.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item For a quadratic the best pair is known: $\eta = 4 / (\sqrt{\lambda_{\max}} + \sqrt{\lambda_{\min}})^2$ and $\beta = \big( (\sqrt{\kappa} - 1)/(\sqrt{\kappa} + 1) \big)^2$. Here $\eta = 0.111$ and $\beta = 0.444$, and the distance shrinks by $\sqrt{\beta} = 0.667$ per step against 0.923 without momentum.
+        \item The best $\beta$ grows with the condition number: 0.444 for $\kappa = 25$, 0.819 for $\kappa = 400$, 0.961 for $\kappa = 10{,}000$.
+        \item A mismatched pair can lose: $\beta = 0.9$ with $\eta = 0.004$ needs 129 steps here.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Nesterov Momentum}
+    Classical momentum evaluates the gradient at the current point. Nesterov's method (1983) evaluates it at the point to which the old velocity is about to carry the parameters:
+    \[
+        \vv_t = \beta\, \vv_{t-1} + \nabla J\big(\vtheta_t - \eta \beta\, \vv_{t-1}\big),
+        \qquad
+        \vtheta_{t+1} = \vtheta_t - \eta\, \vv_t .
+    \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item If the velocity is about to overshoot, the gradient at the look-ahead point already points back. The correction arrives one step sooner.
+            \item On the surface with $\kappa = 25$, with $\eta = 0.04$ and $\beta = 0.667$, its path shows almost no side-to-side motion.
+            \item Sutskever et al. (2013) showed that it trains deep networks well.
+            \item Libraries use a closely related form that needs the gradient only at the current parameters: $\vv_t = \beta\, \vv_{t-1} + \vg_t$, then $\vtheta_{t+1} = \vtheta_t - \eta\, (\vg_t + \beta\, \vv_t)$.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[>={Latex[length=2mm]}, font=\sffamily\scriptsize]
+            \coordinate (a) at (0,0);
+            \coordinate (b) at (2.6,0.45);
+            \draw[->, thick, KAUSTblue] (a) -- node[above, sloped] {old velocity} (b);
+            \draw[->, thick, KAUSTred] (a) -- (0.4,-0.85);
+            \node[KAUSTred, anchor=west] at (0.45,-0.75) {gradient at $\vtheta_t$};
+            \draw[->, thick, gray, dashed] (a) -- (3.0,-0.4);
+            \fill (a) circle (1.5pt) node[left] {$\vtheta_t$};
+            \node[gray, anchor=west] at (3.05,-0.4) {step};
+            \begin{scope}[yshift=-2.1cm]
+                \coordinate (a2) at (0,0);
+                \coordinate (b2) at (2.6,0.45);
+                \draw[->, thick, KAUSTblue] (a2) -- node[above, sloped] {old velocity} (b2);
+                \draw[->, thick, KAUSTred] (b2) -- (2.25,-0.7);
+                \node[KAUSTred, anchor=west] at (2.55,-0.2) {gradient at};
+                \node[KAUSTred, anchor=west] at (2.55,-0.5) {look-ahead};
+                \draw[->, thick, gray, dashed] (a2) -- (2.25,-0.7);
+                \fill (a2) circle (1.5pt) node[left] {$\vtheta_t$};
+                \fill[KAUSTblue] (b2) circle (1.5pt);
+                \node[gray, anchor=east] at (1.3,-0.65) {step};
+            \end{scope}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Top: classical momentum. Bottom: Nesterov momentum.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Momentum on the Digits Network}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    {\small
+    \begin{tabular}{lccc}
+        \toprule
+        Method & Best $\eta$ & Training loss after 20 epochs & Test accuracy \\
+        \midrule
+        SGD & 0.3 & 0.0060 & 97.7\% \\
+        SGD + momentum & 0.1 & 0.00045 & 97.6\% \\
+        SGD + Nesterov momentum & 0.1 & 0.0019 & 97.4\% \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    {\scriptsize Batches of 32, $\beta = 0.9$, mean of five runs. The best $\eta$ is the best of four values a factor of about 3 apart. The test set has 500 images.\par}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Momentum reaches a training loss 13 times lower than plain SGD in the same 20 epochs.
+        \item \textbf{The learning rate must come down when momentum goes in.} A steady gradient is amplified by $1/(1 - \beta) = 10$, so the effective rate is up to $10\,\eta$.
+        \item The best rate fell from 0.3 to 0.1. At $\eta = 0.3$ with momentum the loss stayed near its starting value.
+        \item The three test accuracies differ by one or two images out of 500, which is within the spread across runs.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,99 @@
+\section{Mini-Batch Noise and Batch Size}
+
+\begin{frame}{A Mini-Batch Gradient Is an Estimate}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The quantity wanted is the gradient of the mean loss over all $N$ training examples, $\nabla J(\vtheta)$. The quantity computed is the mean over a random batch of $B$ of them, $\vg_t$.
+        \item \textbf{Right on average:} over the random choice of the batch, $\mathbb{E}[\vg_t] = \nabla J(\vtheta_t)$.
+        \item \textbf{Noisy:} one batch differs from the next. For a batch drawn at random, the variance of each component of $\vg_t$ is the variance of the per-example gradients divided by $B$:
+        \[
+            \operatorname{Var}[g_{t,j}] \approx \frac{\sigma_j^2}{B},
+            \qquad\text{so the typical error falls as}\quad \frac{\sigma_j}{\sqrt{B}} .
+        \]
+        \item \textbf{Cost:} a batch of $B$ examples costs $B$ forward and backward passes. Four times the computation buys half the error.
+        \item One \textbf{update} uses one batch. One \textbf{epoch} is one pass over the training set, which is $\lceil N/B \rceil$ updates.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Noise, Measured}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/optimisation/gradient_noise.pdf}\\[0.1em]
+        {\scriptsize The digits network at its starting weights. Each point is the mean over 500 random batches.\par}
+        \column{0.54\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\small
+        \begin{tabular}{ccc}
+            \toprule
+            Batch size $B$ & Relative error & Cosine with $\nabla J$ \\
+            \midrule
+            1 & 4.42 & 0.19 \\
+            4 & 2.19 & 0.40 \\
+            16 & 1.10 & 0.66 \\
+            64 & 0.53 & 0.88 \\
+            256 & 0.24 & 0.97 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Relative error: $\lVert \vg_t - \nabla J \rVert / \lVert \nabla J \rVert$. Cosine: the cosine of the angle between $\vg_t$ and $\nabla J$.
+            \item From $B = 1$ to $B = 64$ the error falls by a factor of 8.3, against $\sqrt{64} = 8$.
+            \item At $B = 16$ the error is as large as the gradient itself, and the batch still points within about 49 degrees of the true direction.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Batch Size, Updates and Epochs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{images/optimisation/batch_sizes.pdf}\\[0.1em]
+        {\scriptsize The digits network trained by SGD for 10 epochs, mean of five runs. The same three runs against epochs (left) and against updates (right).\par}
+        \column{0.39\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Ten epochs are 820 updates with $B = 16$ and 110 updates with $B = 128$.
+            \item At the same $\eta = 0.05$ the small batch ends at a loss of 0.087 and the large batch at 0.51.
+            \item \textbf{Per update} the large batch makes more progress: its gradient is more accurate.
+            \item \textbf{Per epoch} the small batch wins: it makes about eight times as many updates.
+            \item With $\eta = 0.3$ the large batch reaches 0.33.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the Noise Does}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{It sets a floor.} With a constant rate the noise keeps pushing the parameters around, and the loss fluctuates at a level above its minimum. The level grows with $\eta$ and shrinks with $B$.
+        \item \textbf{It helps at saddle points.} On the saddle function, exact gradient descent from $y_0 = 0$ never leaves. With zero-mean noise of standard deviation 0.01 added to each gradient, the median run reaches $f \leq -0.24$ in 76 steps (between 60 and 122 in 200 runs).
+        \item \textbf{It links batch size and learning rate.} The size of the random part of a step grows with $\eta$ and falls with $B$. A common rule, studied by Goyal et al. (2017): when the batch size is multiplied by $k$, multiply the learning rate by $k$.
+        \item The rule holds over a limited range. On the digits network, a batch 8 times larger with a rate 6 times larger ($B = 128$, $\eta = 0.3$ against $B = 16$, $\eta = 0.05$) was still behind after the same number of epochs. The two settings are tuned together.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing a Batch Size}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    {\small
+    \begin{tabular}{L{0.2\textwidth}L{0.34\textwidth}L{0.34\textwidth}}
+        \toprule
+        & Small batch (8 to 32) & Large batch (256 and above) \\
+        \midrule
+        Gradient & noisy & accurate \\
+        Updates per epoch & many & few \\
+        Time per epoch & longer: the hardware is underused & shorter, until memory runs out \\
+        Learning rate & smaller & larger, often with warm-up \\
+        Memory & low & grows in proportion to $B$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item A workable procedure: take the largest batch that fits in memory and keeps the number of updates per epoch in the hundreds, then tune the learning rate for that batch size.
+        \item Powers of two (32, 64, 128) are a convention. Nothing in the mathematics requires them.
+        \item Draw the batches by shuffling the training set once per epoch, so that every example is used once per pass and the batches differ between epochs.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,150 @@
+\section{The Loss Surface of a Network}
+
+\begin{frame}{The Loss as a Surface}
+    \begin{itemize}
+        \setlength\itemsep{0em}
+        \item The loss $J(\vtheta)$ assigns one number to every setting of the $P$ parameters. For the digits network $P = 17{,}226$, so the surface lies over a space of 17,226 dimensions. Pictures show two of them.
+        \item Near a point $\vtheta$, a small move $\mathbf{d}$ changes the loss by approximately
+        \[
+            J(\vtheta + \mathbf{d}) \approx J(\vtheta) + \vg^\top \mathbf{d} + \tfrac{1}{2}\, \mathbf{d}^\top \mH\, \mathbf{d}.
+        \]
+        \item $\vg = \nabla J(\vtheta)$ is the \textbf{gradient}: the slope in every direction.
+        \item $\mH$ is the \textbf{Hessian}: the $P \times P$ matrix of second derivatives, $H_{jk} = \partial^2 J / \partial\theta_j\, \partial\theta_k$. It is symmetric.
+        \item Each eigenvalue $\lambda$ of $\mH$ is the \textbf{curvature} of the loss along its eigenvector: positive where the surface bends upward, negative where it bends downward, near zero where it is flat.
+        \item The loss of a network is \textbf{not convex}. Reordering the hidden units of a layer gives the same function with different parameters, so every minimum has many copies.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Curvature Sets the Largest Stable Step}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        Take one parameter and the loss $J(\theta) = \tfrac{1}{2} \lambda \theta^2$ with curvature $\lambda > 0$. The gradient is $\lambda\theta$, so one step of gradient descent gives
+        \[
+            \theta_{t+1} = \theta_t - \eta \lambda \theta_t = (1 - \eta\lambda)\, \theta_t .
+        \]
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Every step multiplies $\theta$ by $1 - \eta\lambda$.
+            \item The steps converge when $|1 - \eta\lambda| < 1$, that is when
+            \[
+                \eta < \frac{2}{\lambda}.
+            \]
+            \item The steeper the bowl, the smaller the largest stable rate.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.3}
+        {\small
+        \begin{tabular}{ccl}
+            \toprule
+            $\eta$ & $1 - \eta\lambda$ & Behaviour \\
+            \midrule
+            0.02 & $+0.50$ & smooth approach \\
+            0.06 & $-0.50$ & overshoots, converges \\
+            0.09 & $-1.25$ & diverges \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Curvature $\lambda = 25$. The limit is $2/25 = 0.08$.\par}
+    \end{columns}
+    \vspace{0.1em}
+    \takeaway{With many parameters the same rule holds along every eigenvector of $\mH$, and the largest curvature sets the limit: $\eta < 2/\lambda_{\max}$.}
+\end{frame}
+
+\begin{frame}{Conditioning}
+    \centering
+    \includegraphics[width=0.78\textwidth,height=0.36\textheight,keepaspectratio]{images/optimisation/conditioning.pdf}\\[0.1em]
+    {\scriptsize Gradient descent on $J = \tfrac{1}{2}(\theta_1^2 + \kappa\, \theta_2^2)$ from the same start, with $\eta = 0.5$ (left) and $\eta = 0.077$ (right). Titles: steps needed to cut the loss by a factor of one million.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item The \textbf{condition number} is the ratio of the largest curvature to the smallest, $\kappa = \lambda_{\max} / \lambda_{\min}$. The largest caps the learning rate, and at that rate the flattest direction shrinks by only $1 - \eta\lambda_{\min}$ per step.
+        \item With the best single rate, $\eta = 2/(\lambda_{\max} + \lambda_{\min})$, each step multiplies the distance to the minimum by $(\kappa - 1)/(\kappa + 1)$. For $\kappa = 25$ that rate is 0.077, just under the limit of 0.08, and the factor is 0.923.
+        \item For $\kappa = 1$ the bowl is round and every step points straight at the minimum.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Critical Points}
+    A \textbf{critical point} is a point where the gradient is zero. Gradient descent stops moving there. The signs of the eigenvalues of $\mH$ say which kind it is.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    {\small
+    \begin{tabular}{L{0.2\textwidth}L{0.3\textwidth}L{0.38\textwidth}}
+        \toprule
+        Kind & Eigenvalues of $\mH$ & The surface nearby \\
+        \midrule
+        Local minimum & all positive & rises in every direction \\
+        Local maximum & all negative & falls in every direction \\
+        Saddle point & some positive, some negative & rises in some directions, falls in others \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item A minimum needs all $P$ curvatures to be positive at once. The more parameters a model has, the less likely that is at a point where the loss is still high.
+        \item Dauphin et al. (2014) argue from theory and from experiments on small networks that such saddle points, and the flat regions around them, slow training far more than poor local minima do. A saddle point costs time: a way out exists, and the question is how long the optimiser takes to find it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Gradient Descent near a Saddle Point}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/optimisation/saddle.pdf}\\[0.1em]
+        {\scriptsize $f(x, y) = \tfrac{1}{2}x^2 + \tfrac{1}{4}y^4 - \tfrac{1}{2}y^2$ has a saddle point at the origin (cross) and two minima at $(0, \pm 1)$ with $f = -0.25$ (dots). Gradient descent with $\eta = 0.1$ from $x = 1$ and three small values $y_0$.\par}
+        \column{0.39\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The path first slides along $x$ toward the saddle, where the gradient is nearly zero, and the loss curve goes flat.
+            \item Near the saddle, $y$ grows by a factor of $1 + \eta = 1.1$ per step. The escape is exponential but starts from $y_0$.
+            \item Steps to reach $f \leq -0.24$: 31 from $y_0 = 10^{-1}$, 79 from $10^{-3}$, 152 from $10^{-6}$.
+            \item From $y_0 = 0$ exactly, 2,000 steps end on the saddle with $f = 0$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Plateaus}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item A \textbf{plateau} is a region where the gradient is small and the loss is still high. The loss curve is nearly horizontal for many steps and then drops.
+        \item Two common sources in a network:
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item the neighbourhood of a saddle point, where the gradient is close to zero in every direction;
+            \item saturated units, such as a sigmoid with a large input or a ReLU unit that is inactive on every example, which pass almost no gradient back.
+        \end{itemize}
+        \item A flat loss curve alone does not say that training has finished. Two measurements separate the cases:
+    \end{itemize}
+    \vspace{0.2em}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.15}
+    {\small
+    \begin{tabular}{L{0.3\textwidth}L{0.28\textwidth}L{0.3\textwidth}}
+        \toprule
+        Observation & Loss & Reading \\
+        \midrule
+        Gradient norm near zero & low & near a minimum \\
+        Gradient norm near zero & high & plateau or saddle point \\
+        Gradient norm large & flat on average & noise or too large a rate \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Sharp and Flat Minima}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{images/optimisation/sharp_flat.pdf}\\[0.1em]
+        {\scriptsize A loss of one parameter with two minima of equal depth ($-0.956$). Dots are the steps of gradient descent from $w = -1.42$, the star is the end point after 3,000 steps.\par}
+        \column{0.39\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The left minimum is \textbf{sharp}: curvature 44.5, so it is stable only for $\eta < 2/44.5 = 0.045$.
+            \item The right minimum is \textbf{flat}: curvature 1.60, stable up to $\eta = 1.25$.
+            \item With $\eta = 0.02$ the run settles in the sharp minimum.
+            \item With $\eta = 0.2$ the first step already leaves the sharp basin. The run crosses to $w > 0$ at step 41 and settles in the flat minimum at $w = 1.46$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{The learning rate decides which minima the optimiser can stay in: only those with curvature below $2/\eta$.}
+\end{frame}

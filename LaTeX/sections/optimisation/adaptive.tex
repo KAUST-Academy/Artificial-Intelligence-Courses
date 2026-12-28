@@ -1,0 +1,160 @@
+\section{Adaptive Learning Rates}
+
+\begin{frame}{RMSProp and Adam: Two Running Means}
+    \small
+    \textbf{RMSProp} (Tieleman and Hinton, 2012) divides each gradient by the root of a running mean $\vs$ of its square, one parameter at a time:
+    \[
+        \vs_t = \rho\, \vs_{t-1} + (1 - \rho)\, \vg_t^2,
+        \qquad
+        \vtheta_{t+1} = \vtheta_t - \eta\, \frac{\vg_t}{\sqrt{\vs_t} + \epsilon} .
+    \]
+    \textbf{Adam} (Kingma and Ba, 2015) adds a running mean $\vm$ of the gradient. Both means start at zero and $t$ counts the steps from 1:
+    \begin{align*}
+        \vm_t &= \beta_1\, \vm_{t-1} + (1 - \beta_1)\, \vg_t,
+        &
+        \vs_t &= \beta_2\, \vs_{t-1} + (1 - \beta_2)\, \vg_t^2, \\
+        \hat{\vm}_t &= \frac{\vm_t}{1 - \beta_1^t}, \quad \hat{\vs}_t = \frac{\vs_t}{1 - \beta_2^t},
+        &
+        \vtheta_{t+1} &= \vtheta_t - \eta\, \frac{\hat{\vm}_t}{\sqrt{\hat{\vs}_t} + \epsilon} .
+    \end{align*}
+    \vspace{-0.6em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item A decay of $\rho = 0.9$ averages over roughly the last $1/(1 - \rho) = 10$ steps, and $\sqrt{\vs_t}$ is the root mean square of those gradients.
+        \item If a gradient keeps a steady size $c$, then $\sqrt{s_t} \approx c$ and the step is about $\eta$ whatever $c$ is. The learning rate becomes a step length.
+        \item $\vm$ is the \textbf{first moment} (direction), $\vs$ the \textbf{second moment} (scale; $\mathbf{v}$ in the Adam paper). Hats mark the \textbf{bias-corrected} values.
+        \item Defaults from the Adam paper: $\eta = 0.001$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Bias Correction Is Needed}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Both means start at zero. After one step, $m_1 = (1 - \beta_1)\, g_1 = 0.1\, g_1$: ten times too small as an estimate of the gradient.
+            \item If the gradients had a constant mean, the running mean after $t$ steps would be that mean times $1 - \beta_1^t$. Dividing by $1 - \beta_1^t$ removes the factor.
+            \item The same holds for $\vs$ with $\beta_2$. Its factor fades much more slowly because $\beta_2$ is close to 1.
+            \item Without the correction the early steps would be too long: $m$ would be 10 times too small but $\sqrt{s}$ about 32 times too small, and the ratio decides the step.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\small
+        \begin{tabular}{ccc}
+            \toprule
+            Step $t$ & $1 - \beta_1^t$ & $1 - \beta_2^t$ \\
+            \midrule
+            1 & 0.100 & 0.001 \\
+            10 & 0.651 & 0.010 \\
+            100 & 1.000 & 0.095 \\
+            1,000 & 1.000 & 0.632 \\
+            5,000 & 1.000 & 0.993 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize The factors by which the uncorrected means are too small, for $\beta_1 = 0.9$ and $\beta_2 = 0.999$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Adam by Hand: Three Steps}
+    One parameter, $\theta_1 = 1$, $\eta = 0.1$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, and gradients $g_1 = 4$, $g_2 = 2$, $g_3 = -1$.
+    \vspace{0.3em}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    {\small\setlength\tabcolsep{4.5pt}
+    \begin{tabular}{ccccccccc}
+        \toprule
+        $t$ & $g_t$ & $m_t$ & $s_t$ & $\hat{m}_t$ & $\hat{s}_t$ & $\sqrt{\hat{s}_t}$ & Step $\eta\, \hat{m}_t / \sqrt{\hat{s}_t}$ & $\theta_{t+1}$ \\
+        \midrule
+        1 & $4$ & 0.4000 & 0.016000 & 4.0000 & 16.000 & 4.0000 & 0.1000 & 0.9000 \\
+        2 & $2$ & 0.5600 & 0.019984 & 2.9474 & 9.997 & 3.1618 & 0.0932 & 0.8068 \\
+        3 & $-1$ & 0.4040 & 0.020964 & 1.4908 & 6.995 & 2.6448 & 0.0564 & 0.7504 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Step 1: $m_1 = 0.1 \times 4 = 0.4$ and $s_1 = 0.001 \times 16 = 0.016$. Corrected: $\hat{m}_1 = 0.4 / 0.1 = 4$ and $\hat{s}_1 = 0.016 / 0.001 = 16$. The step is $0.1 \times 4 / 4 = 0.1$.
+        \item Step 2: $m_2 = 0.9 \times 0.4 + 0.1 \times 2 = 0.56$, and $\hat{m}_2 = 0.56 / (1 - 0.9^2) = 0.56 / 0.19 = 2.9474$.
+        \item Step 3: the gradient has changed sign, and the parameter still moves down by 0.0564, carried by the first moment.
+        \item Without the bias correction the first step would be $0.1 \times 0.4 / \sqrt{0.016} = 0.316$, more than three times too long.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Size of an Adam Step Says}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{The first step has length $\eta$ for every parameter.} At $t = 1$, $\hat{m}_1 = g_1$ and $\sqrt{\hat{s}_1} = |g_1|$, so the step is $\eta\, g_1 / |g_1|$. For first gradients of 0.001, 1 and 1,000 the step is 0.1000 each time with $\eta = 0.1$.
+        \item \textbf{The step does not depend on the scale of the loss.} Multiplying the loss by a constant multiplies $\hat{\vm}$ and $\sqrt{\hat{\vs}}$ by the same constant, and the ratio is unchanged (up to $\epsilon$).
+        \item \textbf{A steady gradient gives a step near $\eta$. A noisy one gives a shorter step.} When the signs of $g_t$ disagree, $|\hat{m}_t|$ falls below $\sqrt{\hat{s}_t}$. In the worked example the third step was 0.0564 against 0.1000 for the first.
+        \item \textbf{The learning rate of Adam is a step length per parameter.} This is why values near 0.001 work across many networks, while the best rate for SGD changes from task to task.
+        \item The cost is two extra numbers per parameter.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Adaptive Rates on Two Surfaces}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{images/optimisation/adaptive_paths.pdf}\\[0.1em]
+        {\scriptsize A quadratic with $\kappa = 100$, with its steep direction along $\theta_2$ (left) and turned by 45 degrees (right). 150 steps of each method.\par}
+        \column{0.41\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\small\setlength\tabcolsep{4pt}
+        \begin{tabular}{lcc}
+            \toprule
+            Method & Along axes & Turned \\
+            \midrule
+            Gradient descent & 147 & 147 \\
+            Momentum & 98 & 98 \\
+            RMSProp & 59 & 122 \\
+            Adam & 18 & 149 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Steps needed to cut the loss by a factor of 1,000.\par}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A rate per parameter can only rescale the axes of the parameters.
+            \item It removes ill-conditioning that lies along those axes and leaves the rest.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Weight Decay inside Adam}
+    \textbf{Weight decay} shrinks every weight by a small fraction at each step. With SGD, two ways of writing it give the same update:
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item add the penalty $\tfrac{\lambda}{2} \lVert \vtheta \rVert^2$ to the loss, so that the gradient becomes $\vg_t + \lambda \vtheta_t$;
+        \item or shrink the weights directly: $\vtheta_{t+1} = (1 - \eta\lambda)\, \vtheta_t - \eta\, \vg_t$.
+    \end{itemize}
+    With Adam the two are different (Loshchilov and Hutter, 2019):
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{Penalty in the loss.} The term $\lambda \vtheta_t$ enters $\vm$ and $\vs$ and is divided by $\sqrt{\hat{\vs}_t}$ like the rest of the gradient. A weight with large gradients is decayed less than a weight with small gradients.
+        \item \textbf{Decoupled decay (AdamW).} The decay is applied to the weights outside the adaptive step:
+        \[
+            \vtheta_{t+1} = \vtheta_t - \eta \left( \frac{\hat{\vm}_t}{\sqrt{\hat{\vs}_t} + \epsilon} + \lambda\, \vtheta_t \right),
+        \]
+        with $\vm$ and $\vs$ computed from $\vg_t$ alone. Every weight shrinks by the same fraction $\eta\lambda$ per step.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Coupled and Decoupled Decay, Measured}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.56\textheight,keepaspectratio]{images/optimisation/decoupled_decay.pdf}\\[0.1em]
+        {\scriptsize Two weights start at 1. The gradient of the data loss alternates in sign, with size 10 for one weight and 0.1 for the other, so the data alone moves neither. $\eta = 0.01$, $\lambda = 0.1$, 500 steps.\par}
+        \column{0.39\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Adam with the penalty in the loss:} the weight with large gradients ends at 0.934 and the weight with small gradients at 0.008.
+            \item \textbf{AdamW:} both end at 0.596, close to the pure decay $(1 - \eta\lambda)^{500} = 0.606$.
+            \item With decoupled decay, $\lambda$ means the same thing for every weight.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{When weight decay is used with Adam, use AdamW.}
+\end{frame}
