@@ -1,0 +1,115 @@
+\section{Vectors, Jacobians and the Vector-Jacobian Product}
+
+\begin{frame}{From Scalar Nodes to Vector Nodes}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item A layer with 256 units, drawn with scalar nodes, is a graph with hundreds of nodes and hundreds of thousands of edges. Nobody programs it that way. One node holds a whole vector or matrix, and one operation is a whole layer.
+        \item The loss stays a single number. For a node $\vx \in \R^{n}$ the backward value is the vector of the $n$ partial derivatives:
+        \[ \adj{\vx} = \frac{\partial L}{\partial \vx} = \left( \frac{\partial L}{\partial x_1}, \dots, \frac{\partial L}{\partial x_n} \right)^{\!\top} \in \R^{n} . \]
+        \item The same holds for a matrix node $\mW \in \R^{m \times n}$: $\adj{\mW}$ is the $m \times n$ matrix with entries $\partial L / \partial W_{ij}$.
+        \item \textbf{$\adj{v}$ always has the shape of $v$.} This one fact catches most mistakes in a derivation, and it is what makes the update $\mW \leftarrow \mW - \eta\, \adj{\mW}$ well defined.
+        \item Vectors are columns throughout. What has to be worked out is the vector form of ``the signal times the local derivative''.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Jacobian of a Vector Operation}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Let an operation map $\vx \in \R^{n}$ to $\vy = f(\vx) \in \R^{m}$. Its local derivative is no longer one number. There is one for each pair of an output and an input, and together they form the \textbf{Jacobian}:
+        \[ \mJ = \frac{\partial \vy}{\partial \vx} \in \R^{m \times n}, \qquad J_{ij} = \frac{\partial y_i}{\partial x_j} . \]
+        Row $i$ belongs to output $y_i$, column $j$ to input $x_j$.
+        \item Each input $x_j$ is a shared node: it can affect all $m$ outputs. The rule for several paths gives
+        \[ \adj{x}_j = \sum_{i=1}^{m} \adj{y}_i\, \frac{\partial y_i}{\partial x_j} = \sum_{i=1}^{m} J_{ij}\, \adj{y}_i . \]
+        \item That sum is entry $j$ of a matrix-vector product:
+        \[ \boxed{\ \adj{\vx} = \mJ^{\top} \adj{\vy}\ } \qquad \R^{n} \ \leftarrow\ \R^{n \times m} \cdot \R^{m} . \]
+        \item The forward pass maps $n$ numbers to $m$. The backward pass maps $m$ numbers back to $n$, with the transposed Jacobian.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Jacobians}
+    \centering
+    \includegraphics[width=0.82\textwidth,height=0.46\textheight,keepaspectratio]{images/backpropagation/jacobian_structure.pdf}\\[0.1em]
+    {\scriptsize Jacobians of three operations at one random input. Red entries are positive, blue negative, white zero. Each panel is scaled to its own largest entry.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Elementwise function} $y_i = g(x_i)$: output $i$ depends on input $i$ alone, so the Jacobian is diagonal, with entries $g'(x_i)$.
+        \item \textbf{Affine map} $\vy = \mW \vx + \vbias$: $\partial y_i / \partial x_j = W_{ij}$, so the Jacobian is $\mW$ itself, whatever the input.
+        \item \textbf{Softmax} $y_i = e^{x_i} / \sum_k e^{x_k}$: every output depends on every input, so the Jacobian is dense. It is symmetric and each of its rows sums to zero, because the outputs always sum to 1.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Vector-Jacobian Product}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The product $\mJ^{\top} \adj{\vy}$ is called a \textbf{vector-Jacobian product}, because written with a row vector it reads $\adj{\vy}^{\top} \mJ$: a vector times the Jacobian.
+        \item The backward pass needs this product. It never needs $\mJ$ as a stored matrix, and for most operations the product has a short formula of its own.
+    \end{itemize}
+    \vspace{0.2em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Operation & Jacobian & Product $\mJ^{\top} \adj{\vy}$ & Multiplications \\
+        \midrule
+        Elementwise $g$, width $n$ & diagonal, $n \times n$ & $g'(\vx) \odot \adj{\vy}$ & $n$ \\
+        Affine map, $n$ to $m$ & $\mW$, \ $m \times n$ & $\mW^{\top} \adj{\vy}$ & $m\, n$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Here $\odot$ is the elementwise product. For an activation of width 4,096 the Jacobian has $4{,}096^2 = 16{,}777{,}216$ entries, 64~MiB in 32-bit floats, of which 4,096 are not zero. The product needs 4,096 multiplications and no extra memory.
+        \item \textbf{Every layer is implemented by its vector-Jacobian product.} Deriving a backward pass means finding that formula.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Sweep Starts at the Loss}
+    For a chain $\vx \to \vh_1 \to \vh_2 \to \dots \to \vh_k \to L$ with Jacobians $\mJ_1, \dots, \mJ_k$ between neighbours:
+    \[ \adj{\vx} = \mJ_1^{\top}\, \mJ_2^{\top} \cdots \mJ_k^{\top}\, \adj{\vh}_k . \]
+    The product is the same in any order of evaluation. The cost is very different.
+    \vspace{0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{0.33\textwidth}L{0.27\textwidth}r@{}}
+        \toprule
+        Order & Each step is & Multiplications, $n = 1{,}000$, $k = 10$ \\
+        \midrule
+        From the loss end: $\mJ_k^{\top} \adj{\vh}_k$ first & a matrix times a vector, $n^2$ & $k\, n^2 = 1.0 \times 10^{7}$ \\
+        From the input end: $\mJ_1^{\top} \mJ_2^{\top}$ first & a matrix times a matrix, $n^3$ & $(k-1)\, n^3 + n^2 = 9.0 \times 10^{9}$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Starting from the loss is 900 times cheaper here, with all layers of width $n$ and dense Jacobians.
+        \item The reason is the shape of the problem: \textbf{one output, many inputs.} Because $L$ is a single number, the quantity at the loss end is a vector, and it stays a vector under every multiplication by a Jacobian. Starting from the input carries a full matrix through the network.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Layer as a Pair of Functions}
+    \begin{center}
+    \begin{tikzpicture}[font=\sffamily\footnotesize]
+        \node[draw=KAUSTblue, thick, rounded corners=3pt, minimum width=3.6cm, minimum height=1.9cm, fill=KAUSTblue!6] (layer) at (0,0) {};
+        \node at (0,0.6) {\textbf{layer} with parameters $\theta$};
+        \node[text=black!70] at (0,-0.05) {stored: what the backward};
+        \node[text=black!70] at (0,-0.45) {pass will need};
+        \draw[gedge] (-4.6,0.55) -- node[above] {input $\vx$} (-1.8,0.55);
+        \draw[gedge] (1.8,0.55) -- node[above] {output $\vy = f(\vx; \theta)$} (5.2,0.55);
+        \draw[gback] (5.2,-0.55) -- node[below] {$\adj{\vy}$ from the layer after} (1.8,-0.55);
+        \draw[gback] (-1.8,-0.55) -- node[below] {$\adj{\vx}$ to the layer before} (-4.6,-0.55);
+        \draw[gback] (0,-0.95) -- (0,-1.6) node[below, text=KAUSTred] {$\adj{\theta}$ for the update};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.1em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Forward:} take $\vx$, return $\vy$, and keep whatever the local derivatives will need.
+        \item \textbf{Backward:} take $\adj{\vy}$, which has the shape of $\vy$. Return $\adj{\vx}$, which has the shape of $\vx$, and compute $\adj{\theta}$ for each parameter of the layer.
+        \item The layer needs no knowledge of the rest of the network: everything after it is summarised in the array $\adj{\vy}$. A network is a list of such layers, and its backward pass calls their backward functions in reverse order.
+    \end{itemize}
+\end{frame}

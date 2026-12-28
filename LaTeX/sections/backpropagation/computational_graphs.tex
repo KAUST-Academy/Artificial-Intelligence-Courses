@@ -1,0 +1,150 @@
+\section{Computational Graphs}
+
+\begin{frame}{A Loss Written as a Graph}
+    A \textbf{computational graph} records how a result is built from its inputs, one simple operation at a time. Take one sigmoid unit with a squared loss, $L = \big(\sigma(w x + b) - y\big)^2$.
+    \vspace{0.2em}
+    \begin{center}
+    \begin{tikzpicture}
+        \node[gin] (w) at (0,0.55) {$w$};
+        \node[gin] (x) at (0,-0.55) {$x$};
+        \node[gvar] (u) at (2.3,0) {$u = w x$};
+        \node[gin] (b) at (2.3,-1.25) {$b$};
+        \node[gvar] (z) at (4.9,0) {$z = u + b$};
+        \node[gvar] (p) at (7.5,0) {$p = \sigma(z)$};
+        \node[gin] (y) at (7.5,-1.25) {$y$};
+        \node[gvar] (e) at (10.1,0) {$e = p - y$};
+        \node[gloss] (L) at (12.5,0) {$L = e^2$};
+        \draw[gedge] (w) -- (u);
+        \draw[gedge] (x) -- (u);
+        \draw[gedge] (u) -- (z);
+        \draw[gedge] (b) -- (z);
+        \draw[gedge] (z) -- (p);
+        \draw[gedge] (p) -- (e);
+        \draw[gedge] (y) -- (e);
+        \draw[gedge] (e) -- (L);
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.1em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item A \textbf{node} is a value: an input (grey), an intermediate result (blue) or the loss (red). An \textbf{edge} from $a$ to $c$ means that $c$ is computed directly from $a$.
+        \item The graph has no cycles, so its nodes can be listed with every node after the nodes it is computed from. The \textbf{forward pass} computes the values in such an order.
+        \item Each intermediate node is one operation that is easy to differentiate: a product, a sum, a difference, a sigmoid, a square.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Local Derivatives}
+    The \textbf{local derivative} of an operation is the derivative of its output with respect to one of its inputs, with the other inputs held fixed. It involves nothing outside the operation.
+    \vspace{0.4em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Operation & Output & Local derivatives & Needs from the forward pass \\
+        \midrule
+        Sum & $c = a + b$ & $\partial c/\partial a = 1$, \ $\partial c/\partial b = 1$ & nothing \\
+        Difference & $c = a - b$ & $\partial c/\partial a = 1$, \ $\partial c/\partial b = -1$ & nothing \\
+        Product & $c = a\, b$ & $\partial c/\partial a = b$, \ $\partial c/\partial b = a$ & both inputs \\
+        Square & $c = a^2$ & $\partial c/\partial a = 2a$ & the input \\
+        Sigmoid & $c = \sigma(a)$ & $\partial c/\partial a = c\,(1 - c)$ & the output \\
+        tanh & $c = \tanh(a)$ & $\partial c/\partial a = 1 - c^2$ & the output \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Every local derivative is evaluated \textbf{at the values of the forward pass}. The forward pass must therefore keep the values that the last column names.
+        \item A library of operations with their local derivatives is all the calculus that backpropagation needs. The rest is bookkeeping on the graph.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Quantity Carried Backward}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item For every node $v$ of the graph, write
+        \[ \adj{v} = \frac{\partial L}{\partial v} \]
+        for the derivative of the loss with respect to that node. It answers one question: if $v$ were nudged by a small amount, by how many times that amount would $L$ change?
+        \item The loss itself has $\adj{L} = 1$.
+        \item If $v$ is used by exactly one later node $c$, the scalar chain rule gives
+        \[ \adj{v} = \adj{c} \cdot \frac{\partial c}{\partial v} . \]
+        The first factor has already been computed when $c$ was handled. The second is a local derivative.
+        \item So the values $\adj{v}$ are computed in the reverse of the forward order, each from the one after it. This is the \textbf{backward pass}. The barred values of the parameters are the gradient that training needs.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Backward Pass on the Example}
+    Inputs $x = 2$, $w = 0.5$, $b = -1$, $y = 1$. Forward values in blue above each node, backward values in red below.
+    \vspace{0.1em}
+    \begin{center}
+    \begin{tikzpicture}
+        \node[gin] (w) at (0,0.95) {$w$};
+        \node[gin] (x) at (0,-0.95) {$x$};
+        \node[gvar] (u) at (2.1,0) {$u = w x$};
+        \node[gin] (b) at (2.1,-1.75) {$b$};
+        \node[gvar] (z) at (4.5,0) {$z = u + b$};
+        \node[gvar] (p) at (6.9,0) {$p = \sigma(z)$};
+        \node[gin] (y) at (6.9,-1.75) {$y$};
+        \node[gvar] (e) at (9.3,0) {$e = p - y$};
+        \node[gloss] (L) at (11.5,0) {$L = e^2$};
+        \draw[gedge] (w) -- (u);
+        \draw[gedge] (x) -- (u);
+        \draw[gedge] (u) -- (z);
+        \draw[gedge] (b) -- (z);
+        \draw[gedge] (z) -- (p);
+        \draw[gedge] (p) -- (e);
+        \draw[gedge] (y) -- (e);
+        \draw[gedge] (e) -- (L);
+        \node[fval, above=0pt of w] {$0.5$};
+        \node[bval, below=0pt of w] {$\adj{w} = -0.5$};
+        \node[fval, above=0pt of x] {$2$};
+        \node[bval, below=0pt of x] {$\adj{x} = -0.125$};
+        \node[fval, above=0pt of u] {$1$};
+        \node[bval, below=0pt of u] {$\adj{u} = -0.25$};
+        \node[fval, left=0pt of b] {$-1$};
+        \node[bval, below=0pt of b] {$\adj{b} = -0.25$};
+        \node[fval, above=0pt of z] {$0$};
+        \node[bval, anchor=north west] at (z.south) {$\adj{z} = -0.25$};
+        \node[fval, above=0pt of p] {$0.5$};
+        \node[bval, below=0pt of p] {$\adj{p} = -1$};
+        \node[fval, right=0pt of y] {$1$};
+        \node[fval, above=0pt of e] {$-0.5$};
+        \node[bval, anchor=north west] at (e.south) {$\adj{e} = -1$};
+        \node[fval, above=0pt of L] {$0.25$};
+        \node[bval, below=0pt of L] {$\adj{L} = 1$};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{-0.2em}
+    {\footnotesize
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \begin{align*}
+            \adj{e} &= \adj{L} \cdot 2e = 1 \cdot (-1) = -1 \\
+            \adj{p} &= \adj{e} \cdot 1 = -1 \\
+            \adj{z} &= \adj{p} \cdot p\,(1 - p) = -1 \cdot 0.25 = -0.25
+        \end{align*}
+        \column{0.46\textwidth}
+        \begin{align*}
+            \adj{u} &= \adj{z} \cdot 1 = -0.25, \quad \adj{b} = \adj{z} \cdot 1 = -0.25 \\
+            \adj{w} &= \adj{u} \cdot x = -0.25 \cdot 2 = -0.5 \\
+            \adj{x} &= \adj{u} \cdot w = -0.25 \cdot 0.5 = -0.125
+        \end{align*}
+    \end{columns}}
+\end{frame}
+
+\begin{frame}{Reading the Result}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{One sweep gave every derivative.} Seven multiplications produced $\adj{w}$, $\adj{b}$ and $\adj{x}$ together, along with the derivative of the loss with respect to every intermediate value.
+        \item \textbf{The numbers can be tested.} Raising $w$ from $0.5$ by $10^{-6}$ and lowering it by the same amount changes $L$ at a rate of $-0.5$. Central differences give $(-0.5,\ -0.25,\ -0.125)$ for $(w, b, x)$, matching the backward pass to a relative error of $10^{-10}$.
+        \item \textbf{Each operation acts on the backward signal in a fixed way:}
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item a \textbf{sum} hands its signal unchanged to both inputs ($\adj{u} = \adj{b} = \adj{z}$);
+            \item a \textbf{product} hands each input the signal times the \emph{other} input ($\adj{w} = \adj{u}\, x$, \ $\adj{x} = \adj{u}\, w$);
+            \item a \textbf{function of one input} scales the signal by its slope at the forward value ($\adj{z} = \adj{p}\, \sigma'(z)$).
+        \end{itemize}
+        \item \textbf{A slope of zero stops the signal.} Had the sigmoid been saturated, with $p\,(1 - p)$ near 0, every value behind it would have received almost nothing, whatever the error at the output.
+    \end{itemize}
+\end{frame}

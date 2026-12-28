@@ -1,0 +1,152 @@
+\section{The Backward Pass of a Layer}
+
+\begin{frame}{The Affine Layer, One Example}
+    Forward: $\vz = \mW \vx + \vbias$, with $\vx \in \R^{n}$, $\mW \in \R^{m \times n}$, $\vbias, \vz \in \R^{m}$. Given: $\adj{\vz} \in \R^{m}$. Wanted: $\adj{\mW}$, $\adj{\vbias}$, $\adj{\vx}$.
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Write one entry of the output: $z_i = \sum_{j} W_{ij}\, x_j + b_i$.
+        \item \textbf{The weights.} $W_{ij}$ appears in $z_i$ and in no other output, with coefficient $x_j$:
+        \[ \adj{W}_{ij} = \adj{z}_i\, x_j \qquad\Longrightarrow\qquad \adj{\mW} = \adj{\vz}\, \vx^{\top} \quad \text{(an outer product, $m \times n$).} \]
+        \item \textbf{The bias.} $b_i$ appears in $z_i$ with coefficient 1:
+        \[ \adj{\vbias} = \adj{\vz} . \]
+        \item \textbf{The input.} $x_j$ is shared by all $m$ outputs, with coefficient $W_{ij}$ in output $i$:
+        \[ \adj{x}_j = \sum_{i} \adj{z}_i\, W_{ij} \qquad\Longrightarrow\qquad \adj{\vx} = \mW^{\top} \adj{\vz} . \]
+        \item The gradient of a weight is the signal at the unit it enters times the input it carries. A weight on an input that was 0 receives no gradient.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checking a Derivation by Shapes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Quantity & Shape & Formula \\
+            \midrule
+            $\vx$, \ $\adj{\vx}$ & $n$ & $\adj{\vx} = \mW^{\top} \adj{\vz}$ \\
+            $\mW$, \ $\adj{\mW}$ & $m \times n$ & $\adj{\mW} = \adj{\vz}\, \vx^{\top}$ \\
+            $\vbias$, \ $\adj{\vbias}$ & $m$ & $\adj{\vbias} = \adj{\vz}$ \\
+            $\vz$, \ $\adj{\vz}$ & $m$ & given \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item $\adj{\mW}$ must be $m \times n$ and is built from $\adj{\vz}$ (length $m$) and $\vx$ (length $n$). The only product of the two with that shape is $\adj{\vz}\, \vx^{\top}$.
+            \item $\adj{\vx}$ must have length $n$ and is built from $\mW$ ($m \times n$) and $\adj{\vz}$ (length $m$). The only product that fits is $\mW^{\top} \adj{\vz}$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Shapes do not prove a formula, since a wrong formula can have the right shape when $m = n$. They do reject most wrong ones in seconds, which is why every derivation in this lecture carries them.
+        \item The layer stores its input $\vx$ during the forward pass, because $\adj{\mW}$ needs it. It already holds $\mW$.
+        \item The \textbf{first} layer of a network can skip $\adj{\vx}$: its input is data, and nothing is updated there.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Affine Layer, a Mini-Batch}
+    Stack the $B$ examples as the rows of $\mX \in \R^{B \times n}$. The outputs are the rows of $\mZ \in \R^{B \times m}$:
+    \[ \mZ = \mX \mW^{\top} + \mathbf{1}\, \vbias^{\top}, \qquad \text{row } r: \quad \vz_r = \mW \vx_r + \vbias , \]
+    where $\mathbf{1}$ is the column of $B$ ones. Given $\adj{\mZ} \in \R^{B \times m}$, whose row $r$ is $\adj{\vz}_r$.
+    \begin{itemize}
+        \setlength\itemsep{0.2em}
+        \item $\mW$ is a shared node, used by all $B$ rows, so its gradient is the \textbf{sum} of the per-example outer products:
+        \[ \adj{\mW} = \sum_{r=1}^{B} \adj{\vz}_r\, \vx_r^{\top} = \adj{\mZ}^{\top} \mX \quad (m \times n), \qquad\quad \adj{\vbias} = \sum_{r=1}^{B} \adj{\vz}_r = \adj{\mZ}^{\top} \mathbf{1} \quad (m). \]
+        \item Each row of the input receives the signal of its own row of the output:
+        \[ \adj{\mX} = \adj{\mZ}\, \mW \quad (B \times n). \]
+        \item Shapes: $\adj{\mZ}^{\top} \mX$ is $(m \times B)(B \times n)$, and $\adj{\mZ}\, \mW$ is $(B \times m)(m \times n)$.
+    \end{itemize}
+    {\footnotesize With $B = 5$, $n = 4$, $m = 3$ and random values, all three formulas agree with central differences to a relative error below $10^{-9}$.\par}
+\end{frame}
+
+\begin{frame}{An Elementwise Activation}
+    Forward: $\vh = g(\vz)$, applied to each entry. Given $\adj{\vh}$. The Jacobian is diagonal, so the vector-Jacobian product is an elementwise product:
+    \[ \adj{\vz} = \adj{\vh} \odot g'(\vz), \qquad \adj{z}_i = \adj{h}_i\, g'(z_i) . \]
+    \vspace{-1.2em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Activation & Forward & Backward & Stored \\
+        \midrule
+        ReLU & $h = \max(z, 0)$ & $\adj{z} = \adj{h}$ if $z > 0$, else 0 & the mask $z > 0$ \\
+        tanh & $h = \tanh(z)$ & $\adj{z} = \adj{h}\, (1 - h^2)$ & the output $h$ \\
+        Sigmoid & $h = \sigma(z)$ & $\adj{z} = \adj{h}\, h\,(1 - h)$ & the output $h$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0em}
+    \begin{itemize}
+        \setlength\itemsep{0.2em}
+        \item $\vz$, $\vh$, $\adj{\vh}$ and $\adj{\vz}$ all have the same shape, for one example or for a batch. The layer has no parameters.
+        \item \textbf{ReLU is a gate.} An active unit passes its signal back unchanged. An inactive unit passes back nothing, so for that example none of the weights that feed it receive a gradient.
+        \item At $z = 0$ exactly the ReLU has no derivative, and implementations use 0 there.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Softmax With Cross-Entropy: The Pieces}
+    Forward, for $K$ classes, scores $\vz \in \R^{K}$ and a one-hot label $\vy$ with $y_c = 1$ for the correct class $c$:
+    \[ p_k = \frac{e^{z_k}}{\sum_{l=1}^{K} e^{z_l}}, \qquad L = -\sum_{k=1}^{K} y_k \log p_k = -\log p_c . \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{The loss with respect to the probabilities:}
+        \[ \adj{p}_k = \frac{\partial L}{\partial p_k} = -\frac{y_k}{p_k} . \]
+        \item \textbf{The Jacobian of the softmax.} Differentiating $p_k$ with respect to $z_j$ gives two cases:
+        \[ \frac{\partial p_k}{\partial z_j} = \begin{cases} p_k\,(1 - p_k) & j = k \\ -p_k\, p_j & j \neq k \end{cases} \qquad\text{so}\qquad \mJ = \operatorname{diag}(\vp) - \vp\, \vp^{\top} . \]
+        \item Raising one score raises its own probability and lowers every other one, which is why the off-diagonal entries are negative.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Softmax With Cross-Entropy: The Result}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}\setlength\abovedisplayskip{3pt}\setlength\belowdisplayskip{3pt}
+        \item Apply the rule $\adj{z}_j = \sum_k \adj{p}_k\, \partial p_k / \partial z_j$ with the two pieces:
+        \[ \adj{z}_j = -\frac{y_j}{p_j}\, p_j\,(1 - p_j) + \sum_{k \neq j} \frac{y_k}{p_k}\, p_k\, p_j = -y_j + p_j \sum_{k=1}^{K} y_k = p_j - y_j , \]
+        using $\sum_k y_k = 1$. In vector form:
+        \[ \boxed{\ \adj{\vz} = \vp - \vy\ } \]
+        \item \textbf{Numbers.} For $\vz = (2, 1, 0)$ and correct class 1: \ $\vp = (0.665,\ 0.245,\ 0.090)$, \ $L = -\log 0.665 = 0.408$, and
+        \[ \adj{\vz} = (0.665 - 1,\ 0.245,\ 0.090) = (-0.335,\ 0.245,\ 0.090) . \]
+        Central differences return the same three numbers.
+        \item The signal says: raise the score of the correct class, lower the others in proportion to the probability they were given. Its entries sum to zero.
+        \item It is bounded: every entry lies between $-1$ and $1$, however wrong the prediction.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Two Are Implemented as One Layer}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{The separate route divides by a probability.} It first forms $\adj{p}_c = -1/p_c$, then multiplies by the Jacobian. In the example $\adj{p}_c = -1/0.665 = -1.503$. For scores $(0, 800)$ and correct class 1, $p_c$ underflows to 0 and the division returns infinity, while $\vp - \vy = (-1, 1)$ is finite.
+        \item \textbf{The combined route never divides.} One subtraction of two vectors replaces a $K \times K$ Jacobian and a product with it.
+        \item \textbf{The loss itself is computed from the scores:} $L = -z_c + \log \sum_l e^{z_l}$, with the largest score subtracted from all scores first so that no exponential overflows.
+        \item \textbf{For a mini-batch,} with the mean loss $L = \frac{1}{B} \sum_r L_r$, probabilities $\mP \in \R^{B \times K}$ and one-hot labels $\mY \in \R^{B \times K}$:
+        \[ \adj{\mZ} = \frac{1}{B}\, (\mP - \mY) \quad (B \times K). \]
+        The factor $1/B$ enters here, once, and every gradient behind this layer inherits it.
+    \end{itemize}
+    {\footnotesize The batch formula agrees with central differences to a relative error below $10^{-9}$ on a random batch of 5 examples and 3 classes.\par}
+\end{frame}
+
+\begin{frame}{Three Backward Passes on One Page}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.45}
+    \begin{tabular}{@{}L{0.19\textwidth}L{0.21\textwidth}L{0.3\textwidth}L{0.19\textwidth}@{}}
+        \toprule
+        Layer & Forward (batch) & Backward & Stored \\
+        \midrule
+        Affine & $\mZ = \mX \mW^{\top} + \mathbf{1}\, \vbias^{\top}$ & $\adj{\mW} = \adj{\mZ}^{\top} \mX$, \ $\adj{\vbias} = \adj{\mZ}^{\top} \mathbf{1}$, \ $\adj{\mX} = \adj{\mZ}\, \mW$ & the input $\mX$ \\
+        Elementwise activation & $\mH = g(\mZ)$ & $\adj{\mZ} = \adj{\mH} \odot g'(\mZ)$ & the mask or the output $\mH$ \\
+        Softmax with mean cross-entropy & $\mP = \operatorname{softmax}(\mZ)$, \ $L = -\frac{1}{B} \sum_r \log p_{r, c_r}$ & $\adj{\mZ} = \frac{1}{B}\, (\mP - \mY)$ & the probabilities $\mP$ and the labels \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Shapes: $\mX$ is $B \times n$, $\mW$ is $m \times n$, $\mZ$ and $\mH$ are $B \times m$, $\mP$ and $\mY$ are $B \times K$. Every barred quantity has the shape of the quantity under the bar.
+        \item These three rows are enough to train any fully connected classifier, of any depth. Each one was confirmed with central differences.
+    \end{itemize}
+\end{frame}

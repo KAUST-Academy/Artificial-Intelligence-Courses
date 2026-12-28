@@ -1,0 +1,109 @@
+\section{Graphs With Shared Nodes}
+
+\begin{frame}{When a Value Is Used More Than Once}
+    In the first graph every value fed exactly one later operation. Real networks break that rule everywhere.
+    \begin{center}
+    \begin{tikzpicture}
+        \node[gin] (w) at (0,0.55) {$w$};
+        \node[gin] (x) at (0,-0.55) {$x$};
+        \node[gvar] (u) at (2.4,0) {$u = w x$};
+        \node[gvar] (h) at (5.0,0.9) {$h = \tanh(u)$};
+        \node[gvar] (y) at (7.9,0) {$y = h + u$};
+        \node[gin] (t) at (7.9,-1.2) {$t$};
+        \node[gloss] (L) at (11.2,0) {$L = \tfrac{1}{2}(y - t)^2$};
+        \draw[gedge] (w) -- (u);
+        \draw[gedge] (x) -- (u);
+        \draw[gedge] (u) -- (h);
+        \draw[gedge] (h) -- (y);
+        \draw[gedge] (u) -- (y);
+        \draw[gedge] (t) -- (L);
+        \draw[gedge] (y) -- (L);
+    \end{tikzpicture}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Here $u$ is a \textbf{shared node}: it feeds the tanh and also goes straight into the sum, so the loss depends on $u$ along two paths.
+        \item Sharing is the normal case. One hidden unit feeds every unit of the next layer, one weight is applied to every example of the mini-batch, and a connection that skips a layer, as in this graph, reuses a value further on.
+        \item The single-consumer rule $\adj{v} = \adj{c}\, \partial c / \partial v$ no longer says what $\adj{u}$ is.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Chain Rule for Several Paths}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item Suppose $v$ is used directly by the nodes $c_1, \dots, c_k$. A small change $\Delta v$ changes each of them, by about $(\partial c_j / \partial v)\, \Delta v$, and each of those changes moves the loss by $\adj{c}_j$ times its size. To first order the effects add:
+        \[ \Delta L \approx \textstyle\sum_{j=1}^{k} \adj{c}_j\, \dfrac{\partial c_j}{\partial v}\, \Delta v . \]
+        \item This is the multivariate chain rule, and it gives the general rule of the backward pass:
+        \[ \boxed{\ \adj{v} = \sum_{j=1}^{k} \adj{c}_j\, \frac{\partial c_j}{\partial v}\ } \qquad \text{the sum runs over the nodes that use } v . \]
+        \item \textbf{Multiply along an edge, add where edges meet.} Each consumer sends back its own signal times its own local derivative, and $v$ adds what it receives.
+        \item $\adj{v}$ is complete only after \emph{all} of its consumers have sent their share. The reverse of the forward order guarantees this.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Two Paths Into One Node}
+    Inputs $x = 1$, $w = 0.5$, $t = 2$. Forward: $u = 0.5$, \ $h = \tanh(0.5) = 0.4621$, \ $y = 0.9621$, \ $L = 0.5386$.
+    \begin{center}
+    \begin{tikzpicture}
+        \node[gin] (w) at (0,0.55) {$w$};
+        \node[gin] (x) at (0,-0.55) {$x$};
+        \node[gvar] (u) at (2.4,0) {$u = w x$};
+        \node[gvar] (h) at (5.0,0.9) {$h = \tanh(u)$};
+        \node[gvar] (y) at (7.9,0) {$y = h + u$};
+        \node[gloss] (L) at (11.2,0) {$L = \tfrac{1}{2}(y - t)^2$};
+        \draw[gedge] (w) -- (u);
+        \draw[gedge] (x) -- (u);
+        \draw[gedge] (u) -- (h);
+        \draw[gedge] (h) -- (y);
+        \draw[gedge] (u) -- (y);
+        \draw[gedge] (y) -- (L);
+        \draw[gback] (y.south west) to[bend left=14] node[bval, below, pos=0.5] {$-1.0379$} (u.south east);
+        \draw[gback] (h.north west) to[bend right=18] node[bval, above left, pos=0.4] {$-0.8162$} (u.north);
+        \node[bval, below=0pt of L] {$\adj{L} = 1$};
+        \node[bval, above=0pt of y] {$\adj{y} = -1.0379$};
+        \node[bval, above=0pt of h] {$\adj{h} = -1.0379$};
+        \node[bval, above=0pt of w] {$\adj{w} = -1.8541$};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{-0.9em}
+    {\small
+    \begin{align*}
+        \adj{y} &= y - t = -1.0379, \qquad \adj{h} = \adj{y} \cdot 1 = -1.0379, \\
+        \adj{u} &= \underbrace{\adj{y} \cdot 1}_{\text{from the sum}} + \underbrace{\adj{h} \cdot (1 - h^2)}_{\text{from the tanh}} = -1.0379 + (-1.0379)(0.7864) = -1.8541, \\
+        \adj{w} &= \adj{u} \cdot x = -1.8541 .
+    \end{align*}}
+
+
+    \vspace{-0.9em}
+    {\footnotesize Central differences give $\partial L / \partial w = -1.8541$. One path alone would give $-0.8162$ or $-1.0379$, about half the true value.\par}
+\end{frame}
+
+\begin{frame}{The Backward Pass as an Algorithm}
+    \textbf{Input:} a graph whose nodes $v_1, \dots, v_N$ are listed in forward order, with $v_N = L$.
+    \vspace{0.4em}
+    \begin{enumerate}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Forward pass.} For $i = 1, \dots, N$: compute $v_i$ from its inputs and keep it.
+        \item \textbf{Initialise.} Set $\adj{v}_N = 1$ and $\adj{v}_i = 0$ for every other node.
+        \item \textbf{Backward pass.} For $i = N, N-1, \dots, 1$: for every input $a$ of the node $v_i$,
+        \[ \adj{a} \leftarrow \adj{a} + \adj{v}_i \cdot \frac{\partial v_i}{\partial a} . \]
+        \item \textbf{Output.} The values $\adj{\theta}$ of the parameter nodes form the gradient $\nabla_\theta L$.
+    \end{enumerate}
+    \vspace{0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Step 3 sends signals \emph{from} each node to its inputs. The sum over consumers builds up in $\adj{a}$ one term at a time, and it is complete by the time the sweep reaches $a$.
+        \item Each edge of the graph is used once in the forward pass and once in the backward pass.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why One Sweep Is Enough}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item Written out in full, $\partial L / \partial w$ is a sum over every path from $w$ to $L$ of the product of the local derivatives along the path. For the last example:
+        \[ \frac{\partial L}{\partial w} = \underbrace{x \cdot 1 \cdot (y - t)}_{\text{path through the sum}} + \underbrace{x \cdot (1 - h^2) \cdot 1 \cdot (y - t)}_{\text{path through the tanh}} . \]
+        \item The backward pass computes the same number in factored form, with the shared factors $(y - t)$ and $x$ used once each:
+        \[ \frac{\partial L}{\partial w} = x \cdot \big[\, 1 + (1 - h^2) \,\big] \cdot (y - t) . \]
+        \item In a deep network the saving decides everything. With 10 hidden layers of width 100, one first-layer unit has $10^{18}$ paths to the loss, and the layers after the first have 90,100 connections. The backward pass does one multiplication and one addition per connection.
+        \item \textbf{Cost of the backward pass: proportional to the number of edges of the graph,} which is the cost of the forward pass up to a constant.
+    \end{itemize}
+\end{frame}

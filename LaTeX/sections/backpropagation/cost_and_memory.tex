@@ -1,0 +1,97 @@
+\section{Cost and Memory of the Backward Pass}
+
+\begin{frame}{Counting the Work in One Layer}
+    An affine layer from $n$ inputs to $m$ outputs, one example, counted in multiplications.
+    \vspace{0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}llrr@{}}
+        \toprule
+        Pass & Computation & Multiplications & $n = 784$, $m = 256$ \\
+        \midrule
+        Forward & $\vz = \mW \vx + \vbias$ & $m\, n$ & 200,704 \\
+        Backward, parameters & $\adj{\mW} = \adj{\vz}\, \vx^{\top}$ & $m\, n$ & 200,704 \\
+        Backward, input & $\adj{\vx} = \mW^{\top} \adj{\vz}$ & $m\, n$ & 200,704 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The backward pass of an affine layer costs \textbf{twice its forward pass}: one product to pass the signal on, one to form the gradient of the weights. The first layer skips $\adj{\vx}$ and costs the same as its forward pass.
+        \item An activation of width $m$ costs $m$ operations in each direction, which is negligible next to $m\, n$.
+        \item Nothing in the count depends on the number of parameters as a separate factor. The gradient of all $m\, n$ weights of the layer comes from one outer product.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost of a Whole Training Step}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.55em}
+            \item Summed over the layers, a forward and a backward pass together cost about \textbf{three forward passes} in multiplications, and somewhat less when the first layer is the largest.
+            \item Measured on six networks, the two passes together took between about 2 and 3 times the forward pass alone.
+            \item Finite differences cost $2P$ forward passes: 470,292 for the network with 235,146 parameters, against the equivalent of two or three. The factor of about 200,000 grows in proportion to $P$.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/backpropagation/cost_of_a_gradient.pdf}\\[0.1em]
+        {\scriptsize Time for one gradient on a batch of 64 against the number of parameters, in NumPy on one laptop processor core. Both axes are logarithmic.\par}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize \textbf{The gradient of a scalar loss with respect to all parameters costs a small constant multiple of the loss itself.} The constant does not depend on how many parameters there are.\par}
+\end{frame}
+
+\begin{frame}{What the Backward Pass Must Remember}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item Every backward function uses values from the forward pass. The affine layer needs its input, for $\adj{\mW} = \adj{\mZ}^{\top} \mX$. The activation needs its mask or its output, for $g'$. The softmax with cross-entropy needs the probabilities.
+        \item The last layer's backward function runs first and the first layer's runs last, so the input of the \emph{first} layer is kept through both passes. Nothing can be thrown away during the forward pass.
+        \item \textbf{Training memory} therefore holds, at the same moment, the parameters, a gradient array of the same size for each of them, and the stored activations of \emph{every} layer for \emph{every} example of the batch.
+        \item \textbf{Prediction memory} is smaller. With no backward pass to come, the output of a layer is discarded as soon as the next layer has used it, so only two neighbouring layers are alive at a time.
+        \item The parameters and their gradients are fixed by the network. The stored activations grow with the batch size and with the depth.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Memory Against Batch Size}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{images/backpropagation/memory_vs_batch.pdf}\\[0.1em]
+        {\scriptsize Memory of one training step for a 784-2048-2048-2048-10 network in 32-bit floats, counted from the array sizes. Dashed: prediction on a batch of the same size.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The network has 10,020,874 parameters: 38.2~MiB, and the same again for their gradients.
+            \item The backward pass keeps $784 + 3 \cdot 2{,}048 + 10 = 6{,}938$ numbers per example, 27.1~KiB.
+            \item At a batch of 256 the stored activations take 6.8~MiB and hardly matter. At 4,096 they take 108.4~MiB and exceed the parameters and gradients together, which they pass at a batch of about 2,900.
+            \item Prediction keeps at most $2 \cdot 2{,}048 = 4{,}096$ numbers per example and no gradients.
+            \item The count is a lower bound. Optimisers that keep running averages add one or two more arrays of the size of the parameters.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Memory Against Depth}
+    Hidden layers of 2,048 units, input of 784, output of 10, batch of 256, 32-bit floats.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}rrrr@{}}
+        \toprule
+        Hidden layers & Stored per example (training) & Stored for the batch & Alive per example (prediction) \\
+        \midrule
+        3 & 6,938 numbers & 6.8 MiB & 4,096 numbers \\
+        10 & 21,274 numbers & 20.8 MiB & 4,096 numbers \\
+        50 & 103,194 numbers & 100.8 MiB & 4,096 numbers \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Stored activations grow in proportion to depth times batch size.} Prediction memory does not grow with depth at all.
+        \item In a fully connected network the weight matrices are large and the activations are small beside them. In layers that apply a small set of weights at many positions of a large input, the balance reverses.
+        \item When a training step runs out of memory, the batch size is the first thing to reduce: it cuts the stored activations in proportion and leaves the network unchanged. A model that fits in memory for prediction may not fit for training.
+    \end{itemize}
+\end{frame}

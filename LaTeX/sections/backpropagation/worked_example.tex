@@ -1,0 +1,143 @@
+\section{A Worked Two-Layer Example}
+
+\begin{frame}{The Network and Its Graph}
+    Two inputs, three ReLU hidden units, two classes. One training example, with correct class 1.
+    \vspace{0.2em}
+    \begin{center}
+    \begin{tikzpicture}
+        \node[gin] (x) at (0,0) {$\vx$};
+        \node[gvar] (z1) at (2.5,0) {$\vz_1$};
+        \node[gvar] (h) at (5.0,0) {$\vh$};
+        \node[gvar] (z2) at (7.5,0) {$\vz_2$};
+        \node[gloss] (L) at (12.0,0) {$L$};
+        \node[gin] (W1) at (1.25,-1.1) {$\mW_1,\, \vbias_1$};
+        \node[gin] (W2) at (6.25,-1.1) {$\mW_2,\, \vbias_2$};
+        \node[gin] (y) at (9.75,-1.1) {$\vy$};
+        \draw[gedge] (x) -- node[above, font=\sffamily\scriptsize] {affine} (z1);
+        \draw[gedge] (z1) -- node[above, font=\sffamily\scriptsize] {ReLU} (h);
+        \draw[gedge] (h) -- node[above, font=\sffamily\scriptsize] {affine} (z2);
+        \draw[gedge] (z2) -- node[above, font=\sffamily\scriptsize] {softmax, cross-entropy} (L);
+        \draw[gedge] (W1) -- (1.25,-0.05);
+        \draw[gedge] (W2) -- (6.25,-0.05);
+        \draw[gedge] (y) -- (9.75,-0.05);
+        \node[font=\sffamily\scriptsize, text=black!60, above=0pt of x] {2};
+        \node[font=\sffamily\scriptsize, text=black!60, above=0pt of z1] {3};
+        \node[font=\sffamily\scriptsize, text=black!60, above=0pt of h] {3};
+        \node[font=\sffamily\scriptsize, text=black!60, above=0pt of z2] {2};
+        \node[font=\sffamily\scriptsize, text=black!60, above=0pt of L] {1};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.1em}
+    \small
+    \[ \vx = \begin{pmatrix} 1 \\ 2 \end{pmatrix}, \quad
+       \mW_1 = \begin{pmatrix} 1 & -1 \\ 0.5 & 0.5 \\ -1 & 1 \end{pmatrix}, \quad
+       \vbias_1 = \begin{pmatrix} 0 \\ 0 \\ 0 \end{pmatrix}, \quad
+       \mW_2 = \begin{pmatrix} 1 & 0.5 & -1 \\ -1 & 1 & 0.5 \end{pmatrix}, \ \
+       \vbias_2 = \begin{pmatrix} 0 \\ 0 \end{pmatrix}, \ \ 
+       \vy = \begin{pmatrix} 1 \\ 0 \end{pmatrix}. \]
+    \vspace{0.1em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The grey numbers are the lengths of the vectors. The network has $3 \cdot 2 + 3 + 2 \cdot 3 + 2 = 17$ parameters.
+        \item The parameter nodes enter the graph like any other input. The backward pass will give each of them a barred value of its own shape.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Forward Pass}
+    \begin{align*}
+        \vz_1 &= \mW_1 \vx + \vbias_1 = \begin{pmatrix} 1 \cdot 1 - 1 \cdot 2 \\ 0.5 \cdot 1 + 0.5 \cdot 2 \\ -1 \cdot 1 + 1 \cdot 2 \end{pmatrix} = \begin{pmatrix} -1 \\ 1.5 \\ 1 \end{pmatrix}, &
+        \vh &= \max(\vz_1, 0) = \begin{pmatrix} 0 \\ 1.5 \\ 1 \end{pmatrix}, \\[0.5em]
+        \vz_2 &= \mW_2 \vh + \vbias_2 = \begin{pmatrix} 0 + 0.75 - 1 \\ 0 + 1.5 + 0.5 \end{pmatrix} = \begin{pmatrix} -0.25 \\ 2 \end{pmatrix}, &
+        \vp &= \operatorname{softmax}(\vz_2) = \begin{pmatrix} 0.0953 \\ 0.9047 \end{pmatrix}, \\[0.5em]
+        L &= -\log p_1 = -\log 0.0953 = 2.3502 .
+    \end{align*}
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item The network gives the correct class a probability of 0.0953. It is confidently wrong, and the loss is large.
+        \item The first hidden unit is inactive on this example ($z = -1$). The other two are active.
+        \item Kept for the backward pass: $\vx$, the mask $(0, 1, 1)$ of the ReLU, $\vh$, and $\vp$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Backward Pass: Output Layer}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item \textbf{Softmax with cross-entropy:} $\adj{\vz}_2 = \vp - \vy$.
+        \[ \adj{\vz}_2 = \begin{pmatrix} 0.0953 - 1 \\ 0.9047 - 0 \end{pmatrix} = \begin{pmatrix} -0.9047 \\ 0.9047 \end{pmatrix} \]
+        \item \textbf{Affine layer 2, parameters:} $\adj{\mW}_2 = \adj{\vz}_2\, \vh^{\top}$, a $2 \times 3$ matrix, and $\adj{\vbias}_2 = \adj{\vz}_2$.
+        \[ \adj{\mW}_2 = \begin{pmatrix} -0.9047 \\ 0.9047 \end{pmatrix} \begin{pmatrix} 0 & 1.5 & 1 \end{pmatrix} = \begin{pmatrix} 0 & -1.3570 & -0.9047 \\ 0 & 1.3570 & 0.9047 \end{pmatrix} \]
+        \item \textbf{Affine layer 2, input:} $\adj{\vh} = \mW_2^{\top} \adj{\vz}_2$, a vector of length 3.
+        \[ \adj{\vh} = \begin{pmatrix} 1 & -1 \\ 0.5 & 1 \\ -1 & 0.5 \end{pmatrix} \begin{pmatrix} -0.9047 \\ 0.9047 \end{pmatrix} = \begin{pmatrix} -1.8093 \\ 0.4523 \\ 1.3570 \end{pmatrix} \]
+        \item The first column of $\adj{\mW}_2$ is zero: the first hidden unit sent 0 forward, so the weights on its output receive no gradient.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Backward Pass: Hidden Layer}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}\setlength\abovedisplayskip{4pt}\setlength\belowdisplayskip{4pt}
+        \item \textbf{ReLU:} $\adj{\vz}_1 = \adj{\vh} \odot \text{mask}$, with the mask $(0, 1, 1)$ kept from the forward pass.
+        \[ \adj{\vz}_1 = \begin{pmatrix} -1.8093 \\ 0.4523 \\ 1.3570 \end{pmatrix} \odot \begin{pmatrix} 0 \\ 1 \\ 1 \end{pmatrix} = \begin{pmatrix} 0 \\ 0.4523 \\ 1.3570 \end{pmatrix} \]
+        \item \textbf{Affine layer 1, parameters:} $\adj{\mW}_1 = \adj{\vz}_1\, \vx^{\top}$, a $3 \times 2$ matrix, and $\adj{\vbias}_1 = \adj{\vz}_1$.
+        \[ \adj{\mW}_1 = \begin{pmatrix} 0 \\ 0.4523 \\ 1.3570 \end{pmatrix} \begin{pmatrix} 1 & 2 \end{pmatrix} = \begin{pmatrix} 0 & 0 \\ 0.4523 & 0.9047 \\ 1.3570 & 2.7140 \end{pmatrix} \]
+        \item $\adj{\vx}$ is not computed: the input is data.
+        \item The first hidden unit had the largest signal of the three, $-1.8093$, and the gate removed all of it. Its row of $\adj{\mW}_1$ is zero, and this example teaches that unit nothing.
+    \end{itemize}
+    {\footnotesize All 17 entries of the gradient agree with central differences to a relative error below $2 \times 10^{-10}$.\par}
+\end{frame}
+
+\begin{frame}{The Update}
+    One step of gradient descent with $\eta = 0.1$ on all four parameter arrays, $\theta \leftarrow \theta - \eta\, \adj{\theta}$, then a new forward pass:
+    \vspace{0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}lrr@{}}
+        \toprule
+        & Before the step & After the step \\
+        \midrule
+        Loss $L$ & 2.3502 & 0.8805 \\
+        Probability of the correct class & 0.0953 & 0.4146 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The gradient promised more. Its squared length is 19.2322, so to first order the loss should have fallen by $\eta \cdot 19.2322 = 1.9232$, to $0.4270$. It fell by $1.4697$.
+        \item The gradient describes the loss only near the current parameters. A step of $0.1$ was long enough here for the curvature of the loss to matter.
+        \item The step still helped because the direction was right. Had any of the four arrays been computed with a wrong sign or a missing term, this table could look similar for a while, which is why a backward pass is tested directly and is never judged by whether the loss goes down.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Same Step for a Mini-Batch, in NumPy}
+\begin{columns}[T,onlytextwidth]
+\column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+def forward_backward(X, Y, W1, b1, W2, b2):
+    B = X.shape[0]
+    Z1 = X @ W1.T + b1             # (B, n1)
+    H = np.maximum(Z1, 0)          # (B, n1)
+    Z2 = H @ W2.T + b2             # (B, K)
+    P = softmax(Z2)                # (B, K)
+    loss = -np.sum(Y * np.log(P)) / B
+
+    Z2_bar = (P - Y) / B           # (B, K)
+    W2_bar = Z2_bar.T @ H          # (K, n1)
+    b2_bar = Z2_bar.sum(axis=0)    # (K,)
+    H_bar = Z2_bar @ W2            # (B, n1)
+    Z1_bar = H_bar * (Z1 > 0)      # (B, n1)
+    W1_bar = Z1_bar.T @ X          # (n1, n0)
+    b1_bar = Z1_bar.sum(axis=0)    # (n1,)
+    return loss, (W1_bar, b1_bar, W2_bar, b2_bar)
+\end{lstlisting}
+\column{0.41\textwidth}
+\begin{itemize}\small
+    \setlength\itemsep{0.5em}
+    \item Five lines forward, seven lines backward. Each backward line is one row of the table of layers.
+    \item The backward lines mirror the forward lines in reverse order, and each uses values that the forward lines kept: \texttt{H}, \texttt{Z1}, \texttt{X}, \texttt{P}.
+    \item The comment on each line is the shape of its result. \texttt{W1\_bar} has the shape of \texttt{W1}, and so on for every array.
+    \item \texttt{softmax} subtracts the row maximum before it takes exponentials.
+    \item Tested on a batch of 8 with 6 inputs, 10 hidden units and 4 classes: relative error below $10^{-9}$ on all four arrays.
+\end{itemize}
+\end{columns}
+\end{frame}

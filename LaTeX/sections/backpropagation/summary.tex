@@ -1,0 +1,26 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item \textbf{A gradient by finite differences costs $2P$ forward passes.} Backpropagation does a constant amount of work per operation of the forward pass.
+        \item \textbf{A computational graph breaks the loss into operations with known local derivatives.} The backward pass carries $\adj{v} = \partial L / \partial v$ from the loss to every node, in the reverse of the forward order.
+        \item \textbf{Multiply along an edge, add where edges meet.} A value used by several operations adds the signals they send back. In the example the two paths gave $-1.0379$ and $-0.8162$, and their sum $-1.8541$ matched the numerical value.
+        \item \textbf{For vector nodes the local derivative is a Jacobian,} and the backward step is the vector-Jacobian product $\adj{\vx} = \mJ^{\top} \adj{\vy}$. The Jacobian is never stored.
+        \item \textbf{Three layers:} affine, $\adj{\mW} = \adj{\mZ}^{\top} \mX$, $\adj{\vbias} = \adj{\mZ}^{\top} \mathbf{1}$, $\adj{\mX} = \adj{\mZ}\, \mW$; activation, $\adj{\mZ} = \adj{\mH} \odot g'(\mZ)$; softmax with mean cross-entropy, $\adj{\mZ} = (\mP - \mY)/B$. Every barred array has the shape of the array under the bar.
+        \item \textbf{A backward pass is tested with a gradient check:} central differences, a step between $10^{-6}$ and $10^{-4}$, 64-bit floats, the relative error reported per array. Correct code gave $10^{-10}$, and each planted mistake gave more than $0.1$.
+        \item \textbf{Time:} a forward and a backward pass cost about three forward passes. \textbf{Memory:} training keeps the activations of every layer for every example, so it grows with depth times batch size, and prediction does not.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.4em}
+        \item Draw the computational graph of $L = (w x + b - y)^2 + \lambda w^2$. Which node is shared? Write $\adj{w}$ as a sum of two terms and say which path each one comes from.
+        \item A layer computes $\vy = \vx + f(\vx)$, where $f$ has Jacobian $\mJ_f$. Give $\adj{\vx}$ in terms of $\adj{\vy}$. What does the result say about the signal that reaches $\vx$ when $\mJ_f$ is close to zero?
+        \item An affine layer maps a batch of 32 examples from 100 inputs to 50 outputs. Give the shapes of $\mX$, $\mW$, $\adj{\mZ}$, $\adj{\mW}$ and $\adj{\mX}$, and the two matrix products of its backward pass.
+        \item In the worked example, change the label to class 2 and keep everything else. Compute the new $\adj{\vz}_2$ and $\adj{\vh}$. Which hidden unit now receives the largest signal, and does its gate let it through?
+        \item A gradient check reports $10^{-9}$ for $\mW_2$ and $\vbias_2$, and $0.4$ for $\mW_1$ and $\vbias_1$. Name two lines of the backward pass that could be at fault and one that cannot.
+        \item A network trains with a batch of 64 and runs out of memory with a batch of 128. Its parameters take 2 GiB. What does that tell you about the size of its stored activations per example?
+    \end{enumerate}
+\end{frame}

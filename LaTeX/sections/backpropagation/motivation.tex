@@ -1,0 +1,73 @@
+\section{The Cost of a Gradient}
+
+\begin{frame}{What One Training Step Needs}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item A network with parameters $\theta$ is trained by repeating one step on a mini-batch of $B$ examples:
+        \[ \theta \leftarrow \theta - \eta\, \nabla_{\theta} L, \qquad L = \frac{1}{B} \sum_{n=1}^{B} \ell\big( f(\vx_n; \theta),\, y_n \big). \]
+        \item The gradient $\nabla_{\theta} L$ has one entry per parameter. A small classifier for $28 \times 28$ images with layers of 784, 256, 128 and 10 units has
+        \[ P = (784 \cdot 256 + 256) + (256 \cdot 128 + 128) + (128 \cdot 10 + 10) = 235{,}146 \ \text{parameters.} \]
+        \item Training takes thousands to millions of steps, and every step needs all $P$ entries again, because the gradient changes whenever $\theta$ does.
+        \item The question of this lecture: \textbf{how are all $P$ partial derivatives computed, exactly, at a cost close to that of computing $L$ once?}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{First Attempt: Nudge Each Parameter}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.55em}
+            \item A partial derivative can be approximated from its definition. Change one parameter by a small $\varepsilon$ and measure the loss on both sides:
+            \[ \frac{\partial L}{\partial \theta_i} \approx \frac{L(\theta + \varepsilon\, \mathbf{e}_i) - L(\theta - \varepsilon\, \mathbf{e}_i)}{2 \varepsilon}, \]
+            where $\mathbf{e}_i$ is 1 in position $i$ and 0 elsewhere.
+            \item Each entry costs two forward passes, so one gradient costs $2P$ of them: 470,292 for the network with 235,146 parameters.
+            \item The result is also only approximate, and its accuracy depends on $\varepsilon$.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/backpropagation/cost_of_a_gradient.pdf}\\[0.1em]
+        {\scriptsize Time for one gradient on a batch of 64, six fully connected networks in NumPy on one laptop processor core. Red: $2P$ times the measured forward pass. Crosses: the two smallest networks, run in full.\par}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize For the 235,146-parameter network the estimate is over two minutes for one gradient, and over two hours for the largest network. The method of this lecture took 0.6 and 7 milliseconds.\par}
+\end{frame}
+
+\begin{frame}{Second Attempt: One Formula per Weight}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The scalar chain rule gives an exact formula for any single weight: multiply the derivatives along a path from the weight to the loss, and add the products over all such paths.
+        \item In a network with hidden layers of width $n$, a unit in the first hidden layer reaches the loss through every choice of one unit in each later layer.
+    \end{itemize}
+    \begin{center}
+    {\small
+    \begin{tabular}{@{}rrr@{}}
+        \toprule
+        Hidden layers of width 100 & Paths from one first-layer unit to the loss & Connections behind it \\
+        \midrule
+        2 & $10^{2}$ & 10,100 \\
+        4 & $10^{6}$ & 30,100 \\
+        6 & $10^{10}$ & 50,100 \\
+        10 & $10^{18}$ & 90,100 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item The number of paths grows as $n^{d-1}$ with the number $d$ of hidden layers. The number of connections grows as $d\, n^2$.
+        \item The paths share almost all of their factors. A method that does one piece of work per \textbf{connection}, and none per path, would be cheap.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Plan of the Lecture}
+    \textbf{Backpropagation} computes the exact gradient by doing a constant amount of work per operation of the forward pass. It rests on three ideas, taken in turn.
+    \vspace{0.4em}
+    \begin{enumerate}
+        \setlength\itemsep{0.6em}
+        \item \textbf{The computational graph.} Write the loss as a sequence of simple operations. Each operation knows only its own derivative.
+        \item \textbf{One backward sweep.} Visit the operations in the reverse of the order in which they were computed. At each value, collect one number: the derivative of the loss with respect to it. Every shared factor is then computed once.
+        \item \textbf{Vector-Jacobian products.} When the values are vectors and matrices, a layer passes the derivative backward with one matrix product. The matrix of all its partial derivatives is never written down.
+    \end{enumerate}
+    \vspace{0.5em}
+    {\footnotesize With these in hand the lecture derives the backward pass of three layers, runs a two-layer network by hand in matrix form, shows how to test a backward pass, and counts its time and memory.\par}
+\end{frame}

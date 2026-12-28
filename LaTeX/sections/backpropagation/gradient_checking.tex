@@ -1,0 +1,69 @@
+\section{Gradient Checking}
+
+\begin{frame}{Testing a Backward Pass}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item A backward pass with a mistake still returns arrays of the right shape, and the loss often still falls. Finite differences are far too slow for training, and they suit a test well: they use the forward pass only, so they share no code with the backward pass under test.
+        \item A \textbf{gradient check} compares the two on a small problem. The backward pass gives the analytic gradient $\mathbf{g}$. Central differences give the numerical gradient $\hat{\mathbf{g}}$, one parameter at a time:
+        \[ \hat{g}_i = \frac{L(\theta + \varepsilon\, \mathbf{e}_i) - L(\theta - \varepsilon\, \mathbf{e}_i)}{2 \varepsilon} . \]
+        \item The check reports the \textbf{relative error}
+        \[ \frac{\lVert \mathbf{g} - \hat{\mathbf{g}} \rVert}{\lVert \mathbf{g} \rVert + \lVert \hat{\mathbf{g}} \rVert} , \]
+        which is 0 for perfect agreement and 1 for gradients that point in opposite directions.
+        \item A relative measure is needed because the size of a gradient varies by orders of magnitude between layers.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Step Size}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{images/backpropagation/gradcheck_error_vs_step.pdf}\\[0.1em]
+        {\scriptsize Relative error of the numerical gradient against the exact one, for a 6-10-4 ReLU network (114 parameters, batch of 8, 64-bit floats). The step shrinks from left to right.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Large steps: truncation error.} The difference quotient is the slope of a chord. The central difference is wrong by a term in $\varepsilon^2$, the one-sided difference $\big(L(\theta + \varepsilon \mathbf{e}_i) - L(\theta)\big)/\varepsilon$ by a term in $\varepsilon$.
+            \item \textbf{Small steps: round-off error.} The two losses agree in almost all their digits, and their difference keeps only the last few. That error grows as $1/\varepsilon$.
+            \item The best step sits between the two. Central: error $4.6 \times 10^{-11}$ at $\varepsilon = 10^{-5}$. One-sided: $3.0 \times 10^{-8}$ at $\varepsilon = 3 \times 10^{-8}$.
+            \item \textbf{Use central differences with $\varepsilon$ between $10^{-6}$ and $10^{-4}$.} The error stays below $10^{-8}$ across that whole range, so the choice is not delicate.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What a Failed Check Looks Like}
+    The same network and batch, with four mistakes put into the backward pass one at a time. Relative error for each parameter array, central differences, $\varepsilon = 10^{-6}$.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{0.36\textwidth}rrrr@{}}
+        \toprule
+        Backward pass & $\mW_1$ & $\vbias_1$ & $\mW_2$ & $\vbias_2$ \\
+        \midrule
+        Correct & $4.6 \times 10^{-10}$ & $7.7 \times 10^{-10}$ & $2.8 \times 10^{-10}$ & $2.1 \times 10^{-10}$ \\
+        ReLU mask left out & 0.30 & 0.60 & $2.8 \times 10^{-10}$ & $2.1 \times 10^{-10}$ \\
+        Factor $1/B$ left out & 0.78 & 0.78 & 0.78 & 0.78 \\
+        $\mP$ used in place of $\mP - \mY$ & 0.67 & 0.66 & 0.74 & 0.88 \\
+        $\vbias_1$ averaged over the batch & $4.6 \times 10^{-10}$ & 0.78 & $2.8 \times 10^{-10}$ & $2.1 \times 10^{-10}$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item A correct pass and a wrong one are nine orders of magnitude apart in 64-bit arithmetic.
+        \item \textbf{Report the error per array.} Every array computed before the faulty line of the backward pass is right, and the first wrong array marks the line.
+        \item A wrong constant factor gives the same error everywhere: $0.78 = (B - 1)/(B + 1)$ for $B = 8$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Four Ways to Spoil a Check}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Single precision.} In 32-bit floats the best the same check reaches is a relative error of $2.4 \times 10^{-4}$, at $\varepsilon = 10^{-3}$, and it is worse than $10^{-2}$ for $\varepsilon = 10^{-5}$. Run the check in 64-bit floats, then train in whatever precision is wanted.
+        \item \textbf{A kink inside the step.} A ReLU with input $10^{-7}$ has slope 1. A step of $10^{-6}$ crosses zero, and the central difference returns a slope of 0.55. The analytic value is right and the check is wrong.
+        \item \textbf{A problem that hides the mistake.} With all-zero inputs or all-zero weights many terms vanish, and a wrong formula can pass. Use random inputs, random weights and non-zero biases.
+        \item \textbf{A check that is too large.} The check costs two forward passes per parameter. Use a few examples and layers of 5 to 10 units. A small network tests the same code.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize A term added to the loss, such as a weight penalty, must appear in both gradients, or the check will report the missing term as an error.\par}
+\end{frame}
