@@ -1,0 +1,86 @@
+\section{Weight Decay}
+
+\begin{frame}{Weight Decay in a Network}
+    Add to the loss $J$ a penalty on the squared size of the weight matrices $\mW_1, \dots, \mW_L$:
+    \[
+        \tilde{J}(\vtheta) = J(\vtheta) + \frac{\lambda}{2} \sum_{l=1}^{L} \lVert \mW_l \rVert_F^2,
+        \qquad
+        \mW_{t+1} = \mW_t - \eta\, (\vg_t + \lambda \mW_t) = (1 - \eta \lambda)\, \mW_t - \eta\, \vg_t .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{-0.2em}
+        \item $\lVert \mW \rVert_F^2$ is the sum of the squared entries of $\mW$, $\vg_t$ is the gradient of $J$ with respect to $\mW$ at step $t$, and $\lambda \geq 0$ sets the strength. The update is plain SGD.
+        \item Every step first \textbf{shrinks} each weight by the factor $1 - \eta\lambda$ and then applies the usual gradient step.
+        \item With $\eta = 0.05$ and $\lambda = 0.01$ the factor is 0.9995. A weight that receives no gradient falls to 0.61 of its size in 1,000 steps and to 0.007 in 10,000.
+        \item \textbf{Which parameters.} The penalty is applied to the weight matrices. Biases and the gains and offsets of normalisation layers are usually left out: they are few, and shrinking a gain towards zero switches its unit off.
+        \item This is the ridge penalty applied to every layer. With momentum or Adam the shrink factor is no longer exactly $1 - \eta\lambda$, which is what the decoupled form of AdamW restores.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Weight Decay on the 200 Images}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The norm of the weights falls steadily: from 22.0 without decay to 10.8 at $\lambda = 0.01$ and 6.6 at 0.03.
+            \item Up to $\lambda = 0.003$ the accuracies hardly move. Training accuracy stays at 0.995 or above.
+            \item At $\lambda = 0.03$ training accuracy is 0.765 and validation accuracy 0.769. The gap has closed from the training side.
+            \item At $\lambda = 0.1$ the decay wins against every gradient: the weights reach zero and accuracy is 0.107, the level of guessing.
+        \end{itemize}
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/normalisation-regularisation/weight_decay_sweep.pdf}\\[0.2em]
+        {\scriptsize The network with two hidden layers of 256 units on the 200 images with 40 wrong labels. Means of three random starts after 150 epochs.\par}
+        \vspace{0.5em}
+        \raggedright
+        {\small At $\lambda = 0.03$ the accuracy against the true training labels is 0.868, up from 0.800, and test accuracy is 0.779, up from 0.720. The useful values lie just below the one that destroys the fit.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Weight Decay Meets Normalisation}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{The penalty loses its usual meaning.} If a layer is followed by batch normalisation, scaling its weights does not change the output of the network. Shrinking $\mW$ therefore cannot make the function simpler.
+        \item \textbf{What it changes is the step.} For such a layer the gradient is proportional to $1/\lVert \mW \rVert$. One SGD step turns the direction of $\mW$ by an angle of about
+        \[
+            \frac{\eta\, \lVert \vg \rVert}{\lVert \mW \rVert} \;\propto\; \frac{\eta}{\lVert \mW \rVert^2} .
+        \]
+        The quantity $\eta / \lVert \mW \rVert^2$ acts as the learning rate of the layer.
+        \item Without decay the weights of a normalised layer can only grow under SGD, so this effective rate falls during training. Weight decay holds $\lVert \mW \rVert$ down and keeps the effective rate up.
+        \item \textbf{In practice.} With normalisation layers, $\lambda$ and $\eta$ are tuned together, since both set the same quantity. A change of $\lambda$ that seems to act on overfitting may be acting on the step size.
+    \end{itemize}
+    {\scriptsize van Laarhoven, ``L2 Regularization versus Batch and Weight Normalization,'' 2017, \href{https://arxiv.org/abs/1706.05350v1}{arXiv:1706.05350v1}.\par}
+\end{frame}
+
+\begin{frame}[fragile]{Weight Decay in PyTorch: Parameter Groups}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+model = nn.Sequential(
+    nn.Linear(64, 256), nn.BatchNorm1d(256), nn.ReLU(),
+    nn.Linear(256, 256), nn.BatchNorm1d(256), nn.ReLU(),
+    nn.Linear(256, 10))
+
+decay, no_decay = [], []
+for name, p in model.named_parameters():
+    (decay if p.ndim == 2 else no_decay).append(p)
+print(len(decay), len(no_decay))
+
+opt = torch.optim.SGD(
+    [{"params": decay, "weight_decay": 1e-2},
+     {"params": no_decay, "weight_decay": 0.0}],
+    lr=0.05, momentum=0.9)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+3 7
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item A weight matrix has two dimensions. Biases, gains and offsets have one, which is enough to tell them apart here.
+            \item Three matrices are decayed. The other seven tensors are three bias vectors, two gains and two offsets.
+            \item In \texttt{SGD}, \texttt{weight\_decay} adds $\lambda$ times the parameter to its gradient. With zero momentum that is the update $(1 - \eta\lambda)\mW - \eta \vg$.
+            \item Passing \texttt{weight\_decay} to the optimiser without groups decays every parameter, the gains included.
+        \end{itemize}
+    \end{columns}
+\end{frame}

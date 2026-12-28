@@ -1,0 +1,42 @@
+\section{Data Augmentation}
+
+\begin{frame}{What It Buys: Invariance}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \item The 200 images, this time with \textbf{correct} labels, trained with and without \textbf{random shifts} of one pixel, drawn again each time an image is used.
+            \item \textbf{On the validation images} augmentation changes nothing useful: 0.928 without, 0.918 with.
+            \item \textbf{On shifted copies of the same validation images} the network trained without augmentation falls to 0.371. The augmented one keeps 0.908.
+            \item \textbf{Why no gain on the first pair.} The digits of this data set are centred, so the validation set contains no shifts.
+            \item In a fully connected network nothing learned at one position carries over to the next.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/normalisation-regularisation/augmentation_invariance.pdf}\\[0.2em]
+        {\scriptsize Validation accuracy, mean of three random starts, 200 images with correct labels. In the shifted copy 87\% of the images moved.\par}
+    \end{columns}
+    \takeaway{Augmentation teaches the invariance it applies. It raises accuracy only on data that contain that variation.}
+\end{frame}
+
+\begin{frame}{Augmentation with Wrong Labels}
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    {\small
+    \begin{tabular}{lcccc}
+        \toprule
+        200 images with 40 wrong labels & Training & Validation & Shifted validation & Test \\
+        \midrule
+        No augmentation & 1.000 & 0.752 & 0.308 & 0.720 \\
+        Random shifts & 0.827 & 0.734 & 0.742 & 0.773 \\
+        \bottomrule
+    \end{tabular}}\\[0.4em]
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item With wrong labels in the training set, the shifts keep the network from storing all of them in 150 epochs: training accuracy falls from 1.000 to 0.827.
+        \item Validation accuracy falls by 1.8 points and test accuracy rises by 5.3. The two disagree in sign.
+        \item The validation accuracy of the augmented run has a standard deviation of 4 points over its three starts, so this experiment shows \textbf{no reliable gain} on centred digits.
+        \item On shifted validation images the gain is large and clear: 0.742 against 0.308.
+    \end{itemize}
+\end{frame}

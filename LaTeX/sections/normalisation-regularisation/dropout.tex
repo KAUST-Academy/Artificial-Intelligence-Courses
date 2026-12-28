@@ -1,0 +1,95 @@
+\section{Dropout}
+
+\begin{frame}{Worked Example and the Scaling}
+    Each unit of a layer with activations $\vh$ is dropped with probability $p$ (the \textbf{drop} probability, as in PyTorch). With a mask $\vm$ of independent zeros and ones, training uses the element-wise product $\tilde{\vh} = (\vm \odot \vh) / (1 - p)$.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\small
+        \begin{tabular}{lrrrrrr}
+            \toprule
+            $\vh$ & 0.8 & 1.5 & 0.3 & 2.0 & 1.1 & 0.6 \\
+            $\vm$ & 1 & 0 & 1 & 1 & 0 & 0 \\
+            $\tilde{\vh}$ & 1.6 & 0 & 0.6 & 4.0 & 0 & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize One mask with $p = 0.5$, so the kept values are divided by 0.5.\par}
+        \vspace{0.1em}
+        \renewcommand{\arraystretch}{1.1}
+        {\small
+        \begin{tabular}{ccc}
+            \toprule
+            $p$ & Scale $1/(1-p)$ & $p/(1-p)$ \\
+            \midrule
+            0.1 & 1.11 & 0.11 \\
+            0.2 & 1.25 & 0.25 \\
+            0.5 & 2 & 1 \\
+            0.8 & 5 & 4 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \item \textbf{Why divide by $1 - p$.} The mean over masks is unchanged: $\mathbb{E}[\tilde{h}_j] = (1 - p)\, h_j / (1 - p) = h_j$.
+            \item \textbf{The price is variance:} $\operatorname{Var}[\tilde{h}_j] = h_j^2\, p / (1 - p)$. At $p = 0.5$ the noise has the same standard deviation as the activation itself.
+            \item Over 100,000 random masks the measured means were within 0.005 of $\vh$.
+            \item \textbf{At test time} no unit is dropped and nothing is scaled. The layer is the identity.
+            \item The first form of dropout left the activations unscaled in training and multiplied the weights by $1 - p$ afterwards.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Dropout as Noise}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item \textbf{The noise is multiplicative.} Its standard deviation is $|h_j| \sqrt{p/(1-p)}$, proportional to the activation: 0.33 times the activation at $p = 0.1$, equal to it at $p = 0.5$, twice at $p = 0.8$.
+        \item \textbf{No unit can count on another.} A unit that is useful only together with one particular partner fails whenever the partner is dropped. Training under dropout favours units that are useful on their own, which Srivastava et al.\ (2014) describe as preventing units from co-adapting.
+        \item \textbf{Information is spread out.} With $p = 0.5$, half of the evidence for a class is missing at each step, so the network learns to carry that evidence in several units.
+        \item \textbf{The training loss is noisier and higher}, since it is measured with units missing, and training takes more epochs to reach the same loss.
+        \item \textbf{Relation to weight decay.} For linear regression, dropout on the inputs acts like an $\ell_2$ penalty with a different strength for each input, set by the mean squared value of that input (its variance when the inputs are centred). For deep networks the two are not equivalent (Goodfellow et al., section 7.12).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Dropout as an Ensemble}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item A network with $n$ hidden units has $2^n$ masks, each of which defines a \textbf{thinned network}. For 512 hidden units that is about $10^{154}$ networks, all sharing one set of weights.
+        \item Each training step trains one of them on one batch. Almost none is ever visited twice.
+        \item \textbf{At test time} the prediction wanted is the average over all thinned networks. A single pass through the full network, with no unit dropped, stands in for that average.
+        \item The single pass is exact for a softmax classifier with no hidden layer when the average is a normalised geometric mean. For deep networks with nonlinear units there is no proof, only measurement (Goodfellow et al., section 7.12).
+    \end{itemize}
+    \vspace{0.2em}
+    \centering
+    \renewcommand{\arraystretch}{1.15}
+    {\small
+    \begin{tabular}{lccc}
+        \toprule
+        Test accuracy of a network trained with $p = 0.5$ & Start 1 & Start 2 & Start 3 \\
+        \midrule
+        One random mask & 0.678 & 0.620 & 0.715 \\
+        One pass in evaluation mode & 0.793 & 0.821 & 0.844 \\
+        Mean of the probabilities over 200 masks & 0.804 & 0.829 & 0.849 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The single pass predicts the same class as the 200-mask average on 96\% to 98\% of the 397 test images, at 1/200 of the cost.\par}
+\end{frame}
+
+\begin{frame}{Measured: Dropout on the 200 Images}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Dropout after each of the two hidden layers, 150 epochs.
+            \item \textbf{$p$ up to 0.3:} validation accuracy between 0.730 and 0.749, against 0.752 without dropout. No gain, and the network still fits at least 98\% of the training labels.
+            \item \textbf{$p = 0.5$:} training accuracy 0.897, validation 0.814, test 0.819. Against the true labels the training accuracy is 0.875, up from 0.800.
+            \item \textbf{$p = 0.7$ and 0.8:} validation accuracy 0.454 and 0.156. With this much noise the network does not fit in 150 epochs.
+            \item The useful range is narrow here too, and the best value sits next to the ones that fail.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/normalisation-regularisation/dropout_sweep.pdf}\\[0.2em]
+        {\scriptsize The 200 images with 40 wrong labels. Means of three random starts. Training accuracy is measured in evaluation mode.\par}
+    \end{columns}
+\end{frame}
+

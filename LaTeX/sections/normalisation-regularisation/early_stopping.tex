@@ -1,0 +1,86 @@
+\section{Early Stopping}
+
+\begin{frame}{Early Stopping: Keep the Best Epoch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{The rule.} After every epoch, measure the loss on the validation set. Keep a copy of the weights whenever it reaches a new minimum. Stop when it has not improved for a set number of epochs, the \textbf{patience}, and return the copy.
+            \item \textbf{In the run shown,} with a patience of 10: the minimum is at epoch 21 (validation loss 0.58), training stops at epoch 31 (0.72), and the weights of epoch 21 are restored.
+            \item 119 of the 150 epochs are never run.
+            \item At epoch 21 the training accuracy is 0.855.
+        \end{itemize}
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{images/normalisation-regularisation/early_stopping.pdf}\\[0.2em]
+        {\scriptsize Validation and training loss of one run on the 200 images with 40 wrong labels, with the best epoch and the stopping epoch marked.\par}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{Early stopping treats the number of epochs as a hyperparameter and tunes it within a single run.}
+\end{frame}
+
+\begin{frame}[fragile]{The Loop}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import copy
+
+best, best_epoch, patience = float("inf"), 0, 10
+for epoch in range(1, max_epochs + 1):
+    train_one_epoch(model, opt)
+    val_loss = evaluate(model)      # validation set
+    if val_loss < best:
+        best, best_epoch = val_loss, epoch
+        best_state = copy.deepcopy(model.state_dict())
+    elif epoch - best_epoch >= patience:
+        break
+model.load_state_dict(best_state)   # best epoch
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \texttt{train\_one\_epoch} and \texttt{evaluate} stand for the usual training pass and a pass over the validation set in evaluation mode.
+            \item \texttt{deepcopy} is required. \texttt{state\_dict()} returns references to the live tensors, which the next epoch overwrites.
+            \item The copy also holds the running averages of batch normalisation, so they are restored with the weights.
+            \item The last line matters. Without it the model returned is the one from \texttt{patience} epochs after the best.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Choosing the Patience}
+    \centering
+    \renewcommand{\arraystretch}{1.1}
+    {\small
+    \begin{tabular}{ccccc}
+        \toprule
+        Patience & Stopped at epoch & Restored epoch & Validation accuracy & Test accuracy \\
+        \midrule
+        1 & 13, 9, 8 & 12, 8, 7 & 0.811 & 0.825 \\
+        5 & 17, 21, 20 & 12, 16, 15 & 0.837 & 0.826 \\
+        10 & 31, 26, 35 & 21, 16, 25 & 0.809 & 0.804 \\
+        20 & 41, 36, 45 & 21, 16, 25 & 0.809 & 0.804 \\
+        none (150 epochs) & & & 0.752 & 0.720 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Three random starts on the 200 images with 40 wrong labels. The epochs are listed per start, the accuracies are means.\par}
+    \vspace{0.1em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0em}
+        \item Every patience gains 8 to 11 points of test accuracy over training to the end.
+        \item \textbf{Too small a patience stops at a dip.} The validation loss is noisy from epoch to epoch. A patience of 1 stops at the first rise, before the lowest loss of the run has been reached.
+        \item \textbf{Lowest loss and highest accuracy are different epochs.} Patience 10 and 20 find the lowest validation loss of each run, and their accuracy is below that of patience 5. The loss also counts how confident each prediction is.
+        \item A patience of 20 costs 10 more epochs than a patience of 10 and returns the same weights here.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Early Stopping Is, and What It Costs}
+    \begin{itemize}\small
+        \setlength\itemsep{0.5em}
+        \item \textbf{A limit on how far the weights travel.} If the gradients are bounded, $t$ steps at rate $\eta$ can only reach a region around the starting point whose size grows with $\eta t$. Goodfellow et al.\ (section 7.8) show that for a linear model with a quadratic error and plain gradient descent started at zero, early stopping is approximately equivalent to an $\ell_2$ penalty, with $\eta t$ in the role of $1/\lambda$.
+        \item \textbf{It is free.} No extra hyperparameter search, no change to the loss or the model, and it saves training time. It combines with every other method of this lecture.
+        \item \textbf{It uses the validation set.} The stopping epoch is chosen on it, so the validation accuracy of the returned model is optimistic. Report the final figure on a test set that was never used to make a choice.
+        \item \textbf{It needs data set aside.} The validation images are not trained on. With 200 training images, holding out 400 for validation would be a luxury outside an experiment.
+        \item \textbf{It hides the cause.} A network that must be stopped at epoch 21 of 150 is telling something about the data or the model. Here the cause is known: one label in five is wrong.
+    \end{itemize}
+\end{frame}

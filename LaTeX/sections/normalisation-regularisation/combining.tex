@@ -1,0 +1,128 @@
+\section{Combining the Methods}
+
+\begin{frame}{The Remedies Side by Side}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/normalisation-regularisation/regulariser_gaps.pdf}\\[0.2em]
+        {\scriptsize Training and validation accuracy for each remedy on the 200 images with 40 wrong labels. Means of three random starts.\par}
+        \column{0.48\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.12}
+        {\footnotesize
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}L{0.38\linewidth}cccc@{}}
+            \toprule
+            40 wrong labels & Train & Val. & Gap & Test \\
+            \midrule
+            None & 1.000 & 0.752 & 0.248 & 0.720 \\
+            Weight decay 0.01 & 0.915 & 0.754 & 0.161 & 0.767 \\
+            Dropout 0.5 & 0.897 & 0.814 & 0.082 & 0.819 \\
+            Random shifts & 0.827 & 0.734 & 0.093 & 0.773 \\
+            Label smoothing 0.1 & 1.000 & 0.770 & 0.230 & 0.767 \\
+            Early stopping, patience 10 & 0.842 & 0.809 & 0.033 & 0.804 \\
+            All of the first four & 0.652 & 0.686 & $-0.034$ & 0.711 \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Dropout and early stopping gain 6 points of validation accuracy and 8 to 10 of test accuracy. The others move validation accuracy by 2 points or less.
+        \item \textbf{A smaller gap is not the goal.} Weight decay, dropout, shifts and smoothing together leave no gap at all and give the lowest validation accuracy of the table: the network now underfits.
+        \item Every remedy that closes most of the gap does so by lowering the training accuracy. Only some of them raise the validation accuracy as well.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{With Correct Labels, the Remedies Give Nothing}
+    \centering
+    \renewcommand{\arraystretch}{1.05}
+    {\footnotesize
+    \begin{tabular}{lcccc}
+        \toprule
+        200 images, correct labels & Training & Validation & Gap & Test \\
+        \midrule
+        None & 1.000 & 0.928 & 0.072 & 0.953 \\
+        Weight decay 0.01 & 1.000 & 0.923 & 0.077 & 0.950 \\
+        Dropout 0.5 & 1.000 & 0.922 & 0.078 & 0.951 \\
+        Random shifts & 0.998 & 0.918 & 0.080 & 0.937 \\
+        Label smoothing 0.1 & 1.000 & 0.928 & 0.072 & 0.961 \\
+        All four & 0.900 & 0.831 & 0.069 & 0.856 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize 150 epochs, means of three random starts. Standard deviation of the validation accuracy: at most 0.008.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{-0.1em}
+        \item No single remedy changes validation accuracy by more than one point, and all four together lose almost 10 points.
+        \item Here fitting the training set perfectly does little harm, because what is fitted is true. The gap of 0.072 comes from the small sample.
+        \item \textbf{A regulariser is a remedy for a diagnosed problem.} It pays when the network fits something that does not carry over, such as wrong labels or noise.
+        \item The most effective change in this lecture was made before training: correcting 40 labels moved validation accuracy from 0.752 to 0.928.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which Tool for Which Symptom}
+    \centering
+    \renewcommand{\arraystretch}{1.1}
+    {\small
+    \begin{tabular}{L{0.34\textwidth}L{0.58\textwidth}}
+        \toprule
+        Symptom & First things to try \\
+        \midrule
+        The training loss falls slowly, or diverges unless the rate is very small, in a deep network & A normalisation layer. Batch normalisation with batches of 8 or more, layer or group normalisation otherwise \\
+        Training accuracy far above validation accuracy, validation loss rising & Early stopping first, since it is free. Then dropout or weight decay, tuned on the validation set \\
+        The model fails on inputs that are shifted, rotated or lit differently & Data augmentation with that transformation \\
+        Accuracy is acceptable but the predicted probabilities are far too high & Label smoothing \\
+        Training and validation accuracy are both low & Remove regularisation. The network underfits, and a regulariser makes that worse \\
+        \bottomrule
+    \end{tabular}}
+
+    \vspace{0.1em}
+    \raggedright
+    {\small Add one method at a time and measure it against the run without it, over more than one random start. The useful strength of each method was a narrow band in every sweep of this lecture.\par}
+\end{frame}
+
+\begin{frame}[fragile]{Two Modes, One Switch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+net = nn.Sequential(
+    nn.Linear(64, 256), nn.BatchNorm1d(256),
+    nn.ReLU(), nn.Dropout(0.5),
+    nn.Linear(256, 10))
+x = torch.randn(8, 64)
+
+net.train()          # batch statistics, masks
+a, b = net(x), net(x)
+print(torch.equal(a, b))
+net.eval()           # running statistics
+with torch.no_grad():
+    a, b = net(x), net(x)
+print(torch.equal(a, b))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+False
+True
+\end{lstlisting}
+        \column{0.42\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\footnotesize
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}L{0.32\linewidth}L{0.29\linewidth}L{0.29\linewidth}@{}}
+            \toprule
+            & Training & Evaluation \\
+            \midrule
+            Batch norm & batch statistics & running averages \\
+            Layer, group norm & same & same \\
+            Dropout & random mask & identity \\
+            Augmentation & applied & not applied \\
+            Label smoothing & in the loss & hard targets \\
+            Weight decay & in the update & no update \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        \raggedright
+        {\small In training mode the same input gives two different outputs. \texttt{net.eval()} before every validation or test pass, \texttt{net.train()} before training resumes. Leaving the masks on at test time cost the dropout network 12 to 20 points of test accuracy.\par}
+    \end{columns}
+\end{frame}

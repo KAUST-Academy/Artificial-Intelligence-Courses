@@ -1,0 +1,67 @@
+\section{Motivation}
+
+\begin{frame}{A Network That Reproduces 40 Wrong Labels}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The training set is 200 images of handwritten digits, 8 by 8 pixels. In 40 of them the label was replaced by a wrong digit, as a stand-in for the labelling mistakes of real data.
+            \item A network with two hidden layers of 256 ReLU units (85,002 parameters) is trained for 150 epochs.
+            \item From epoch 53 it gives all 200 training labels back, the 40 wrong ones included.
+            \item The validation loss is lowest at epoch 21 (0.58, accuracy 0.82). It ends at 1.44 (accuracy 0.76) while the training loss falls to 0.0016.
+        \end{itemize}
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/normalisation-regularisation/overfit_curves.pdf}\\[0.2em]
+        {\scriptsize Loss and accuracy of one run. The 400 validation images carry correct labels. SGD with momentum 0.9, rate 0.05, batches of 32.\par}
+    \end{columns}
+    \vspace{0.05em}
+    \takeaway{After epoch 21 a lower training loss no longer means better predictions.}
+\end{frame}
+
+\begin{frame}{What Memorising Costs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        {\small
+        \begin{tabular}{L{0.56\linewidth}c}
+            \toprule
+            Same network, same 200 images & Val.\ accuracy \\
+            \midrule
+            Correct labels, 150 epochs & 0.928 \\
+            40 wrong labels, 150 epochs & 0.752 \\
+            40 wrong labels, epoch of lowest validation loss & 0.809 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Means over three random starts. The three starts of the second row gave 0.755, 0.757 and 0.743.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{The gap.} Training accuracy 1.000, validation accuracy 0.752: a difference of 0.248. This lecture calls it the gap.
+            \item Measured against the true labels, the trained network is right on 160 of its own 200 training images (0.800). It has learned the 40 mistakes as facts.
+            \item Stopping at the right epoch recovers about a third of the loss. Correct labels would recover all of it.
+            \item One validation image is 0.25 points of accuracy. Differences of one or two points between settings are within the spread of the random starts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Two Problems, Two Families of Tools}
+    \centering
+    \renewcommand{\arraystretch}{1.3}
+    {\small
+    \begin{tabular}{L{0.14\textwidth}L{0.36\textwidth}L{0.38\textwidth}}
+        \toprule
+        & Normalisation & Regularisation \\
+        \midrule
+        Problem & The scale of the activations in a deep network changes during training, which limits the learning rate & The network fits what does not carry over to new data: noise, wrong labels, accidents of a small sample \\
+        Seen in & The training loss & The gap between training and validation \\
+        Acts on & A layer of the forward pass & The loss, the activations, the inputs, the targets, or the length of training \\
+        Tools & Batch, layer and group normalisation & Weight decay, dropout, data augmentation, label smoothing, early stopping \\
+        \bottomrule
+    \end{tabular}}
+
+    \vspace{0.6em}
+    \raggedright
+    {\small \textbf{Regularisation} is any change to the training procedure that is meant to lower the error on new data, and that is allowed to raise the training error to do so.\par}
+\end{frame}

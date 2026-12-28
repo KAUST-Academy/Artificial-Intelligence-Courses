@@ -1,0 +1,149 @@
+\section{Batch Normalisation}
+
+\begin{frame}{The Scale of the Activations Moves During Training}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item A network with 10 hidden layers of 64 ReLU units, He initialisation, 1,000 digit images, plain SGD at rate 0.1, batches of 50.
+            \item \textbf{Left:} the standard deviation of the input to the ReLU of layer 10 starts at 0.43, moves between 0.37 and 3.16 and ends at 2.11. Layer 1 stays between 0.66 and 0.80.
+            \item \textbf{Right:} with batch normalisation the same quantity stays between 1.00 and 1.09 in all three layers.
+            \item Training loss after 200 steps: 1.13 without, 0.115 with.
+        \end{itemize}
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/normalisation-regularisation/activation_statistics.pdf}\\[0.2em]
+        {\scriptsize Standard deviation over a batch and over the units of a layer, at every training step. The loss figures are means over the last 20 steps.\par}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{An initialisation sets the scale at step 0 only. Every update of a lower layer changes the input of all layers after it.}
+\end{frame}
+
+\begin{frame}{Worked Example: One Unit, a Batch of Four}
+    For one unit with values $z_1, \dots, z_B$ before the activation, the layer returns $y_i = \gamma\, \hat{z}_i + \beta$ with $\hat{z}_i = (z_i - \mu_{\mathcal{B}}) / \sqrt{\sigma^2_{\mathcal{B}} + \epsilon}$. Here $\mu_{\mathcal{B}}$ and $\sigma^2_{\mathcal{B}}$ are the mean and the variance of the unit over the batch (divisor $B$), and the gain $\gamma$ and offset $\beta$ are learned.
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{crrr}
+            \toprule
+            Example & $z_i$ & $\hat{z}_i$ & $y_i$ \\
+            \midrule
+            1 & 2 & $-1.342$ & $-1.683$ \\
+            2 & 4 & $-0.447$ & $0.106$ \\
+            3 & 6 & $0.447$ & $1.894$ \\
+            4 & 8 & $1.342$ & $3.683$ \\
+            \bottomrule
+        \end{tabular}\\[0.5em]
+        {\scriptsize Gain $\gamma = 2$, offset $\beta = 1$, $\epsilon$ left out.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item $\mu_{\mathcal{B}} = (2 + 4 + 6 + 8)/4 = 5$.
+            \item $\sigma^2_{\mathcal{B}} = (9 + 1 + 1 + 9)/4 = 5$, so $\sigma_{\mathcal{B}} = 2.236$.
+            \item $\hat{z}_1 = (2 - 5)/\sqrt{5} \approx -1.342$ and $y_1 = 2\,\hat{z}_1 + 1 \approx -1.683$.
+            \item The outputs have mean $\beta = 1$ and standard deviation $\gamma = 2$, whatever the scale of the inputs. Inputs of 20, 40, 60 and 80 give the same four outputs.
+            \item Each output depends on the other three examples through $\mu_{\mathcal{B}}$ and $\sigma_{\mathcal{B}}$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where the Layer Goes}
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw=KAUSTblue, thick, rounded corners=2pt, minimum width=2.5cm, minimum height=0.8cm, font=\sffamily\small, fill=KAUSTblue!6, align=center},
+        nrm/.style={box, draw=KAUSTred, fill=KAUSTred!6},
+        arr/.style={-{Latex[length=2mm]}, thick, gray}]
+        \node[font=\sffamily\small] (x) {$\vh$};
+        \node[box, right=0.7cm of x] (a) {affine\\$\vz = \mW \vh$};
+        \node[nrm, right=0.9cm of a] (n) {batch norm\\$\gamma,\ \beta$ per unit};
+        \node[box, right=0.9cm of n] (r) {ReLU};
+        \node[font=\sffamily\small, right=0.7cm of r] (o) {next layer};
+        \draw[arr] (x) -- (a);
+        \draw[arr] (a) -- (n);
+        \draw[arr] (n) -- (r);
+        \draw[arr] (r) -- (o);
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The usual placement in a fully connected layer: after the affine map, before the activation.\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{The bias is redundant.} Subtracting $\mu_{\mathcal{B}}$ removes any constant added to $\vz$, and $\beta$ takes its place. The affine layer is built with \texttt{bias=False}.
+        \item \textbf{The scale of the weights no longer matters.} Multiplying $\mW$ by a positive constant multiplies $\vz$, $\mu_{\mathcal{B}}$ and $\sigma_{\mathcal{B}}$ by the same constant, so $\hat{\vz}$ is unchanged. With the weights multiplied by 10, the largest change in the output of a test layer was $1.2 \times 10^{-6}$, which is the effect of $\epsilon$ and of rounding.
+        \item \textbf{The backward pass goes through the statistics.} $\mu_{\mathcal{B}}$ and $\sigma_{\mathcal{B}}$ are functions of the weights, so automatic differentiation carries gradients through them.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Example Continued: Running Averages}
+    \begin{itemize}\small
+        \setlength\itemsep{-0.05em}
+        \item \textbf{Training mode} updates two running averages per unit, with $\rho = 0.1$ in PyTorch:
+        \[
+            \mu_{\text{run}} \leftarrow (1 - \rho)\, \mu_{\text{run}} + \rho\, \mu_{\mathcal{B}},
+            \qquad
+            \sigma^2_{\text{run}} \leftarrow (1 - \rho)\, \sigma^2_{\text{run}} + \rho\, s^2_{\mathcal{B}} .
+        \]
+        \item \textbf{Evaluation mode} uses them in place of the batch statistics, so the layer becomes a fixed affine map:
+        $y = \gamma\, (z - \mu_{\text{run}}) / \sqrt{\sigma^2_{\text{run}} + \epsilon} + \beta$.
+        \item \textbf{The example.} The averages start at $\mu_{\text{run}} = 0$ and $\sigma^2_{\text{run}} = 1$. After the one batch, $\mu_{\text{run}} = 0.1 \times 5 = 0.5$ and $\sigma^2_{\text{run}} = 0.9 + 0.1 \times 6.667 = 1.567$. The same four inputs now give 3.397, 6.593, 9.788 and 12.984 in place of $-1.683$, 0.106, 1.894 and 3.683.
+        \item $s^2_{\mathcal{B}}$ is the variance with divisor $B - 1$ (here $20/3 = 6.667$). PyTorch stores this value in the running average and uses the divisor $B$ inside the training transform.
+        \item \textbf{The averages need time.} After $k$ batches with equal statistics the running mean has covered a fraction $1 - 0.9^k$ of the way: 0.65 after 10 batches, 0.90 after 22, 0.99 after 44. Evaluating before they have settled uses the wrong statistics, as in the example.
+        \item In PyTorch the running averages are \textbf{buffers}: saved with the model, never touched by the optimiser, and updated by every forward pass in training mode, even inside \texttt{no\_grad}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What It Buys: Larger Learning Rates}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The 10-layer network, 15 epochs of plain SGD on 1,000 images, seven learning rates.
+            \item \textbf{Without normalisation} the best training loss is 0.43, at rate 0.03. It rises to 0.54 at 0.1 and 1.37 at 0.3, and the loss overflows at rates 1 and 3.
+            \item \textbf{With batch normalisation} the loss is 0.016 at rate 0.1 and 0.015 at 0.3. The network still trains at rate 1 (0.29) and at rate 3 (0.65).
+            \item Best validation accuracy: 0.863 without, 0.967 with.
+            \item At rate 0.01 the normalised network is the slower one (1.14 against 0.63). The gain comes from the larger rates it tolerates.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/normalisation-regularisation/bn_learning_rates.pdf}\\[0.2em]
+        {\scriptsize Training loss after 15 epochs, mean of three random starts. A cross marks a rate at which the loss overflowed.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why It Helps}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{The original explanation.} The distribution of each layer's inputs changes while the earlier layers learn, which forces small rates and careful initialisation. Ioffe and Szegedy (2015) call this internal covariate shift and normalise the inputs of each layer to address it.
+        \item \textbf{A later finding.} Santurkar et al.\ (2018) report that the stability of the input distributions has little to do with the benefit. In their analysis batch normalisation makes the loss surface smoother, which makes the gradients more predictive and more stable and allows faster training.
+        \item \textbf{A fact that can be checked by hand.} If scaling $\mW$ by $a > 0$ leaves the loss unchanged, then for all $a$
+        \[
+            J(a\mW) = J(\mW)
+            \quad\Longrightarrow\quad
+            \nabla J(a\mW) = \tfrac{1}{a}\, \nabla J(\mW)
+            \quad\text{and}\quad
+            \langle \mW, \nabla J(\mW) \rangle = 0 .
+        \]
+        In the test layer, weights 10 times larger gave a gradient norm of 0.0139 in place of 0.139.
+        \item \textbf{What follows.} The gradient is orthogonal to $\mW$, so an SGD step can only lengthen it: $\lVert \mW - \eta \vg \rVert^2 = \lVert \mW \rVert^2 + \eta^2 \lVert \vg \rVert^2$. A step that is too large makes the weights longer, which makes the following gradients smaller. The layer corrects a rate that is too high.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Where It Fails: Small Batches}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Four hidden layers of 64 units, 5 epochs at rate 0.02, three kinds of normalisation, six batch sizes.
+            \item \textbf{Batch size 2:} batch normalisation reaches a test accuracy of 0.26. Layer and group normalisation both reach 0.95.
+            \item \textbf{Why.} With two examples and $\epsilon$ aside, $\hat{z}$ can only be $+1$ and $-1$ (or 0 and 0), so the training network sees one bit per unit. The running statistics used at test time describe a different function.
+            \item Using batch statistics at test time does not repair it: 0.22 at batch size 2 and 0.72 at batch size 4.
+            \item At batch size 8 the three methods are within 1.3 points of each other. At 32 and 64 batch normalisation is the best of the three.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/normalisation-regularisation/batch_size_sensitivity.pdf}\\[0.2em]
+        {\scriptsize Test accuracy, mean of two random starts. All three curves fall at batch sizes 32 and 64 because the number of epochs is fixed, so a larger batch means fewer steps.\par}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,107 @@
+\section{Label Smoothing}
+
+\begin{frame}{Hard Targets Ask for Unbounded Logits}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item A one-hot target puts probability 1 on the labelled class. With that target the cross-entropy loss of an example is $-\ln p_y$, where $p_y$ is the softmax probability of the labelled class $y$.
+        \item The softmax gives $p_y = 1$ only in the limit where the logit of class $y$ exceeds all the others by an infinite amount. The loss is positive at every finite setting of the weights.
+        \item Gradient descent therefore keeps enlarging the logit gaps of examples it already classifies correctly, and with them the weights.
+        \item The network becomes \textbf{confident everywhere}, including where it is wrong. Trained on the 200 images with 40 wrong labels, it gives its predicted class a mean probability of 0.911 on validation images, while it is right on 75.2\% of them. On the validation images it gets wrong, the mean is 0.800.
+        \item This is how the validation loss of the first experiment rose from 0.58 to 1.44 while the validation accuracy fell only from 0.82 to 0.76: the loss charges heavily for a confident mistake.
+        \item A wrong label makes it worse. The loss asks for probability 1 on a class that is not the true one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Label Smoothing: The Definition}
+    Replace the one-hot target by a mixture with the uniform distribution over the $K$ classes:
+    \[
+        q_k = (1 - \alpha)\, \mathbf{1}[k = y] + \frac{\alpha}{K},
+        \qquad
+        \ell = -\sum_{k=1}^{K} q_k \ln p_k .
+    \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item $\mathbf{1}[k = y]$ is 1 for the labelled class and 0 otherwise. $\alpha$ is the smoothing strength, often 0.1.
+            \item With $K = 10$ and $\alpha = 0.1$ the target is 0.91 for the labelled class and 0.01 for each of the other nine.
+            \item The loss is smallest when the prediction equals the target. With the nine other logits equal, that is a gap of $\ln(0.91 / 0.01) = \ln 91 = 4.51$.
+            \item The smallest value of the loss is the entropy of the target, 0.500.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\footnotesize
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            $p_y$ & Logit gap & Hard loss & Smoothed loss \\
+            \midrule
+            0.91 & 4.51 & 0.0943 & 0.5003 \\
+            0.99 & 6.79 & 0.0101 & 0.6214 \\
+            0.999 & 9.10 & 0.0010 & 0.8204 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize $K = 10$, $\alpha = 0.1$, the remaining probability shared equally by the nine other classes. The hard loss keeps falling, the smoothed loss turns back up.\par}
+    \end{columns}
+    \vspace{0.2em}
+    {\scriptsize Szegedy, Vanhoucke, Ioffe, Shlens and Wojna, ``Rethinking the Inception Architecture for Computer Vision,'' CVPR 2016, Section 7, where $\alpha = 0.1$ with $K = 1000$ classes.\par}
+\end{frame}
+
+\begin{frame}{Measured: Label Smoothing on the 200 Images}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/normalisation-regularisation/label_smoothing_confidence.pdf}\\[0.2em]
+        {\scriptsize Probability given to the predicted class on the validation images, with and without smoothing. Its mean is the confidence in the table.\par}
+        \vspace{0.4em}
+        \renewcommand{\arraystretch}{1.15}
+        {\footnotesize
+        \begin{tabular}{cccc}
+            \toprule
+            $\alpha$ & Val.\ accuracy & Val.\ loss & Confidence \\
+            \midrule
+            0 & 0.752 & 1.455 & 0.911 \\
+            0.1 & 0.770 & 0.834 & 0.684 \\
+            0.2 & 0.772 & 0.913 & 0.595 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Confidence falls} from 0.911 to 0.684 at $\alpha = 0.1$, where the accuracy is 0.770. On wrong predictions it falls from 0.800 to 0.480.
+            \item \textbf{The validation loss}, measured with hard targets, falls from 1.455 to 0.834.
+            \item \textbf{Accuracy} rises by 1.8 points on validation and 4.7 on test (0.720 to 0.767).
+            \item \textbf{The network still memorises.} Training accuracy stays at 1.000, the 40 wrong labels included. Smoothing limits how strongly a label is fitted. It does not stop it from being fitted.
+            \item The network went from too sure (0.911 against an accuracy of 0.752) to too cautious. At $\alpha = 0.2$ the mean confidence is 0.595 against an accuracy of 0.772.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Label Smoothing in PyTorch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+logits = torch.tensor([[4.0, 1.0, 0.0]])
+target = torch.tensor([0])
+
+hard = nn.CrossEntropyLoss()
+soft = nn.CrossEntropyLoss(label_smoothing=0.1)
+print(hard(logits, target), soft(logits, target))
+
+q = torch.tensor([0.9 + 0.1 / 3, 0.1 / 3, 0.1 / 3])
+print(-(q * torch.log_softmax(logits, dim=1)[0]).sum())
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+tensor(0.0659) tensor(0.2992)
+tensor(0.2992)
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item One argument of the loss. The model and the labels stay as they are.
+            \item The last line builds the target by hand for $K = 3$ and $\alpha = 0.1$: 0.933 for class 0 and 0.033 for the others. It gives the same 0.2992.
+            \item Smoothing belongs to the \textbf{training} loss. Report the validation loss with hard targets, so that runs with different $\alpha$ can be compared.
+            \item Some texts share $\alpha$ among the $K - 1$ other classes only. The targets differ slightly, so state which form is used.
+        \end{itemize}
+    \end{columns}
+\end{frame}
