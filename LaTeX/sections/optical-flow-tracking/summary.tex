@@ -1,0 +1,37 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{The motion field is the projection of 3D motion, and the optical flow is the apparent motion of the brightness pattern.} A turning sphere without markings has a motion field and no flow.
+        \item \textbf{Brightness constancy, expanded to first order, gives one equation per pixel:} $I_x u + I_y v + I_t = 0$. It fixes only the normal flow, along the gradient: the aperture problem.
+        \item \textbf{Lucas-Kanade solves the constraints of a window by least squares:} $\mM\, (u, v)^\top = -(\sum I_x I_t,\ \sum I_y I_t)^\top$ with the structure tensor $\mM$. It can be trusted when both eigenvalues of $\mM$ are large.
+        \item \textbf{Large motion needs warping, iteration and a pyramid.} At 22 pixels of motion one step was as wrong as answering zero, and a pyramid of four levels reached an error of 2.8 pixels.
+        \item \textbf{Horn-Schunck adds a smoothness term} and solves for the whole field. It fills regions without texture (0.107 against 0.641) and blurs motion boundaries.
+        \item \textbf{A learned flow network maps two frames to a field.} On a real pair the error of RAFT was 0.61 pixels, against 2.83 and 3.35 for the classical methods.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summary (Continued)}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Tracking by detection repeats three steps in every frame:} predict the box of each track, match the predictions to the detections, update the matched tracks.
+        \item \textbf{The Kalman filter keeps a mean and a covariance.} Predict: $\vs_t^- = \mA \vs_{t-1}$, $\mSigma_t^- = \mA \mSigma_{t-1} \mA^\top + \mQ$. Update: $\mG_t = \mSigma_t^- \mC^\top (\mC \mSigma_t^- \mC^\top + \mV)^{-1}$, $\vs_t = \vs_t^- + \mG_t (\vz_t - \mC \vs_t^-)$, $\mSigma_t = \mSigma_t^- - \mG_t \mC \mSigma_t^-$. Without a detection only the prediction runs, and the uncertainty grows.
+        \item \textbf{Association is an assignment problem} on the cost $D_{ij} = 1 - \mathrm{IoU}$, solved for the smallest total cost by a library call. A gate refuses pairs that overlap too little. The greedy rule can lose a track that the optimal assignment keeps.
+        \item \textbf{A track is born tentative, confirmed after repeated detections, and deleted after too many misses.} Probation removed three quarters of the false positives and added 382 misses. Keeping lost tracks for 30 frames cut the identity switches from 469 to 29. Low-score detections recovered 1,146 misses and doubled the false positives. Re-identification features compare how objects look.
+        \item \textbf{MOTA} $= 1 - (\mathrm{FN} + \mathrm{FP} + \mathrm{IDSW}) / \mathrm{GT}$ \textbf{counts errors per frame. IDF1 and HOTA score identities over the whole sequence.} Two outputs with the same MOTA of 0.875 had an IDF1 of 0.500 and 0.750.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{0pt}
+        \item A camera films a white wall while the room lights are dimmed slowly. Describe the motion field and what a flow method that assumes brightness constancy will report.
+        \item At a pixel, $I_x = 3$, $I_y = 4$ and $I_t = -10$. Which flow vectors are consistent with these values? Compute the normal flow, and say what kind of neighbourhood would settle the rest.
+        \item A window has $\sum I_x^2 = 50$, $\sum I_y^2 = 50$ and $\sum I_x I_y = 49$. Without solving the system, say whether its Lucas-Kanade estimate can be trusted, and what the window probably shows.
+        \item A small ball crosses the frame at 40 pixels per frame in front of a textured wall that does not move. What does a coarse-to-fine method report for the ball, and why?
+        \item In a Kalman filter the process noise $\mQ$ is set far too small. How does the gain change, and how does the track of an object that brakes suddenly look?
+        \item Two objects cross, and one hides the other for 20 frames. Which parts of a tracker decide whether both come out with their old identities?
+        \item In a long sequence of two objects, tracker A misses 10\% of all boxes and never switches an identity. Tracker B finds every box and exchanges the two identities once, half-way. Which one has the higher MOTA, which the higher IDF1, and which would you use to count the objects?
+    \end{enumerate}
+\end{frame}

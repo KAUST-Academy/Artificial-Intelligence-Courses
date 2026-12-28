@@ -1,0 +1,154 @@
+\section{The Kalman Filter}
+
+\begin{frame}{A Constant-Velocity Model}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item Take one coordinate of a box. Its \textbf{state} at frame $t$ is a position and a velocity, $\vs_t = (p_t,\ \dot{p}_t)^\top$.
+            \item \textbf{Motion model.} The position grows by the velocity, and the velocity stays, up to a random disturbance with covariance $\mQ$:
+            \[ \vs_t = \mA\, \vs_{t-1} + \text{noise}, \qquad \mA = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix} . \]
+            \item A random acceleration with variance $\sigma_a^2$ adds half of itself to the position and all of itself to the velocity:
+            \[ \mQ = \sigma_a^2 \begin{pmatrix} 1/4 & 1/2 \\ 1/2 & 1 \end{pmatrix} . \]
+            \item \textbf{Measurement model.} A detection measures the position, with noise of variance $\mV = \sigma_z^2$:
+            \[ z_t = \mC\, \vs_t + \text{noise}, \qquad \mC = \begin{pmatrix} 1 & 0 \end{pmatrix} . \]
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}llL{3.3cm}@{}}
+            \toprule
+            Symbol & Size & Meaning \\
+            \midrule
+            $\vs_t$ & $2 \times 1$ & state: the estimate \\
+            $\mSigma_t$ & $2 \times 2$ & covariance of the state: its uncertainty \\
+            $\mA$ & $2 \times 2$ & transition matrix \\
+            $\mQ$ & $2 \times 2$ & process noise covariance \\
+            $z_t$ & $1 \times 1$ & measurement; a vector $\vz_t$ for a box \\
+            $\mC$ & $1 \times 2$ & measurement matrix \\
+            $\mV$ & $1 \times 1$ & measurement noise covariance \\
+            $\mG_t$ & $2 \times 1$ & gain \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        \begin{minipage}{0.95\textwidth}
+            \small The filter keeps a Gaussian belief: a mean $\vs_t$ and a covariance $\mSigma_t$. A minus sign, as in $\vs_t^-$, marks a value predicted before the measurement of frame $t$ is used.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Predict and Update}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \textbf{Predict} (every frame)
+        \[ \vs_t^- = \mA\, \vs_{t-1}, \qquad \mSigma_t^- = \mA\, \mSigma_{t-1}\, \mA^\top + \mQ . \]
+        \vspace{-0.6em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The model moves the mean and the uncertainty, and $\mQ$ is added: a prediction is less certain than the estimate it starts from.
+        \end{itemize}
+        \vspace{0.3em}
+        \textbf{Update} (when a measurement $\vz_t$ is matched)
+        \[ \mG_t = \mSigma_t^-\, \mC^\top \big( \mC\, \mSigma_t^-\, \mC^\top + \mV \big)^{-1}, \]
+        \[ \vs_t = \vs_t^- + \mG_t \big( \vz_t - \mC\, \vs_t^- \big), \quad \mSigma_t = \mSigma_t^- - \mG_t \mC \mSigma_t^- . \]
+        \column{0.45\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item $\vz_t - \mC\, \vs_t^-$ is the \textbf{innovation}: the measurement minus what the prediction expected. Its variance is $\mC\, \mSigma_t^-\, \mC^\top + \mV$.
+            \item The \textbf{gain} $\mG_t$ says how much of the innovation is taken over. For a position in one dimension it is the variance of the prediction divided by that variance plus $\mV$: near 0 the filter trusts the model, near 1 the measurement.
+            \item The update lowers the uncertainty. It also corrects the velocity, which is never measured.
+            \item \textbf{No detection:} the update is skipped, and the uncertainty keeps growing.
+            \item For a linear model with Gaussian noise this estimate has the smallest mean squared error (Kalman, 1960).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Example: One Dimension}
+
+    \small Settings: $\sigma_a = 0.2$ and $\sigma_z = 2$, so $\mQ = \left(\begin{smallmatrix} 0.01 & 0.02 \\ 0.02 & 0.04 \end{smallmatrix}\right)$ and $\mV = 4$. The first detection at $z_0 = 10$ gives $\vs_0 = (10,\ 0)^\top$ and $\mSigma_0 = \left(\begin{smallmatrix} 4 & 0 \\ 0 & 25 \end{smallmatrix}\right)$: the velocity is unknown.
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        {\small \textbf{Frame 1 in full,} with $z_1 = 12.3$ and $\mA\, \mSigma_0\, \mA^\top = \left(\begin{smallmatrix} 29 & 25 \\ 25 & 25 \end{smallmatrix}\right)$:
+        \[ \mSigma_1^- = \begin{pmatrix} 29 & 25 \\ 25 & 25 \end{pmatrix} + \mQ = \begin{pmatrix} 29.01 & 25.02 \\ 25.02 & 25.04 \end{pmatrix}, \]
+        \[ \mG_1 = \frac{1}{29.01 + 4} \begin{pmatrix} 29.01 \\ 25.02 \end{pmatrix} = \begin{pmatrix} 0.879 \\ 0.758 \end{pmatrix}, \]
+        \[ \vs_1 = \begin{pmatrix} 10 \\ 0 \end{pmatrix} + \mG_1\, (12.3 - 10) = \begin{pmatrix} 12.021 \\ 1.743 \end{pmatrix} . \]}
+        \column{0.54\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{3.3pt}
+        \begin{tabular}{@{}crrccr@{}}
+            \toprule
+            $t$ & $z_t$ & $p_t^-$ & Gain & $\vs_t$ & s.d. \\
+            \midrule
+            1 & 12.3 & 10.000 & $(0.879, 0.758)$ & $(12.021, 1.743)$ & 1.875 \\
+            2 & 13.6 & 13.765 & $(0.797, 0.464)$ & $(13.633, 1.667)$ & 1.785 \\
+            3 & none & 15.300 & & $(15.300, 1.667)$ & 2.965 \\
+            4 & 18.4 & 16.967 & $(0.820, 0.256)$ & $(18.142, 2.034)$ & 1.811 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize $p_t^-$: predicted position. s.d.: standard deviation of the position after the frame, the square root of the first entry of $\mSigma_t$.\par}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item One innovation of 2.3 pixels gives the filter a velocity of 1.74 pixels per frame.
+            \item \textbf{Frame 3} has no detection: the prediction is kept, and the standard deviation rises from 1.785 to 2.965. The next gain is larger.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Filter in NumPy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+A = np.array([[1.0, 1.0], [0.0, 1.0]])
+C = np.array([[1.0, 0.0]])
+Q = 0.04 * np.array([[0.25, 0.5], [0.5, 1.0]])
+V = np.array([[4.0]])
+def predict(s, P):
+    return A @ s, A @ P @ A.T + Q
+def update(s, P, z):
+    S = C @ P @ C.T + V              # innovation variance
+    G = P @ C.T @ np.linalg.inv(S)   # gain
+    return s + G @ (z - C @ s), P - G @ C @ P
+
+s, P = np.array([10.0, 0.0]), np.diag([4.0, 25.0])
+for z in [12.3, 13.6, None, 18.4]:
+    s, P = predict(s, P)
+    if z is not None:                # None: no detection
+        s, P = update(s, P, np.array([z]))
+    print(s.round(3), np.sqrt(P[0, 0]).round(3))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[12.021  1.743] 1.875
+[13.633  1.667] 1.785
+[15.3    1.667] 2.965
+[18.142  2.034] 1.811
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The two functions are the two pairs of equations. \texttt{P} holds $\mSigma$.
+            \item The output repeats the last two columns of the worked example.
+            \item Nothing here is specific to one dimension. For a box, the tracker measured here keeps 8 numbers in \texttt{s}: centre, width, height, and the rate of change of each. The four matrices grow with it.
+            \item A track starts from one detection, with all rates at zero and a large variance on them.
+            \item The matrices $\mA$, $\mC$, $\mQ$ and $\mV$ are chosen by the designer. The data enter only through \texttt{z}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Kalman Track with Its Uncertainty}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.45\textheight,keepaspectratio]{images/optical-flow-tracking/kalman_track.pdf}\\[0.1em]
+    {\scriptsize A simulated object whose velocity starts at 1.5 pixels per frame and drifts between 0.7 and 2.0, measured with noise of 2 pixels; no measurement in frames 30 to 39. Filter set as in the worked example. Right: standard deviation and gain of the position.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Smoothing.} On the frames from 10 on that have a measurement, the measurements are wrong by 2.13 pixels (RMS) and the filter by 0.97. The gain settles at 0.36.
+        \item \textbf{Ten frames without a measurement.} The standard deviation grows from 1.20 to 6.09 pixels, and the first measurement after the gap gets a gain of 0.92. With the gap counted, the error is 1.55.
+        \item \textbf{The setting $\sigma_a$.} With 0.02 the gain is 0.15 and the error 1.12 pixels (2.28 with the gap): too stiff. With 2.0 the gain is 0.75 and the error 1.73 (6.34): the filter repeats the noise.
+    \end{itemize}
+\end{frame}

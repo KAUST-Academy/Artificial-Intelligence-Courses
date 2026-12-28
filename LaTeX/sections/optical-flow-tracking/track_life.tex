@@ -1,0 +1,95 @@
+\section{The Life of a Track}
+
+\begin{frame}{Birth and Death of a Track}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[datum, minimum width=2.0cm] (det) at (0,0) {unmatched\\detection};
+        \node[stageo, minimum width=1.8cm] (ten) at (3.0,0) {tentative};
+        \node[stage, minimum width=1.8cm] (con) at (7.6,0) {confirmed};
+        \node[stagec, minimum width=1.8cm] (los) at (11.6,0) {lost};
+        \node[datum, minimum width=1.8cm] (del) at (7.6,-1.45) {deleted};
+        \draw[flow] (det) -- (ten);
+        \draw[flow] (ten) -- node[above, olabel] {detected in 3} node[below, olabel] {frames in a row} (con);
+        \draw[flow] (con.north east) to[bend left=18] node[above, olabel] {no match} (los.north west);
+        \draw[flow] (los.south west) to[bend left=18] node[below, olabel] {matched again} (con.south east);
+        \draw[flow] (ten.south) |- node[pos=0.72, above, olabel] {one miss} (del.west);
+        \draw[flow] (los.south) |- node[pos=0.72, above, olabel] {more than 30 misses} (del.east);
+    \end{tikzpicture}\\[-0.2em]
+    {\scriptsize The states of a track in the tracker measured here. Only a confirmed track that was matched in the current frame is reported. A lost track is still predicted in every frame.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item \textbf{Birth.} An unmatched detection may be a new object or a false alarm. It opens a tentative track, which must be matched again before it counts. DeepSORT keeps a track tentative during its first three frames.
+        \item \textbf{Death.} SORT ends a track after one frame without a detection. DeepSORT allows 30 frames in its evaluation, and ByteTrack keeps a lost track for 30 frames.
+        \item \textbf{Measured.} Confirming at the first detection gives 525 false boxes, at the third 122 and 382 more misses, since a track reports nothing before its third detection: MOTA 0.739 and 0.742. Deleting at the first miss reports 650 identities for 158 objects, keeping lost tracks for 30 frames 173.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Low-Score Detections}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.46\textheight,keepaspectratio]{images/optical-flow-tracking/score_histogram.pdf}\\[0.1em]
+        {\scriptsize Scores of all detections in the 20 simulated scenes; the count axis is logarithmic. Dashed: 0.5. Dotted: 0.1.\par}
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Score $s$ & Detections & From objects \\
+            \midrule
+            $s \geq 0.5$ & 11,928 & 95.6\% \\
+            $0.1 \leq s < 0.5$ & 3,799 & 65.8\% \\
+            $s < 0.1$ & 251 & 54.2\% \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item Trackers usually keep only the detections above a score threshold. A half-hidden object gets a low score and is thrown away with the false alarms: here 2,501 of the 3,799 detections between 0.1 and 0.5 come from objects.
+            \item \textbf{BYTE} (Zhang et al., 2022) uses them in a second round:
+            \begin{enumerate}\small
+                \item match all tracks to the high-score detections;
+                \item match the tracks that are left to the low-score detections, by IoU;
+                \item open new tracks from unmatched high-score detections only.
+            \end{enumerate}
+            \item A low-score box near a predicted track is probably that object. Elsewhere it is probably background.
+            \item \textbf{Measured,} second round for confirmed tracks only: misses fall from 3,635 to 2,489, false boxes rise from 122 to 244. The switches, 29 and 39, show no clear direction: up in 7 of the 20 scenes, down in 5.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Re-Identification Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item After a long occlusion the predicted box is uncertain, and an IoU cost cannot tell which of two nearby detections is the returning object. What the object looks like can.
+            \item A \textbf{re-identification feature} is a vector computed by a network from the pixels inside a box. The network is trained so that crops of the same identity give vectors that are close, and crops of different identities give vectors that are far apart.
+            \item \textbf{In DeepSORT} (Wojke et al., 2017) the vector $\vr$ has 128 entries and unit length. Each track stores its last 100 vectors, and the appearance cost of a detection $j$ is the smallest cosine distance to any of them, $\min_k \big( 1 - \vr_j^\top \vr_k \big)$.
+            \item It is combined with the distance from the Kalman filter in a weighted sum, and a pair must pass a gate on both.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=0.88cm, y=1cm]
+            \node[datum, minimum width=1.6cm] (crop) at (0,2.4) {pixels in\\the box};
+            \node[stage, minimum width=1.5cm] (net) at (2.35,2.4) {network};
+            \node[datum, minimum width=1.4cm] (vec) at (4.6,2.4) {vector $\vr_j$};
+            \node[datum, minimum width=2.4cm] (gal) at (0.9,0.8) {stored vectors\\of track $i$};
+            \node[stageb, minimum width=2.1cm] (cos) at (4.2,0.8) {smallest cosine\\distance};
+            \draw[flow] (crop) -- (net);
+            \draw[flow] (net) -- (vec);
+            \draw[flow] (gal) -- (cos);
+            \draw[flow] (vec.south) -- (vec.south |- cos.north);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize The appearance cost of one track and one detection.\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Reported:} on the MOT16 benchmark, DeepSORT has 781 identity switches and SORT 1,423 on the same detections. DeepSORT also keeps lost tracks for 30 frames, and the paper does not separate the two.
+            \item \textbf{Costs:} a second network runs on every box. Objects that look alike are confused, and a small or half-hidden crop gives a poor vector.
+        \end{itemize}
+    \end{columns}
+\end{frame}

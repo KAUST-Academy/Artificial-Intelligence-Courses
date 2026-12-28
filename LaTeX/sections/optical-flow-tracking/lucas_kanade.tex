@@ -1,0 +1,239 @@
+\section{Lucas-Kanade}
+
+\begin{frame}{One Flow Vector for a Window}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Assumption:} all pixels of a small window move by the same $(u, v)$. A window of $n \times n$ pixels then gives $n^2$ flow constraints for two unknowns.
+        \item With noise no vector satisfies all of them. Lucas and Kanade (1981) take the vector with the smallest sum of squared errors over the window:
+        \[ E(u, v) = \sum_{\text{window}} \big( I_x\, u + I_y\, v + I_t \big)^2 . \]
+        \item Setting the derivatives of $E$ with respect to $u$ and $v$ to zero gives a linear system of two equations:
+        \[ \underbrace{\begin{pmatrix} \sum I_x^2 & \sum I_x I_y \\[2pt] \sum I_x I_y & \sum I_y^2 \end{pmatrix}}_{\mM}
+           \begin{pmatrix} u \\ v \end{pmatrix}
+           = - \begin{pmatrix} \sum I_x I_t \\[2pt] \sum I_y I_t \end{pmatrix} . \]
+        \item $\mM$ is the \textbf{structure tensor} of the window, the matrix behind the Harris corner. The method is \textbf{local}: each window is solved by itself, at every pixel or at chosen points.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: A Window of Four Pixels}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.33\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}crrr@{}}
+            \toprule
+            Pixel & $I_x$ & $I_y$ & $I_t$ \\
+            \midrule
+            1 & 2 & 0 & $-2.0$ \\
+            2 & 0 & 2 & $-1.0$ \\
+            3 & 2 & 2 & $-3.0$ \\
+            4 & 1 & $-1$ & $-0.5$ \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        {\small
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Sum over the window & Value \\
+            \midrule
+            $\sum I_x^2 = 4 + 0 + 4 + 1$ & 9 \\
+            $\sum I_y^2 = 0 + 4 + 4 + 1$ & 9 \\
+            $\sum I_x I_y = 0 + 0 + 4 - 1$ & 3 \\
+            $\sum I_x I_t = -4 - 6 - 0.5$ & $-10.5$ \\
+            $\sum I_y I_t = -2 - 6 + 0.5$ & $-7.5$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.65\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The system:
+            \[ \begin{pmatrix} 9 & 3 \\ 3 & 9 \end{pmatrix} \begin{pmatrix} u \\ v \end{pmatrix} = \begin{pmatrix} 10.5 \\ 7.5 \end{pmatrix}, \qquad \det \mM = 81 - 9 = 72 . \]
+            \item Its solution:
+            \[ u = \frac{9 \cdot 10.5 - 3 \cdot 7.5}{72} = 1, \qquad v = \frac{9 \cdot 7.5 - 3 \cdot 10.5}{72} = 0.5 . \]
+            \item \textbf{Check:} pixel 3 gives $2 \cdot 1 + 2 \cdot 0.5 - 3 = 0$, and so do the other three. These values of $I_t$ were made from the flow $(1, 0.5)$ without noise.
+            \item \textbf{With noise,} $I_t = (-1.8,\ -1.1,\ -2.9,\ -0.7)$: the solution is $(0.958,\ 0.492)$, and the four equations are left with the errors $0.117$, $-0.117$, $0$ and $-0.233$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When the System Can Be Solved}
+    The solution is reliable when both eigenvalues $\lambda_1 \geq \lambda_2 \geq 0$ of $\mM$ are large.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{3.0cm}L{3.6cm}L{6.2cm}@{}}
+        \toprule
+        Window & Eigenvalues & What Lucas-Kanade returns \\
+        \midrule
+        Flat & both near zero & nothing: noise decides \\
+        Edge & $\lambda_1$ large, $\lambda_2$ near zero & the normal flow only \\
+        Corner or texture & both large & a stable vector \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item This is the condition of the Harris corner, and the aperture problem inside a window. Shi and Tomasi (1994) select the points to track by it: a window is accepted if $\min(\lambda_1, \lambda_2)$ exceeds a threshold. The measurements here solve a window of $n \times n$ pixels if $\lambda_2 \geq n^2$, in squared grey levels, and return $(0, 0)$ otherwise.
+        \item \textbf{An edge window.} Gradients $(2, 0)$, $(1, 0)$, $(3, 0)$, $(2, 0)$ give $\mM = \left(\begin{smallmatrix} 18 & 0 \\ 0 & 0 \end{smallmatrix}\right)$, with eigenvalues 18 and 0: $v$ does not appear in any equation.
+        \item \textbf{Nearly an edge.} $\mM = \left(\begin{smallmatrix} 9 & 3 \\ 3 & 1.2 \end{smallmatrix}\right)$ has eigenvalues 10.02 and 0.18. Adding $(0.1,\ -0.1)$ to its right-hand side moves the solution from $(1,\ 0.5)$ to $(1.23,\ -0.17)$. In the worked example, with eigenvalues 12 and 6, the same change moves it to $(1.02,\ 0.48)$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Lucas-Kanade at Every Pixel in NumPy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+def pattern(x, y):            # a smooth texture
+    return 40 * (np.sin(0.31 * x + 0.17 * y)
+                 + np.sin(0.11 * x - 0.29 * y)
+                 + np.sin(0.23 * x + 0.41 * y + 2.0))
+x, y = np.meshgrid(np.arange(80.0), np.arange(80.0))
+I1 = pattern(x, y).astype(np.float32)
+I2 = pattern(x - 0.6, y + 0.3).astype(np.float32)
+mean = (I1 + I2) / 2
+Ix = (np.roll(mean, -1, 1) - np.roll(mean, 1, 1)) / 2
+Iy = (np.roll(mean, -1, 0) - np.roll(mean, 1, 0)) / 2
+It = I2 - I1
+def S(a):                     # sum over a 15 by 15 window
+    return cv2.boxFilter(a, -1, (15, 15), normalize=False)
+A, B, C = S(Ix * Ix), S(Iy * Iy), S(Ix * Iy)
+p, q = S(Ix * It), S(Iy * It)
+det = A * B - C * C
+U = (-B * p + C * q) / det    # solves M (U, V) = -(p, q)
+V = (C * p - A * q) / det
+print(U[40, 40].round(3), V[40, 40].round(3))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+0.608 -0.307
+\end{lstlisting}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The second frame is the first one moved by the flow $(0.6, -0.3)$.
+            \item Five window sums per pixel hold the whole system: $A$, $B$ and $C$ are the entries of $\mM$, and $p$ and $q$ the sums with $I_t$.
+            \item A 2 by 2 system is solved in closed form, for all pixels at once.
+            \item At the centre the estimate is $(0.608, -0.307)$. Away from the border its end-point error is nowhere above 0.014 pixel.
+            \item A full method also tests the smaller eigenvalue of $\mM$ and leaves out the windows that fail.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Small Motion Only: Warp and Repeat}
+    \begin{itemize}\small
+        \setlength\itemsep{0.5em}
+        \item The flow constraint is a first-order expansion. One Lucas-Kanade step is accurate for motion of about a pixel and fails for longer vectors.
+        \item \textbf{Iteration} repairs moderate errors. With a current estimate $(u, v)$:
+        \begin{enumerate}\small
+            \setlength\itemsep{0.2em}
+            \item \textbf{warp} the second frame back by it: $I_2^{w}(x, y) = I_2(x + u,\ y + v)$, by bilinear interpolation;
+            \item compute the derivatives again, with $I_t = I_2^{w} - I_1$;
+            \item solve for an increment $(\delta u, \delta v)$ and add it.
+        \end{enumerate}
+        \item Lucas and Kanade describe their method as a kind of Newton-Raphson iteration.
+        \item \textbf{For a dense field} the estimate is a vector at every pixel, and the warp moves every pixel by its own vector. Each solve still assumes one vector for the whole window.
+        \item In the measurements here the field is median filtered (5 by 5) after each step, so that single wrong vectors do not tear the next warp.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Error Against the Number of Warps}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}rrrrr@{}}
+            \toprule
+            Largest flow & 1 step & 2 warps & 3 warps & 5 warps \\
+            \midrule
+            0.35 px & 0.049 & 0.051 & 0.057 & 0.067 \\
+            0.70 px & 0.081 & 0.072 & 0.079 & 0.092 \\
+            1.41 px & 0.167 & 0.120 & 0.126 & 0.142 \\
+            2.81 px & 0.462 & 0.241 & 0.244 & 0.268 \\
+            5.62 px & 1.311 & 0.749 & 0.680 & 0.649 \\
+            11.24 px & 5.426 & 4.906 & 4.621 & 4.301 \\
+            22.48 px & 12.492 & 12.174 & 12.031 & 11.927 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Mean EPE in pixels over all pixels of the synthetic pair, at seven scales of its motion. Lucas-Kanade at full size, window 15 by 15, median filter after each step.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item \textbf{Moderate motion.} At 2.8 pixels the second warp removes almost half of the error, and at 5.6 pixels five warps remove half.
+            \item \textbf{Large motion.} At 22 pixels the first step is too far from the truth, and repeating it gains almost nothing.
+            \item \textbf{Small motion.} Below 3 pixels the error rises again after the second warp, and at 0.35 pixel one step is best.
+            \item \textbf{Why it rises.} Errors that differ from pixel to pixel distort the warped frame. The next solve finds one increment per window and does not remove them, so they build up.
+            \item \textbf{Two checks.} Without the median filter, five warps give 0.181 at 1.41 pixels. With the field smoothed before each warp (Gaussian, $\sigma = 3$ pixels) they give 0.109 there and 0.048 at 0.35 pixel.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Pyramids for Large Motion}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            % Four levels of a pyramid, drawn with widths 3.6, 1.8, 0.9 and 0.45 cm (ratio 3:2 as 384:256).
+            \node[draw=KAUSTblue, fill=KAUSTblue!8, thick, minimum width=3.6cm, minimum height=1.1cm, inner sep=0pt] (l0) at (0,0) {};
+            \node[draw=KAUSTblue, fill=KAUSTblue!8, thick, minimum width=1.8cm, minimum height=0.75cm, inner sep=0pt] (l1) at (-0.9,1.35) {};
+            \node[draw=KAUSTblue, fill=KAUSTblue!8, thick, minimum width=0.9cm, minimum height=0.5cm, inner sep=0pt] (l2) at (-1.35,2.4) {};
+            \node[draw=KAUSTblue, fill=KAUSTblue!8, thick, minimum width=0.45cm, minimum height=0.32cm, inner sep=0pt] (l3) at (-1.575,3.25) {};
+            \node[olabel, align=center] at (0,0) {level 0: 384 by 256\\flow up to 22 px};
+            \node[olabel, right] at (0.1,1.35) {level 1: 192 by 128, 11 px};
+            \node[olabel, right] at (-0.8,2.4) {level 2: 96 by 64, 5.5 px};
+            \node[olabel, right] at (-1.25,3.25) {level 3: 48 by 32, 2.75 px};
+            \draw[flow] (-2.4,3.25) -- (-2.4,0);
+            \node[olabel, align=center, rotate=90] at (-2.7,1.6) {estimate, enlarge, refine};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize A Gaussian pyramid of four levels for the synthetic pair at its largest motion.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Halving an image halves every displacement. At level $l$ of a Gaussian pyramid a flow of $d$ pixels is $d / 2^l$ pixels.
+            \item \textbf{Coarse to fine:}
+            \begin{enumerate}\small
+                \item estimate the flow at the coarsest level, where it is small;
+                \item enlarge the field to the next level and double its vectors;
+                \item warp the second frame of that level and refine by a few steps;
+                \item repeat down to level 0.
+            \end{enumerate}
+            \item Each level only has to find what the level above left over, which is again about a pixel.
+            \item \textbf{Limit.} A small object that moves fast is blurred away at the coarse levels and inherits the flow of its surroundings.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Error Against Window Size}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.45\textheight,keepaspectratio]{images/optical-flow-tracking/lk_window_size.pdf}\\[0.1em]
+    {\scriptsize One Lucas-Kanade step on the synthetic pair, for windows of $n$ by $n$ pixels. A window whose smaller eigenvalue is below $n^2$ gets the vector $(0, 0)$, drawn white. Left: mean EPE over all pixels and over the three sets. Right: three of the fields, with a rim of 2 pixels.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Textured pixels:} 0.192 at $n = 3$, 0.095 at $n = 15$, 0.205 at $n = 81$. A small window averages too little noise, and a large one mixes pixels that move differently.
+        \item \textbf{Near a boundary:} best at $n = 7$ with 0.396, and 0.733 at $n = 81$. \textbf{Flat region:} 0.767 at $n = 3$, where 0.5\% of its windows are solved, and 0.200 at $n = 81$, where 98.0\% are.
+        \item Over all pixels the best window is $n = 15$ with 0.167. No single size suits all three sets.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Error Against the Size of the Motion}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/optical-flow-tracking/lk_motion_size.pdf}\\[0.1em]
+        {\scriptsize Mean EPE over all pixels of the synthetic pair at seven scales of its motion. At the largest scale 4.2\% of them are hidden in the second frame and 5.2\% leave it. Dotted: the error of answering $(0, 0)$ everywhere. Green: a pretrained network.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item Lucas-Kanade with a 15 by 15 window: one step; five warps at full size; a pyramid of four levels with three warps per level.
+            \item At 22.5 pixels of motion one step and five warps are as wrong as answering zero (12.5 and 11.9 against 13.3). The pyramid reaches 2.83.
+            \item From 0.7 pixels up the pyramid also beats one step, 0.094 against 0.167 at 1.4 pixels. Half of that gain is the flat region, filled from the coarse levels, and half is on textured pixels, from the repeated warps.
+            \item At 22.5 pixels its error is 2.1 on textured pixels and 11.1 near the motion boundaries.
+            \item \textbf{Check against a library.} At 300 corners of the pair, OpenCV's sparse pyramidal Lucas-Kanade has a mean EPE of 0.082 pixel and this NumPy version 0.093.
+        \end{itemize}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,82 @@
+\section{Horn-Schunck}
+
+\begin{frame}{A Global Method: The Smoothness Term}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Lucas-Kanade gives no answer where a window has no texture. Horn and Schunck (1981) estimate the whole field at once and ask that it vary smoothly from pixel to pixel:
+        \[ E(u, v) = \sum_{\text{pixels}} \Big[ \underbrace{\big( I_x\, u + I_y\, v + I_t \big)^2}_{\text{data term}} + \alpha^2 \underbrace{\big( \|\nabla u\|^2 + \|\nabla v\|^2 \big)}_{\text{smoothness term}} \Big] . \]
+        \item The smoothness term sums the squared differences of $u$ and of $v$ between neighbouring pixels. Where the squared gradient $I_x^2 + I_y^2$ of the image is far below $\alpha^2$, smoothness decides.
+    \end{itemize}
+    \vspace{0.2em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{2.9cm}L{4.9cm}L{5.1cm}@{}}
+        \toprule
+        & Lucas-Kanade & Horn-Schunck \\
+        \midrule
+        Assumption & one vector per window & a field that varies smoothly \\
+        Unknowns & 2 per window, each window alone & $2HW$, all coupled: a \textbf{global} method \\
+        A flat region & no answer & filled in from its surroundings \\
+        A motion boundary & blurred over the window & blurred, more so for a larger $\alpha$ \\
+        Setting & window size $n$ & weight $\alpha$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+\end{frame}
+
+\begin{frame}{The Update in Outline}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.27\textwidth}
+        \centering
+        \vspace{0.6em}
+        \begin{tikzpicture}[x=0.95cm, y=0.95cm]
+            % The weights of the local mean of Horn and Schunck: 1/6 for the four nearest
+            % neighbours, 1/12 for the four diagonal ones, 0 for the pixel itself.
+            \foreach \r/\a/\b/\c in {0/{$\tfrac{1}{12}$}/{$\tfrac{1}{6}$}/{$\tfrac{1}{12}$}, 1/{$\tfrac{1}{6}$}/{$0$}/{$\tfrac{1}{6}$}, 2/{$\tfrac{1}{12}$}/{$\tfrac{1}{6}$}/{$\tfrac{1}{12}$}} {
+                \node[draw=KAUSTblue, fill=KAUSTblue!8, minimum size=0.95cm, inner sep=0pt, font=\small] at (0,-\r) {\a};
+                \node[draw=KAUSTblue, fill=KAUSTblue!8, minimum size=0.95cm, inner sep=0pt, font=\small] at (1,-\r) {\b};
+                \node[draw=KAUSTblue, fill=KAUSTblue!8, minimum size=0.95cm, inner sep=0pt, font=\small] at (2,-\r) {\c};
+            }
+            \node[draw=KAUSTred, very thick, minimum size=0.95cm, inner sep=0pt] at (1,-1) {};
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize The weights of the local means $\bar{u}$ and $\bar{v}$ around a pixel (outlined). They sum to 1.\par}
+        \column{0.7\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item At the minimum of $E$ every pixel satisfies two equations, with $\nabla^2$ the Laplacian:
+            \[ I_x \big( I_x u + I_y v + I_t \big) = \alpha^2\, \nabla^2 u, \qquad I_y \big( I_x u + I_y v + I_t \big) = \alpha^2\, \nabla^2 v . \]
+            \item $\nabla^2 u$ is approximated by $3\, (\bar{u} - u)$, three times the mean of the neighbours minus the centre, and the factor 3 is absorbed in $\alpha^2$. Solved for the centre pixel, applied to all pixels and repeated:
+            \[ u^{k+1} = \bar{u}^{k} - I_x\, \frac{I_x \bar{u}^{k} + I_y \bar{v}^{k} + I_t}{\alpha^2 + I_x^2 + I_y^2}, \quad
+               v^{k+1} = \bar{v}^{k} - I_y\, \frac{I_x \bar{u}^{k} + I_y \bar{v}^{k} + I_t}{\alpha^2 + I_x^2 + I_y^2} . \]
+            \item \textbf{Reading:} take the mean of the neighbours, then move it towards the constraint line of this pixel, along the gradient.
+            \item \textbf{In a flat region} the update is a plain mean, and the flow spreads inwards by one pixel per sweep at most. In the flat region of the synthetic pair, 100 by 84 pixels, the EPE of the flat set is 0.585 after 100 sweeps and 0.158 after 2,000 ($\alpha = 10$).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Flow Fields Against the Truth}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.27\textheight,keepaspectratio]{images/optical-flow-tracking/flows_against_truth.pdf}\\[0.1em]
+    {\scriptsize The synthetic pair. Lucas-Kanade: one step, 15 by 15 window, white where no vector is returned. Horn-Schunck: 2,000 sweeps.\par}
+    \vspace{0.1em}
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        Mean EPE (pixels) & All pixels & Textured & Flat & Near a boundary \\
+        \midrule
+        Answering $(0, 0)$ & 0.829 & 0.827 & 0.770 & 0.901 \\
+        Lucas-Kanade, $n = 15$ & 0.167 & 0.095 & 0.641 & 0.491 \\
+        Horn-Schunck, $\alpha = 1$ & 0.230 & 0.166 & 0.728 & 0.453 \\
+        Horn-Schunck, $\alpha = 30$ & 0.113 & 0.090 & 0.107 & 0.352 \\
+        Horn-Schunck, $\alpha = 100$ & 0.128 & 0.081 & 0.214 & 0.526 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item With $\alpha = 1$ the data term rules: the field is noisy and the flat region stays unfilled. With $\alpha = 30$ it is filled, 0.107 against 0.641 for Lucas-Kanade.
+        \item From $\alpha = 1$ to 30 all three sets improve. At $\alpha = 100$ the boundaries and the flat region worsen.
+    \end{itemize}
+\end{frame}

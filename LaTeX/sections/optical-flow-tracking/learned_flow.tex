@@ -1,0 +1,90 @@
+\section{Learned Flow}
+
+\begin{frame}{Flow as a Learned Mapping}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item A flow network is a function from two frames to a field: two tensors of shape $3 \times H \times W$ go in, and one of shape $2 \times H \times W$ comes out, with $u$ and $v$ at every pixel.
+            \item \textbf{Training} needs pairs with a known flow, which real video seldom has. The networks are trained on rendered scenes, where the flow is exact. FlyingChairs has 22,872 pairs of rendered chairs pasted on photographs (Dosovitskiy et al., 2015).
+            \item \textbf{The loss} is the distance between the predicted and the true vector at each pixel.
+            \item What the classical methods write down as assumptions, the network takes from examples, together with what they cannot say: where a boundary runs.
+            \item \textbf{FlowNet} (2015) stacked the two frames and passed them through an encoder and a decoder. \textbf{RAFT} (Teed and Deng, 2020), Recurrent All-Pairs Field Transforms, is the network measured here. It refines a zero flow 12 times.
+        \end{itemize}
+        \column{0.37\textwidth}
+        \centering
+        \vspace{0.6em}
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            \node[datum, minimum width=1.9cm] (a) at (0,3.3) {frame at $t$\\$3 \times H \times W$};
+            \node[datum, minimum width=1.9cm] (b) at (2.3,3.3) {frame at $t + 1$\\$3 \times H \times W$};
+            \node[stage, minimum width=3.4cm] (n) at (1.15,1.75) {flow network\\weights learned from\\rendered pairs};
+            \node[datum, minimum width=2.6cm] (o) at (1.15,0.2) {flow\\$2 \times H \times W$};
+            \draw[flow] (a.south) -- (a.south |- n.north);
+            \draw[flow] (b.south) -- (b.south |- n.north);
+            \draw[flow] (n) -- (o);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize What goes in and what comes out.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Pretrained Flow Network in torchvision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision.models.optical_flow import (
+    Raft_Large_Weights, raft_large)
+
+weights = Raft_Large_Weights.C_T_V2
+model = raft_large(weights=weights).eval()
+print(sum(p.numel() for p in model.parameters()))
+
+shape = (1, 3, 376, 456)      # sides: multiples of 8
+frame1 = torch.randint(0, 256, shape, dtype=torch.uint8)
+frame2 = torch.randint(0, 256, shape, dtype=torch.uint8)
+x1, x2 = weights.transforms()(frame1, frame2)
+print(x1.dtype, x1.min().item(), x1.max().item())
+with torch.no_grad():
+    flows = model(x1, x2, num_flow_updates=12)
+print(len(flows), flows[-1].shape)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+5257536
+torch.float32 -1.0 1.0
+12 torch.Size([1, 2, 376, 456])
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \texttt{C\_T\_V2}: weights trained by torchvision on the rendered sets FlyingChairs and FlyingThings3D, with 5,257,536 parameters. The small model has 990,162.
+            \item The transform scales the 8-bit values to the range from $-1$ to 1. Without it the network still answers: on the real pair measured here the error is then 9.8 pixels in place of 0.61.
+            \item Both sides must be multiples of 8. Other sizes are padded first.
+            \item The call returns one field per update. The last one is the estimate, with $u$ in channel 0 and $v$ in channel 1. The random frames only show the shapes.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Classical Methods and a Network on a Real Pair}
+    \centering
+    \includegraphics[width=\textwidth,height=0.27\textheight,keepaspectratio]{images/optical-flow-tracking/teddy_flows.pdf}\\[0.1em]
+    {\scriptsize 450 by 375 pixels; true flow 12.5 to 52.75 pixels, black where unknown. Pyramids: 4 levels, 3 warps each; $n = 15$; $\alpha = 30$, 100 sweeps per warp. \srcteddy\par}
+    \vspace{0.1em}
+    {\small
+    \renewcommand{\arraystretch}{0.98}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        Method & Mean EPE & Median error & Share above 3 px & Match outside & Time \\
+        \midrule
+        Lucas-Kanade, pyramid & 3.35 px & 1.28 px & 29.7\% & 32.53 px & 0.05 s \\
+        Horn-Schunck, pyramid & 2.83 px & 1.34 px & 28.5\% & 19.24 px & 0.33 s \\
+        RAFT small, 12 updates & 1.10 px & 0.51 px & 9.6\% & 2.26 px & 0.71 s \\
+        RAFT large, 12 updates & 0.61 px & 0.28 px & 4.4\% & 0.93 px & 2.19 s \\
+        \bottomrule
+    \end{tabular}}
+    {\par\vspace{0.25em}\scriptsize Scored: the 153,029 pixels with a known flow and a match inside the second view. Match outside: mean EPE of the 12,315 other known pixels. Time: fastest of five calls, four threads of an Intel Core Ultra 9 285H laptop processor that ran other jobs.\par}
+    \vspace{-0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item The network, trained on rendered scenes only, is about four and a half times as accurate as the better classical method. Without a pyramid, one Lucas-Kanade step scores 26.0 pixels.
+    \end{itemize}
+\end{frame}

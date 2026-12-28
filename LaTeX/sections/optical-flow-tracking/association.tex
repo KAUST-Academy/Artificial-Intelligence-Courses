@@ -1,0 +1,115 @@
+\section{Association}
+
+\begin{frame}{Association as an Assignment Problem}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item In each frame there is one predicted box per track and a list of detections. \textbf{Association} decides which detection continues which track.
+            \item \textbf{Cost.} A predicted box and a detection of the same object overlap. The cost matrix $\mD$ has a row per track and a column per detection:
+            \[ D_{ij} = 1 - \mathrm{IoU}(\text{track } i,\ \text{detection } j) . \]
+            \item Choosing pairs with at most one detection per track, at most one track per detection and the smallest total cost is an \textbf{assignment problem}. One library call solves it exactly.
+            \item \textbf{Rectangular and partial.} The numbers of tracks and detections differ and change from frame to frame. The solver pairs as many rows as it can, so a \textbf{gate} on the IoU then removes the pairs that overlap too little.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}L{2.0cm}L{3.3cm}@{}}
+            \toprule
+            Left over & What it can be \\
+            \midrule
+            An unmatched track & an object that was missed, is hidden or has left the frame \\
+            An unmatched detection & a new object, or a false alarm \\
+            A pair below the gate & two leftovers: its track and its detection \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize What association leaves behind in a frame.\par}
+        \vspace{0.6em}
+        \begin{minipage}{0.95\textwidth}
+            \small What is left over drives the birth and the death of tracks. The total cost matters: taking the best pair first can block two pairs that are nearly as good, and a track is left without a partner.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{An Association Matrix and Its Solution}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.42\textheight,keepaspectratio]{images/optical-flow-tracking/association_matrix.pdf}\\[0.1em]
+    {\scriptsize Left: the predicted boxes of three tracks and four detections, a to d, drawn wider than to scale. Right: the cost matrix. Red frames: the assignment of smallest total cost. Orange dots: the greedy choice.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Tracks 1 and 2 are two objects side by side. Detection a overlaps both, with an IoU of 0.651 and 0.629. Detection b overlaps track 1 (0.579) and hardly track 2 (0.182).
+        \item \textbf{Smallest total cost:} 1 with b, 2 with a, 3 with c, a total of 1.016. Every track continues, and d is left as a candidate for a new track.
+        \item \textbf{Greedy,} largest IoU first: 3 with c, then 1 with a. Track 2 is left with b at an IoU of 0.182, too little to accept. Track 2 is lost, and b starts a new identity for an object that already had one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Association in Code, with a Gate}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+D = np.array([[0.349, 0.421, 1.0, 1.0],    # D = 1 - IoU
+              [0.371, 0.818, 1.0, 1.0],    # rows: tracks
+              [1.0, 1.0, 0.223, 1.0]])     # columns: a to d
+cost = np.where(D <= 0.7, D, 1e6)          # IoU >= 0.3
+rows, cols = linear_sum_assignment(cost)
+keep = cost[rows, cols] < 1e6              # refused pairs
+rows, cols = rows[keep], cols[keep]
+print([(int(r) + 1, "abcd"[c]) for r, c in zip(rows, cols)])
+print([t + 1 for t in range(3) if t not in rows],
+      ["abcd"[j] for j in range(4) if j not in cols])
+\end{lstlisting}
+\begin{lstlisting}[style=pyout]
+[(1, 'b'), (2, 'a'), (3, 'c')]
+[] ['d']
+\end{lstlisting}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \texttt{linear\_sum\_assignment} returns the rows and columns of the pairs with the smallest total cost. With 3 rows and 4 columns one column stays free.
+            \item The solver pairs as many rows as it can, also where the boxes do not overlap. Pairs with an IoU below 0.3 get a huge cost before the call and are removed after it.
+            \item The last line prints the unmatched tracks (none) and the unmatched detections (d).
+            \item A frame with no track or no detection is handled before the call.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Gating}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A \textbf{gate} refuses a pair that cannot be the same object, whatever the solver would prefer.
+            \item \textbf{IoU gate:} refuse a pair whose IoU is below a minimum. SORT (Bewley et al., 2016) uses such a gate, and so does the tracker measured here, with a minimum of 0.3.
+            \item \textbf{Gate from the filter.} The innovation of a true match is small against its own variance. For
+            \[ d^2 = (\vz - \mC \vs^-)^\top \big( \mC \mSigma^- \mC^\top + \mV \big)^{-1} (\vz - \mC \vs^-) \]
+            DeepSORT (Wojke et al., 2017) refuses pairs above 9.4877, a value that a true match with four measured numbers exceeds in 5\% of the cases.
+            \item \textbf{In one dimension} the limit is 3.84. In frame 4 of the worked example the innovation variance is 22.23: a detection at 18.4 has $d^2 = 0.09$ and passes, and one at 30 has $d^2 = 7.64$ and is refused.
+        \end{itemize}
+        \column{0.39\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Gate & Misses & False & Switches \\
+            \midrule
+            IoU $\geq 0.1$ & 3,611 & 150 & 35 \\
+            IoU $\geq 0.3$ & 3,635 & 122 & 29 \\
+            IoU $\geq 0.5$ & 3,687 & 117 & 47 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize The tracker measured here on the 20 simulated scenes, for three gates. Misses: true boxes that are not reported. False: reported boxes without an object. Switches: identity switches, the times an object continues under another identity.\par}
+        \vspace{0.5em}
+        \begin{minipage}{0.95\textwidth}
+            \small\raggedright A loose gate lets tracks jump to wrong detections. A tight one cuts tracks whose prediction has drifted. Here both ends raise the number of identity switches.
+        \end{minipage}
+    \end{columns}
+\end{frame}

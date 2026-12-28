@@ -1,0 +1,61 @@
+\section{Showing and Scoring a Flow Field}
+
+\begin{frame}{The Colour Code of a Flow Field}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.42\textheight,keepaspectratio]{images/optical-flow-tracking/flow_colour_code.pdf}\\[0.1em]
+    {\scriptsize Left: the code as a disc; the colour at position $(u, v)$ stands for that vector, with $v$ pointing down as in the image. Right: three fields of 101 by 101 pixels in this code, with a few of their vectors drawn as arrows.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item A dense field is shown as a colour image: the \textbf{hue} is the direction of $(u, v)$, and the \textbf{saturation} is its length divided by a chosen maximum, the rim of the disc.
+        \item Here red is a motion to the right, yellow-green down, cyan to the left and violet up. White is no motion. A translation is one colour, and a rotation shows every hue around a white centre.
+        \item The rim must be stated, since it sets how pale a field looks. Benchmarks use a code of this kind (Baker et al., 2011); the one here is the plain HSV colour space.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The End-Point Error}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item With a known true flow $(u^*, v^*)$, the error at a pixel is the distance between the end points of the estimated and the true vector.
+            \item The \textbf{end-point error} (EPE) of a field is the mean of that distance over the $N$ pixels that are scored, in pixels:
+            \[ \mathrm{EPE} = \frac{1}{N} \sum_{\text{pixels}} \sqrt{(u - u^*)^2 + (v - v^*)^2}\ . \]
+            \item A mean hides how the error is spread. In the example one pixel of four carries 5 of the 7 pixels of error. The median, the share of pixels above a threshold and the EPE of chosen regions say more.
+            \item State which pixels are scored: all of them, or those with a known true flow.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            Pixel & Estimate & Truth & Error \\
+            \midrule
+            1 & $(1, 0)$ & $(1, 0)$ & 0 \\
+            2 & $(2, 1)$ & $(2, 2)$ & 1 \\
+            3 & $(0, 0)$ & $(0.6, 0.8)$ & 1 \\
+            4 & $(3, -1)$ & $(0, 3)$ & 5 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize A worked example with four pixels.\par}
+        \vspace{0.6em}
+        \begin{minipage}{0.95\textwidth}
+            \small $\mathrm{EPE} = (0 + 1 + 1 + 5) / 4 = 1.75$ pixels.\\[0.3em]
+            The median error is 1 pixel, and 25\% of the pixels are wrong by more than 1 pixel.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Two Test Pairs with a Known Flow}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.32\textheight,keepaspectratio]{images/optical-flow-tracking/synthetic_pair.pdf}\\[0.1em]
+    {\scriptsize The synthetic pair. Left: its first frame, with the flat region outlined. Middle: its true flow. Right: the three sets of pixels that are scored separately: near a motion boundary (red), flat (yellow) and textured (grey).\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{A synthetic pair,} 384 by 256 pixels, of three textured layers: a background that turns by $0.35^\circ$, a disc shifted by $(1.2, -0.6)$ and a rectangle shifted by $(-0.9, 0.9)$. The true flow is exact, up to 1.41 pixels long, and all motions can be multiplied by a common scale. Each frame carries noise of 1.5 grey levels. A region of 100 by 84 pixels has almost no texture, and its inner 92 by 76 pixels, 7.1\% of the frame, are scored as the flat set. 8.3\% of the pixels lie within 8 pixels of a motion boundary.
+        \item \textbf{A real pair:} two views of the scene Teddy from a camera that moved sideways. The flow is horizontal, from $-52.75$ to $-12.5$ pixels, and is known from the disparity at 98.0\% of the pixels. For 7.4\% of these the match lies outside the second view, and they are scored apart.
+    \end{itemize}
+\end{frame}

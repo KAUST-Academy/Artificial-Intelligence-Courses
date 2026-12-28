@@ -1,0 +1,107 @@
+\section{Brightness Constancy and the Aperture Problem}
+
+\begin{frame}{Brightness Constancy and the Flow Constraint}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Brightness constancy:} a scene point keeps its grey value while its image moves by $(u, v)$:
+            \[ I(x + u,\ y + v,\ t + 1) = I(x, y, t). \]
+            \item Expand the left side to first order around $(x, y, t)$, with the partial derivatives $I_x$, $I_y$ and $I_t$ of the frames:
+            \[ I(x + u,\ y + v,\ t + 1) \approx I(x, y, t) + I_x\, u + I_y\, v + I_t . \]
+            \item Subtracting the two lines leaves the \textbf{flow constraint}:
+            \[ I_x\, u + I_y\, v + I_t = 0 . \]
+            \item Read as $I_t = -(I_x u + I_y v)$: the change of a pixel in time is the slope of the image times the distance that the pattern moved, with a minus sign.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.9cm, y=0.9cm]
+            % One row of the image as a ramp of slope 0.6, at time t and shifted by u = 1.5 at time t + 1.
+            \draw[->, >=latex, black!70] (0,0) -- (4.6,0) node[right, olabel] {$x$};
+            \draw[->, >=latex, black!70] (0,0) -- (0,2.5) node[above, olabel] {$I$};
+            \draw[KAUSTblue, thick] (0.3,0.48) -- (3.4,2.34);
+            \draw[KAUSTred, thick] (1.8,0.48) -- (4.4,2.04);
+            \node[olabel, text=KAUSTblue] at (1.15,1.55) {time $t$};
+            \node[olabel, text=KAUSTred] at (4.0,1.2) {time $t + 1$};
+            % At x0 = 2.5: values 1.8 and 0.9.
+            \draw[black!40, thin, densely dotted] (2.5,0) -- (2.5,0.9);
+            \draw[<-, >=latex, black, thick] (2.5,0.9) -- (2.5,1.8);
+            \draw[->, >=latex, darkorange, thick] (2.5,1.8) -- (4.0,1.8);
+            \node[olabel, text=darkorange, above] at (3.25,1.8) {$u$};
+            \node[olabel, left] at (2.5,1.3) {$I_t$};
+            \node[olabel, below] at (2.5,0) {$x_0$};
+        \end{tikzpicture}\\[0.1em]
+        {\scriptsize One image row with slope $I_x = 0.6$ that moves by $u = 1.5$: at $x_0$ the value changes by $I_t = -I_x u = -0.9$.\par}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{In practice} both frames are smoothed with a Gaussian ($\sigma = 1$ here). $I_x$ and $I_y$ are central differences of the mean of the two frames, and $I_t = I_2 - I_1$.
+            \item The expansion holds while the motion is small against the size of the image structures, about one pixel.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Aperture Problem}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.9cm, y=-0.9cm]
+            % Image coordinates: y points down. An edge with unit normal (0.6, 0.8) seen through a round
+            % window. One pixel is drawn as 1.6 units, so the normal flow of 0.5 pixel is 0.8 = (0.48, 0.64).
+            \begin{scope}
+                \clip (0,0) circle (1.45);
+                \fill[gray!18] (-2,-2) rectangle (2,2);
+                \fill[gray!70] (-1.6,1.2) -- (1.6,-1.2) -- (0.4,-2.8) -- (-2.8,-0.4) -- cycle;
+                \draw[black, thick] (-1.6,1.2) -- (1.6,-1.2);
+                \draw[black, thick, dash pattern=on 3pt off 2pt] (-1.12,1.84) -- (2.08,-0.56);
+            \end{scope}
+            \draw[black!70, semithick] (0,0) circle (1.45);
+            \draw[vec, darkorange] (0,0) -- (0.48,0.64);
+            \draw[vec, KAUSTblue] (0,0) -- (1.333,0);
+            \draw[vec, KAUSTblue] (0,0) -- (0,1.0);
+            \fill (0,0) circle (1.4pt);
+            \node[olabel] at (0,-1.7) {window};
+            \node[olabel, text=white] at (-0.55,-0.6) {dark};
+            \node[olabel] at (0.75,0.95) {light};
+            % The (u, v) plane, 2.2 units per pixel.
+            \begin{scope}[shift={(2.6,-0.9)}]
+                \draw[->, >=latex, black!70] (-0.2,0) -- (2.6,0) node[right, olabel] {$u$};
+                \draw[->, >=latex, black!70] (0,-0.5) -- (0,2.0) node[below, olabel] {$v$};
+                \draw[KAUSTred, thick] (2.42,-0.44) -- (-0.15,1.4875);
+                \draw[vec, darkorange] (0,0) -- (0.66,0.88);
+                \draw[vec, KAUSTblue] (0,0) -- (1.8333,0);
+                \draw[vec, KAUSTblue] (0,0) -- (0,1.375);
+                \fill (0.66,0.88) circle (1.4pt);
+                \fill (1.8333,0) circle (1.4pt);
+                \fill (0,1.375) circle (1.4pt);
+                \node[olabel, text=KAUSTred, right] at (1.2,0.75) {$I_x u + I_y v + I_t = 0$};
+                \node[olabel, above left] at (1.8333,0) {0.83};
+                \node[olabel, above left] at (0,1.375) {0.625};
+                \node[olabel, text=darkorange, right] at (0.5,1.12) {$(0.3,\, 0.4)$};
+            \end{scope}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Left: an edge at time $t$ (solid) and $t + 1$ (dashed), seen through a small window. The three arrows are three motions that give exactly this view. Right: the same vectors in the $(u, v)$ plane, on the line of the constraint.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item One pixel gives one equation for two unknowns. Its solutions form a line in the $(u, v)$ plane.
+            \item \textbf{Example.} $I_x = 6$, $I_y = 8$, $I_t = -5$: the vectors $(0.3, 0.4)$, $(5/6, 0)$ and $(0, 0.625)$ all satisfy $6u + 8v - 5 = 0$.
+            \item Only the component along the gradient is fixed, the \textbf{normal flow}. Its length is $-I_t / \|\nabla I\| = 5 / 10 = 0.5$ pixel, in the direction $\nabla I / \|\nabla I\| = (0.6, 0.8)$.
+            \item \textbf{The aperture problem:} through a window that holds one edge, the motion along the edge cannot be seen.
+            \item \textbf{Measured} at one pixel of the synthetic pair: a normal flow of 0.234 pixel. The true flow there has 0.227 pixel along the gradient and 0.80 pixel along the edge.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: The Edges of a Moving Square}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.46\textheight,keepaspectratio]{images/optical-flow-tracking/aperture_square.pdf}\\[0.1em]
+    {\scriptsize A bright square with soft edges on a dark ground, 96 by 96 pixels, moves by $(1, 1)$. Middle: the normal flow at pixels on its edges. Right: the pixels at which a 7 by 7 window has gradients in two directions (cyan), with the flow computed there. The test: the smaller eigenvalue of the structure tensor of the window is at least 49, a mean of 1 per pixel.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item On the left edge the normal flow is $(1.05, 0.00)$, the horizontal part of the motion, and on the upper edge $(0.00, 1.05)$. No pixel on the straight part of an edge reports $(1, 1)$.
+        \item In a 7 by 7 window on the left edge the mean of $I_x^2$ is 325.8 and the mean of $I_y^2$ is 0. A window on a corner sees both directions and returns $(1.03, 1.03)$.
+        \item Both directions are present in 498 of the 9,216 windows, all of them at the four corners.
+    \end{itemize}
+\end{frame}

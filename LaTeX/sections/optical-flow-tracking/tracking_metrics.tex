@@ -1,0 +1,182 @@
+\section{Tracking Metrics}
+
+\begin{frame}{Scoring a Tracker Frame by Frame}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The output of a tracker is a list of boxes with identities for each frame. The \textbf{ground truth} (GT) is the same kind of list, with the true identities.
+            \item \textbf{Matching per frame} (Bernardin and Stiefelhagen, 2008). Here a reported box can be matched to a true box if their IoU is at least 0.5. A pair that was matched before is kept while it stays valid. The rest is matched one to one, as an assignment problem.
+            \item Three kinds of error are counted in every frame and summed over the sequence. \textbf{MOTA}, the multiple object tracking accuracy, puts them into one number:
+            \[ \mathrm{MOTA} = 1 - \frac{\mathrm{FN} + \mathrm{FP} + \mathrm{IDSW}}{\mathrm{GT}} . \]
+            \item MOTA is 1 for a perfect output. It can fall below 0, since the errors can outnumber the true boxes.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}lL{4.4cm}@{}}
+            \toprule
+            Count & Meaning \\
+            \midrule
+            GT & true boxes, over all frames \\
+            FN & false negatives: true boxes with no reported box (misses) \\
+            FP & false positives: reported boxes with no true box \\
+            IDSW & identity switches: a true object is matched to another identity than at its last match \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        \begin{minipage}{0.95\textwidth}
+            \footnotesize Each miss, each false box and each switch costs the same. In the measurements here the misses far outnumber the switches, so MOTA mostly reflects what is detected. The counts here keep a matched pair across frames in which the object is missed; the MOT16 protocol carries a pair over from the preceding frame only.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Example: MOTA}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=0.78cm, y=0.72cm]
+            % Three objects over eight frames. A cell shows the identity that the tracker reports on the
+            % object, "miss" stands for a frame without a report, an empty cell means that the object is absent.
+            \foreach \t in {1,...,8} { \node[olabel] at (\t,0.9) {\t}; }
+            \node[olabel, anchor=east] at (0.45,0.9) {frame};
+            \node[olabel, anchor=east] at (0.45,0) {object A};
+            \node[olabel, anchor=east] at (0.45,-1) {object B};
+            \node[olabel, anchor=east] at (0.45,-2) {object C};
+            \node[olabel, anchor=east] at (0.45,-3.2) {no object};
+            \foreach \t in {1,...,8} { \node[draw=white, fill=KAUSTblue!30, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (\t,0) {1}; }
+            \foreach \t in {1,2,3} { \node[draw=white, fill=treegreen!35, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (\t,-1) {2}; }
+            \foreach \t in {4,5} { \node[draw=gray!60, fill=white, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (\t,-1) {miss}; }
+            \foreach \t in {6,7,8} { \node[draw=white, fill=KAUSTred!30, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (\t,-1) {4}; }
+            \foreach \t in {3,4,6,7,8} { \node[draw=white, fill=darkorange!35, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (\t,-2) {3}; }
+            \node[draw=gray!60, fill=white, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (5,-2) {miss};
+            \foreach \t in {3,4} { \node[draw=white, fill=gray!35, minimum width=0.74cm, minimum height=0.6cm, inner sep=0pt, font=\sffamily\scriptsize] at (\t,-3.2) {5}; }
+            \draw[KAUSTred, very thick] (5.52,-1.42) -- (5.52,-0.58);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The identity reported on each object in each frame. Object C enters in frame 3. Bottom row: boxes reported where there is no object. Red bar: the identity switch.\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{GT} $= 8 + 8 + 6 = 22$ true boxes.
+            \item \textbf{FN} $= 3$: object B in frames 4 and 5, object C in frame 5.
+            \item \textbf{FP} $= 2$: identity 5 in frames 3 and 4.
+            \item \textbf{IDSW} $= 1$: object B had identity 2 at its last match and has identity 4 in frame 6. Object C returns under its old identity, which is no switch.
+            \item $\mathrm{MOTA} = 1 - (3 + 2 + 1) / 22 = 0.727$.
+            \item The switch costs one error, in a sequence of 8 frames or of 800. MOTA counts the moment of a switch and is blind to how long the wrong identity lasts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Identity Switches on a Time Line}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.46\textheight,keepaspectratio]{images/optical-flow-tracking/identity_timeline.pdf}\\[0.1em]
+    {\scriptsize One simulated scene, two trackers on the same detections. One row per object. A bar is coloured by the identity that the tracker reports on the object; a thin grey line marks frames in which the object is not reported. Triangles: identity switches.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Left:} the last box as prediction, tracks deleted at the first miss. Every gap ends a track, and the object returns under a new identity: 29 switches, 222 misses, 39 identities for 8 objects. MOTA 0.629.
+        \item \textbf{Right:} Kalman prediction, lost tracks kept for 30 frames, low-score detections used. One switch, 108 misses, 10 identities. MOTA 0.807.
+        \item On the left, 222 of the 255 errors are misses. The 29 switches weigh little in MOTA.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{IDF1: Who Is Followed, and for How Long}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item IDF1 (Ristani et al., 2016) scores identities over the whole sequence. True trajectories and reported identities are paired one to one, so that the number of boxes on which the pairs agree is the largest. That number is \textbf{IDTP}, the identity true positives.
+            \item True boxes outside these pairs are false negatives (IDFN), and reported boxes outside them false positives (IDFP):
+            \[ \mathrm{IDF1} = \frac{2\, \mathrm{IDTP}}{2\, \mathrm{IDTP} + \mathrm{IDFP} + \mathrm{IDFN}} . \]
+            The denominator is the number of true boxes plus the number of reported boxes.
+            \item In the words of the authors, it is ``the ratio of correctly identified detections over the average number of ground-truth and computed detections.''
+            \item IDF1 rewards following each object under one identity for as long as possible.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}llr@{}}
+            \toprule
+            Object & Paired identity & Boxes agreeing \\
+            \midrule
+            A & 1 & 8 \\
+            B & 2 (or 4) & 3 \\
+            C & 3 & 5 \\
+            \midrule
+            & IDTP & 16 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize The worked example of MOTA, with 22 true boxes and 21 reported ones.\par}
+        \vspace{0.4em}
+        \begin{minipage}{0.95\textwidth}
+            \small $\mathrm{IDF1} = 2 \cdot 16 / (22 + 21) = 0.744$.\\[0.3em]
+            Object B loses three of its six reported boxes to the switch, and the two false boxes of identity 5 count as IDFP.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{HOTA: Detection and Association in Balance}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item HOTA, the higher order tracking accuracy (Luiten et al., 2021), combines a detection score and an association score. Boxes are matched frame by frame at an IoU threshold $\tau$, which gives the matched pairs (TP), FN and FP:
+            \[ \mathrm{DetA}_\tau = \frac{\mathrm{TP}}{\mathrm{TP} + \mathrm{FN} + \mathrm{FP}} . \]
+            \item For a matched pair $c$, TPA counts the matches of the whole sequence with the same true object and the same reported identity as $c$. FNA counts the other true boxes of that object, and FPA the other reported boxes of that identity. $\mathrm{AssA}_\tau$ is the mean over all $c$ of $\mathrm{TPA} / (\mathrm{TPA} + \mathrm{FNA} + \mathrm{FPA})$.
+            \item $\mathrm{HOTA}_\tau = \sqrt{\mathrm{DetA}_\tau \cdot \mathrm{AssA}_\tau}$, and HOTA is its mean over the 19 thresholds $\tau = 0.05, 0.10, \dots, 0.95$.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            & \multicolumn{2}{c}{Identities exchanged} \\
+            \cmidrule(l){2-3}
+            & after frame 4 & after frame 2 \\
+            \midrule
+            IDSW & 2 & 2 \\
+            MOTA & 0.875 & 0.875 \\
+            IDF1 & 0.500 & 0.750 \\
+            HOTA & 0.577 & 0.697 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Two objects over 8 frames, every box found exactly. The tracker exchanges the two identities once.\par}
+        \vspace{0.4em}
+        \begin{minipage}{0.96\textwidth}
+            \small MOTA sees two switches in both cases. IDF1 and HOTA are higher when one identity covers 6 of the 8 frames of an object than when it covers 4.\\[0.3em]
+            HOTA rewards finding the objects and keeping their identities in equal measure.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Four Trackers on the Same Detections}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{5.4cm}rrrrrr@{}}
+        \toprule
+        Tracker & FN & FP & IDSW & MOTA & IDF1 & Identities \\
+        \midrule
+        Last box, deleted at the first miss & 4,754 & 46 & 469 & 0.640 & 0.423 & 650 \\
+        Last box, kept for 30 frames & 3,664 & 127 & 68 & 0.737 & 0.760 & 182 \\
+        Kalman filter, kept for 30 frames & 3,635 & 122 & 29 & 0.742 & 0.825 & 173 \\
+        The same with low-score detections & 2,489 & 244 & 39 & 0.811 & 0.851 & 171 \\
+        \bottomrule
+    \end{tabular}}
+    {\par\vspace{0.25em}\scriptsize The 20 simulated scenes: 14,656 true boxes of 158 objects, counts summed over the scenes. All trackers: IoU cost, minimum IoU 0.3, tracks confirmed at the third detection in a row. Matching for the metrics at an IoU of 0.5.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Keeping lost tracks} removes 401 of the 469 switches and raises IDF1 from 0.423 to 0.760.
+        \item \textbf{The Kalman filter} moves MOTA from 0.737 to 0.742 and IDF1 from 0.760 to 0.825: a prediction that moves with the object finds it again after an occlusion. MOTA hardly registers it.
+        \item \textbf{Low-score detections} recover 1,146 misses at the price of 122 more false positives.
+        \item MOTA follows the detections, and IDF1 the identities. On the MOT17 benchmark, Zhang et al.\ (2022) report 80.3 MOTA, 77.3 IDF1 and 63.1 HOTA for ByteTrack, in per cent.
+    \end{itemize}
+\end{frame}

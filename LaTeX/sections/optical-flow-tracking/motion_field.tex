@@ -1,0 +1,94 @@
+\section{The Motion Field and the Optical Flow}
+
+\begin{frame}{The Motion Field}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=0.85cm, y=0.87cm]
+            % Side view of a pinhole camera: centre at the origin, image plane at distance 1.6,
+            % a point at depth 4.6 that moves to depth 3.9 and upwards.
+            \draw[axisline] (-0.3,0) -- (5.6,0);
+            \fill (0,0) circle (1.6pt);
+            \draw[line width=1.2pt, black!75] (1.6,-1.2) -- (1.6,1.9);
+            \coordinate (P1) at (4.6,1.15);
+            \coordinate (P2) at (3.9,1.95);
+            \draw[ray] (0,0) -- (P1);
+            \draw[ray, dash pattern=on 3pt off 2pt] (0,0) -- (P2);
+            \fill[KAUSTblue] (P1) circle (2pt);
+            \fill[KAUSTblue] (P2) circle (2pt);
+            \draw[vec, KAUSTblue] (P1) -- (P2);
+            % Image points: y = 1.6 * height / depth, 0.4 and 0.8.
+            \draw[vec, darkorange, line width=1.4pt] (1.6,0.4) -- (1.6,0.8);
+            \fill (1.6,0.4) circle (1.3pt);
+            \fill (1.6,0.8) circle (1.3pt);
+            \node[olabel, text=KAUSTblue, right] at (4.4,1.75) {3D motion};
+            \node[olabel, text=darkorange] (uv) at (0.7,1.3) {$(u, v)$};
+            \draw[darkorange, thin] (uv) -- (1.54,0.64);
+            \node[olabel] at (0,-0.3) {camera centre};
+            \node[olabel] at (1.6,-1.45) {image plane};
+            \draw[dimline] (0,-0.75) -- node[below, olabel] {$f$} (1.6,-0.75);
+            \draw[dimline] (0,-1.9) -- node[below, olabel] {$Z$} (4.6,-1.9);
+            \draw[black!40, thin, densely dotted] (4.6,1.15) -- (4.6,-1.9);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Side view. A scene point moves in space (blue). Its image moves on the image plane (orange).\par}
+        \vspace{0.4em}
+        \begin{minipage}{0.97\textwidth}
+            \small\raggedright \textbf{Example.} $f = 800$; a point at $(0.5, 0.2, 4.0)$ m moves by $(0.02, 0, -0.05)$ m per frame. Then $(x, y) = (100, 40)$ and $(u, v) = (5.25, 0.50)$ pixels per frame. This is a rate: the exact step to the next frame is $(5.32, 0.51)$.
+        \end{minipage}
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A point at $(X, Y, Z)$ in camera coordinates is seen at $x = fX / Z$, $y = fY / Z$, with $f$ in pixels and $(x, y)$ counted from the principal point.
+            \item If it moves by $(V_X, V_Y, V_Z)$ per frame relative to the camera, differentiating gives the motion of its image:
+            \[ u = \frac{f\, V_X - x\, V_Z}{Z}, \qquad v = \frac{f\, V_Y - y\, V_Z}{Z}. \]
+            \item The \textbf{motion field} is this vector at every pixel: the projection of the 3D motion of the scene.
+            \item \textbf{A camera that moves sideways by $b$} gives a fixed point $u = -f\, b / Z$: for $b = 0.05$ m, $-20$, $-10$ and $-5$ pixels at 2, 4 and 8 m. Its length is the disparity of a stereo pair.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Optical Flow}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The camera does not record 3D motion. It records frames $I(x, y, t)$, and all that can be observed is how the pattern of brightness shifts from one frame to the next.
+            \item The \textbf{optical flow} is that apparent motion: a field $(u(x, y),\, v(x, y))$ such that the pattern at $(x, y)$ at time $t$ is found at $(x + u,\, y + v)$ at time $t + 1$.
+            \item It is stored as an array of shape $H \times W \times 2$, in pixels per frame, with $u$ along $x$ (to the right) and $v$ along $y$ (downwards).
+            \item A \textbf{dense} method gives a vector at every pixel. A \textbf{sparse} method gives vectors at chosen points only, such as corners.
+            \item The flow equals the motion field where a surface carries markings that move with it and the lighting stays the same. Methods estimate the flow, and applications want the motion field.
+        \end{itemize}
+        \column{0.39\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            Sign & The pattern moves \\
+            \midrule
+            $u > 0$ & to the right \\
+            $u < 0$ & to the left \\
+            $v > 0$ & down \\
+            $v < 0$ & up \\
+            \bottomrule
+        \end{tabular}}\\[0.9em]
+        \begin{minipage}{0.95\textwidth}
+            \small \textbf{No flow is defined} for a pixel whose scene point is hidden in the second frame (an \textbf{occlusion}) or has left the frame. Methods still return a vector there, and it is a guess.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where the Two Differ}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.4\textheight,keepaspectratio]{images/optical-flow-tracking/sphere_motion_vs_flow.pdf}\\[0.1em]
+    {\scriptsize A matt sphere without markings under one distant light, with values from 0 to 1. Second picture: the sphere turned about its vertical axis; the arrows show its motion field. Third: the sphere at rest and the light turned. Fourth: the absolute difference between the first and the third picture.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Motion without flow.} Turning the sphere by $10^\circ$ moves its surface by up to 12.2 pixels at the centre of the picture. No pixel value changes. Horn and Schunck (1981): ``when it is rotated, the optical flow is zero at all points in the image, since the shading does not move with the surface.''
+        \item \textbf{Flow without motion.} Turning the light by $20^\circ$ changes pixel values by up to 0.248, and the brightest point moves by 21 pixels. Nothing in the scene moved.
+        \item Shadows and glossy highlights behave like the second case: they move over surfaces.
+    \end{itemize}
+\end{frame}
