@@ -5,7 +5,7 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 
 | | |
 |---|---|
-| **Courses** | 5 |
+| **Courses** | 6 |
 | **Lecture decks** | 98 (`.tex` sources + built PDFs) |
 | **Slides** | ~7,000 pages |
 | **Notebooks** | 332 (labs, homeworks, exams) |
@@ -22,24 +22,22 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
-| Computer Vision | 28 | 2,264 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [69](Labs/Computer_Vision) |
+| Computer Vision | 25 | 2,087 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [69](Labs/Computer_Vision) |
 | Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [67](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
-| Introduction to AI | 24 | 1299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [31](Labs/Introduction_To_AI) |
+| Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [31](Labs/Introduction_To_AI) |
+| Deep Learning | 3 | 177 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [0](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
 
 <details>
-<summary><b>Computer Vision</b> — 28 decks</summary>
+<summary><b>Computer Vision</b> — 25 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
 | 01 | Introduction to Computer Vision & CNNs | 100 |
-| 02 | Practical Deep Learning | 82 |
 | 03 | Classic Deep CNN Architectures | 71 |
 | 04 | Object Detection | 141 |
 | 05 | Image Segmentation | 93 |
-| 06 | Recurrent Neural Networks | 53 |
-| 07 | Transformers | 42 |
 | 08 | Vision Transformers | 40 |
 | 09 | Deep Unsupervised Learning | 117 |
 | 10 | Autoencoders & Variational Autoencoders | 147 |
@@ -61,6 +59,8 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 26 | Geometric and 3D Vision | 78 |
 | 27 | Image Restoration and Real-World Applications | 74 |
 | 28 | World Models | 59 |
+
+Decks 02, 06 and 07 moved to Deep Learning (06, 09 and 10); the gaps in the numbering are intentional.
 
 </details>
 
@@ -158,6 +158,17 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
+<summary><b>Deep Learning</b> — 3 decks</summary>
+
+| # | Deck | Pages |
+|---|---|---:|
+| 06 | Practical Deep Learning | 82 |
+| 09 | Recurrent Neural Networks | 53 |
+| 10 | Transformers | 42 |
+
+</details>
+
+<details>
 <summary><b>Generative AI</b> — 1 deck</summary>
 
 | # | Deck | Pages |
@@ -178,6 +189,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | [`Labs/Reinforcement_Learning`](Labs/Reinforcement_Learning) | 36 | 15 exercise/solution pairs, in course order |
 | [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 67 | Classical text through agents and RAG, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, tool use, Medusa, sparse autoencoders) |
 | [`Labs/Introduction_To_AI`](Labs/Introduction_To_AI) | 31 | Classical ML and DL foundations |
+| [`Labs/Deep_Learning`](Labs/Deep_Learning) | 0 | Losses, autograd, initialisation, optimisers, regularisation, debugging, mixed precision |
 | [`Labs/Exams`](Labs/Exams) | 20 | 10 question/solution pairs across 2025 and 2026 cohorts |
 | [`Labs/Archive`](Labs/Archive) | 4 | Superseded material |
 
@@ -249,10 +261,11 @@ non-zero if any deck failed.
 ├── Lectures/<Course>/        # built PDFs, committed
 ├── Labs/                     # 332 notebooks
 └── LaTeX/
-    ├── Computer_Vision/            # 28 deck main files
+    ├── Computer_Vision/            # 25 deck main files
     ├── Natural_Language_Processing/#  35
     ├── Reinforcement_Learning/     #  10
     ├── Introduction_To_AI/         #  24
+    ├── Deep_Learning/              #   3
     ├── Generative_AI/              #   1
     ├── preamble/             # packages, commands, beamer_settings (4 files)
     ├── sections/             # 81 topic dirs, ~1,150 .tex — all slide content
