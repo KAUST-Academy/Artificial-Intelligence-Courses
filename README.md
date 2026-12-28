@@ -35,40 +35,38 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | # | Deck | Pages |
 |---|---|---:|
 | 01 | Introduction to Computer Vision & CNNs | 100 |
-| 03 | Classic Deep CNN Architectures | 71 |
-| 04 | Object Detection | 141 |
-| 05 | Image Segmentation | 93 |
-| 08 | Vision Transformers | 40 |
-| 09 | Deep Unsupervised Learning | 117 |
-| 10 | Autoencoders & Variational Autoencoders | 147 |
-| 11 | Autoregressive Models | 90 |
-| 12 | Normalizing Flow Models | 81 |
-| 13 | Generative Adversarial Networks (GANs) | 125 |
-| 14 | Diffusion Models | 93 |
-| 15 | Advanced Image Generation Models | 66 |
-| 16 | Stable Diffusion | 81 |
-| 17 | Learning from Videos | 112 |
-| 18 | Video Generation & World Models | 51 |
-| 19 | Self-Supervised Learning | 51 |
-| 20 | Contrastive Learning Methods | 71 |
-| 21 | Vision and Text Integration | 91 |
-| 22 | Advanced Self-Supervised Learning and JEPA Models | 53 |
-| 23 | Foundation Models: Modern Advances and Applications | 67 |
-| 24 | Image Classification and Recognition | 69 |
-| 25 | Vision-Language Models | 66 |
-| 26 | Geometric and 3D Vision | 78 |
-| 27 | Image Restoration and Real-World Applications | 74 |
-| 28 | World Models | 59 |
-| 29 | Image Formation and Colour | 55 |
-| 30 | Linear Filtering, Edges and Corners | 55 |
-| 31 | Local Features, Matching and Robust Fitting | 51 |
-| 32 | Efficient Convolutional Architectures and Calibration | 54 |
-| 33 | Data Augmentation Policies and Vision Transfer Learning | 55 |
-| 34 | One-Stage Detectors, Focal Loss and Set Prediction | 55 |
-| 35 | Optical Flow and Multi-Object Tracking | 55 |
-| 36 | Robustness, Domain Shift and Edge Deployment | 51 |
-
-Decks 02, 06 and 07 moved to Deep Learning (06, 09 and 10); the gaps in the numbering are intentional.
+| 02 | Classic Deep CNN Architectures | 71 |
+| 03 | Object Detection | 141 |
+| 04 | Image Segmentation | 93 |
+| 05 | Vision Transformers | 40 |
+| 06 | Deep Unsupervised Learning | 117 |
+| 07 | Autoencoders & Variational Autoencoders | 147 |
+| 08 | Autoregressive Models | 90 |
+| 09 | Normalizing Flow Models | 81 |
+| 10 | Generative Adversarial Networks (GANs) | 125 |
+| 11 | Diffusion Models | 93 |
+| 12 | Advanced Image Generation Models | 66 |
+| 13 | Stable Diffusion | 81 |
+| 14 | Learning from Videos | 112 |
+| 15 | Video Generation & World Models | 51 |
+| 16 | Self-Supervised Learning | 51 |
+| 17 | Contrastive Learning Methods | 71 |
+| 18 | Vision and Text Integration | 91 |
+| 19 | Advanced Self-Supervised Learning and JEPA Models | 53 |
+| 20 | Foundation Models: Modern Advances and Applications | 67 |
+| 21 | Image Classification and Recognition | 69 |
+| 22 | Vision-Language Models | 66 |
+| 23 | Geometric and 3D Vision | 78 |
+| 24 | Image Restoration and Real-World Applications | 74 |
+| 25 | World Models | 59 |
+| 26 | Image Formation and Colour | 55 |
+| 27 | Linear Filtering, Edges and Corners | 55 |
+| 28 | Local Features, Matching and Robust Fitting | 51 |
+| 29 | Efficient Convolutional Architectures and Calibration | 54 |
+| 30 | Data Augmentation Policies and Vision Transfer Learning | 55 |
+| 31 | One-Stage Detectors, Focal Loss and Set Prediction | 55 |
+| 32 | Optical Flow and Multi-Object Tracking | 55 |
+| 33 | Robustness, Domain Shift and Edge Deployment | 51 |
 
 </details>
 
@@ -241,7 +239,7 @@ Run from the repository root.
 
 ```bash
 ./build.sh                                              # all 115 decks
-./build.sh --file Computer_Vision/04_Object_Detection.tex   # one deck
+./build.sh --file Computer_Vision/03_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
 ./build.sh --keep-logs                                  # keep .aux/.log instead of cleaning up
@@ -264,7 +262,7 @@ non-zero if any deck failed.
 > alongside the course folders, rather than updating them in place. Build into the right
 > folder explicitly:
 > ```bash
-> ./build.sh --file Computer_Vision/04_Object_Detection.tex --output Lectures/Computer_Vision
+> ./build.sh --file Computer_Vision/03_Object_Detection.tex --output Lectures/Computer_Vision
 > ```
 
 ## Repository layout
