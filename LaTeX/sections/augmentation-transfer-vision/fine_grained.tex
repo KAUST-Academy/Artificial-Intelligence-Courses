@@ -1,0 +1,55 @@
+\section{Fine-Grained Target Sets}
+
+\begin{frame}{A Fine-Grained Target Set, Class by Class}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item All 102 classes of the flowers are one kind of object. Two classes differ in the shape or the colouring of the petals, and each has 10 training images.
+            \item \textbf{One accuracy hides the classes.} The linear probe on the first ResNet-50 file is right on 85.49\% of the test images. By class the accuracy runs from 45\% to 100\%: 10 classes are at 100\% and 21 are below 80\%.
+            \item \textbf{The test set is unbalanced,} with 20 to 238 images per class. The mean over classes is 86.94\%, the accuracy over images 85.49\%. The class with the most images, the petunia, is among the hardest.
+            \item \textbf{The errors of a class scatter.} The 102 errors on petunias name 27 other classes. The most frequent, the azalea, takes 21 of them, and 9 of the 48 errors on sword lilies.
+        \end{itemize}
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.4em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lrrl@{}}
+            \toprule
+            Class & Correct & Errors & Named most \\
+            \midrule
+            canterbury bells & 45.0\% & 11 & sweet pea (2) \\
+            sweet pea & 52.8\% & 17 & bougainvillea (3) \\
+            columbine & 54.5\% & 30 & gaura (4) \\
+            sword lily & 56.4\% & 48 & azalea (9) \\
+            petunia & 57.1\% & 102 & azalea (21) \\
+            \bottomrule
+        \end{tabular}}
+        \src{The five classes with the lowest accuracy: the share of their test images answered correctly, the number of errors, and the wrong answer named most often with its count. For canterbury bells the camellia is named as often as the sweet pea. The classes have 20, 36, 66, 110 and 238 test images. Linear probe on the frozen ResNet-50 with the first weight file at 224 pixels.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Changes When the Target Is Fine-Grained}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{2.3cm}L{5.0cm}L{5.4cm}@{}}
+        \toprule
+        Decision & What a fine-grained target changes & Measured on the flowers \\
+        \midrule
+        Colour changes & colour can be the evidence for the class & a random hue cost 5.50 points \\
+        Mixing, erasing & a box can cover the part that tells two classes apart & CutMix cost 3.86 points, random erasing 0.38 (within the spread); the short training is a second possible cause \\
+        Resolution & the detail has to survive the resizing & probe: 8.70 points from 128 to 224 pixels \\
+        Weight file & the order of two files on the source need not hold on the target & the file 4.73 points ahead on ImageNet is 8.65 points behind as a probe \\
+        Evaluation & one accuracy hides the weak classes & by class from 45\% to 100\% \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{How much pretraining helps is itself in question.} Kornblith et al.\ (2019): ``on two small fine-grained image classification datasets, pretraining on ImageNet provides minimal benefits''. On a set of car models one network reached 92.7\% trained from scratch and 93.3\% fine-tuned.
+        \item \textbf{A safe default for a fine-grained target:} crop and flip, the highest resolution the budget allows, a weight file chosen by a probe on the target, and results by class.
+    \end{itemize}
+\end{frame}

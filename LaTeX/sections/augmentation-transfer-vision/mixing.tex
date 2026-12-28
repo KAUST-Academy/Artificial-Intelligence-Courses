@@ -1,0 +1,220 @@
+\section{Mixing Examples}
+
+\begin{frame}{mixup: A Weighted Mean of Two Examples}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.62\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Take two training examples $(\vx_a, \vy_a)$ and $(\vx_b, \vy_b)$, with the targets as one-hot vectors of $K$ entries. Draw a \textbf{mixing weight} $\lambda \in [0, 1]$ and form
+            \[ \tilde{\vx} = \lambda\, \vx_a + (1 - \lambda)\, \vx_b, \qquad \tilde{\vy} = \lambda\, \vy_a + (1 - \lambda)\, \vy_b . \]
+            \item The image is a double exposure, and the target says so: a share $\lambda$ of class $a$ and $1 - \lambda$ of class $b$. Every transformation so far left the target alone. This one changes it.
+            \item $\lambda$ is drawn from $\Betadist(\alpha, \alpha)$, and $\alpha$ is the strength. With $\alpha = 0.2$ the smaller of the two weights is below 0.1 in 67\% of the draws: most images are almost unmixed. With $\alpha = 1$ the draw is uniform.
+            \item Zhang et al.\ (2018) report for ImageNet that $\alpha$ between 0.1 and 0.4 improved on training without mixup, and that large $\alpha$ led to underfitting.
+        \end{itemize}
+        \column{0.36\textwidth}
+        \centering
+        \vspace{1.2em}
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{images/augmentation-transfer-vision/beta_density.pdf}\\[0.1em]
+        {\scriptsize Density of $\Betadist(\alpha, \alpha)$ for four values of $\alpha$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Loss with a Mixed Target}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The network gives probabilities $\vp$. Cross-entropy with the target distribution $\tilde{\vy}$ splits into two ordinary terms:
+            \[ L = -\sum_{k=1}^{K} \tilde{y}_k \ln p_k = \lambda\,(-\ln p_a) + (1 - \lambda)\,(-\ln p_b) . \]
+            \item \textbf{Example,} $\lambda = 0.7$, three classes. The scores $(2, 1, 0)$ give the probabilities in the table, and $L = 0.7 \cdot 0.408 + 0.3 \cdot 1.408 = 0.708$.
+            \item \textbf{The loss cannot reach zero.} It is smallest when $\vp = \tilde{\vy}$, where it equals $-0.7 \ln 0.7 - 0.3 \ln 0.3 = 0.611$. The network is asked to be exactly as unsure as the image is mixed.
+            \item The training loss now lies above the validation loss, and the accuracy on training batches has no plain meaning. Neither is a sign of a fault.
+        \end{itemize}
+        \column{0.39\textwidth}
+        \centering
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Class & $\tilde{y}_k$ & $p_k$ & $-\ln p_k$ \\
+            \midrule
+            butterfly ($a$) & 0.7 & 0.665 & 0.408 \\
+            squirrel ($b$) & 0.3 & 0.245 & 1.408 \\
+            other & 0 & 0.090 & 2.408 \\
+            \bottomrule
+        \end{tabular}}\\[0.9em]
+        \begin{minipage}{0.95\textwidth}
+            \raggedright\small \textbf{In a batch} the partner of an image is another image of the same batch, taken through a permutation. One $\lambda$ can serve the whole batch.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{CutMix: A Patch from a Second Image}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.61\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A box of image $a$ is replaced by the same box of image $b$. With a mask $M \in \{0, 1\}^{H \times W}$ that is 0 inside the box,
+            \[ \tilde{\vx} = M \odot \vx_a + (1 - M) \odot \vx_b , \]
+            and the target is mixed as for mixup, with $\lambda$ the share of pixels that still come from $a$.
+            \item \textbf{The box.} Draw $\lambda$ and a centre anywhere in the image. The box is $W\sqrt{1 - \lambda}$ wide and $H\sqrt{1 - \lambda}$ high, a share $1 - \lambda$ of the area. It is clipped at the border, and $\lambda$ is computed again from the pixels that are left.
+            \item \textbf{Example,} 224 by 224, $\lambda = 0.7$, centre $(200, 60)$. Half the side is $\lfloor 0.5\sqrt{0.3} \cdot 224 \rfloor = 61$. The box runs from 139 to 261 in $x$ and from $-1$ to 121 in $y$. Clipped, it holds $85 \cdot 121 = 10{,}285$ of the 50,176 pixels, so $\lambda = 0.795$ and the target is $(0.795,\ 0.205)$.
+            \item Yun et al.\ (2019) draw $\lambda$ uniformly, which is $\alpha = 1$.
+        \end{itemize}
+        \column{0.37\textwidth}
+        \centering
+        \vspace{0.6em}
+        % 224 pixels are drawn as 3.4 cm; y runs down as in the image.
+        \begin{tikzpicture}[x=0.01518cm, y=-0.01518cm, font=\sffamily\scriptsize]
+            \fill[KAUSTblue!14] (0,0) rectangle (224,224);
+            \fill[KAUSTred!28] (139,0) rectangle (224,121);
+            \draw[KAUSTred, thick] (139,0) rectangle (224,121);
+            \draw[KAUSTred, thick, densely dashed] (139,-1) rectangle (261,121);
+            \draw[black!70, thick] (0,0) rectangle (224,224);
+            \fill[black] (200,60) circle[radius=1.3pt];
+            \node[anchor=north, inner sep=2.5pt] at (188,60) {(200, 60)};
+            \node[text=KAUSTblue!80!black] at (70,170) {image $a$};
+            \node[text=KAUSTred!80!black] at (181,28) {image $b$};
+            \node[text=KAUSTred!80!black, anchor=west, align=left, inner sep=2pt] at (265,60) {cut off\\at the\\border};
+            \draw[dimline] (139,133) -- node[below, inner sep=2pt] {85} (224,133);
+            \draw[dimline] (127,0) -- node[left, inner sep=2pt] {121} (127,121);
+            \draw[dimline] (0,238) -- node[below, inner sep=2pt] {$W = 224$} (224,238);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The box of the example. Dashed: the box as drawn, 122 by 122 pixels. Filled: the part inside the image.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Random Erasing: The Target Stays}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item With probability $\paug$ one box of the image is overwritten with a constant or with noise (Zhong et al., 2020). Nothing is pasted in, so the target does not change.
+            \item It imitates an object in front of the subject. A network that relied on one part of the object has to use the others.
+            \item \textbf{On 224 by 224} with the defaults the box has between 1,004 and 16,558 pixels. The mean of the draw is 17.5\% of the image, so about 9\% of all pixels are erased.
+            \item \textbf{The limit.} A box of a third of the image can cover a small object completely, and the label is then no longer true.
+            \item \textbf{Cutout} (DeVries and Taylor, 2017) is the same idea with a square of fixed size.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}L{2.3cm}L{2.8cm}@{}}
+            \toprule
+            Setting & torchvision default \\
+            \midrule
+            probability $\paug$ & 0.5 \\
+            share of the area & uniform in 0.02 to 0.33 \\
+            aspect ratio & 0.3 to 3.3, uniform in its logarithm \\
+            fill value & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        \begin{minipage}{0.95\textwidth}
+            \raggedright\small It is applied after the normalisation of the input, where 0 is the mean colour of the pretraining data. The box has a uniform position.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Mixed Images and Their Targets}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.50\textheight,keepaspectratio]{images/augmentation-transfer-vision/mixed_examples.pdf}\\[0.1em]
+    {\scriptsize Two images, their mixup with $\lambda = 0.7$, the CutMix box of the worked example, and an erased box of 14\% of the image. Below each: its target. \srcboth\par}
+    \vspace{0em}
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \begin{tabular}{@{}L{2.4cm}L{5.1cm}L{5.5cm}@{}}
+        \toprule
+        Method & Image & Target \\
+        \midrule
+        mixup & weighted mean of two images & $\lambda$ and $1 - \lambda$, the weights of the mean \\
+        CutMix & a box of the second image pasted in & $\lambda$ and $1 - \lambda$, the shares of the area \\
+        Random erasing & a box overwritten & unchanged \\
+        Label smoothing of strength $\varepsilon$ & unchanged & $1 - \varepsilon + \varepsilon / K$ for the labelled class, $\varepsilon / K$ for each other class \\
+        \bottomrule
+    \end{tabular}}
+\end{frame}
+
+\begin{frame}[fragile]{Mixing a Batch in torchvision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision.transforms import v2
+
+torch.set_printoptions(precision=3, sci_mode=False)
+torch.manual_seed(5)
+x = torch.rand(4, 3, 224, 224)   # four images
+y = torch.tensor([0, 1, 2, 3])   # their classes; K = 5
+xm, ym = v2.MixUp(alpha=0.2, num_classes=5)(x, y)
+print(ym)
+lam = ym[1, 1]                   # the weight of image 1
+mean = lam * x[1] + (1 - lam) * x[0]
+print(torch.allclose(xm[1], mean))
+xc, yc = v2.CutMix(alpha=1.0, num_classes=5)(x, y)
+print(yc[1])
+pasted = (xc[1] != x[1]).all(dim=0)
+print(round(pasted.float().mean().item(), 3))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+tensor([[0.283, 0.000, 0.000, 0.717, 0.000],
+        [0.717, 0.283, 0.000, 0.000, 0.000],
+        [0.000, 0.717, 0.283, 0.000, 0.000],
+        [0.000, 0.000, 0.717, 0.283, 0.000]])
+True
+tensor([0.628, 0.372, 0.000, 0.000, 0.000])
+0.628
+\end{lstlisting}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Both act on a whole batch, since they need pairs. The partner of image $i$ is image $i - 1$: the batch shifted by one.
+            \item The integer labels come back as rows of $K$ numbers. Row 1 holds 0.283 for its own class 1 and 0.717 for class 0, the class of its partner: this draw gave $\lambda = 0.283$.
+            \item \textbf{CutMix:} 62.8\% of the pixels of image 1 were replaced by image 0, and the target holds exactly that share for class 0.
+            \item One $\lambda$ and one box serve the whole batch. \texttt{nn.CrossEntropyLoss} accepts such rows as targets.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Mixing Buys and What It Costs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular*}{0.96\linewidth}{@{\extracolsep{\fill}}lr@{}}
+            \toprule
+            ResNet-50 on ImageNet & Top-1 error \\
+            \midrule
+            crop and flip only & 23.68\% \\
+            + Cutout & 22.93\% \\
+            + mixup & 22.58\% \\
+            + CutMix & 21.40\% \\
+            \bottomrule
+        \end{tabular*}}
+        \src{Published: Yun et al.\ (2019), Table 3. Each network was trained for 300 epochs.}
+        \vspace{0.5em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular*}{0.96\linewidth}{@{\extracolsep{\fill}}lr@{}}
+            \toprule
+            Step of a longer recipe & Top-1 change \\
+            \midrule
+            + random erasing & $+0.190$ \\
+            + mixup & $+0.118$ \\
+            + CutMix & $+0.278$ \\
+            \bottomrule
+        \end{tabular*}}
+        \src{Published: Vryniotis (2021), a ResNet-50 recipe of 600 epochs, each step added to those before it.}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{They regularise.} The network rarely sees the same mixture twice, so it cannot memorise an image together with a hard label.
+            \item \textbf{They need long training.} Zhang et al.\ (2018): with mixup a ResNet-50 gained a further 1.2 points from 200 epochs in place of 90, while the network trained without it stayed the same.
+            \item \textbf{They are settings with strengths.} The recipe of the lower table uses mixup with $\alpha = 0.2$, CutMix with $\alpha = 1$ and random erasing with $\paug = 0.1$.
+            \item \textbf{They can remove the evidence.} When classes differ in a small part of the object, a pasted or erased box may cover that part while the target still names the class.
+            \item \textbf{The effect depends on the starting point:} 2.3 points in the upper table, 0.4 points for the two mixing steps of the lower one, which start from a stronger recipe.
+        \end{itemize}
+    \end{columns}
+\end{frame}

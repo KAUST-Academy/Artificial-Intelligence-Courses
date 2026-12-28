@@ -1,0 +1,120 @@
+\section{Input Resolution}
+
+\begin{frame}{Resolution Sets the Cost and Limits the Detail}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/augmentation-transfer-vision/transfer_resolution.pdf}\\[0.1em]
+        {\scriptsize The two frozen ResNet-50 backbones on the flowers, V1 with the first weight file and V2 with the second. 6,149 test images, each shown as a square of the given side.\par}
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Side $r$ & 128 & 176 & 224 \\
+            \midrule
+            Multiply-adds (billion) & 1.34 & 2.61 & 4.09 \\
+            Share of the cost at 224 & 0.33 & 0.64 & 1 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A convolutional network that ends in global average pooling accepts any input side $r$. Its multiply-adds grow with the number of positions, $r^2$.
+            \item \textbf{What a third of the cost costs.} For the first file the probe falls from 85.49\% at 224 pixels to 81.38\% at 176 and 76.79\% at 128. Flowers differ in details that a small image no longer shows.
+            \item \textbf{Two causes are mixed in this curve.} A smaller image holds less detail, and it shows objects smaller than the backbone met in its pretraining.
+            \item \textbf{The file trained at 176 loses less at 176:} 2.08 points from 224 to 176, against 4.11 for the file trained at 224.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Objects Look Larger in Training Than at Test Time}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        % One image of side 2.2 cm with an object of radius 0.37 cm. Training crop: side 0.7 of the image (1.54 cm).
+        % Test crop: side 0.875 of the image (224 of 256; 1.925 cm). Both are shown resized to 1.5 cm.
+        % Object radius in the output: 0.37 * 1.5 / 1.54 = 0.360 cm (training), 0.37 * 1.5 / 1.925 = 0.288 cm (test).
+        \begin{tikzpicture}[font=\sffamily\scriptsize]
+            \begin{scope}
+                \fill[KAUSTblue!8] (0,0) rectangle (2.2,2.2);
+                \draw[black!70] (0,0) rectangle (2.2,2.2);
+                \fill[KAUSTred!55] (1.15,1.05) circle[radius=0.37];
+                \draw[KAUSTblue, thick] (0.4,0.3) rectangle (1.94,1.84);
+                \node[above] at (1.1,2.2) {training: a random crop};
+                \draw[flow] (2.35,1.1) -- (2.95,1.1);
+                \fill[KAUSTblue!8] (3.1,0.35) rectangle (4.6,1.85);
+                \draw[KAUSTblue, thick] (3.1,0.35) rectangle (4.6,1.85);
+                \fill[KAUSTred!55] (3.831,1.081) circle[radius=0.360];
+                \node[above] at (3.85,1.85) {$r \times r$};
+            \end{scope}
+            \begin{scope}[yshift=-2.85cm]
+                \fill[KAUSTblue!8] (0,0) rectangle (2.2,2.2);
+                \draw[black!70] (0,0) rectangle (2.2,2.2);
+                \fill[KAUSTred!55] (1.15,1.05) circle[radius=0.37];
+                \draw[KAUSTblue, thick] (0.1375,0.1375) rectangle (2.0625,2.0625);
+                \node[above] at (1.1,2.2) {test: the centre crop};
+                \draw[flow] (2.35,1.1) -- (2.95,1.1);
+                \fill[KAUSTblue!8] (3.1,0.35) rectangle (4.6,1.85);
+                \draw[KAUSTblue, thick] (3.1,0.35) rectangle (4.6,1.85);
+                \fill[KAUSTred!55] (3.889,1.061) circle[radius=0.288];
+                \node[above] at (3.85,1.85) {$r \times r$};
+            \end{scope}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize One image, two crops, both resized to $r$ by $r$. The training crop has 0.7 of the side and the test crop 0.875 (224 of 256), so the object is $0.7 / 0.875 = 0.8$ times as large at test time.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A random crop enlarges a part of the image to $r$ pixels. The test pipeline shows almost the whole image at $r$ pixels. Touvron et al.\ (2019): with the standard settings objects appear about 0.80 times as large at test time as in training.
+            \item \textbf{A larger test image restores the learned size:}
+        \end{itemize}
+        \vspace{0.1em}
+        {\centering\small
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrrrrr@{}}
+            \toprule
+            Test side & 128 & 224 & 256 & 288 & 320 & 448 \\
+            \midrule
+            Top-1 (\%) & 65.4 & 77.0 & 78.0 & 78.4 & 78.3 & 76.6 \\
+            \bottomrule
+        \end{tabular}\par}
+        {\centering\src{Published: Touvron et al.\ (2019), section 3.3. A ResNet-50 trained at 224 on ImageNet, tested at other sizes without retraining.}}
+        \vspace{0.5em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The best test side is 288, at $(288/224)^2 = 1.65$ times the multiply-adds. Beyond it the accuracy falls again.
+            \item \textbf{The other way round:} train on smaller crops. torchvision's second ResNet-50 file was trained at 176 pixels for a test size of 224.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Accuracy Against the Test Resolution}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.46\textheight,keepaspectratio]{images/augmentation-transfer-vision/accuracy_test_resolution.pdf}\\[0.1em]
+        {\scriptsize ResNet-18 trained at 128 pixels on the flowers and tested at other sides. Three seeds per curve, mean and standard deviation of the test accuracy. Dotted line: the training side.\par}
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrrrr@{}}
+            \toprule
+            Test side & 96 & 128 & 160 & 192 & 224 \\
+            \midrule
+            Cost, relative & 0.56 & 1 & 1.56 & 2.25 & 3.06 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Validation accuracy of the networks trained on random crops at the five sides: 75.23\%, 85.36\%, 87.75\%, 87.75\% and 85.00\%. At 160 and at 192 the three networks give 2,685 correct answers of 3,060.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \item \textbf{The test side is a setting, chosen on the validation set.} For the networks trained on random crops 160 and 192 tie there at 87.75\%, and the cheaper side is taken.
+            \item \textbf{At 160 the test accuracy is 86.04\%,} against 82.59\% at 128: 3.45 points for 1.56 times the multiply-adds. The test curve peaks at 192, 0.39 points higher. Choosing 192 from that curve would tune a setting on the test set.
+            \item \textbf{Trained on the full image:} validation and test agree on 160, a gain of 1.77 points. A likely reason for this gain: the frozen stages were pretrained at 224 pixels.
+            \item \textbf{The crops move the curve towards larger sides,} as the argument about object size says. From 128 to 192 these networks gain 3.84 points, and the others lose 0.65.
+            \item \textbf{At 96 pixels} both lose 10 to 12 points.
+        \end{itemize}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,236 @@
+\section{Learned and Random Policies}
+
+\begin{frame}{What a Policy Is}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item A \textbf{policy} is a rule that gives every training image a list of transformations with their strengths. A fixed pipeline of crop, flip and colour change is a policy written by hand.
+        \item \textbf{A sub-policy of AutoAugment} is two operations in order, each with a probability and a magnitude. The first of the 25 sub-policies found for ImageNet:
+    \end{itemize}
+    \vspace{0.3em}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\scriptsize, node distance=0.55cm]
+        \node[databox] (in) {training\\image};
+        \node[stage, right=of in] (pick) {draw one of the\\25 sub-policies};
+        \node[opbox, right=of pick] (o1) {Posterize\\$\paug = 0.4$, magnitude 8 of 10};
+        \node[opbox, right=of o1] (o2) {Rotate\\$\paug = 0.6$, magnitude 9 of 10};
+        \node[databox, right=of o2] (out) {augmented\\image};
+        \draw[flow] (in) -- (pick);
+        \draw[flow] (pick) -- (o1);
+        \draw[flow] (o1) -- (o2);
+        \draw[flow] (o2) -- (out);
+    \end{tikzpicture}\\[0.6em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{What comes out.} Both operations with probability $0.4 \cdot 0.6 = 0.24$, the posterisation alone with $0.4 \cdot 0.4 = 0.16$, the rotation alone with $0.6 \cdot 0.6 = 0.36$, the unchanged image with $0.6 \cdot 0.4 = 0.24$.
+        \item \textbf{Posterize} keeps the highest bits of every value, and the magnitude sets how many.
+        \item A policy has many settings: which operations, in which order, each with a probability and a magnitude. The methods of this section differ in how these are chosen: by a search, by two numbers, or by no choice at all.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{AutoAugment: A Policy Found by Search}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Search space} (Cubuk et al., 2019): 16 operations, 10 magnitudes, 11 probabilities. A candidate is 5 sub-policies of 2 operations, so there are $(16 \cdot 10 \cdot 11)^{10} \approx 2.9 \cdot 10^{32}$ candidates.
+            \item \textbf{Search.} A controller network proposes a policy. A small \textbf{child network} is trained with it, and its validation accuracy is the reward that updates the controller. About 15,000 policies were tried per data set.
+            \item \textbf{To make this affordable} the children were trained on a reduced set: 4,000 images for CIFAR-10, and 6,000 images of 120 classes for ImageNet.
+            \item \textbf{Result.} The sub-policies of the best 5 policies are joined into one policy of 25, which then trains large networks on the full data.
+            \item \textbf{What is assumed:} the policy that is best for a small network on a small set is also best for a large network on the full set.
+        \end{itemize}
+        \column{0.37\textwidth}
+        \centering
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Search for & GPU hours \\
+            \midrule
+            CIFAR-10 & 5,000 \\
+            SVHN (house numbers) & 1,000 \\
+            ImageNet & 15,000 \\
+            \bottomrule
+        \end{tabular}}
+        \src{Published: Cubuk et al.\ (2019), Table 1, as estimated by the authors.}
+        \vspace{0.6em}
+        \begin{minipage}{0.95\textwidth}
+            \raggedright\small \textbf{In use the search is not repeated.} The three published policies ship with torchvision. A new data set is trained with the one found for the most similar of the three.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{RandAugment: Two Settings}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Cubuk et al.\ (2020) drop the search. For every image, draw $N$ operations from a list of 14, uniformly and independently, and apply them in turn at one magnitude $m$.
+            \item \textbf{The settings are $N$ and $m$.} With $N = 2$ there are $14^2 = 196$ ordered pairs of operations, and each image gets one of them.
+            \item \textbf{They are found by a grid search on the task itself,} with the real network and the full data. A grid of 2 values of $N$ and the 31 magnitudes has 62 points.
+            \item \textbf{No probability is needed.} The identity is one of the 14, so some images receive one operation or none.
+            \item \textbf{What the authors measured:} the best magnitude is larger for larger networks and for larger training sets. A policy searched on a reduced task is tuned to the wrong size.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \vspace{0.4em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            \multicolumn{3}{@{}l}{The 14 operations} \\
+            \midrule
+            identity & rotate & brightness \\
+            shear $x$ & posterize & colour \\
+            shear $y$ & solarize & contrast \\
+            translate $x$ & auto-contrast & sharpness \\
+            translate $y$ & equalize & \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        \begin{minipage}{0.95\textwidth}
+            \raggedright\small \textbf{Solarize} inverts the values above a threshold. \textbf{Auto-contrast} stretches each channel to the full range, and \textbf{equalize} flattens its histogram. \textbf{Colour} changes the saturation.\par
+            \vspace{0.5em}
+            The defaults of torchvision are $N = 2$ and $m = 9$, the values the authors report for a ResNet-50 on ImageNet.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{TrivialAugment: No Setting at All}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item M\"uller and Hutter (2021): for every image, draw \textbf{one} operation from the list, draw its strength uniformly from $\{0, 1, \dots, 30\}$, and apply it.
+            \item There is nothing to tune: $14 \cdot 31 = 434$ pairs of operation and strength, all equally likely.
+            \item \textbf{The wide variant} stretches the scale of most operations, so that the largest strengths go far beyond a hand-written pipeline. The translation is the exception and stops at 32 pixels. A training set then holds mild and extreme versions side by side.
+            \item \textbf{Why it can work.} With one operation per image, and a weak one in many draws, a large share of the images stays close to the data. The strong draws add variety without replacing them.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.4em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}L{2.8cm}rr@{}}
+            \toprule
+            At strength 30 & RandAugment & Wide \\
+            \midrule
+            rotation & $30^\circ$ & $135^\circ$ \\
+            shear & 0.30 & 0.99 \\
+            brightness, contrast, colour, sharpness: factor & $1 \pm 0.90$ & $1 \pm 0.99$ \\
+            posterize: bits kept & 4 & 2 \\
+            translation: pixels & 58 & 32 \\
+            \bottomrule
+        \end{tabular}}
+        \src{The scales of torchvision's \texttt{RandAugment} and \texttt{TrivialAugmentWide}. The translation is given for an image of 128 by 128 pixels: the first transform ties it to the side of the image, the second fixes it.}
+        \vspace{0.5em}
+        \begin{minipage}{0.95\textwidth}
+            \raggedright\small \textbf{Three ways to choose a policy:} a search over $10^{32}$ candidates, a grid over two numbers, or no search.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{AugMix: Mixing Augmented Copies of One Image}
+    \centering
+    \begin{tikzpicture}[font=\sffamily\scriptsize]
+        \node[databox, minimum width=1.2cm] (x) at (0,0) {image $\vx$};
+        \node[opbox] (a1) at (2.4,0.85) {translate $x$};
+        \node[opbox] (a2) at (4.4,0.85) {equalize};
+        \node[opbox] (b1) at (3.0,0) {rotate};
+        \node[opbox] (c1) at (2.15,-0.85) {posterize};
+        \node[opbox] (c2) at (3.85,-0.85) {shear $y$};
+        \node[opbox] (c3) at (5.45,-0.85) {solarize};
+        \node[stage] (sum) at (7.6,0) {weighted mean\\$w_1, w_2, w_3$};
+        \node[stage] (mix) at (10.1,0) {mean with $\vx$\\weight $\lambda$};
+        \node[databox] (out) at (12.2,0) {output};
+        \draw[flow] (x.east) -- ++(0.35,0) |- (a1.west);
+        \draw[flow] (x.east) -- (b1.west);
+        \draw[flow] (x.east) -- ++(0.35,0) |- (c1.west);
+        \draw[flow] (a1) -- (a2);
+        \draw[flow] (c1) -- (c2);
+        \draw[flow] (c2) -- (c3);
+        \draw[flow] (a2.east) -- ++(0.5,0) |- ([yshift=0.18cm]sum.west);
+        \draw[flow] (b1.east) -- (sum.west);
+        \draw[flow] (c3.east) -- ++(0.35,0) |- ([yshift=-0.18cm]sum.west);
+        \draw[flow] (sum) -- (mix);
+        \draw[flow] (mix) -- (out);
+        \draw[flow, densely dashed] (x.south) -- ++(0,-1.35) -| (mix.south);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize One draw: three chains of one to three random operations, mixed with weights from a Dirichlet distribution, then mixed with the image itself with a weight $\lambda$ from a Beta distribution.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{The target does not change:} every part of the mixture is a version of the same image.
+        \item \textbf{A second term in the loss} asks for the same prediction on the image and on two such mixtures.
+        \item \textbf{Its aim is accuracy on degraded inputs.} Hendrycks et al.\ (2020) test a ResNet-50 on ImageNet images with 15 kinds of noise, blur, weather and digital damage added. The error over these kinds, relative to that of a reference network, falls from 80.6\% to 68.4\%, and the error on clean images from 23.9\% to 22.4\%. Operations that resemble the test damage were kept out of the chains.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Policies in torchvision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision.transforms import v2
+MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
+train = v2.Compose([
+    v2.RandomResizedCrop(128, scale=(0.35, 1.0)),
+    v2.RandomHorizontalFlip(),
+    v2.RandAugment(num_ops=2, magnitude=10),   # N and m
+    v2.ToDtype(torch.float32, scale=True),
+    v2.Normalize(MEAN, STD),
+    v2.RandomErasing(p=0.5),
+])
+img = torch.randint(0, 256, (3, 300, 400)).to(torch.uint8)
+out = train(img)
+print(out.shape, out.dtype)
+found = v2.AutoAugment(v2.AutoAugmentPolicy.IMAGENET)
+choices = [found, v2.TrivialAugmentWide(), v2.AugMix()]
+for p in choices:          # each can replace RandAugment
+    a = p(img)
+    print(type(p).__name__, a.dtype, a.shape == img.shape)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+torch.Size([3, 128, 128]) torch.float32
+AutoAugment torch.uint8 True
+TrivialAugmentWide torch.uint8 True
+AugMix torch.uint8 True
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{The order of a training pipeline:} crop and flip, the policy on 8-bit values, the conversion to floats with the normalisation, then random erasing.
+            \item The four policies are interchangeable. Each keeps the size and the type of the image.
+            \item \texttt{AugMix} of torchvision is the image part only. The second term of the loss is left to the training loop.
+            \item mixup and CutMix are not in the list because they act on batches.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Published Results on One Benchmark}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{3.1cm}rL{3.3cm}L{3.9cm}@{}}
+        \toprule
+        Policy & Top-1 accuracy & Source & Settings to choose \\
+        \midrule
+        crop and flip & 76.3\% & Cubuk et al.\ (2019) & \\
+        AutoAugment & 77.6\% & Cubuk et al.\ (2019) & none in use, after the search \\
+        RandAugment & 77.6\% & Cubuk et al.\ (2020) & $N$ and $m$, by a grid search \\
+        \midrule
+        crop and flip & $77.20 \pm 0.32$\% & M\"uller, Hutter (2021) & \\
+        TrivialAugment, wide & $78.07 \pm 0.27$\% & M\"uller, Hutter (2021) & none \\
+        \bottomrule
+    \end{tabular}}
+    \src{ResNet-50 on ImageNet, published. Upper block: Table 3 of each paper, one number per method. Lower block: Table 2 of M\"uller and Hutter, mean of five runs with the authors' 95\% confidence interval.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Two baselines, 0.9 points apart.} The same network with the same crop and flip scores 76.3\% in one paper and 77.2\% in the other, because the rest of the training differs.
+        \item \textbf{A policy is compared inside one training setting.} $78.07 - 77.20 = 0.87$ and $77.6 - 76.3 = 1.3$ points are both valid differences. $78.07 - 76.3$ compares two settings.
+        \item \textbf{The search did not pay.} Two numbers from a grid, and no setting at all, reach what it reached.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,74 @@
+\section{Judging a Policy with Repeated Seeds}
+
+\begin{frame}{One Run Is One Draw}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item A training run uses random numbers: the initial weights of the new layer, the order of the batches, every draw of the augmentation. The \textbf{seed} fixes them.
+        \item Train each policy with $S$ seeds and report the mean and the standard deviation of the accuracies $a_1, \dots, a_S$:
+        \[ \bar{a} = \frac{1}{S} \sum_{s=1}^{S} a_s , \qquad \sigma_a = \sqrt{\frac{1}{S - 1} \sum_{s=1}^{S} (a_s - \bar{a})^2} . \]
+        \item \textbf{Two policies $A$ and $B$.} Give run $s$ of both the same seed. The differences $d_s = a_s^A - a_s^B$ have the mean $\bar{d}$, with the \textbf{standard error} $\sigma_d / \sqrt{S}$.
+        \item \textbf{A difference is within the spread} when $|\bar{d}|$ is not clearly larger than its standard error. For $S = 5$ the usual threshold is 2.78 standard errors.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Eight Policies, Five Seeds}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{images/augmentation-transfer-vision/accuracy_policy.pdf}\\[0.1em]
+        {\scriptsize ResNet-18 on the flowers, 6,149 test images. Dot: one run. Diamond and bar: mean and standard deviation of five seeds. Band: the same for the random crop and flip. Settings: erasing with $\paug = 0.5$, mixup with $\alpha = 0.2$, CutMix with $\alpha = 1$, RandAugment with $N = 2$ and $m = 10$, TrivialAugment on the wide scale, hue turned by a random angle.\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{No augmentation:} $80.29 \pm 0.42$\%. \textbf{Random crop and flip:} $82.53 \pm 0.40$\%, which is 2.24 points more, and more for every seed.
+            \item \textbf{Nothing added to the crop and flip improved on it:} TrivialAugment 82.27\%, random erasing 82.15\%, mixup 81.46\%, RandAugment 81.30\%, CutMix 78.67\%.
+            \item \textbf{A random hue costs 5.50 points} (77.03\%). The colour of a flower is part of what tells the species apart, so this transformation damages the label.
+            \item \textbf{The seeds of one policy spread over about a point:} from 82.13\% to 83.09\% for the crop and flip.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When a Difference Is Within the Spread}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.12}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            Policy & $\bar{d}$ & $\sigma_d / \sqrt{5}$ & Ratio & Better \\
+            \midrule
+            + TrivialAugment & $-0.27$ & 0.17 & 1.6 & 2 of 5 \\
+            + random erasing & $-0.38$ & 0.20 & 1.9 & 1 of 5 \\
+            + mixup & $-1.07$ & 0.28 & 3.9 & 0 of 5 \\
+            + RandAugment & $-1.23$ & 0.31 & 4.0 & 0 of 5 \\
+            no augmentation & $-2.24$ & 0.22 & 10.1 & 0 of 5 \\
+            + CutMix & $-3.86$ & 0.30 & 12.8 & 0 of 5 \\
+            + random hue & $-5.50$ & 0.26 & 21.3 & 0 of 5 \\
+            \bottomrule
+        \end{tabular}}
+        \src{Test accuracy of each policy minus that of the random crop and flip, seed by seed, in points. Ratio: $|\bar{d}|$ over its standard error. Better: seeds in which the policy is ahead.}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Within the spread:} TrivialAugment and random erasing, with ratios below 2.78. These runs do not separate them from the crop and flip.
+            \item \textbf{Beyond the spread:} the other five, all of them below the crop and flip.
+            \item \textbf{One run each would have misled.} With seed 2 alone TrivialAugment is 0.21 points ahead. With seed 1 alone it is 0.68 behind.
+            \item \textbf{Pairing by seed sharpens the comparison.} Without it the standard error for TrivialAugment is $\sqrt{0.57^2/5 + 0.40^2/5} = 0.31$, against 0.17.
+            \item Within the spread means ``not shown by these runs''. More seeds could still separate the two.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Choosing and Reporting a Policy}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Choose on the validation set.} The random crop and flip has the highest mean validation accuracy, 85.41\%, and is chosen. Its test accuracy, $82.53 \pm 0.40$\% over five seeds, is then reported once.
+        \item \textbf{Validation and test need not agree further down.} On validation RandAugment (84.49\%) is ahead of TrivialAugment (84.39\%). On the test set it is behind, 81.30\% against 82.27\%.
+        \item \textbf{Report the mean, the spread and the number of seeds,} and never the best run. The best single run of the crop and flip reached 83.09\%, 0.56 points above its mean.
+        \item \textbf{The test set is finite too.} An accuracy near 85\% on 6,149 images has a standard error of 0.46 points. It limits how well the level is known.
+        \item \textbf{The verdict belongs to this training run:} 1,020 images, pretrained weights, 160 steps. In the published results for long training on ImageNet, mixup, CutMix and RandAugment all gain. A policy is a setting of a training run, and it has to be measured again when the run changes.
+        \item Vryniotis (2021) on building a recipe: ``Techniques that are non-deterministic or introduce noise usually require longer training cycles to improve model performance.''
+    \end{itemize}
+\end{frame}

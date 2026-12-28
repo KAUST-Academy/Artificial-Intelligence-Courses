@@ -1,0 +1,95 @@
+\section{Augmentation and Transfer as Design Decisions}
+
+\begin{frame}{One Network, One Data Set, Thirteen Recipes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.0}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            ResNet-50 on ImageNet & Top-1 & Step \\
+            \midrule
+            crop and flip, 90 epochs & 76.130 & \\
+            + learning-rate schedule & 76.494 & $+0.364$ \\
+            \textbf{+ TrivialAugment} & 76.806 & $+0.312$ \\
+            + 600 epochs & 78.606 & $+1.800$ \\
+            \textbf{+ random erasing} & 78.796 & $+0.190$ \\
+            + label smoothing & 79.114 & $+0.318$ \\
+            \textbf{+ mixup} & 79.232 & $+0.118$ \\
+            \textbf{+ CutMix} & 79.510 & $+0.278$ \\
+            + weight decay tuned & 80.036 & $+0.526$ \\
+            \textbf{+ smaller training crop} & 80.196 & $+0.160$ \\
+            + averaged weights & 80.450 & $+0.254$ \\
+            \textbf{+ test resize tuned} & 80.674 & $+0.224$ \\
+            + repeated augmentation & 80.858 & $+0.184$ \\
+            \bottomrule
+        \end{tabular}}
+        \src{Published: Vryniotis (2021), the recipe of torchvision's second ResNet-50 weight file. Each row adds one change to the rows above it. Best of 3 runs per row.}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The architecture is the same in every row. The accuracy moves by 4.7 points.
+            \item \textbf{The rows in bold concern how images are shown.} Four of them alter the training images and add 0.9 points between them. Two set the size at which images are shown and add 0.4 points.
+            \item \textbf{Every row is a setting whose value had to be found:} the erasing probability, the two mixing strengths, the crop size, the test resize.
+            \item \textbf{The author's own warning:} the table is ``an oversimplification of the actual path we followed''.
+            \item The outcome is a second weight file for the same network.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Target Set for Every Measurement}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{The target set} is the Oxford Flowers 102 set of Nilsback and Zisserman (2008): 102 kinds of flower, with 10 training images of each. A guess is right in 1.0\% of the cases.
+            \item \textbf{It is small and fine-grained.} A network trained on it alone has too few images, so every measurement starts from weights pretrained on ImageNet.
+            \item \textbf{For the augmentation measurements} a ResNet-18 is fine-tuned many times. Its first three stages stay frozen. The last stage and a new layer are trained: 8.4 of its 11.2 million weights.
+            \item \textbf{For the transfer measurements} two ResNet-50 weight files are used as frozen backbones.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0em}
+        {\small
+        \renewcommand{\arraystretch}{1.0}
+        \begin{tabular}{@{}L{2.4cm}L{3.6cm}@{}}
+            \toprule
+            Training images & 1,020, 10 per class \\
+            Validation images & 1,020, 10 per class \\
+            Test images & 6,149, 20 to 238 per class \\
+            \midrule
+            Fine-tuning & ResNet-18, images of 128 by 128 pixels, 10 epochs, 160 steps \\
+            Crop and flip & a random crop of 35\% to 100\% of the area, mirrored in half of the cases \\
+            Repeats & 5 seeds for each policy \\
+            \midrule
+            Frozen backbones & ResNet-50, features of 2,048 numbers \\
+            \bottomrule
+        \end{tabular}}
+        \src{Every measured number of this lecture comes from one run of about five minutes on a laptop graphics card. The flower images are used for measurement only, and none of them is shown.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Decisions of This Lecture}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{@{}L{3.3cm}L{4.7cm}L{4.7cm}@{}}
+        \toprule
+        Decision & Options & Measured on the flowers \\
+        \midrule
+        Augmentation strength & a magnitude from 0 to 30 & 82.00\% at 0, 80.13\% at 30 \\
+        Mixing of examples & mixup, CutMix, random erasing & $-1.07$, $-3.86$ and $-0.38$ points \\
+        Policy & written by hand, searched, random & 8 policies from 77.03\% to 82.53\% \\
+        Views at test time & image, + mirror, 1 crop, 10 crops & 82.59\%, 83.55\%, 84.43\%, 86.67\% \\
+        Weight file & two recipes for one network & probe 85.49\% against 76.84\% \\
+        Input resolution & 96 to 224 pixels & trained at 128, tested at 160: $+3.45$ \\
+        Score of a backbone & neighbours, probe, fine-tuning & 71.34\% and 85.49\% for one backbone \\
+        \bottomrule
+    \end{tabular}}\\[0.7em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item None of these answers can be read off the architecture. Each was settled by a measurement, the fine-tuning ones with repeated runs, and several came out against the published results for long training on ImageNet.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,108 @@
+\section{Strength as a Setting}
+
+\begin{frame}{Two Families of Transformations}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Augmentation draws a transformation $T$ at random for every training image $\vx$ and keeps its label $y$: the pair $(\vx, y)$ becomes $(T(\vx), y)$. Evaluation uses one fixed transformation.
+    \end{itemize}
+    \vspace{0.2em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{1.9cm}L{3.1cm}L{3.6cm}L{4.0cm}@{}}
+        \toprule
+        Family & What it changes & Members & What it imitates \\
+        \midrule
+        Photometric & the values of the pixels, and no position & brightness, contrast, saturation, hue, noise, blur & another lamp, exposure, camera or weather \\
+        Geometric & the positions of the pixels, and no value & flip, shift, crop, change of size, rotation, shear & another viewpoint, distance or framing \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{The limit: the label must stay true.} A mirrored letter b is a d. A flower whose hue is turned by $180^\circ$ carries the colour of another species. A crop that misses the object shows no class at all.
+        \item \textbf{The limit depends on the task and on how far the transformation goes.} A rotation of $5^\circ$ keeps a handwritten 6 a 6, and a rotation of $180^\circ$ turns it into a 9.
+        \item \textbf{The setting this section adds is the strength:} how far each transformation may go, and how often it is applied. It is chosen by measurement, as the learning rate is.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Photometric Family at Three Strengths}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.62\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{images/augmentation-transfer-vision/photometric_strengths.pdf}\\[0.1em]
+        {\scriptsize Six versions of the photograph on the right. \srcbutterfly\par}
+        \column{0.36\textwidth}
+        \centering
+        \includegraphics[width=0.6\textwidth,height=0.28\textheight,keepaspectratio]{images/augmentation-transfer-vision/butterfly_original.pdf}\\[0.1em]
+        {\scriptsize The original.\par}
+        \vspace{0.1em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Brightness} multiplies every value by a factor, here on a scale of magnitudes from 0 to 30.
+            \item \textbf{Hue} turns every colour around the colour circle, here by $6^\circ$ per step.
+            \item The black and white butterfly stays recognisable. The leaf does not keep its colour.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Geometric Family at Three Strengths}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.62\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{images/augmentation-transfer-vision/geometric_strengths.pdf}\\[0.1em]
+        {\scriptsize \srcbutterfly\par}
+        \column{0.36\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Rotation} on the same scale: up to $30^\circ$. Pixels that leave the frame are lost, and the corners that enter are black.
+            \item \textbf{Crop} keeps a share of the area and resizes it to the full size. The three shares are set for this figure. 8\% is the smallest share that the random crop of torchvision draws by default.
+            \item At 8\% the picture shows a piece of wing. The class ``butterfly'' is no longer in the picture.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Magnitude and Probability}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Each transformation has its own parameter: an angle, a factor, a number of pixels. A \textbf{magnitude} $m$ on one common scale, here the whole numbers 0 to 30, is mapped to each parameter in a straight line.
+            \item For the first four rows of the table a sign is drawn at random: a rotation to the left or to the right, a factor above or below 1.
+            \item The \textbf{probability} $\paug$ says how often a transformation is applied. With $\paug = 0.5$ half of the images pass unchanged.
+            \item \textbf{The top of the scale is a convention.} At $m = 30$ solarisation inverts every pixel, and a translation moves 45\% of the image out of the frame. Nothing in the scale promises that the label survives.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.12}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}L{3.6cm}rrr@{}}
+            \toprule
+            Parameter at $m =$ & 10 & 20 & 30 \\
+            \midrule
+            rotation & $10^\circ$ & $20^\circ$ & $30^\circ$ \\
+            shear & 0.10 & 0.20 & 0.30 \\
+            translation: shift as a share of the side & 0.15 & 0.30 & 0.45 \\
+            brightness, contrast, saturation, sharpness: factor $1 \pm \text{value}$ & 0.30 & 0.60 & 0.90 \\
+            posterisation: number of the 8 bits kept & 7 & 5 & 4 \\
+            solarisation: values inverted from & 170 & 85 & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The scale of the torchvision transform \texttt{RandAugment}, with 31 levels. At $m = 0$ the angle, the shear and the translation are zero, the factors are 1 and all 8 bits are kept. The transform has two more operations with no magnitude, auto-contrast and histogram equalisation, which act in full at every $m$. At $m = 0$ solarisation still inverts the value 255.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Accuracy Against Strength}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.33\textheight,keepaspectratio]{images/augmentation-transfer-vision/accuracy_strength.pdf}\\[0.1em]
+    {\scriptsize ResNet-18 on the flowers. Two operations of magnitude $m$, drawn at random from a list of fourteen, follow the random crop and flip. Three seeds (dots), mean and standard deviation. Dashed line and band: the crop and flip alone, same seeds. $m = 0$ differs from the crop and flip alone: 38\% of the images are given an operation that still acts at $m = 0$.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{More strength makes the training task harder.} In the last epoch 98.7\% of the augmented training images are answered correctly at $m = 0$, and 80.4\% at $m = 30$.
+        \item \textbf{Here it also lowers the test accuracy:} 82.00\%, 81.27\%, 80.87\% and 80.13\% at $m = 0$, 10, 20 and 30, against 82.59\% for the crop and flip alone. At 20 and 30 the loss is more than five times its standard error. At 0 and 10 three seeds do not settle it.
+        \item \textbf{Why there is no rise was not tested.} The training set is fitted at every $m$, with 98.6\% to 99.9\% of its unaugmented images answered correctly. One possible reason: 160 steps are too few to profit from harder images.
+    \end{itemize}
+\end{frame}

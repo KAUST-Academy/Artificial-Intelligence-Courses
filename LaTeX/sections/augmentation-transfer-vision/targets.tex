@@ -1,0 +1,80 @@
+\section{Boxes and Masks Move with the Image}
+
+\begin{frame}{Targets That Have Positions}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item A class label has no position, so a geometric transformation of the image leaves it true. A box $(x_1, y_1, x_2, y_2)$ and a mask $M \in \{0, 1\}^{H \times W}$ are written in the pixel coordinates of the image. \textbf{They must receive the same transformation, with the same random draw.}
+    \end{itemize}
+    \vspace{0.1em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabular}{@{}L{2.4cm}L{2.5cm}L{4.6cm}L{3.1cm}@{}}
+        \toprule
+        Transformation & Image & Box & Mask \\
+        \midrule
+        Photometric & values change & unchanged & unchanged \\
+        Left-right flip & mirrored & $x_1' = W - x_2$,\ \ $x_2' = W - x_1$ & mirrored \\
+        Crop, then resize & cut, interpolated & shifted by the corner of the crop, scaled, clipped to the new image & cut, resized by nearest neighbour \\
+        Rotation, shear & warped, bilinear & the smallest upright box around the four transformed corners & warped by nearest neighbour \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{A box that is mostly cut off is removed,} together with its label. Otherwise a detector is asked to find an object from a sliver.
+        \item \textbf{A mask or a map of class indices is never interpolated.} Averaging the indices 2 and 4 gives 3, a class that is not there. Nearest neighbour copies one of the original values.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: One Box, Three Transformations}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.5\textheight,keepaspectratio]{images/augmentation-transfer-vision/box_transforms.pdf}\\[0.1em]
+    {\scriptsize Yellow: the box moved with the image. Dashed red: the box left where it was. Dotted white: the crop window in the first image, the rotated box in the third. \srcsquirrel\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Flip} of the image of 535 by 426 pixels with the box $(130, 105, 360, 360)$: $x_1' = 535 - 360 = 175$ and $x_2' = 535 - 130 = 405$, so the box becomes $(175, 105, 405, 360)$.
+        \item \textbf{Rotation by $20^\circ$ about the centre:} the corners move to $(101.4, 158.5)$, $(317.5, 79.9)$, $(404.7, 319.5)$ and $(188.6, 398.2)$. The box around them, $(101.4, 79.9, 404.7, 398.2)$, has 1.65 times the area of the original: it is looser than the object.
+        \item \textbf{Crop} of 300 by 300 at $(200, 60)$, resized to 224: subtract the corner, multiply by $224/300$ and clip. The box $(0, 33.6, 119.5, 224)$ keeps 69.6\% of its area.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Targets in torchvision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision import tv_tensors as tvt
+from torchvision.transforms import v2
+
+H, W = 426, 535
+img = tvt.Image(torch.zeros(3, H, W, dtype=torch.uint8))
+box = tvt.BoundingBoxes([[130.0, 105.0, 360.0, 360.0]],
+                        format="XYXY", canvas_size=(H, W))
+mask = tvt.Mask(torch.zeros(H, W, dtype=torch.uint8))
+mask[105:360, 130:360] = 1    # the same region as a mask
+_, b, m = v2.RandomHorizontalFlip(p=1.0)(img, box, mask)
+cols = m.nonzero()[:, 1]      # columns where the mask is 1
+print(b.tolist(), cols.min().item(), cols.max().item() + 1)
+_, b, m = v2.RandomRotation((20, 20))(img, box, mask)
+corners = [round(v, 1) for v in b[0].tolist()]
+print(corners, m.unique().tolist())
+_, b, m = v2.ColorJitter(brightness=0.5)(img, box, mask)
+print(b.tolist(), torch.equal(m, mask))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[[175.0, 105.0, 405.0, 360.0]] 175 405
+[101.4, 79.9, 404.7, 398.2] [0, 1]
+[[130.0, 105.0, 360.0, 360.0]] True
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The image, the box and the mask are wrapped in types that say what they are. A transformation called with all three draws its random numbers once and applies them to each in the way that suits it.
+            \item The flip and the rotation reproduce the numbers worked out by hand. The mask moves with the box and still holds only 0 and 1.
+            \item The colour change leaves both targets as they were.
+            \item A plain tensor of coordinates passed alongside the image comes back unchanged, and no error is raised: boxes that are not wrapped are not moved.
+        \end{itemize}
+    \end{columns}
+\end{frame}

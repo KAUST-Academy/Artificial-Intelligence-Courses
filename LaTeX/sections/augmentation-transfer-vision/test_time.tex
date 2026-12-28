@@ -1,0 +1,71 @@
+\section{Test-Time Augmentation}
+
+\begin{frame}[fragile]{Test-Time Augmentation in Code}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torch import nn
+
+@torch.no_grad()
+def predict_tta(model, x):
+    """Mean probability over a batch and its mirror."""
+    views = [x, x.flip(-1)]
+    probs = [model(v).softmax(dim=1) for v in views]
+    return torch.stack(probs).mean(dim=0)
+
+torch.manual_seed(0)
+layers = [nn.Flatten(), nn.Linear(3 * 8 * 8, 4)]
+model = nn.Sequential(*layers).eval()
+x = torch.rand(2, 3, 8, 8)
+p = predict_tta(model, x)
+print(p.shape, p.sum(dim=1))
+print(torch.allclose(p, predict_tta(model, x.flip(-1))))
+print(torch.allclose(model(x), model(x.flip(-1))))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+torch.Size([2, 4]) tensor([1., 1.])
+True
+False
+\end{lstlisting}
+        \column{0.43\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{The mean over $V$ views} of an image, here $V = 2$, is taken over the probabilities, after the softmax. It costs $V$ forward passes.
+            \item \textbf{A property bought with the second pass:} the answer for an image and for its mirror image is now identical. The network alone does not have it, as the last line shows.
+            \item \textbf{For boxes and masks} each prediction is first mapped back to the frame of the original image, by the inverse of the view. A box found at $x_1 = 175$ in the mirrored image has its right edge at $W - 175$ in the original.
+            \item \textbf{A view that breaks the label breaks the answer:} no mirror image for text.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: What the Views Buy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}L{2.6cm}rrr@{}}
+            \toprule
+            Views & $V$ & Accuracy & Gain \\
+            \midrule
+            full image & 1 & 82.59\% & \\
+            full image and mirror & 2 & 83.55\% & $+0.96$ \\
+            centre crop & 1 & 84.43\% & $+1.84$ \\
+            five crops & 5 & 86.00\% & $+3.42$ \\
+            five crops and mirrors & 10 & 86.67\% & $+4.08$ \\
+            \bottomrule
+        \end{tabular}}
+        \src{Three ResNet-18 networks trained with random crop and flip at 128 pixels, 6,149 test images of the flowers, mean of the three. A crop is a square with 65\% of the area of the test image, resized to 128 pixels.}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{The mirror image:} $+0.96$ points for twice the cost. Per network about 146 answers turn from wrong to right and 87 from right to wrong.
+            \item \textbf{One centre crop gains more than the mirror, at no extra cost.} It shows the flower larger, at the size the network met in its training crops. That gain is framing.
+            \item \textbf{Ten views:} $+4.08$ points over the full image, at least $+3.64$ for each network. Per network about 380 answers are repaired and 129 broken. Over the one centre crop the gain is 2.24 points: of the 4.08 points, 1.84 are framing and 2.24 are averaging.
+            \item \textbf{The returns diminish.} From five to ten views the cost doubles for 0.67 points.
+            \item Ten forward passes per image are cheap in an offline evaluation and may be impossible at a fixed latency.
+        \end{itemize}
+    \end{columns}
+\end{frame}

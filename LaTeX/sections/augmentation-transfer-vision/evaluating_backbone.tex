@@ -1,0 +1,97 @@
+\section{Evaluating a Backbone}
+
+\begin{frame}{Three Ways to Score a Backbone}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabular}{@{}L{2.3cm}L{3.3cm}L{3.3cm}L{3.7cm}@{}}
+        \toprule
+        & Nearest neighbours & Linear probe & Fine-tuning \\
+        \midrule
+        What is trained & nothing & one linear layer & some or all weights \\
+        Settings & the number of neighbours $k$ & the weight decay of the layer & learning rates, epochs, policy, resolution \\
+        Cost per candidate & one forward pass per image & one forward pass per image and a small fit & many passes with gradients, for every setting and seed \\
+        What it measures & whether images of one class lie close together & whether flat boundaries separate the classes & how good the weights are as a starting point \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{The first two read the features as they are.} They rank candidate weight files in minutes, from features that are computed once and stored.
+        \item \textbf{Fine-tuning gives the number that counts in the end,} and has the most settings. Caron et al.\ (2021) write of the probe and fine-tuning that ``both evaluations are sensitive to hyperparameters'', and of nearest neighbours that it ``can be run with only one pass over the downstream dataset''.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Nearest Neighbours on Frozen Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+import torch.nn.functional as F
+
+def knn_predict(h_train, y_train, h_test, k, K, tau=0.07):
+    """Weighted vote of the k most similar features."""
+    a = F.normalize(h_train, dim=1)
+    b = F.normalize(h_test, dim=1)
+    s, idx = (b @ a.T).topk(k, dim=1)   # cosine similarity
+    votes = torch.zeros(h_test.shape[0], K)
+    votes.scatter_add_(1, y_train[idx], torch.exp(s / tau))
+    return votes.argmax(dim=1)
+
+h_train = torch.tensor([[1.0, 0.0], [0.9, 0.2],
+                        [0.6, 0.5], [0.0, 1.0]])
+y_train = torch.tensor([0, 0, 1, 1])
+h_test = torch.tensor([[0.95, 0.5], [0.3, 0.6]])
+print(knn_predict(h_train, y_train, h_test, k=1, K=2))
+print(knn_predict(h_train, y_train, h_test, k=3, K=2))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+tensor([1, 1])
+tensor([0, 1])
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.25em}
+            \item Compute the feature vector $\vh_i$ of every training image once and store it with its label.
+            \item For a test image compute $\vh$ and its \textbf{cosine similarity} to each stored vector, $s_i = \vh^\top \vh_i / (\lVert \vh \rVert\, \lVert \vh_i \rVert)$.
+            \item The $k$ most similar images vote for their class with the weight $e^{s_i / \tau}$.
+            \item Answer the class with the largest sum.
+        \end{enumerate}
+        \vspace{0.2em}
+        {\small The weights are those of Wu et al.\ (2018), with $\tau = 0.07$. Caron et al.\ (2021) use $k = 20$. In the example the first test vector is closest to a vector of class 1, and with $k = 3$ two vectors of class 0 outvote it.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Nearest Neighbours and the Probe}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.12}
+        \setlength{\tabcolsep}{5pt}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            ResNet-50 & Side & Neighbours & Probe \\
+            \midrule
+            first file & 128 & 63.02\% & 76.79\% \\
+            & 176 & 67.90\% & 81.38\% \\
+            & 224 & 71.34\% & 85.49\% \\
+            \midrule
+            second file & 128 & 57.08\% & 69.31\% \\
+            & 176 & 62.48\% & 74.76\% \\
+            & 224 & 64.87\% & 76.84\% \\
+            \bottomrule
+        \end{tabular}}
+        \src{Frozen backbones on the flowers: 1,020 training images, 6,149 test images. $k$ and the weight decay of the probe were chosen on the 1,020 validation images.}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Both scores rank the two files the same way at every side.} Nearest neighbours would have made the choice with no training at all.
+            \item \textbf{The level differs.} The probe is 12 to 14 points above the neighbours. With 10 stored images per class a test image has few close neighbours of its class, while the probe uses all 1,020 images to place its boundaries.
+            \item \textbf{$k$ matters little:} 70.22\%, 71.34\%, 70.11\% and 68.94\% for $k = 1$, 5, 10 and 20 on the first file at 224 pixels.
+            \item \textbf{For scale:} the ResNet-18 fine-tuned at 128 pixels reached 82.53\%, above the probe on the first ResNet-50 at that side (76.79\%).
+            \item \textbf{A procedure:} score every candidate file frozen, fine-tune the best one or two with several seeds, and test once.
+        \end{itemize}
+    \end{columns}
+\end{frame}

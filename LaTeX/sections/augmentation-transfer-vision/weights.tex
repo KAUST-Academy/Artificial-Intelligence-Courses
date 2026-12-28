@@ -1,0 +1,190 @@
+\section{Choosing Pretrained Weights}
+
+\begin{frame}[fragile]{What a Weight File Fixes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Transfer starts from a file of weights. Behind the name of the architecture the file fixes four more things:
+        \end{itemize}
+        \vspace{0.1em}
+        {\centering\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}L{1.7cm}L{3.9cm}@{}}
+            \toprule
+            Source data & which images, and how many \\
+            Source task & labels, or a task without labels \\
+            Recipe & epochs, augmentation, regularisation \\
+            Input & size, normalisation, framing of the test image \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Two files of one architecture can differ in all four. The choice among them is a setting of the transfer, to be measured on the target task.
+        \end{itemize}
+        \column{0.54\textwidth}
+\begin{lstlisting}[style=py]
+from torchvision.models import ResNet50_Weights as RW
+
+for w in (RW.IMAGENET1K_V1, RW.IMAGENET1K_V2):
+    top1 = w.meta["_metrics"]["ImageNet-1K"]["acc@1"]
+    pre = w.transforms()      # the evaluation preset
+    print(w.name, top1, pre.resize_size, pre.crop_size)
+print(RW.DEFAULT.name, RW.DEFAULT.meta["num_params"])
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+IMAGENET1K_V1 76.13 [256] [224]
+IMAGENET1K_V2 80.858 [232] [224]
+IMAGENET1K_V2 25557032
+\end{lstlisting}
+        {\small torchvision stores the facts of each file beside it. The two files of ResNet-50 have the same 25.6 million parameters and differ by 4.7 points on ImageNet. The preset of the second resizes the shorter side to 232 pixels before the central 224 are cut out, where the first resizes to 256. \texttt{DEFAULT} is the newer file.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Supervised Pretraining as a Source}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{What it is.} A classifier is trained on a large set of labelled images. Its last layer is thrown away. The rest is the backbone, which maps an image to a feature vector $\vh$.
+            \item \textbf{The standard source} is ImageNet with 1,000 classes and 1.28 million training images. Larger sources have weaker labels: Singh et al.\ (2022) pretrain on photographs with their hashtags as labels. torchvision ships those weights too, under a non-commercial licence.
+            \item \textbf{What it gives.} Features that separate the source classes, and with them the classes of a target that resembles the source.
+            \item \textbf{What it does not give.} The labels decide what the features keep. What did not help to tell the 1,000 classes apart may be gone: a texture inside a class, the difference between two members of one class.
+        \end{itemize}
+        \column{0.39\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}[font=\sffamily\scriptsize, node distance=0.36cm]
+            \node[databox, minimum width=3.2cm] (img) {image};
+            \node[stage, below=of img, minimum width=3.2cm] (bb) {backbone};
+            \node[databox, below=of bb, minimum width=3.2cm] (h) {feature vector $\vh$};
+            \node[opbox, below=of h, minimum width=3.2cm] (head) {layer of 1,000 classes};
+            \node[databox, below=of head, minimum width=3.2cm] (y) {label of the image};
+            \draw[flow] (img) -- (bb);
+            \draw[flow] (bb) -- (h);
+            \draw[flow] (h) -- (head);
+            \draw[flow] (head) -- (y);
+            \draw[decorate, decoration={brace, amplitude=4pt}] ([xshift=0.15cm]bb.north east) -- node[right=5pt, align=left] {kept} ([xshift=0.15cm]h.south east);
+            \draw[decorate, decoration={brace, amplitude=4pt}] ([xshift=0.15cm]head.north east) -- node[right=5pt, align=left] {thrown\\away} ([xshift=0.15cm]head.south east);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The label supervises every weight above it. After pretraining only the backbone is reused.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Self-Supervised Pretraining as a Source}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{What it is.} The backbone is trained on images without labels. The training signal is made from the images themselves.
+            \item \textbf{Two views of one image.} Two random augmentations of an image pass through the backbone. The weights are trained so that the two feature vectors agree, and a second ingredient stops every image from landing on one vector. The augmentation policy decides what the features ignore.
+            \item \textbf{Hidden parts.} A second family hides a large part of the image and trains the network to fill it in (He et al., 2022).
+            \item \textbf{What it gives.} A backbone from any collection of images, the unlabelled images of the target field included.
+            \item A third source trains an image encoder against the captions that accompany images.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}[font=\sffamily\scriptsize]
+            \node[databox] (img) at (0,0) {image};
+            \node[opbox] (t1) at (-1.75,-1.0) {random\\view 1};
+            \node[opbox] (t2) at (1.75,-1.0) {random\\view 2};
+            \node[stage] (b1) at (-1.75,-2.15) {backbone};
+            \node[stage] (b2) at (1.75,-2.15) {backbone};
+            \node[databox] (h1) at (-1.75,-3.2) {$\vh_1$};
+            \node[databox] (h2) at (1.75,-3.2) {$\vh_2$};
+            \draw[flow] (img) -| (t1);
+            \draw[flow] (img) -| (t2);
+            \draw[flow] (t1) -- (b1);
+            \draw[flow] (t2) -- (b2);
+            \draw[flow] (b1) -- (h1);
+            \draw[flow] (b2) -- (h2);
+            \draw[<->, >=latex, KAUSTred, thick] (h1) -- node[above, text=KAUSTred!85!black] {made to agree} (h2);
+            \draw[black!55, densely dashed] (b1) -- node[above, text=black!75, inner sep=2pt, align=center] {same weights,\\or a slow average} (b2);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The two-view family in outline. No label enters. Chen et al.\ (2020): the backbones share their weights, and the vectors of different images are pushed apart. He et al.\ (2020): the second backbone is a moving average of the first, and different images are again pushed apart. Caron et al.\ (2021): a moving average too, whose outputs are centred and sharpened, with no pushing apart.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the Sources Give: Published Numbers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}L{3.1cm}rr@{}}
+            \toprule
+            Source task of the ResNet-50 & Probe & Neighbours \\
+            \midrule
+            labels (supervised) & 79.3\% & 79.3\% \\
+            two views, SimCLR & 69.1\% & 60.7\% \\
+            two views, MoCo v2 & 71.1\% & 61.9\% \\
+            two views, DINO & 75.3\% & 67.5\% \\
+            \bottomrule
+        \end{tabular}}
+        \src{Published: top-1 accuracy on ImageNet of a linear probe and of nearest neighbours on frozen ResNet-50 backbones pretrained on ImageNet. Caron et al.\ (2021), Table 2.}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{On the source classes the supervised backbone leads.} It was trained to separate exactly these 1,000 classes.
+            \item \textbf{Its classes are already grouped.} Nearest neighbours score as high as the probe. For the three self-supervised backbones they score 8 to 9 points lower: the classes can be separated, and are not yet gathered.
+            \item \textbf{On other tasks the order can turn.} He et al.\ (2020): a backbone pretrained without labels ``can outperform its supervised pre-training counterpart in 7 detection/segmentation tasks''.
+            \item \textbf{What to take from this.} The table ranks sources for one target, ImageNet itself. The ranking for another target has to be measured on that target.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Architecture, Two Recipes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}L{2.4cm}L{1.4cm}L{2.6cm}@{}}
+            \toprule
+            ResNet-50 & First file & Second file \\
+            \midrule
+            Epochs & 90 & 600 \\
+            Augmentation & crop, flip & + TrivialAugment, erasing, mixup, CutMix \\
+            Label smoothing & none & 0.1 \\
+            Training crop & 224 & 176 \\
+            Test resize & 256 & 232 \\
+            Averaged weights & no & yes \\
+            \midrule
+            ImageNet top-1 & 76.13\% & 80.86\% \\
+            \bottomrule
+        \end{tabular}}
+        \src{Published: Vryniotis (2021) and the torchvision documentation. The files are \texttt{IMAGENET1K\_V1} and \texttt{IMAGENET1K\_V2}.}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Same network, same data, same labels. The second file is 4.7 points better on the source task.
+            \item \textbf{Is it the better backbone?} Kornblith et al.\ (2019) compared 16 networks on 12 target sets. Across architectures a higher ImageNet accuracy went with better transfer.
+            \item \textbf{For frozen features the training recipe decided:} ``many common forms of regularization slightly improve ImageNet accuracy but yield penultimate layer features that are much worse for transfer learning''.
+            \item Label smoothing is one of the regularisers they tested. The second file uses it, together with the mixing methods.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Two Weight Files on a New Task}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{images/augmentation-transfer-vision/backbone_knn_probe.pdf}\\[0.1em]
+        {\scriptsize V1 and V2: the first and the second ResNet-50 file. Left pair: published accuracy on ImageNet. Other pairs: measured on the 6,149 test images of the flowers with the backbone frozen, at 224 pixels. Every image is framed as the preset of the first file frames it: the shorter side is resized to 256 pixels and the central 224 are cut out.\par}
+        \column{0.51\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \item Both files receive the same pixels. A classifier is fitted on their 2,048 features from the 1,020 training images.
+            \item \textbf{The order turns.} The second file is 4.73 points ahead on ImageNet and 8.65 points behind as a linear probe on the flowers, 76.84\% against 85.49\%. By nearest neighbours it is 6.47 points behind.
+            \item \textbf{This is no accident of the test set.} The probe on the first file is right and the other wrong on 836 test images, and the reverse holds on 304. The difference has a standard error of 0.54 points.
+            \item \textbf{Its own framing changes little:} with the shorter side resized to 232 pixels the second file is 7.81 points behind (77.69\%).
+            \item \textbf{What was not measured:} fine-tuning from the two files, and a second target set.
+        \end{itemize}
+    \end{columns}
+\end{frame}
