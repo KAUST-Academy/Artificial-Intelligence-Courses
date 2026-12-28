@@ -1,0 +1,246 @@
+\section{PyTorch Building Blocks}
+
+\begin{frame}[fragile]{Tensors}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+x = torch.tensor([[1.0, 2.0, 3.0],
+                  [4.0, 5.0, 6.0]])
+print(x.shape, x.dtype, x.device)
+# torch.Size([2, 3]) torch.float32 cpu
+
+W = torch.randn(4, 3)          # a layer: 3 inputs, 4 units
+b = torch.zeros(4)
+h = torch.relu(x @ W.T + b)    # b is broadcast
+print(h.shape)                 # torch.Size([2, 4])
+
+print(x.mean(dim=0))   # tensor([2.5000, 3.5000, 4.5000])
+print(x.argmax(dim=1))         # tensor([2, 2])
+print(x.reshape(3, 2).shape)   # torch.Size([3, 2])
+print(x[0, 1].item())          # 2.0
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item A \textbf{tensor} is an array of numbers of one type with a shape, like a NumPy array.
+    \item It adds two things: it can live on a graphics processing unit (GPU), and it can record the operations applied to it so that gradients can be computed.
+    \item The first dimension is the batch by convention: one row per example.
+    \item \texttt{dim} names the dimension that an operation removes. \texttt{mean(dim=0)} averages over the examples.
+    \item \texttt{.item()} turns a tensor that holds one number into a Python number.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Shapes and Types the Losses Expect}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+logits = torch.randn(8, 3)      # 8 examples, 3 classes
+labels = torch.tensor([0, 2, 1, 1, 0, 2, 2, 1])
+print(labels.shape, labels.dtype)
+# torch.Size([8]) torch.int64
+loss = nn.CrossEntropyLoss()(logits, labels)
+print(loss.shape)               # torch.Size([])
+
+scores = torch.randn(8)         # 8 examples, one logit each
+targets = torch.tensor([0., 1., 1., 0., 1., 0., 0., 1.])
+print(targets.dtype)            # torch.float32
+loss = nn.BCEWithLogitsLoss()(scores, targets)
+print(loss.shape)               # torch.Size([])
+\end{lstlisting}
+\column{0.36\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item Class labels are \textbf{integers}: one index per example, no one-hot vectors.
+    \item Binary targets are \textbf{floats} with the shape of the logits.
+    \item The loss comes back as a tensor with an empty shape: one number, the mean over the batch.
+    \item A label tensor of the wrong type raises an error. A tensor of the wrong shape may not, as the next example shows.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Shape Mistake That Raises No Error}
+\begin{lstlisting}[style=py]
+pred = torch.tensor([[1.0], [2.0], [3.0]])       # shape (3, 1): one output unit
+target = torch.tensor([1.0, 2.0, 3.0])           # shape (3,)
+
+print((pred - target).shape)                     # torch.Size([3, 3])
+print(nn.MSELoss()(pred, target))                # tensor(1.3333)
+print(nn.MSELoss()(pred.squeeze(1), target))     # tensor(0.)
+\end{lstlisting}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The predictions are perfect, and the loss should be 0.
+        \item \textbf{Broadcasting} stretches a dimension of size 1 to match the other operand. A column of 3 minus a row of 3 becomes a $3 \times 3$ table of all pairwise differences.
+        \item The loss is then the mean of 9 numbers, 6 of which compare a prediction with the target of a different example. Here it is $12 / 9 = 1.3333$.
+        \item PyTorch prints a warning for this call and continues. A network trained with this loss learns to predict the mean target for every input.
+        \item \textbf{Habit:} print the shapes of the output and the target once, before the first training run.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Model Is an \texttt{nn.Module}}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+class SmallNet(nn.Module):
+    def __init__(self, n_in, n_hidden, n_classes):
+        super().__init__()
+        self.layers = nn.Sequential(
+            nn.Linear(n_in, n_hidden), nn.ReLU(),
+            nn.Linear(n_hidden, n_hidden), nn.ReLU(),
+            nn.Linear(n_hidden, n_classes),  # logits
+        )
+
+    def forward(self, x):
+        return self.layers(x)
+
+model = SmallNet(2, 64, 3)
+out = model(torch.randn(5, 2))    # calls forward
+print(out.shape)                  # torch.Size([5, 3])
+\end{lstlisting}
+\column{0.38\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item \texttt{\_\_init\_\_} creates the layers. Each \texttt{nn.Linear} creates and initialises its own weight matrix and bias vector.
+    \item \texttt{forward} says how an input batch becomes an output batch.
+    \item No backward pass is written. PyTorch derives it from the operations in \texttt{forward}.
+    \item The model is called like a function: \texttt{model(x)}.
+    \item The last layer has no activation. Its three outputs are the logits.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What a Module Keeps Track Of}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+for name, p in model.named_parameters():
+    print(name, tuple(p.shape))
+print(sum(p.numel() for p in model.parameters()))
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+layers.0.weight (64, 2)
+layers.0.bias (64,)
+layers.2.weight (64, 64)
+layers.2.bias (64,)
+layers.4.weight (3, 64)
+layers.4.bias (3,)
+4547
+\end{lstlisting}
+{\footnotesize $64 \cdot 2 + 64 + 64 \cdot 64 + 64 + 3 \cdot 64 + 3 = 4547$. A weight matrix has one row per unit of its layer.\par}
+\column{0.46\textwidth}
+\centering
+{\footnotesize
+\begin{tabular}{@{}L{2.5cm} L{3.4cm}@{}}
+    \toprule
+    \textbf{Method} & \textbf{Purpose} \\
+    \midrule
+    \texttt{parameters()} & every trainable tensor, for the optimiser \\
+    \addlinespace[0.25em]
+    \texttt{train()}, \texttt{eval()} & switch layers that behave differently in training and in evaluation \\
+    \addlinespace[0.25em]
+    \texttt{to(device)} & move all parameters to a GPU or back \\
+    \addlinespace[0.25em]
+    \texttt{state\_dict()} & the parameters as a dictionary, for saving \\
+    \bottomrule
+\end{tabular}\par}
+\vspace{0.5em}
+\raggedright
+{\footnotesize A module finds its parameters by itself: every layer assigned to \texttt{self} is registered. A layer kept in a plain Python list is missed and is never trained.\par}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A \texttt{Dataset} Answers Two Questions}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+from torch.utils.data import Dataset, DataLoader
+
+class PointsDataset(Dataset):
+    def __init__(self, features, labels):
+        self.features = features     # shape (N, 2)
+        self.labels = labels         # shape (N,)
+
+    def __len__(self):
+        return len(self.labels)
+
+    def __getitem__(self, i):
+        return self.features[i], self.labels[i]
+
+train_set = PointsDataset(X_train, y_train)
+print(len(train_set))                # 600
+print(train_set[0])
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+(tensor([0.0993, 0.0118]), tensor(0))
+\end{lstlisting}
+\column{0.38\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item \texttt{\_\_len\_\_}: how many examples are there?
+    \item \texttt{\_\_getitem\_\_}: what is example number \texttt{i}? It returns one input and its target.
+    \item Here the 600 examples are points in the plane from three classes, already held in two tensors.
+    \item For images or text, \texttt{\_\_getitem\_\_} is where a file is read and turned into a tensor. Only the examples of the current batch are then in memory.
+    \item A dataset knows nothing about batches or order.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A \texttt{DataLoader} Makes the Mini-Batches}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+train_loader = DataLoader(train_set, batch_size=32,
+                          shuffle=True)
+val_set = PointsDataset(X_val, y_val)
+val_loader = DataLoader(val_set, batch_size=256)
+
+xb, yb = next(iter(train_loader))
+print(xb.shape, yb.shape)
+# torch.Size([32, 2]) torch.Size([32])
+
+print(len(train_loader))                           # 19
+print([len(yb) for xb, yb in train_loader][-1])    # 24
+\end{lstlisting}
+\column{0.36\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item The loader asks the dataset for 32 examples and stacks them into one batch.
+    \item \texttt{shuffle=True} draws a new order at the start of every pass.
+    \item One pass over the loader is one \textbf{epoch}: $600 = 18 \cdot 32 + 24$, so 19 batches, the last one smaller.
+    \item Validation data are not shuffled, and their batch can be larger since no gradients are stored.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How the Pieces Meet in One Iteration}
+    \centering
+    \begin{tikzpicture}[node distance=0.6cm and 0.75cm]
+        \node[dat] (ds) {\texttt{Dataset}\\600 examples};
+        \node[dat, right=of ds] (dl) {\texttt{DataLoader}\\shuffle, batch};
+        \node[dat, right=of dl] (xb) {\texttt{xb}\\$(32, 2)$};
+        \node[blk, right=of xb] (m) {\texttt{model}\\\texttt{nn.Module}};
+        \node[blk, right=of m] (lg) {logits\\$(32, 3)$};
+        \node[res, right=of lg] (ls) {\texttt{loss\_fn}\\one number};
+        \node[dat, above=of lg] (yb) {\texttt{yb}\\$(32)$};
+        \node[blk, below=1.0cm of m] (opt) {optimiser\\\texttt{step()}};
+        \draw[flow] (ds) -- (dl);
+        \draw[flow] (dl) -- (xb);
+        \draw[flow] (xb) -- (m);
+        \draw[flow] (m) -- (lg);
+        \draw[flow] (lg) -- (ls);
+        \draw[flow] (dl.north) |- (yb.west);
+        \draw[flow] (yb.east) -| (ls.north);
+        \draw[flow, KAUSTred, dashed] (ls.south) -- ++(0, -0.55) -| node[pos=0.25, below, font=\sffamily\scriptsize, text=KAUSTred] {\texttt{backward()}: gradients} (m.290);
+        \draw[flow] (opt.north -| m.250) -- node[left, font=\sffamily\scriptsize] {new parameters} (m.250);
+    \end{tikzpicture}\\[0.1em]
+    {\scriptsize One iteration of training. Solid arrows carry data forward, the dashed arrow carries gradients back, and the optimiser changes the parameters.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Each object has one job, and each can be replaced without touching the others: another dataset, another model, another loss.
+        \item The parameters are shared. The model owns them, \texttt{backward()} attaches a gradient to each, and the optimiser reads the gradients and updates the values.
+    \end{itemize}
+\end{frame}

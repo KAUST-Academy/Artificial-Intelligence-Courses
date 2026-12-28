@@ -1,0 +1,212 @@
+\section{Logits and Numerical Stability}
+
+\begin{frame}{Floating-Point Numbers Have Limits}
+    PyTorch stores numbers as 32-bit floats by default. Their range is finite, and the exponential leaves it quickly.
+    \vspace{0.4em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{5.6cm} L{2.8cm} L{3.2cm}@{}}
+        \toprule
+        \textbf{Quantity} & \textbf{Value} & \textbf{Natural logarithm} \\
+        \midrule
+        Largest 32-bit float & $3.403 \times 10^{38}$ & 88.72 \\
+        Smallest positive normal 32-bit float & $1.175 \times 10^{-38}$ & $-87.34$ \\
+        Smallest positive 32-bit float of any kind & $1.401 \times 10^{-45}$ & $-103.28$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.9em}
+    \raggedright
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Overflow}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.3em}
+            \item $e^{88} = 1.65 \times 10^{38}$ is stored. $e^{89}$ is stored as \texttt{inf}.
+            \item Arithmetic continues without an error: \texttt{inf / inf} gives \texttt{nan}, ``not a number''.
+            \item One \texttt{nan} in a loss turns every gradient, and after one update every parameter, into \texttt{nan}.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Underflow}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.3em}
+            \item A positive result below the smallest float is rounded to 0. This happens to $e^{z}$ for $z$ below about $-104$.
+            \item The logarithm of that 0 is $-\infty$, so the loss becomes \texttt{inf}.
+            \item A softmax probability of exactly 0 is therefore harmless as a prediction and fatal inside a logarithm.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Textbook Computation Fails}
+    Compute the cross-entropy of three logits in the order of the formulas: exponentials, division by their sum, logarithm of the probability of the true class.
+    \vspace{0.4em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}llcc@{}}
+        \toprule
+        \textbf{Logits} & \textbf{True class} & \textbf{Exponential, division, logarithm} & \textbf{From the logits directly} \\
+        \midrule
+        $(2,\ 1,\ -1)$ & second & 1.3490 & 1.3490 \\
+        $(100,\ 0,\ -100)$ & first & \texttt{nan} & 0.0000 \\
+        $(100,\ 0,\ -100)$ & second & \texttt{inf} & 100.0000 \\
+        $(50,\ 0,\ -120)$ & third & \texttt{inf} & 170.0000 \\
+        $(1000,\ 0,\ -1000)$ & second & \texttt{inf} & 1000.0000 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Second row.} $e^{100}$ overflows to \texttt{inf}. The first probability is \texttt{inf / inf}, which is \texttt{nan}. The correct loss is almost 0: the prediction is right.
+        \item \textbf{Third row.} The probability of the second class is $1 / \texttt{inf} = 0$, and $-\log 0$ is \texttt{inf}.
+        \item \textbf{Fourth row.} Nothing overflows. The probability of the third class, $e^{-170}$, underflows to 0.
+        \item Logits of this size are not exotic. They appear with inputs that were not standardised, with a learning rate that is too large, and late in training on data the network separates well.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Log-Sum-Exp Form}
+    The loss written in the logits is $\log \sum_{j} e^{z_j} - z_y$. Only the first term needs care.
+    \vspace{0em}
+
+    Let $m = \max_j z_j$. Taking $e^{m}$ out of the sum gives the identity
+    \[ \log \sum_{j=1}^{C} e^{z_j} = m + \log \sum_{j=1}^{C} e^{z_j - m} . \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Why the right-hand side is safe}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.15em}
+            \item Every exponent $z_j - m$ is at most 0, so no exponential can overflow.
+            \item The largest logit contributes $e^{0} = 1$, so the sum is at least 1 and its logarithm is never $\log 0$.
+            \item Terms that underflow to 0 are terms that would not have changed the sum in any case.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Check on $(1000,\ 0,\ -1000)$, true class second}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.15em}
+            \item $m = 1000$.
+            \item The sum is $e^{0} + e^{-1000} + e^{-2000}$, stored as $1 + 0 + 0$.
+            \item $\log \sum_j e^{z_j} = 1000 + \log 1 = 1000$.
+            \item Loss: $1000 - z_2 = 1000 - 0 = 1000$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0em}
+    \takeaway{The stable form needs the logits. Once a softmax has turned them into probabilities, the information that was lost to rounding cannot be recovered.}
+\end{frame}
+
+\begin{frame}{Where the Textbook Computation Breaks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/losses-pytorch/logsumexp.pdf}\\[0.1em]
+        {\scriptsize Cross-entropy computed in 32-bit floats for the logits $(s,\ 0,\ -s)$ with the second class as the true one, by the two routes.\par}
+        \column{0.44\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.5em}
+            \item The exact loss is very close to $s$: the network prefers the first class by a margin of $s$.
+            \item Both computations agree up to $s = 88$.
+            \item At $s = 89$ the exponential $e^{s}$ overflows, and the route through the probabilities returns \texttt{inf} from there on.
+            \item The log-sum-exp form follows the exact value for every $s$.
+            \item The threshold 88 is the logarithm of the largest 32-bit float. It has nothing to do with the data or the network.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Binary Case}
+    The binary cross-entropy in the logit is $\softplus(z) - y z$, with $\softplus(z) = \log(1 + e^{z})$.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.45em}
+            \item Computed as written, $e^{z}$ overflows for $z$ above 88.
+            \item The same identity, with $m = \max(z, 0)$ over the two terms $e^{0}$ and $e^{z}$, gives the safe form
+            \[ \softplus(z) = \max(z, 0) + \log\big(1 + e^{-|z|}\big) . \]
+            \item The exponent $-|z|$ is never positive, and the argument of the logarithm lies between 1 and 2.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Example:} $z = -200$, $y = 1$. The exact loss is 200.
+        \vspace{0.3em}
+
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}L{4.1cm}c@{}}
+            \toprule
+            \textbf{Computation} & \textbf{Result} \\
+            \midrule
+            Sigmoid, then $-\log$ & \texttt{inf} \\
+            \addlinespace[0.2em]
+            \texttt{nn.BCELoss} on the sigmoid output & 100 \\
+            \addlinespace[0.2em]
+            \texttt{nn.BCEWithLogitsLoss} on the logit & 200 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \raggedright
+        {\footnotesize \texttt{nn.BCELoss} limits each logarithm to $-100$ so that it never returns \texttt{inf}. The price is a wrong value and a zero gradient for that example.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{In PyTorch: Give the Loss the Logits}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torch import nn
+
+z = torch.tensor([[200.0, 0.0, -200.0]])  # one example
+y = torch.tensor([1])                     # true class
+
+p = torch.softmax(z, dim=1)               # probabilities
+print(-torch.log(p[0, 1]))                # tensor(inf)
+
+print(nn.functional.cross_entropy(z, y))  # tensor(200.)
+print(torch.logsumexp(z, dim=1) - z[0, 1])  # tensor([200.])
+
+z = torch.tensor([[2.0, 1.0, -1.0]])
+log_p = torch.log_softmax(z, dim=1)
+print(nn.CrossEntropyLoss()(z, y))        # tensor(1.3490)
+print(nn.NLLLoss()(log_p, y))             # tensor(1.3490)
+
+s, t = torch.tensor([-200.0]), torch.tensor([1.0])
+print(nn.BCEWithLogitsLoss()(s, t))       # tensor(200.)
+print(nn.BCELoss()(torch.sigmoid(s), t))  # tensor(100.)
+\end{lstlisting}
+\column{0.37\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item PyTorch counts classes from 0, so the second class has index 1.
+    \item \texttt{torch.softmax} is itself computed safely. The failure is the logarithm applied to a probability that was rounded to 0.
+    \item \texttt{nn.CrossEntropyLoss} is \texttt{log\_softmax} followed by \texttt{nn.NLLLoss}, in one stable step.
+    \item The last layer of a classifier therefore returns logits and has no softmax or sigmoid.
+    \item Probabilities are computed only when they are needed for a report or a decision.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What Each Loss Class Expects}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{3.4cm} L{3.3cm} L{3.2cm} L{2.4cm}@{}}
+        \toprule
+        \textbf{Class} & \textbf{First argument} & \textbf{Target} & \textbf{Task} \\
+        \midrule
+        \texttt{nn.MSELoss} & predictions, any shape & real numbers, same shape & regression \\
+        \addlinespace[0.3em]
+        \texttt{nn.BCEWithLogitsLoss} & logits, any shape & 0 or 1 as floats, same shape & two classes, or multi-label \\
+        \addlinespace[0.3em]
+        \texttt{nn.CrossEntropyLoss} & logits, shape $(N, C)$ & class indices as integers, shape $(N)$ & one of $C$ classes \\
+        \addlinespace[0.3em]
+        \texttt{nn.NLLLoss} & log-probabilities, shape $(N, C)$ & class indices as integers, shape $(N)$ & one of $C$ classes \\
+        \addlinespace[0.3em]
+        \texttt{nn.BCELoss} & probabilities, any shape & 0 or 1 as floats, same shape & two classes \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item $N$ is the number of examples in the batch and $C$ the number of classes. By default every class returns the \textbf{mean} over the batch, a single number.
+        \item The first three rows cover most models. The last two exist for the cases in which the probabilities or their logarithms are already at hand.
+        \item None of these classes checks what its first argument means. Probabilities passed where logits are expected are accepted without a warning.
+    \end{itemize}
+\end{frame}

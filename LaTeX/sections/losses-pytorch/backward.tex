@@ -1,0 +1,102 @@
+\section{A First Look at \texttt{backward()}}
+
+\begin{frame}[fragile]{One Weight, One Bias, One Example}
+\begin{columns}[T,onlytextwidth]
+\column{0.62\textwidth}
+\begin{lstlisting}[style=py]
+w = torch.tensor(1.5, requires_grad=True)
+b = torch.tensor(-0.5, requires_grad=True)
+x, y = torch.tensor(2.0), torch.tensor(1.0)
+
+z = w * x + b
+loss = nn.functional.binary_cross_entropy_with_logits(z, y)
+print(z)
+print(loss)
+
+loss.backward()
+print(w.grad, b.grad)
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+tensor(2.5000, grad_fn=<AddBackward0>)
+tensor(0.0789, grad_fn=<BinaryCrossEntropyWithLogitsBackward0>)
+tensor(-0.1517) tensor(-0.0759)
+\end{lstlisting}
+\column{0.35\textwidth}
+\textbf{The same by hand}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item $z = 1.5 \cdot 2 - 0.5 = 2.5$ and $p = \sigma(2.5) = 0.9241$.
+    \item Loss: $-\log 0.9241 = 0.0789$.
+    \item Gradient at the logit: $p - y = -0.0759$.
+    \item $\frac{\partial L}{\partial w} = (p - y)\, x = -0.1517$.
+    \item $\frac{\partial L}{\partial b} = p - y = -0.0759$.
+\end{itemize}
+\vspace{0.5em}
+{\footnotesize \texttt{requires\_grad=True} marks a tensor as a parameter: a gradient is wanted for it. The parameters of an \texttt{nn.Linear} are marked in this way when the layer is created.\par}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Record Behind the Loss}
+    \centering
+    \begin{tikzpicture}[node distance=0.35cm and 0.9cm,
+        leaf/.style={blk, minimum width=1.5cm},
+        op/.style={circle, align=center, draw=gray, thick, fill=gray!10, minimum size=0.75cm, inner sep=0pt, font=\sffamily\footnotesize}]
+        \node[leaf] (w) {$w = 1.5$};
+        \node[dat, below=of w, minimum width=1.5cm] (x) {$x = 2$};
+        \node[op, right=of w, yshift=-0.55cm] (mul) {$\times$};
+        \node[op, right=of mul] (add) {$+$};
+        \node[leaf, above=of add] (b) {$b = -0.5$};
+        \node[blk, right=of add] (z) {$z = 2.5$};
+        \node[op, right=of z, minimum size=1.2cm] (bce) {loss\\[-0.2em]fn};
+        \node[dat, above=of bce] (y) {$y = 1$};
+        \node[res, right=of bce] (L) {$L = 0.0789$};
+        \draw[flow] (w) -- (mul);
+        \draw[flow] (x) -- (mul);
+        \draw[flow] (mul) -- (add);
+        \draw[flow] (b) -- (add);
+        \draw[flow] (add) -- (z);
+        \draw[flow] (z) -- (bce);
+        \draw[flow] (y) -- (bce);
+        \draw[flow] (bce) -- (L);
+        \draw[flow, KAUSTred, dashed] (L.south) -- ++(0, -0.6) -| node[pos=0.25, below, font=\sffamily\scriptsize, text=KAUSTred] {\texttt{backward()}: the chain rule, from the loss to the parameters} (mul.south);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The operations recorded during the forward pass of the example. The blue boxes for $w$ and $b$ are the tensors that asked for a gradient.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item During the forward pass every result notes which operation produced it and from which tensors. This note is the \texttt{grad\_fn} in the printed output.
+        \item \texttt{loss.backward()} follows the notes in reverse order and multiplies local derivatives, exactly as backpropagation does on paper. The result for each parameter is stored in its \texttt{.grad} and has the shape of the parameter.
+        \item \texttt{backward()} is called on a tensor that holds one number, which is why the loss is a mean over the batch.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Gradients Accumulate}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+z = w * x + b
+loss = nn.functional.binary_cross_entropy_with_logits(z, y)
+loss.backward()            # a second time, same example
+print(w.grad)              # tensor(-0.3034)
+
+w.grad.zero_()             # clear, as the optimiser does
+b.grad.zero_()
+print(w.grad)              # tensor(0.)
+
+with torch.no_grad():
+    z = w * x + b
+print(z.requires_grad)     # False
+\end{lstlisting}
+\column{0.38\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item The second call added $-0.1517$ to the $-0.1517$ already stored. \texttt{backward()} adds to \texttt{.grad} and never overwrites it.
+    \item This is the reason for \texttt{optimizer.zero\_grad()} in every iteration of the loop.
+    \item The record is rebuilt in every forward pass and released by \texttt{backward()}. Each iteration starts from an empty record.
+    \item Inside \texttt{torch.no\_grad()} nothing is recorded, so the result cannot be differentiated. This is the mode for evaluation.
+\end{itemize}
+\end{columns}
+\vspace{0.3em}
+\takeaway{\texttt{backward()} can be used as a tool with a contract: after the call, every parameter that took part in computing the loss holds the derivative of the loss with respect to itself.}
+\end{frame}

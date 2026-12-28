@@ -1,0 +1,73 @@
+\section{Motivation}
+
+\begin{frame}{Two Programs That Run Without an Error}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{One extra line}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.35em}
+            \item A small network is trained twice on the same three-class data, with the same starting weights and the same 50 epochs.
+            \item The second program applies a softmax to the output before it calls the loss function.
+        \end{itemize}
+        \vspace{0.3em}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lc@{}}
+            \toprule
+            \textbf{Program} & \textbf{Validation accuracy} \\
+            \midrule
+            Scores given to the loss & 0.977 \\
+            Softmax, then the loss & 0.850 \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.48\textwidth}
+        \textbf{One confident mistake}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.35em}
+            \item A classifier gives the three scores $(200,\ 0,\ -200)$ to an example of the second class.
+            \item The loss is computed in the textbook way: softmax first, then the logarithm of the probability of the true class.
+        \end{itemize}
+        \vspace{0.3em}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lc@{}}
+            \toprule
+            \textbf{Computation} & \textbf{Loss} \\
+            \midrule
+            Softmax, then logarithm & \texttt{inf} \\
+            From the scores directly & 200 \\
+            \bottomrule
+        \end{tabular}\par}
+    \end{columns}
+    \vspace{0.7em}
+    \takeaway{Both mistakes come from the same place: the meeting point of the output of the network and the loss. The formulas are correct in both programs. The computation is what goes wrong.}
+\end{frame}
+
+\begin{frame}{What Training a Network Requires}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.5cm} L{6.0cm} L{4.2cm}}
+        \toprule
+        \textbf{Ingredient} & \textbf{Question to answer} & \textbf{PyTorch object} \\
+        \midrule
+        Output and loss & What does the output of the network mean, and how is a wrong output penalised? & \texttt{nn.CrossEntropyLoss} and its relatives \\
+        \addlinespace[0.3em]
+        Arrays & How are inputs, parameters and gradients stored? & \texttt{torch.Tensor} \\
+        \addlinespace[0.3em]
+        Model & Where do the parameters live, and how is the forward pass written? & \texttt{nn.Module} \\
+        \addlinespace[0.3em]
+        Data & How do examples reach the model in shuffled mini-batches? & \texttt{Dataset}, \texttt{DataLoader} \\
+        \addlinespace[0.3em]
+        Gradients & Who applies the chain rule? & \texttt{loss.backward()} \\
+        \addlinespace[0.3em]
+        Update & Who changes the parameters? & \texttt{torch.optim.SGD} \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The mathematics of each row is known: likelihood, the forward pass, the chain rule, gradient descent.
+        \item This lecture connects each row to the object that carries it out, and shows where the two can disagree.
+    \end{itemize}
+\end{frame}

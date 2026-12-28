@@ -1,0 +1,25 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item \textbf{A network outputs the parameters of a distribution over targets,} and its loss is the negative log-likelihood. The output unit maps a free score into the valid range of the parameter: identity for a mean, sigmoid for a probability, softmax for $C$ probabilities.
+        \item \textbf{With the matching loss, the gradient at the score is prediction minus target.} A sigmoid with squared error multiplies it by $p(1 - p)$: at a confident wrong answer the gradient was about 200 times smaller. The same recipe gives losses for new targets, such as a predicted variance or several labels at once.
+        \item \textbf{Exponentials overflow near 88 in 32-bit floats.} The loss is computed from the logits in the log-sum-exp form, which subtracts the largest logit first. In PyTorch the model returns logits, and \texttt{nn.CrossEntropyLoss} or \texttt{nn.BCEWithLogitsLoss} does the rest.
+        \item \textbf{Four objects describe a training run:} tensors hold the numbers, an \texttt{nn.Module} owns the parameters and the forward pass, a \texttt{Dataset} returns one example, a \texttt{DataLoader} shuffles and batches.
+        \item \textbf{The loop is five lines:} forward pass, loss, \texttt{zero\_grad}, \texttt{backward}, \texttt{step}. Evaluation is the forward pass and the loss under \texttt{torch.no\_grad()}.
+        \item \textbf{The loss curve is the main diagnostic.} It should start near $\log C$. A missing \texttt{zero\_grad} ended at accuracy 0.333; a softmax before the loss could not go below 0.551.
+        \item \textbf{\texttt{backward()} applies the chain rule to the recorded forward pass} and adds the result to the \texttt{.grad} of every parameter.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}
+        \setlength\itemsep{0.1em}
+        \item A network must predict the number of customers who enter a shop in an hour, a count that is 0 or a positive integer. Follow the recipe: which distribution, which output unit, and what does the loss look like?
+        \item A classifier with 1000 classes shows a loss of 6.9 at the start of training and 6.9 after ten epochs. What does the number 6.9 tell you, and what are the first two things you would inspect?
+        \item The logits of one example are $(90,\ 0)$ and the true class is the second. Which intermediate quantity overflows in the textbook computation, and what value does the log-sum-exp form return?
+        \item A colleague calls \texttt{optimizer.zero\_grad()} once per epoch on purpose, ``to use more data per step''. What is actually being computed, and how does it differ from using a larger batch?
+        \item During evaluation the validation loss is correct, but the program runs out of memory after a few hundred batches. Which two lines of the evaluation function would you look at first?
+    \end{enumerate}
+\end{frame}

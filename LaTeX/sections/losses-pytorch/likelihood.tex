@@ -1,0 +1,238 @@
+\section{Losses from Likelihoods}
+
+\begin{frame}{The Network Predicts a Distribution}
+    \centering
+    \begin{tikzpicture}[node distance=0.75cm]
+        \node[dat] (x) {input $\vx$};
+        \node[blk, right=of x] (f) {network\\$f_{\vtheta}$};
+        \node[blk, right=of f] (z) {score $\vz$};
+        \node[blk, right=of z] (u) {output\\unit};
+        \node[res, right=of u] (p) {parameters of\\$p(y \mid \vx)$};
+        \node[dat, below=0.55cm of p] (y) {target $y$};
+        \node[res, right=of p] (l) {loss\\$-\log p(y \mid \vx)$};
+        \draw[flow] (x) -- (f);
+        \draw[flow] (f) -- (z);
+        \draw[flow] (z) -- (u);
+        \draw[flow] (u) -- (p);
+        \draw[flow] (p) -- (l);
+        \draw[flow] (y) -| (l);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The network does not output the target. It outputs the parameters of a distribution over the possible targets.\par}
+    \vspace{0.2em}
+    \raggedright
+    \textbf{The recipe}
+    \begin{enumerate}
+        \setlength\itemsep{0.1em}
+        \item Choose a distribution $p(y \mid \vx)$ that fits the kind of target: a real number, a yes or no, one class out of $C$.
+        \item Let the network compute the parameters of that distribution from the input $\vx$.
+        \item Train by minimising the mean negative log-likelihood of the $N$ training pairs:
+        \[ L(\vtheta) = -\frac{1}{N} \sum_{n=1}^{N} \log p\big(y_n \mid f_{\vtheta}(\vx_n)\big) . \]
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Output Units: From a Score to a Valid Parameter}
+    The last linear layer produces an unconstrained real \textbf{score} $z$. The \textbf{output unit} maps it into the range in which the parameter is valid.
+    \vspace{0.5em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{1.8cm} L{2.0cm} L{2.7cm} L{2.5cm} L{3.0cm}@{}}
+        \toprule
+        \textbf{Target} & \textbf{Distribution} & \textbf{Parameter and range} & \textbf{Output unit} & \textbf{Loss on one example, written in $z$} \\
+        \midrule
+        Real number & Gaussian, fixed variance & mean $\mu \in \R$ & identity: $\mu = z$ & $\tfrac{1}{2}(y - z)^2$ \\
+        \addlinespace[0.35em]
+        0 or 1 & Bernoulli & $p \in (0, 1)$ & sigmoid: $p = \sigma(z)$ & $\softplus(z) - y z$ \\
+        \addlinespace[0.35em]
+        One class $y$ out of $C$ & Categorical & $p_1, \dots, p_C > 0$ with sum 1 & softmax: $p_k = e^{z_k} / \sum_j e^{z_j}$ & $\log \sum_{j} e^{z_j} - z_y$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item $\softplus(z) = \log(1 + e^{z})$. The last column is the negative log-likelihood with the output unit substituted in, constants dropped.
+        \item In classification the score is called a \textbf{logit}. For the sigmoid, $z = \log \frac{p}{1 - p}$, the logarithm of the odds.
+        \item The loss is a function of the logits and the target. The probabilities never have to be formed to compute it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Gradient at the Logit}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        {\footnotesize \textbf{Sigmoid with cross-entropy.} The derivative of $\softplus(z)$ is $\sigma(z)$, so\par}
+        \[ \frac{\partial}{\partial z} \big[ \softplus(z) - y z \big] = \sigma(z) - y = p - y . \]
+        {\footnotesize \textbf{Softmax with cross-entropy.} For every class $k$,\par}
+        \[ \frac{\partial}{\partial z_k} \Big[ \log \sum_{j} e^{z_j} - z_y \Big] = p_k - [k = y] , \]
+        {\footnotesize where $[k = y]$ is 1 for the true class and 0 otherwise.\par}
+        \vspace{0.4em}
+        {\footnotesize \textbf{Identity with squared error.} $\frac{\partial}{\partial z} \tfrac{1}{2}(y - z)^2 = z - y$.\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.5em}
+            \item In all three pairs the gradient is \textbf{prediction minus target}.
+            \item Its size is the size of the error. A confident wrong answer gives the largest gradient the loss can produce.
+            \item For the two classification losses its size never exceeds 1, whatever the logits are.
+            \item \textbf{Example.} True label $y = 1$, logit $z = -6$. Then $p = 0.0025$ and the gradient is $-0.9975$: a strong push towards a larger logit.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    \takeaway{The exponential in the output unit and the logarithm in the loss cancel. This is why each output unit is paired with the loss derived from its own distribution.}
+\end{frame}
+
+\begin{frame}{A Mismatched Pair: Sigmoid with Squared Error}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        Keep the sigmoid output and replace the loss by $(p - y)^2$. By the chain rule,
+        \[ \frac{\partial}{\partial z} (p - y)^2 = 2 (p - y)\, p (1 - p) . \]
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.4em}
+            \item The factor $p(1 - p)$ is the slope of the sigmoid. It is near 0 whenever the unit is saturated, also when the unit is saturated on the wrong side.
+            \item \textbf{Same example:} $y = 1$, $z = -6$. The gradient is $-0.0049$, about 200 times smaller than the $-0.9975$ of the cross-entropy.
+            \item The loss itself is bounded: a prediction that is completely wrong costs at most 1.
+        \end{itemize}
+        \vspace{0.2em}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lcccc@{}}
+            \toprule
+            $p$ of the true class & 0.5 & 0.1 & 0.01 & 0.001 \\
+            \midrule
+            $-\log p$ & 0.693 & 2.303 & 4.605 & 6.908 \\
+            $(1 - p)^2$ & 0.250 & 0.810 & 0.980 & 0.998 \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{images/losses-pytorch/loss_one_example.pdf}\\[0.1em]
+        {\scriptsize Loss on one example as a function of the probability given to its true class. The cross-entropy grows without limit as that probability goes to 0; the squared error flattens.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Unit, the Same Data, Two Losses}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.54\textheight,keepaspectratio]{images/losses-pytorch/two_losses.pdf}\\[0.1em]
+    {\scriptsize Loss surfaces of one sigmoid unit $p = \sigma(w x + b)$ on 80 points of two classes, with the path of 300 gradient descent steps of size 1 from the same poor start (dot) to the end point (star).\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item \textbf{Cross-entropy:} the start $(w, b) = (-6, 2)$ is confidently wrong on almost every point, and the gradient there has norm 1.677. After 10 steps the accuracy is 0.950, after 300 steps 0.975.
+        \item \textbf{Squared error:} the surface is a flat plateau around the start. The gradient norm there is 0.0155, about 108 times smaller. After 300 steps the accuracy is still 0.500.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Name Cross-Entropy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        For a target distribution $\vq$ and a predicted distribution $\vp$ over $C$ classes, the \textbf{cross-entropy} is
+        \[ H(\vq, \vp) = -\sum_{k=1}^{C} q_k \log p_k . \]
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.4em}
+            \item A class label is a distribution with $q_y = 1$ and 0 elsewhere. Then $H(\vq, \vp) = -\log p_y$, the categorical negative log-likelihood.
+            \item It splits into the entropy of $\vq$ and the Kullback-Leibler (KL) divergence from $\vq$ to $\vp$:
+            \[ H(\vq, \vp) = \underbrace{-\textstyle\sum_k q_k \log q_k}_{\text{entropy of } \vq} + \underbrace{\textstyle\sum_k q_k \log \frac{q_k}{p_k}}_{\text{KL divergence from } \vq \text{ to } \vp} . \]
+            \item The entropy does not depend on the network. Minimising the cross-entropy moves $\vp$ towards $\vq$, and the divergence is 0 only when $\vp = \vq$.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \textbf{A value worth remembering}
+
+        {\footnotesize A network that gives every class the same probability $1/C$ has loss $\log C$ on every example.\par}
+        \vspace{0.3em}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Classes $C$ & 2 & 3 & 10 \\
+            \midrule
+            $\log C$ & 0.693 & 1.099 & 2.303 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        \raggedright
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.4em}
+            \item A network at its starting weights should show a loss close to $\log C$.
+            \item A loss that stays at $\log C$ means the network has learned nothing beyond guessing.
+            \item The definition also accepts targets that spread probability over several classes.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Recipe on a New Case: Predicting the Variance}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Squared error assumes the same noise variance for every input. Suppose the noise depends on $\vx$.
+        \begin{enumerate}\footnotesize
+            \setlength\itemsep{0.4em}
+            \item \textbf{Distribution.} $p(y \mid \vx) = \mathcal{N}\big(y \mid \mu(\vx), \sigma^2(\vx)\big)$, with both parameters depending on the input.
+            \item \textbf{Outputs.} The network has two scores $z_1, z_2$. The mean is unconstrained: $\mu = z_1$. The variance must be positive: $\sigma^2 = \softplus(z_2)$.
+            \item \textbf{Loss} on one example, constant dropped:
+            \[ \frac{1}{2} \log \sigma^2 + \frac{(y - \mu)^2}{2 \sigma^2} . \]
+        \end{enumerate}
+        \column{0.46\textwidth}
+        \textbf{Reading the two terms}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.45em}
+            \item The second term is a squared error divided by the predicted variance. Errors count less where the network declares the target to be noisy.
+            \item The first term charges for that declaration. Without it the network would predict an infinite variance everywhere.
+            \item With $\sigma^2$ held fixed, the first term is a constant and the loss is the squared error again.
+            \item In PyTorch this loss is \texttt{nn.GaussianNLLLoss}. It takes the mean, the target and the variance.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{A new kind of target or noise needs no new idea: choose the distribution, map scores to valid parameters, take the negative logarithm.}
+\end{frame}
+
+\begin{frame}{Predicting the Variance: Result}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.47\textheight,keepaspectratio]{images/losses-pytorch/predicted_variance.pdf}\\[0.1em]
+    {\scriptsize Two networks of the same size fitted to 400 points whose noise grows with $x$. Left: squared error, with one variance estimated from the residuals. Right: Gaussian likelihood with a second output for the variance.\par}
+    \vspace{0.1em}
+    {\footnotesize
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        & $x = 0.1$ & $x = 0.5$ & $x = 0.9$ \\
+        \midrule
+        True standard deviation of the noise & 0.090 & 0.250 & 0.410 \\
+        Predicted by the likelihood network & 0.072 & 0.260 & 0.376 \\
+        Single value from the squared-error network & 0.275 & 0.275 & 0.275 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \raggedright
+    {\footnotesize On 2000 new points the mean squared errors are 0.0764 and 0.0765, and the negative log-likelihood per point falls from 0.133 to $-0.070$ (negative because a density can exceed 1).\par}
+\end{frame}
+
+\begin{frame}{One Label or Several}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{2.9cm} L{4.9cm} L{4.9cm}@{}}
+        \toprule
+        & \textbf{Multi-class} & \textbf{Multi-label} \\
+        \midrule
+        Question & Which one of $C$ classes? & Which of $C$ tags apply? \\
+        \addlinespace[0.3em]
+        Example & A photograph of one handwritten digit & A news article about both sport and finance \\
+        \addlinespace[0.3em]
+        Distribution & One categorical over $C$ classes & $C$ independent Bernoulli variables \\
+        \addlinespace[0.3em]
+        Output unit & Softmax over the $C$ logits & A sigmoid on each of the $C$ logits \\
+        \addlinespace[0.3em]
+        Probabilities & Sum to 1 & Each between 0 and 1; no constraint on the sum \\
+        \addlinespace[0.3em]
+        Loss & $\log \sum_j e^{z_j} - z_y$ & $\sum_{k=1}^{C} \big[ \softplus(z_k) - y_k z_k \big]$ \\
+        \addlinespace[0.3em]
+        Target in PyTorch & One class index per example & A vector of $C$ zeros and ones per example \\
+        \addlinespace[0.3em]
+        Loss in PyTorch & \texttt{nn.CrossEntropyLoss} & \texttt{nn.BCEWithLogitsLoss} \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item A softmax on a multi-label problem forces the tags to compete: raising one probability lowers the others.
+        \item The network body is the same in both columns. Only the reading of its last layer changes.
+    \end{itemize}
+\end{frame}

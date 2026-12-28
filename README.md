@@ -6,8 +6,8 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | | |
 |---|---|
 | **Courses** | 6 |
-| **Lecture decks** | 99 (`.tex` sources + built PDFs) |
-| **Slides** | ~7,000 pages |
+| **Lecture decks** | 100 (`.tex` sources + built PDFs) |
+| **Slides** | ~7,100 pages |
 | **Notebooks** | 332 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
@@ -26,7 +26,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [67](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [31](Labs/Introduction_To_AI) |
-| Deep Learning | 4 | 229 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [0](Labs/Deep_Learning) |
+| Deep Learning | 5 | 276 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [0](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
 
 <details>
@@ -158,11 +158,12 @@ Decks 02, 06 and 07 moved to Deep Learning (06, 09 and 10); the gaps in the numb
 </details>
 
 <details>
-<summary><b>Deep Learning</b> — 4 decks</summary>
+<summary><b>Deep Learning</b> — 5 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
 | 01 | From Linear Models to Deep Networks | 52 |
+| 02 | Loss Functions and Training in PyTorch | 47 |
 | 06 | Practical Deep Learning | 82 |
 | 09 | Recurrent Neural Networks | 53 |
 | 10 | Transformers | 42 |
@@ -224,7 +225,7 @@ need `curl` and ImageMagick if you add a macro-fetched figure.
 Run from the repository root.
 
 ```bash
-./build.sh                                              # all 99 decks
+./build.sh                                              # all 100 decks
 ./build.sh --file Computer_Vision/04_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
@@ -266,7 +267,7 @@ non-zero if any deck failed.
     ├── Natural_Language_Processing/#  35
     ├── Reinforcement_Learning/     #  10
     ├── Introduction_To_AI/         #  24
-    ├── Deep_Learning/              #   4
+    ├── Deep_Learning/              #   5
     ├── Generative_AI/              #   1
     ├── preamble/             # packages, commands, beamer_settings (4 files)
     ├── sections/             # 81 topic dirs, ~1,150 .tex — all slide content
@@ -288,11 +289,11 @@ decks follows the same shape:
 
 ```latex
 \documentclass[10pt, aspectratio=169]{beamer}
-\input{preamble/packages}          % all 99 decks
-\input{preamble/commands}          % all 99 decks
-\input{preamble/beamer_settings}   % all 99 decks
+\input{preamble/packages}          % all 100 decks
+\input{preamble/commands}          % all 100 decks
+\input{preamble/beamer_settings}   % all 100 decks
 \begin{document}
-\input{sections/cover}             % all 99 decks
+\input{sections/cover}             % all 100 decks
 \input{sections/toc}               % 38 of 90
 \input{sections/<topic>/<file>}    % ~13 of these per deck
 \end{document}

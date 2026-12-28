@@ -1,0 +1,285 @@
+\section{The Training Loop}
+
+\begin{frame}[fragile]{One Epoch of Training}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+def train_one_epoch(model, loader, loss_fn, optimizer):
+    model.train()
+    total = 0.0
+    for xb, yb in loader:
+        logits = model(xb)           # 1. forward pass
+        loss = loss_fn(logits, yb)   # 2. loss of the batch
+        optimizer.zero_grad()        # 3. clear old gradients
+        loss.backward()              # 4. new gradients
+        optimizer.step()             # 5. update parameters
+        total += loss.item() * len(yb)
+    return total / len(loader.dataset)
+\end{lstlisting}
+\column{0.36\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item The five numbered lines are mini-batch gradient descent. Every training loop in PyTorch contains them.
+    \item The function works for any model, loader, loss and optimiser that are passed in.
+    \item \texttt{model.train()} puts the model in training mode.
+    \item The last two lines keep a record: the mean training loss of the epoch.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Five Lines, One by One}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{3.5cm} L{5.3cm} L{4.0cm}@{}}
+        \toprule
+        \textbf{Line} & \textbf{What it does} & \textbf{Where the result goes} \\
+        \midrule
+        \texttt{logits = model(xb)} & Runs \texttt{forward} on the batch. PyTorch records every operation on the way. & A tensor of shape $(32, 3)$ that remembers how it was computed \\
+        \addlinespace[0.3em]
+        \texttt{loss = loss\_fn(logits, yb)} & Mean cross-entropy of the batch, computed from the logits. & A tensor holding one number \\
+        \addlinespace[0.3em]
+        \texttt{optimizer.zero\_grad()} & Clears the gradients left by the previous batch. & The \texttt{.grad} of every parameter \\
+        \addlinespace[0.3em]
+        \texttt{loss.backward()} & Applies the chain rule backwards through the recorded operations. & The \texttt{.grad} of every parameter \\
+        \addlinespace[0.3em]
+        \texttt{optimizer.step()} & For plain gradient descent with learning rate $\eta$: $\theta \leftarrow \theta - \eta \, \frac{\partial L}{\partial \theta}$ for every parameter $\theta$. & The values of the parameters \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item \texttt{zero\_grad} may come anywhere before \texttt{backward}. The order of the other four lines is fixed.
+        \item \texttt{backward} computes gradients and changes no parameter. \texttt{step} changes parameters and computes no gradient. The optimiser knows what to update because it was given \texttt{model.parameters()} when it was created.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Mean or Sum: What the Loss Value Is}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Inside a batch}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.45em}
+            \item The loss classes return the \textbf{mean} over the examples of the batch. The option \texttt{reduction="sum"} returns the sum.
+            \item With the mean, the size of the gradient does not depend on the batch size. A learning rate chosen for batches of 32 remains reasonable for batches of 64.
+            \item With the sum, doubling the batch doubles the gradient, and the learning rate has to be halved to take the same step.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Over an epoch}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.45em}
+            \item The 19 batches are not of equal size: 18 hold 32 examples and the last holds 24.
+            \item The mean loss over the 600 examples is therefore a weighted mean of the batch means:
+            \[ \frac{1}{600} \sum_{\text{batches}} (\text{batch mean}) \times (\text{batch size}) . \]
+            \item This is the line \texttt{total += loss.item() * len(yb)}, followed by the division by the number of examples.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \caveat{The training loss of an epoch is measured while the parameters change, batch after batch. The validation loss is measured afterwards with the final parameters of the epoch. Early in training this alone can place the validation curve below the training curve.}
+\end{frame}
+
+\begin{frame}[fragile]{Evaluation Is a Loop Without Learning}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+def evaluate(model, loader, loss_fn):
+    model.eval()
+    total, correct = 0.0, 0
+    with torch.no_grad():
+        for xb, yb in loader:
+            logits = model(xb)
+            total += loss_fn(logits, yb).item() * len(yb)
+            predicted = logits.argmax(dim=1)
+            correct += (predicted == yb).sum().item()
+    n = len(loader.dataset)
+    return total / n, correct / n
+\end{lstlisting}
+\column{0.36\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item No \texttt{zero\_grad}, \texttt{backward} or \texttt{step}: nothing is learned from validation data.
+    \item \texttt{model.eval()} puts the model in evaluation mode.
+    \item \texttt{torch.no\_grad()} stops the recording of operations. The forward pass uses less memory and time.
+    \item The predicted class is the index of the largest logit. No softmax is needed, since the softmax keeps the order of the logits.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Whole Run}
+\begin{columns}[T,onlytextwidth]
+\column{0.64\textwidth}
+\begin{lstlisting}[style=py]
+torch.manual_seed(0)
+model = SmallNet(2, 64, 3)
+loss_fn = nn.CrossEntropyLoss()
+optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+va, acc = evaluate(model, val_loader, loss_fn)
+print(f"  0         {va:.3f}  {acc:.3f}")
+
+for epoch in range(1, 101):
+    tr = train_one_epoch(model, train_loader, loss_fn, optimizer)
+    va, acc = evaluate(model, val_loader, loss_fn)
+    if epoch in (1, 10, 50, 100):
+        print(f"{epoch:3d}  {tr:.3f}  {va:.3f}  {acc:.3f}")
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+  0         1.120  0.483
+  1  1.066  1.005  0.537
+ 10  0.587  0.568  0.677
+ 50  0.079  0.081  0.977
+100  0.020  0.027  0.993
+\end{lstlisting}
+\column{0.33\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item The seed fixes the starting weights and the order of the batches, so the run can be repeated.
+    \item \texttt{SGD} stands for stochastic gradient descent: gradient descent on mini-batches, here with learning rate 0.1.
+    \item Columns of the output: epoch, training loss, validation loss, validation accuracy.
+    \item Before training the validation loss is 1.120, close to $\log 3 = 1.099$.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Curves of This Run}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.52\textheight,keepaspectratio]{images/losses-pytorch/training_curves.pdf}\\[0.1em]
+    {\scriptsize Left: the 300 validation points of the three classes on the regions the trained network assigns. Middle: mean cross-entropy per epoch on the 600 training and 300 validation points. Right: validation accuracy.\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item The loss starts near $\log 3$ and both curves fall together. After 100 epochs: training loss 0.020, validation loss 0.027, validation accuracy 0.993.
+        \item The lowest validation loss, 0.025, is reached at epoch 96, and the final gap between the curves is 0.007. With 4547 parameters and 600 points, the network does not overfit this data within 100 epochs.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading a Training Curve}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{4.4cm} L{4.1cm} L{4.3cm}@{}}
+        \toprule
+        \textbf{What the curves show} & \textbf{Likely meaning} & \textbf{First thing to check} \\
+        \midrule
+        Loss far from $\log C$ before training & The output or the loss is not what was intended & Shapes and types of logits and targets; an extra output unit \\
+        \addlinespace[0.3em]
+        Training loss stays at $\log C$ & Nothing is learned & Is \texttt{step} called? Is the learning rate far too small? \\
+        \addlinespace[0.3em]
+        Training loss rises or becomes \texttt{nan} & Steps are too large, or gradients pile up & The learning rate; a missing \texttt{zero\_grad} \\
+        \addlinespace[0.3em]
+        Training loss falls, validation loss rises & Overfitting & More data, a smaller model, stopping earlier \\
+        \addlinespace[0.3em]
+        Both fall slowly and stay high & Underfitting, or a weak gradient & A larger model, more epochs, the pairing of output unit and loss \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Plot the loss, and plot it for both sets. Accuracy alone hides most of these patterns.
+        \item A single number at the end of training cannot distinguish the rows of this table. The shape of the curve can.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Mistake 1: Gradients That Are Never Cleared}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        Remove the line \texttt{optimizer.zero\_grad()} and run the same 100 epochs.
+        \vspace{0.3em}
+
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lcc@{}}
+            \toprule
+            & \textbf{Correct loop} & \textbf{Not cleared} \\
+            \midrule
+            Training loss, epoch 1 & 1.066 & 0.913 \\
+            Training loss, epoch 5 & 0.702 & 0.653 \\
+            Training loss, epoch 10 & 0.587 & 1.432 \\
+            Training loss, epoch 100 & 0.020 & 3.191 \\
+            \addlinespace[0.2em]
+            Validation accuracy, end & 0.993 & 0.333 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \raggedright
+        {\footnotesize An accuracy of 0.333 on three balanced classes is the accuracy of always answering with the same class.\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.5em}
+            \item \texttt{backward()} \textbf{adds} the new gradient to whatever \texttt{.grad} already holds.
+            \item Without clearing, each step uses the sum of the gradients of all batches seen so far, including batches from many epochs ago.
+            \item That sum keeps growing, so the steps grow. The first five epochs even look faster. By epoch 10 the parameters have been thrown far from any good region, and they do not return.
+            \item No error is raised. The only symptom is the curve.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Mistake 2: A Softmax Before the Loss}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/losses-pytorch/double_softmax.pdf}\\[0.1em]
+        {\scriptsize Validation accuracy of the same network trained with the logits given to \texttt{nn.CrossEntropyLoss} and with a softmax applied first.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.45em}
+            \item \texttt{nn.CrossEntropyLoss} applies its own softmax. With one more in the model, the loss sees probabilities and treats them as logits.
+            \item Probabilities lie between 0 and 1. As logits they can differ by at most 1, so the loss can never fall below $-\log \frac{e}{e + 2} = 0.551$.
+            \item The gradient passes through two softmax functions and is weaker. Accuracy after 10, 50 and 100 epochs: 0.597, 0.850, 0.970, against 0.677, 0.977, 0.993.
+            \item The run still learns, which is why this mistake survives. Its sign is a loss that flattens well above 0: here 0.607 after 100 epochs.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Smaller Slips in a Loop}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}L{4.1cm} L{4.6cm} L{4.2cm}@{}}
+        \toprule
+        \textbf{Slip} & \textbf{Consequence} & \textbf{Correct form} \\
+        \midrule
+        \texttt{total += loss} & Each stored loss keeps the record of its whole forward pass alive. Memory use grows with every batch. & \texttt{total += loss.item()} \\
+        \addlinespace[0.3em]
+        Evaluation without \texttt{torch.no\_grad()} & The numbers are right, but memory and time are spent on a record nobody uses. & Wrap the evaluation loop in \texttt{with torch.no\_grad():} \\
+        \addlinespace[0.3em]
+        No \texttt{model.eval()} before evaluation & Layers that behave differently in training keep their training behaviour, and the validation numbers are wrong. & Call \texttt{model.eval()} before evaluating and \texttt{model.train()} before training \\
+        \addlinespace[0.3em]
+        Validation data in the training loader & The validation loss measures memory and follows the training loss. & Separate datasets and separate loaders \\
+        \addlinespace[0.3em]
+        Shuffling switched off for training & Every epoch presents the batches in the same order, often sorted by class. & \texttt{shuffle=True} for the training loader \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    {\footnotesize The network of this lecture has no layer that depends on the mode, so \texttt{train()} and \texttt{eval()} change nothing for it. They are written anyway, because the loop is meant to be reused.\par}
+\end{frame}
+
+\begin{frame}[fragile]{Running on a GPU, Saving the Parameters}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+device = "cuda" if torch.cuda.is_available() else "cpu"
+model = model.to(device)
+
+for xb, yb in train_loader:
+    xb, yb = xb.to(device), yb.to(device)
+    loss = loss_fn(model(xb), yb)
+print(loss.device)               # cuda:0
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+torch.save(model.state_dict(), "spirals.pt")
+
+restored = SmallNet(2, 64, 3)
+state = torch.load("spirals.pt", map_location="cpu")
+restored.load_state_dict(state)
+\end{lstlisting}
+\column{0.38\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item \texttt{model.to(device)} moves every parameter once.
+    \item Each batch is moved inside the loop. An operation on tensors that sit on different devices raises an error.
+    \item The same code runs on a machine without a GPU: \texttt{device} is then \texttt{"cpu"}.
+    \item \textbf{Saving.} \texttt{state\_dict()} holds the parameter values under their names. The file stores the values only: to load them, the class of the model must be available to build an empty model first.
+\end{itemize}
+\end{columns}
+\end{frame}
