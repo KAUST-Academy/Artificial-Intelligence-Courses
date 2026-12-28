@@ -1,0 +1,266 @@
+\section{Where the Time and the Memory Go}
+
+\begin{frame}{The Stages of One Training Step}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[cpubox, minimum width=1.25cm] (read) at (0,0) {read};
+        \node[cpubox, minimum width=1.25cm] (dec) at (1.55,0) {decode};
+        \node[cpubox, minimum width=1.25cm] (aug) at (3.1,0) {augment};
+        \node[cpubox, minimum width=1.25cm] (col) at (4.65,0) {collate};
+        \node[syncbox, minimum width=1.5cm] (copy) at (6.55,0) {copy to\\the card};
+        \node[gpubox, minimum width=1.25cm] (fwd) at (8.45,0) {forward};
+        \node[gpubox, minimum width=1.35cm] (bwd) at (10.05,0) {backward};
+        \node[gpubox, minimum width=1.5cm] (opt) at (11.8,0) {optimiser\\step};
+        \draw[flow] (read) -- (dec);
+        \draw[flow] (dec) -- (aug);
+        \draw[flow] (aug) -- (col);
+        \draw[flow] (col) -- (copy);
+        \draw[flow] (copy) -- (fwd);
+        \draw[flow] (fwd) -- (bwd);
+        \draw[flow] (bwd) -- (opt);
+        \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (-0.62,-0.55) -- (5.27,-0.55) node[midway, below=5pt, note] {processor: the \texttt{DataLoader}};
+        \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (7.82,-0.55) -- (12.55,-0.55) node[midway, below=5pt, note] {graphics card: the model and the optimiser};
+    \end{tikzpicture}\\[0.4em]
+    {\scriptsize The path of one mini-batch. Orange: work on the processor. Red: the transfer. Blue: work on the graphics card.\par}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item \textbf{Data loading:} each example is read, decoded and transformed, and the examples are stacked into one tensor. The stacking is called collating.
+        \item \textbf{Transfer:} the batch is copied from the memory of the computer to the memory of the card.
+        \item \textbf{Compute:} the forward pass, the backward pass and the update of the parameters.
+        \item When the stages run one after another, the time of a step is their sum. When data loading runs beside the card, in processes of its own, the slower of the two sets the pace.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Throughput}
+    \textbf{Throughput} is the number of examples processed per second. With a batch of $B$ examples, a step of $t_{\text{step}}$ seconds, and a run of $E$ epochs over $N$ examples:
+    \[ \text{throughput} = \frac{B}{t_{\text{step}}}, \qquad \text{time of a run} = \frac{E \cdot N}{\text{throughput}}. \]
+    \vspace{-0.8em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item It is the number to compare when batch sizes differ. A step of twice the length that processes four times the examples is the faster setting.
+            \item Measure two parts alone before measuring them together: the loader with no model, and the model on a batch that already sits on the card.
+            \item The pipeline cannot be faster than its slower part.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}L{4.1cm}r@{}}
+            \toprule
+            ResNet-18, batch of 64 & Examples/s \\
+            \midrule
+            Model alone & 1,484 \\
+            Loader alone, in the main process & 698 \\
+            Both, one after the other & 467 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Measured on the laptop. One after the other the times add: 43.1~ms for the model and 91.7~ms for the loader make 134.8~ms, or 475 examples per second. The measured 467 is 2\% below that.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Timing Code That Runs on a Graphics Card}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+import time
+import torch
+import torchvision
+
+model = torchvision.models.resnet18(num_classes=10).cuda()
+x = torch.randn(64, 3, 128, 128, device="cuda")
+for _ in range(10):                  # warm-up
+    model(x)
+torch.cuda.synchronize()
+
+t0 = time.perf_counter()
+out = model(x)
+t1 = time.perf_counter()             # the call has returned
+torch.cuda.synchronize()             # wait for the card
+t2 = time.perf_counter()
+print(f"returned after {1000 * (t1 - t0):.1f} ms")
+print(f"finished after {1000 * (t2 - t0):.1f} ms")
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+returned after 2.4 ms
+finished after 17.3 ms
+\end{lstlisting}
+        \column{0.37\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Operations on the card are \textbf{asynchronous}. A call places work in a queue and returns before the work is done.
+            \item A clock read straight after the call reports a fraction of the true time: a seventh in this run, and about a quarter in the median of 20 such calls (4.6 against 17.4~ms).
+            \item \texttt{torch.cuda.synchronize()} waits until the queue is empty. Call it before every reading of the clock.
+            \item The first steps are slower than the rest. Discard them and report the median of many steps.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Step, Stage by Stage}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/training-at-scale/step_breakdown.pdf}\\[0.1em]
+        {\scriptsize Mean time of each stage over 30 steps, with a synchronisation after every stage. ResNet-18, batch of 64, on the laptop card, for four settings of \texttt{num\_workers}.\par}
+        \column{0.43\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{No workers:} the loop waits 88.3~ms for each batch, 64\% of a step of 137.1~ms.
+            \item The card is busy for 47.8~ms: forward 18.1, backward 27.2, optimiser 2.5. The backward pass costs 1.5 times the forward pass.
+            \item The copy to the card takes 1.1~ms.
+            \item \textbf{One worker:} the wait falls to 30.2~ms.
+            \item \textbf{Two workers:} the wait is 0.2~ms. The step takes 48.5~ms and is now set by the card.
+            \item A third worker changes nothing. The batches were already waiting.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worker Processes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            \node[cpubox, minimum width=2.1cm] (w1) at (0,2.4) {worker 1:\\decode, augment};
+            \node[cpubox, minimum width=2.1cm] (w2) at (0,1.2) {worker 2:\\decode, augment};
+            \node[cpubox, minimum width=2.1cm] (w3) at (0,0) {worker 3:\\decode, augment};
+            \node[databox, minimum width=1.2cm, minimum height=1.5cm] (q) at (2.45,1.2) {queue of\\finished\\batches};
+            \node[gpubox, minimum width=1.3cm, minimum height=1.5cm] (main) at (4.3,1.2) {main\\process:\\training\\loop};
+            \draw[flow] (w1.east) -- (q);
+            \draw[flow] (w2.east) -- (q);
+            \draw[flow] (w3.east) -- (q);
+            \draw[flow] (q) -- (main);
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize \texttt{num\_workers=3}: three processes prepare batches while the main process runs the model.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item With \texttt{num\_workers=0} the main process prepares each batch itself. The card has nothing to do in the meantime.
+            \item With a positive \texttt{num\_workers} the \texttt{DataLoader} starts that many processes. Each holds a copy of the dataset object and prepares whole batches.
+            \item Finished batches wait in a queue. By default each worker keeps two batches ready.
+            \item One worker is already a gain: its work overlaps with the work of the card.
+            \item Each worker uses a processor core and memory of its own, and starting the workers takes time. \texttt{persistent\_workers=True} keeps them alive between epochs.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Throughput Against the Number of Workers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.64\textheight,keepaspectratio]{images/training-at-scale/loader_throughput.pdf}\\[0.1em]
+        {\scriptsize Examples per second of the loader alone and of the whole pipeline. Each loader-alone point is one pass of 30 batches. Dashed: the model alone, on a batch that is already on the card.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Whole pipeline: 467, 837, 1,319 and 1,329 examples per second with 0, 1, 2 and 3 workers.
+            \item \textbf{One worker:} the loop still waits 30.2~ms in every step, so the worker sets the pace.
+            \item \textbf{Two workers:} the wait is gone. A third leaves the throughput where it was: the limit has moved to the card.
+            \item \textbf{One pass of the loader alone is a rough measure.} With one worker it reads 598, below the 837 delivered in the pipeline.
+            \item The pipeline stays at 90\% of the model alone. Its step also holds the copy and a synchronisation after every stage.
+            \item \textbf{Rule:} add workers until the throughput stops rising.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Pinned Memory and the Loader Arguments}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
+data = TensorDataset(torch.randn(2048, 3, 32, 32),
+                     torch.randint(0, 10, (2048,)))
+
+if __name__ == "__main__":
+    loader = DataLoader(
+        data, batch_size=64, shuffle=True,
+        num_workers=2,            # loading processes
+        pin_memory=True,          # batches in pinned memory
+        persistent_workers=True,  # keep the workers alive
+        drop_last=True)           # full batches only
+    x, y = next(iter(loader))
+    print(x.shape, x.is_pinned(), len(loader))
+    x = x.to("cuda", non_blocking=True)   # returns at once
+    y = y.to("cuda", non_blocking=True)
+    print(x.device)
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+torch.Size([64, 3, 32, 32]) True 32
+cuda:0
+\end{lstlisting}
+        \column{0.37\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The operating system may move ordinary memory to disk. \textbf{Pinned} memory stays in place, so the card can read it directly.
+            \item Measured for a batch of 12~MiB: 1.16~ms from ordinary memory, 0.57~ms from pinned memory.
+            \item From pinned memory, \texttt{non\_blocking=True} lets the copy run while the program continues.
+            \item On Windows and macOS a worker starts by importing the script. The \texttt{\_\_main\_\_} guard keeps it from running the loop itself.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Memory of a Step, Measured}
+    One copy of the $P = 11{,}181{,}642$ parameters of ResNet-18 takes $4P$ bytes in float32: 42.7~MiB. The optimisers differ in what they keep beside the parameters and their gradients.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{3.0cm}rrrr@{}}
+        \toprule
+        Optimiser & Copies expected & After a step & In copies & Peak, batch of 64 \\
+        \midrule
+        Plain SGD & 2 & 86.4 MiB & 2.02 & 544 MiB \\
+        SGD with momentum & 3 & 129.3 MiB & 3.03 & 588 MiB \\
+        Adam & 4 & 174.4 MiB & 4.08 & 632 MiB \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item \textbf{After a step} the activations are released. What remains is parameters, gradients and optimiser state, and the count of copies holds to within 2\%.
+        \item \textbf{At the peak} the activations and the working memory of the convolutions come on top: about 458~MiB each time, whichever optimiser is used.
+        \item For this network at this batch size, changing the optimiser moves the peak by 88~MiB at most. Changing the batch size moves it far more.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Memory Against Batch Size}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.64\textheight,keepaspectratio]{images/training-at-scale/memory_vs_batch.pdf}\\[0.1em]
+        {\scriptsize Peak memory of a training step of ResNet-18 with Adam on images of $128 \times 128$, read from \texttt{torch.cuda.max\_memory\_allocated()}. Dotted: what remains after the step.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The peak is 295, 407, 632 and 1,077~MiB at batches of 16, 32, 64 and 128.
+            \item It is a straight line: about 184~MiB that do not depend on the batch, and \textbf{7.0~MiB for every example}.
+            \item One example costs a sixth of one copy of the model. At a batch of 64 the memory above the dotted line, 457 of 632~MiB, is 72\% of the peak.
+            \item By this line a batch of about 1,150 would fill the 8~GiB of the card.
+            \item The slope grows with the number of pixels. An image of $256 \times 256$ has four times the pixels of one of $128 \times 128$, and every feature map grows with it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Finding the Limiting Stage}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{4.5cm}L{2.6cm}L{5.6cm}@{}}
+        \toprule
+        Observation & Limit & First actions \\
+        \midrule
+        The loop waits for batches and the card is idle for much of the step. & data loading & more workers; cheaper transformations; data stored in decoded form \\
+        The batches are waiting and the card is busy all the time. & the model & 16-bit arithmetic; a larger batch if memory allows \\
+        An out-of-memory error at the chosen batch size. & activations & a smaller batch with accumulated gradients; 16-bit arithmetic; smaller inputs \\
+        Every epoch starts with a pause of several seconds. & starting the workers & \texttt{persistent\_workers=True} \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The command \texttt{nvidia-smi} shows the utilisation and the memory of the card during a run. A utilisation far below 100\% points at the first row.
+        \item Measure before changing anything, change one setting at a time, and measure again in examples per second.
+    \end{itemize}
+\end{frame}

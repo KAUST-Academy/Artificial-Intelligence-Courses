@@ -1,0 +1,76 @@
+\section{The Cost of Training}
+
+\begin{frame}{The Same Loop, a Larger Job}
+    The training loop is the same for 1,400 images and for a million. What changes is how long it runs.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{6.6cm}rrr@{}}
+        \toprule
+        ResNet-18 on one laptop, batches of 64 images & Examples per second & One epoch & 90 epochs \\
+        \midrule
+        Images prepared inside the training loop & 467 & 35.7 min & 53.6 h \\
+        Images prepared by two worker processes & 1,319 & 12.6 min & 18.9 h \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.4em}
+    {\scriptsize Measured throughput, and the time it implies for a training set of 1,000,000 images. The two rows differ in one argument of the \texttt{DataLoader}.\par}
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The model, the data, the optimiser and the hardware are identical in the two rows. In the first row the graphics card computes during 35\% of each step and waits for the rest.
+        \item At this size a careless setting costs a day and a half. Tuning a learning rate takes several such runs.
+        \item None of this shows in the loss curve. It shows only when the step is timed.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Limits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.6em}
+            \item \textbf{Time.} A run processes $E \cdot N$ examples: $E$ epochs over $N$ examples. Its duration is that count divided by the \textbf{throughput}, the number of examples processed per second.
+            \item \textbf{Memory.} The parameters, their gradients, the state of the optimiser and the stored activations must fit on the card at once. The card used here has 8~GiB.
+            \item \textbf{The record.} A study is many runs. A result is of use only if it is known which settings, which code and which data produced it.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{3.1cm}L{2.6cm}@{}}
+            \toprule
+            Question & Tool \\
+            \midrule
+            Where does the time of a step go? & timing each stage \\
+            Can the arithmetic be cheaper? & 16-bit numbers \\
+            Can a batch exceed the memory? & gradient accumulation \\
+            Which run gave which result? & a run log \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        {\scriptsize The four parts of this lecture.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Machine Behind the Measurements}
+    Every time and every memory figure in this lecture was measured on one laptop. Other machines give other numbers. The method of measuring carries over.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{3.4cm}L{9.2cm}@{}}
+        \toprule
+        Graphics card & NVIDIA GeForce RTX 5070 Laptop GPU, 8~GiB of memory \\
+        Processor & Intel Core Ultra 9 285H, 16 logical cores, shared with other programs during the measurements \\
+        Software & PyTorch 2.11 with CUDA 13.0, torchvision 0.26 \\
+        Model & ResNet-18 with 10 outputs, 11,181,642 parameters \\
+        Data & 512 JPEG images of $192 \times 192$ pixels, held in memory. Each item is decoded, cropped at random, resized to $128 \times 128$, flipped at random and normalised. \\
+        Step & batch of 64, cross-entropy loss, SGD with momentum, 32-bit floats \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The images are synthetic. Their content does not matter for a timing. The work of decoding and cropping them is that of a real image pipeline.
+        \item At most three worker processes were used, because the processor was shared.
+    \end{itemize}
+\end{frame}

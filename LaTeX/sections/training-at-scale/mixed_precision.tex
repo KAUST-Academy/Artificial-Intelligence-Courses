@@ -1,0 +1,319 @@
+\section{Mixed Precision}
+
+\begin{frame}{Range and Precision of the Three Formats}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        & Largest & Smallest normal & Smallest positive & Gap above 1 & Decimal digits \\
+        \midrule
+        float16 & 65,504 & $6.1 \times 10^{-5}$ & $6.0 \times 10^{-8}$ & $9.8 \times 10^{-4}$ & 3.3 \\
+        bfloat16 & $3.4 \times 10^{38}$ & $1.2 \times 10^{-38}$ & $9.2 \times 10^{-41}$ & $7.8 \times 10^{-3}$ & 2.4 \\
+        float32 & $3.4 \times 10^{38}$ & $1.2 \times 10^{-38}$ & $1.4 \times 10^{-45}$ & $1.2 \times 10^{-7}$ & 7.2 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{images/training-at-scale/format_range_precision.pdf}\\[0.1em]
+        {\scriptsize Each line spans the numbers a format can hold. Its height is the gap to the next number, as a fraction of the number.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item With $m$ fraction bits the gap above 1 is $2^{-m}$, and the number of decimal digits is $(m + 1) \log_{10} 2$. Here $m$ is 10, 7 and 23. The exponent has 5, 8 and 8 bits.
+            \item float16 is the half-precision format of the IEEE 754 standard. It is short in both directions.
+            \item Below the smallest normal number come the \textbf{subnormal} numbers. Their gap no longer shrinks with the number, so they lose digits one by one: the rising left end of each line.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What Each Format Keeps}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.61\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+for dtype in (torch.float16, torch.bfloat16, torch.float32):
+    f = torch.finfo(dtype)
+    print(f"{f.bits}  {f.max:.4g}  {f.tiny:.4g}  {f.eps:.4g}")
+
+x = torch.tensor([0.1, 1.0004, 2049.0, 70000.0, 1e-8])
+print(x.to(torch.float16).tolist())
+print(x.to(torch.bfloat16).tolist())
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+16  6.55e+04  6.104e-05  0.0009766
+16  3.39e+38  1.175e-38  0.007812
+32  3.403e+38  1.175e-38  1.192e-07
+[0.0999755859375, 1.0, 2048.0, inf, 0.0]
+[0.10009765625, 1.0, 2048.0, 70144.0, 1.0011717677116394e-08]
+\end{lstlisting}
+        \vspace{0.3em}
+        {\footnotesize The first three lines give the number of bits, the largest number, the smallest normal number (\texttt{tiny}) and the gap from 1 to the next number (\texttt{eps}).\par}
+        \column{0.36\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{0.1} is kept to three digits.
+            \item \textbf{1.0004} becomes 1 in both 16-bit formats. It is less than half a gap away from 1.
+            \item \textbf{2,049} becomes 2,048. float16 holds every integer only up to $2^{11} = 2{,}048$.
+            \item \textbf{70,000} is \texttt{inf} in float16: an \textbf{overflow}. bfloat16 keeps 70,144.
+            \item $\mathbf{10^{-8}}$ is 0 in float16: an \textbf{underflow}. bfloat16 keeps it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why the Weights Stay in 32 Bits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item An update is small next to the weight it changes. Take a weight $w = 1$ and a step $\eta\, g = 10^{-4}$.
+            \item In float16 the neighbours of 1 are $1 - 0.00049$ and $1 + 0.00098$. The result $0.9999$ lies closer to 1 than to either, so it is \textbf{stored as 1}. The update has no effect, and the next thousand have none either.
+            \item bfloat16 has a wider range and a coarser spacing. It loses the same update.
+            \item Mixed precision therefore keeps the parameters, and applies the update, in float32. The 16-bit numbers serve the forward and the backward pass, where a relative error of $10^{-3}$ is tolerable.
+            \item This is the first of the three techniques of Micikevicius et al. (2018), who introduced the method.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}L{2.9cm}r@{}}
+            \toprule
+            Weight stored in & After 1,000 steps \\
+            \midrule
+            float16 & 1.00000 \\
+            bfloat16 & 1.00000 \\
+            float32 & 0.89998 \\
+            float32, update computed in float16 & 0.89998 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize A weight of 1 reduced 1,000 times by $10^{-4}$. The exact answer is 0.9.\par}
+        \vspace{0.5em}
+        {\small The same effect stops a long sum. Adding 0.01 one at a time 4,096 times in float16 gives 32.0 where the exact sum is 40.96.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What \texttt{autocast} Changes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+model = nn.Sequential(nn.Conv2d(3, 8, 3), nn.ReLU(),
+                      nn.Flatten(),
+                      nn.Linear(8 * 30 * 30, 10)).cuda()
+x = torch.randn(4, 3, 32, 32, device="cuda")
+y = torch.randint(0, 10, (4,), device="cuda")
+
+with torch.autocast("cuda"):
+    h = model[0](x)                    # the convolution
+    logits = model(x)
+    p = logits.softmax(dim=1)
+    loss = F.cross_entropy(logits, y)
+loss.backward()
+print(x.dtype, model[0].weight.dtype)
+print(h.dtype, logits.dtype)
+print(p.dtype, loss.dtype)
+print(model[0].weight.grad.dtype)
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+torch.float32 torch.float32
+torch.float16 torch.float16
+torch.float32 torch.float32
+torch.float32
+\end{lstlisting}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Inside the region each operation runs in a type chosen for it. The model and the input are left as they are.
+            \item \textbf{To float16:} convolutions, linear layers and matrix products, which hold most of the arithmetic.
+            \item \textbf{To float32:} softmax, logarithms, exponentials, powers, sums and the loss functions, which overflow or lose digits in 16 bits.
+            \item \textbf{The rest,} such as ReLU and batch normalisation, runs in the type of its input.
+            \item The parameters and their gradients stay in float32.
+            \item Only the forward pass and the loss go inside the region.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Small Gradients Underflow in float16}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        A chain of two products in float16 with the same factor $a = 0.001$, and a loss in float32 that is a mean over 64 examples:
+        \[ h = w\, a, \qquad z = h\, a, \qquad L = z / 64 . \]
+        \vspace{-1.2em}
+        \begin{center}
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            & Exact & float16 backward pass \\
+            \midrule
+            $\adj{z} = 1/64$ & $0.015625$ & $0.015625$ \\
+            $\adj{h} = \adj{z}\, a$ & $1.56 \times 10^{-5}$ & $1.56 \times 10^{-5}$ \\
+            $\adj{w} = \adj{h}\, a$ & $1.56 \times 10^{-8}$ & $0$ \\
+            \bottomrule
+        \end{tabular}}
+        \end{center}
+        {\scriptsize A bar marks the derivative of $L$ with respect to the quantity under it.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item The backward pass multiplies small numbers by small numbers. The last product is below $3.0 \times 10^{-8}$, half the smallest positive float16, and is \textbf{stored as zero}.
+            \item A backward operation runs in the type of its forward operation, so the gradients inside the network are float16 too.
+            \item Measured in ResNet-18 at its first training step, batch of 64: the median size of a gradient entry at the outputs of the convolutions is $3.7 \times 10^{-7}$. In the float16 backward pass 12.0\% of these entries are exactly zero, and a further 79.5\% are subnormal.
+            \item The mean over the batch is part of the cause: it puts a factor $1/B$ in front of every gradient.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Gradient Scaler}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        The loss is multiplied by a scale $S$ before the backward pass, and the gradients are divided by $S$ after it. \texttt{GradScaler} manages $S$ as follows:
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Start:} $S = 65{,}536 = 2^{16}$.
+            \item \textbf{Division:} on the gradients of the parameters, which are float32, so nothing is lost again.
+            \item \textbf{An \texttt{inf} or \texttt{nan} among them:} the scale was too large for float16. Skip this update and halve $S$.
+            \item \textbf{2,000 updates in a row without a skip:} double $S$.
+        \end{itemize}
+        \vspace{0.3em}
+        {\small The update is the one the unscaled loss would give. Only the numbers of the backward pass have moved, into the range that float16 can hold.\par}
+        \column{0.42\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            \multicolumn{2}{@{}l}{The chain with $S = 65{,}536$} \\
+            \midrule
+            $\adj{z}$ & $1{,}024$ \\
+            $\adj{h}$ & $1.0244$ \\
+            $\adj{w}$ & $1.0252 \times 10^{-3}$ \\
+            $\adj{w} / S$ in float32 & $1.5643 \times 10^{-8}$ \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize The derivative that was lost is recovered. Against the exact $10^{-6} / 64 = 1.5625 \times 10^{-8}$ its relative error is $1.2 \times 10^{-3}$, the rounding of $a$ to float16 included.\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item In ResNet-18 with the scale, 109 of 52 million entries are still lost to zero, 0.4\% are subnormal, and none is \texttt{inf}.
+            \item bfloat16 has the exponent range of float32 and is used without a scaler (Kalamkar et al., 2019).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Mixed-Precision Training Loop}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+torch.manual_seed(0)
+model = nn.Sequential(nn.Linear(64, 256), nn.ReLU(),
+                      nn.Linear(256, 10)).cuda()
+opt = torch.optim.SGD(model.parameters(), lr=0.1)
+scaler = torch.amp.GradScaler("cuda")
+X = torch.randn(512, 64, device="cuda")
+Y = torch.randint(0, 10, (512,), device="cuda")
+
+for step in range(100):
+    with torch.autocast("cuda"):      # forward pass and loss
+        loss = F.cross_entropy(model(X), Y)
+    opt.zero_grad()
+    scaler.scale(loss).backward()     # backward on S * loss
+    scaler.step(opt)                  # unscale, then update
+    scaler.update()                   # adjust S
+print(f"{loss.item():.3f} {scaler.get_scale():.0f}")
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+1.759 65536
+\end{lstlisting}
+        \column{0.37\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item One line creates the scaler and four lines of the loop differ from the float32 loop. The model, the optimiser and the data are unchanged.
+            \item \texttt{scaler.step} divides the gradients by $S$ and calls \texttt{opt.step()}, unless it finds \texttt{inf} or \texttt{nan}.
+            \item To clip gradients, call \texttt{scaler.unscale\_(opt)} first. Otherwise the threshold is compared with scaled gradients.
+            \item After 100 updates the scale is still 65,536: no update was skipped.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Time and Memory}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.64\textheight,keepaspectratio]{images/training-at-scale/amp_time_memory.pdf}\\[0.1em]
+        {\scriptsize One training step on the NVIDIA GeForce RTX 5070 Laptop GPU: median time of 30 steps and peak memory, with the batch already on the card. The bars float16 and bfloat16 use \texttt{autocast}. ResNet-18 on $128 \times 128$ images, ResNet-50 on $160 \times 160$.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Time.} ResNet-18: 47.6~ms in exact float32, 26.1~ms with \texttt{autocast} to float16, 1.8 times as fast. ResNet-50: 111.7 and 46.8~ms, 2.4 times.
+            \item \textbf{Memory.} 619 to 408~MiB and 1,670 to 1,031~MiB: 0.66 and 0.62 of the float32 peak. The activations shrink, from 7.0 to 3.9~MiB per example for ResNet-18.
+            \item \textbf{The float32 default is already inexact.} PyTorch lets convolutions on this card round their inputs to 10 fraction bits, a mode called TF32. Against it the gain is 1.6 and 1.8 times.
+            \item \textbf{Other cards differ.} For ResNet-50 NVIDIA publishes 2.6 times over TF32 on an A100 and 3.3 times over float32 on a V100.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When Results Differ}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{images/training-at-scale/amp_run_difference.pdf}\\[0.1em]
+        {\scriptsize Difference between the training losses of two runs of a small convolutional network on the 8 by 8 digit images, 660 updates. Here float32 is the PyTorch default, with TF32 allowed.\par}
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lc@{}}
+            \toprule
+            Setting & Test accuracy, 5 seeds \\
+            \midrule
+            float32 & $0.9728 \pm 0.0048$ \\
+            float16 with scaler & $0.9743 \pm 0.0055$ \\
+            float16 without scaler & $0.9738 \pm 0.0052$ \\
+            bfloat16 & $0.9748 \pm 0.0044$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{One forward pass.} With the same weights, the logits of ResNet-18 in float16 differ from those in exact float32 by at most 0.0010, on logits up to 0.42 in size. All 64 predicted classes agree.
+            \item \textbf{One run.} With the same seed, the losses in float32 and in float16 differ by $5.9 \times 10^{-5}$ at the first update. Training amplifies that to as much as 0.003 near update 200, and it ends below 0.0005. In the median it is some 30 times below the difference between two seeds.
+            \item \textbf{Many runs.} The four settings reach the same test accuracy within the spread over seeds. At a fixed seed the precision moves it by at most 2 of the 397 test images.
+            \item This small network did not need the scaler.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where 16 Bits Go Wrong}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{2.6cm}L{5.3cm}L{4.8cm}@{}}
+        \toprule
+        Failure & Measured in float16 & Where it appears \\
+        \midrule
+        Overflow & $300 \times 300$ gives \texttt{inf}. The largest number is 65,504. & squares, norms and exponentials of activations \\
+        A constant that vanishes & $10^{-8}$ is stored as 0, so $1 / (0 + 10^{-8})$ gives \texttt{inf}. & small constants that guard a division \\
+        A sum that stalls & 0.01 added 4,096 times gives 32.0. & statistics accumulated step by step \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \texttt{autocast} already runs the operations on its float32 list in 32 bits. The risk lies in code that works on 16-bit tensors by hand: a custom loss, a custom normalisation.
+        \item \textbf{Remedy:} compute that part in 32 bits. Inside the region, open \texttt{torch.autocast("cuda", enabled=False)} and cast the inputs with \texttt{.float()}.
+        \item \textbf{Symptoms:} a loss that turns into \texttt{nan}, or a scale that keeps falling. \texttt{scaler.get\_scale()} shows it.
+        \item bfloat16 removes the first two failures and keeps the third: its spacing is coarser still.
+    \end{itemize}
+\end{frame}

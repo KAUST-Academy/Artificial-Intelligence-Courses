@@ -1,0 +1,177 @@
+\section{Keeping a Record of Every Run}
+
+\begin{frame}[fragile]{Capturing the Record in Code}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import hashlib, platform, subprocess
+import torch
+from sklearn.datasets import load_digits
+
+def git(*args):
+    out = subprocess.run(["git", *args], check=True,
+                         text=True, capture_output=True)
+    return out.stdout.strip()
+
+X, y = load_digits(return_X_y=True)
+blob = X.tobytes() + y.tobytes()
+record = {
+    "config": {"lr": 0.1, "seed": 0, "hidden": 64,
+               "batch_size": 32, "epochs": 20},
+    "code": {"commit": git("rev-parse", "HEAD"),
+             "dirty": git("status", "--porcelain") != ""},
+    "data": hashlib.sha256(blob).hexdigest(),
+    "software": {"python": platform.python_version(),
+                 "torch": torch.__version__},
+}
+print(sorted(record))
+print(record["data"][:12], record["software"]["torch"])
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+['code', 'config', 'data', 'software']
+f6d9e39f37dc 2.11.0+cu130
+\end{lstlisting}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The configuration is \textbf{one dictionary}. The program reads every setting from it, so what is stored is what was used.
+            \item \texttt{git rev-parse HEAD} returns the identifier of the current commit. A non-empty \texttt{git status --porcelain} means that files differ from it.
+            \item \texttt{check=True} stops the program when Git fails, so a failure is never stored as a clean state.
+            \item The data are identified by a hash of their bytes.
+            \item Library versions matter: defaults and numerical details change between releases.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Training Loop That Yields Its Metrics}
+\begin{lstlisting}[style=py]
+import torch, torch.nn as nn, torch.nn.functional as F
+from sklearn.datasets import load_digits
+
+def train(cfg):
+    """Yields one row of metrics per epoch."""
+    X, y = load_digits(return_X_y=True)
+    X, y = torch.tensor(X / 16, dtype=torch.float32), torch.tensor(y)
+    Xtr, ytr, Xva, yva = X[:1400], y[:1400], X[1400:], y[1400:]
+    torch.manual_seed(cfg["seed"])
+    model = nn.Sequential(nn.Linear(64, cfg["hidden"]), nn.ReLU(),
+                          nn.Linear(cfg["hidden"], 10))
+    opt = torch.optim.SGD(model.parameters(), lr=cfg["lr"])
+    for epoch in range(1, cfg["epochs"] + 1):
+        total = 0.0
+        for idx in torch.randperm(1400).split(cfg["batch_size"]):
+            loss = F.cross_entropy(model(Xtr[idx]), ytr[idx])
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            total += loss.item() * len(idx)
+        out = model(Xva).detach()
+        yield {"epoch": epoch, "train_loss": round(total / 1400, 4),
+               "val_loss": round(F.cross_entropy(out, yva).item(), 4),
+               "val_acc": round((out.argmax(1) == yva).float().mean().item(), 4)}
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{A Plain CSV Log}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.59\textwidth}
+\begin{lstlisting}[style=py]
+import csv, json
+from pathlib import Path
+from digits_run import train
+
+cfg = {"lr": 0.1, "seed": 0, "hidden": 64,
+       "batch_size": 32, "epochs": 20}
+run_dir = Path("runs") / f"lr{cfg['lr']}_seed{cfg['seed']}"
+run_dir.mkdir(parents=True, exist_ok=False)
+with open(run_dir / "config.json", "w") as f:
+    json.dump(cfg, f, indent=2)
+with open(run_dir / "metrics.csv", "w", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=[
+        "epoch", "train_loss", "val_loss", "val_acc"])
+    writer.writeheader()
+    for row in train(cfg):
+        writer.writerow(row)
+        f.flush()                # readable during the run
+lines = (run_dir / "metrics.csv").read_text().splitlines()
+print(*lines[:2], "...", lines[-1], sep="\n")
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+epoch,train_loss,val_loss,val_acc
+1,2.1703,2.0038,0.7229
+...
+20,0.097,0.355,0.8992
+\end{lstlisting}
+        \column{0.38\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \texttt{train} is the generator of the digits network, kept in the file \texttt{digits\_run.py}. It knows nothing about logging.
+            \item \textbf{One folder per run,} named by what distinguishes the run. \texttt{exist\_ok=False} refuses to write over an earlier run.
+            \item The file is flushed after every row, so a run that crashes leaves its curve up to that point.
+            \item No package and no network are needed. Every plotting tool reads these two files.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Comparing Runs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.46\textheight,keepaspectratio]{images/training-at-scale/run_comparison.pdf}\\[0.1em]
+        {\scriptsize Validation loss of nine runs of the digits network, read back from nine \texttt{metrics.csv} files.\par}
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}rcc@{}}
+            \toprule
+            Rate & Final validation loss & Accuracy \\
+            \midrule
+            0.03 & $0.510 \pm 0.021$ & 0.872 to 0.877 \\
+            0.1 & $0.345 \pm 0.012$ & 0.897 to 0.907 \\
+            0.3 & $0.320 \pm 0.013$ & 0.912 to 0.922 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Compare groups of runs.} The table gives the mean and standard deviation over three seeds, and the range of the validation accuracy.
+            \item \textbf{The spread over seeds is the yardstick.} Rates 0.1 and 0.3 differ by 0.025 in loss, about two standard deviations.
+            \item \textbf{Read the curves.} At rate 0.3 the best validation loss of every seed came before the last epoch, at epochs 18, 13 and 19. A table of final values hides that.
+            \item \textbf{Choose the horizontal axis with care.} Runs with different batch sizes make different numbers of updates per epoch. Compare them per example seen or per second of training.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{TensorBoard: The SummaryWriter}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+from torch.utils.tensorboard import SummaryWriter
+from digits_run import train
+
+cfg = {"lr": 0.1, "seed": 0, "hidden": 64,
+       "batch_size": 32, "epochs": 20}
+writer = SummaryWriter(log_dir="tb/lr0.1_seed0")
+for row in train(cfg):
+    step = row["epoch"]
+    writer.add_scalar("loss/train", row["train_loss"], step)
+    writer.add_scalar("loss/val", row["val_loss"], step)
+    writer.add_scalar("accuracy/val", row["val_acc"], step)
+writer.add_hparams(cfg, {"hparam/val_acc": row["val_acc"]})
+writer.close()
+\end{lstlisting}
+        {\footnotesize The viewer is started from a shell:\par}
+\begin{lstlisting}[style=out]
+tensorboard --logdir tb
+\end{lstlisting}
+        \column{0.37\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item TensorBoard is a viewer for training curves. PyTorch writes its files with \texttt{SummaryWriter}.
+            \item \texttt{add\_scalar(tag, value, step)} adds one point to the curve named by the tag. Tags that share the part before the slash are shown together.
+            \item \textbf{One sub-folder per run.} The viewer overlays all runs it finds under the folder it is given.
+            \item \texttt{add\_hparams} stores the configuration with a final metric, for a table of runs. It writes them to a new folder inside the run folder, which the viewer lists as a further run.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+

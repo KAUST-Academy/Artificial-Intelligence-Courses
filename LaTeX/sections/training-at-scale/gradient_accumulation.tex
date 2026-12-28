@@ -1,0 +1,83 @@
+\section{Gradient Accumulation on One Card}
+
+\begin{frame}[fragile]{Gradient Accumulation: Several Chunks, One Update}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+import torch, torch.nn as nn, torch.nn.functional as F
+
+torch.manual_seed(0)
+X, y = torch.randn(256, 20), torch.randint(0, 3, (256,))
+model = nn.Sequential(nn.Linear(20, 32), nn.ReLU(),
+                      nn.Linear(32, 3))
+opt = torch.optim.SGD(model.parameters(), lr=0.1)
+
+K = 4                                     # chunks per update
+updates = 0
+opt.zero_grad()
+batches = zip(X.split(16), y.split(16))
+for i, (xb, yb) in enumerate(batches, start=1):
+    loss = F.cross_entropy(model(xb), yb) / K
+    loss.backward()
+    if i % K == 0:                        # every K chunks
+        opt.step()                        # one update
+        opt.zero_grad()
+        updates += 1
+print(i, updates)
+\end{lstlisting}
+\begin{lstlisting}[style=out]
+16 4
+\end{lstlisting}
+        \column{0.37\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item A batch that does not fit on the card is cut into $K$ chunks, which pass through the network one after another.
+            \item \textbf{The optimiser steps once every $K$ chunks,} and only then is the gradient cleared. Here 16 chunks of 16 examples give 4 updates.
+            \item \textbf{Each chunk's mean loss is divided by $K$.} The stored gradient is then the average of the $K$ chunk gradients, which is the gradient of the batch of 64.
+            \item Memory: a batch of 16. Update: a batch of 64. No time is saved, since every example is still processed.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Averaging the Losses Correctly}
+    A network of 64, 128, 128 and 10 units without normalisation, on the 8 by 8 digit images. Each row compares an accumulated gradient with the gradient of the same examples as one batch.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{3.9cm}L{4.9cm}L{3.9cm}@{}}
+        \toprule
+        Examples & Weight of each chunk's mean loss & Result \\
+        \midrule
+        64 as $4 \times 16$ & $1/4$ & relative difference $1.2 \times 10^{-7}$ \\
+        64 as $4 \times 16$ & $1$ (the division is forgotten) & 4.000 times too long \\
+        56 as $16 + 16 + 16 + 8$ & $1/4$ & relative difference $0.39$ \\
+        56 as $16 + 16 + 16 + 8$ & its share: $16/56$ or $8/56$ & relative difference $1.1 \times 10^{-7}$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item A forgotten division is a learning rate multiplied by $K$. The run may still train, at a rate nobody chose.
+        \item A mean of means is the overall mean only for chunks of equal size. In the third row an example of the short chunk counts $1/32$ where it should count $1/56$: 1.75 times too much.
+        \item Drop the incomplete last batch of an epoch (\texttt{drop\_last=True}), or weight each mean by its number of examples.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Batch-Normalisation Caveat}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/training-at-scale/accumulation_difference.pdf}\\[0.1em]
+        {\scriptsize Difference between the training loss of a run with batches of 64 and of a run that accumulates four chunks of 16, update by update. Same start, same order of the data, SGD with momentum, rate 0.02. A difference of exactly zero is drawn at $3 \times 10^{-9}$.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Without normalisation, and with layer normalisation,} the losses of the two runs differ by less than $10^{-6}$ at every one of the 210 updates.
+            \item \textbf{With batch normalisation} the first gradient already differs by 37\%. Each chunk is normalised by its own mean and variance, and the mean of a chunk of 16 lies 0.22 standard deviations from the mean of the 64.
+            \item The accumulated run normalises with 16 examples and ends elsewhere: final training loss 0.043 against 0.014, and 369 against 371 of the 397 test images correct.
+            \item Rounding differences can grow. At rate 0.05 the two layer-normalised runs agreed at first and later differed by up to 0.07.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+

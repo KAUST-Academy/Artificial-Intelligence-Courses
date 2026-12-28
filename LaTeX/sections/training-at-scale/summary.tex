@@ -1,0 +1,31 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\small
+        \setlength\itemsep{0.8em}
+        \item \textbf{Time a step before changing it.} Throughput is $B / t_{\text{step}}$ examples per second. Calls to the card return early, so the clock is read after \texttt{torch.cuda.synchronize()}. On the laptop a step of 137~ms spent 64\% waiting for data. Two worker processes brought it to 49~ms and 1,319 examples per second, 89\% of what the model alone can take.
+        \item \textbf{Memory has a fixed part and a part that grows with the batch.} After a step the card held 2, 3 or 4 copies of the parameters with plain SGD, momentum or Adam. The activations added 7.0~MiB per example for ResNet-18 at $128 \times 128$.
+        \item \textbf{Mixed precision runs the heavy operations in 16 bits.} \texttt{autocast} casts convolutions and linear layers and keeps the softmax and the loss in float32. The parameters stay in float32, because neither 16-bit format can hold a small weight update. ResNet-18 trained 1.8 times as fast as in exact float32, in 0.66 of the memory.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summary (Continued)}
+    \begin{itemize}\small
+        \setlength\itemsep{0.8em}
+        \item \textbf{The gradient scaler keeps small gradients alive in float16.} It starts at $S = 65{,}536$, skips the update and halves $S$ after an overflow, and doubles $S$ after 2,000 clean updates.
+        \item \textbf{Gradient accumulation gives the gradient of a large batch in the memory of a small one.} Each chunk's mean loss is divided by $K$ and the chunks have equal size. It saves no time. With batch normalisation the first gradient already differed by 37\%.
+        \item \textbf{Every run leaves a record:} configuration, seed, code version, data hash and metrics per epoch, in a CSV file or in TensorBoard. Runs are compared in groups, with the spread over seeds as the yardstick.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.45em}
+        \item A step with a batch of 64 takes 120~ms, of which the loop waits 80~ms for data. What is the throughput? What would it be without the wait? Which setting would you change first?
+        \item A model with 25 million parameters is trained with Adam in float32. How much memory do parameters, gradients and optimiser state take? Why does mixed precision change this part little?
+        \item What does float16 store for $1 + 0.0003$, for $5{,}001$ and for $200 \times 400$? Which of the three is an overflow?
+        \item A gradient entry of $2 \times 10^{-9}$ passes through a float16 backward pass. What is stored without scaling, and what with $S = 65{,}536$? Why is the division by $S$ done in float32?
+        \item One batch of 64 is replaced by eight accumulated chunks of 8, and the losses are not divided. What does the optimiser receive? What else differs with batch normalisation?
+        \item Two runs differ by 0.4 points of validation accuracy. What must have been recorded before one setting can be called better than the other?
+    \end{enumerate}
+\end{frame}
