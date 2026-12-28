@@ -1,0 +1,27 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item \textbf{Three ways to differentiate a program.} Numerical differentiation costs one evaluation per input and has an accuracy floor. Symbolic differentiation is exact, and its formulas swell. Automatic differentiation applies the exact rules to numbers, one operation at a time.
+        \item \textbf{Forward mode} carries a tangent with every value and returns $\mJ\,\vv$: one sweep per input. \textbf{Reverse mode} stores the forward sweep, then carries adjoints backward and returns $\vseed^\top \mJ$: one sweep per output.
+        \item \textbf{A loss has one output,} so one reverse sweep gives the whole gradient at 1.6 to 2 times the cost of the loss in the timing shown. The price is the memory of every stored value.
+        \item \textbf{An engine is a tape:} each operation records its value, its inputs and a function for the backward step. Replaying the tape in reverse, with adjoints that add, is the reverse sweep.
+        \item \textbf{In PyTorch:} \texttt{backward()} adds into \texttt{.grad}, so gradients are cleared every step; \texttt{no\_grad} stops recording for a block and \texttt{detach} for one tensor; an in-place change of a stored value is an error.
+        \item \textbf{Equal starting weights never separate.} Random weights break the symmetry, and their variance sets a factor that every layer applies to the signal and to the gradient.
+        \item \textbf{Xavier,} $2/(n_{\text{in}} + n_{\text{out}})$, keeps that factor at 1 for tanh. \textbf{He,} $2/n_{\text{in}}$, does so for ReLU, which removes half of the mean square.
+        \item \textbf{A start can be measured before training:} the first loss against $\ln K$, and the size of activations and gradients layer by layer.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.4em}
+        \item For $y = x_1 x_2 + \sin x_1$ at $(x_1, x_2) = (0, 3)$, write the evaluation trace and run the reverse sweep by hand. How many contributions does $\adj{x}_1$ receive?
+        \item A function maps 3 inputs to 10,000 outputs. Which mode gives its full Jacobian with fewer sweeps, and how many? What changes if the function maps 10,000 inputs to 3 outputs?
+        \item In the minimal engine, the product's backward function reads \texttt{other.data}. What would go wrong if \texttt{other.data} were overwritten between the forward sweep and the reverse sweep? Which PyTorch error guards against this?
+        \item A training loop computes validation accuracy inside \texttt{model.eval()} but without \texttt{no\_grad}. Are the reported numbers wrong? What is wasted?
+        \item A layer has 512 inputs and 512 ReLU units, with weights of standard deviation $0.03$. Compute its factor $g$. What happens to the signal after 20 such layers?
+        \item A colleague's 10-class classifier shows a first loss of $2.30$ that does not move in 500 steps. A second colleague's shows a first loss of $41$. Give the likely cause of each and the measurement you would make first.
+    \end{enumerate}
+\end{frame}

@@ -1,0 +1,90 @@
+\section{Numerical and Symbolic Differentiation}
+
+\begin{frame}{Numerical Differentiation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        Replace the limit in the definition of the derivative by a small step $h$:
+        \vspace{-0.3em}
+        \begin{align*}
+            \text{forward:}\quad & \frac{\partial f}{\partial x_i} \approx \frac{f(\vx + h\,\mathbf{e}_i) - f(\vx)}{h}, \\[0.3em]
+            \text{central:}\quad & \frac{\partial f}{\partial x_i} \approx \frac{f(\vx + h\,\mathbf{e}_i) - f(\vx - h\,\mathbf{e}_i)}{2h}.
+        \end{align*}
+        \vspace{-0.6em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item $\mathbf{e}_i$ is the vector with a 1 in position $i$ and 0 elsewhere.
+            \item The function is treated as a black box. Nothing about its code is needed.
+            \item The \textbf{truncation error} is of order $h$ for the forward formula and $h^2$ for the central one.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \textbf{Cost}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Each formula moves \textbf{one} input. A gradient with $P$ components needs $P + 1$ evaluations of $f$ (forward) or $2P$ (central).
+            \item For a network, one evaluation of $f$ is one forward pass over the batch.
+            \item With $P = 10^6$ parameters, one gradient costs a million forward passes. One step of training would cost what a million steps should.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{Numerical differentiation is simple and general. Its cost grows with the number of inputs, and its accuracy has a ceiling.}
+\end{frame}
+
+\begin{frame}{The Accuracy Ceiling}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/autodiff-initialisation/finite_difference_error.pdf}\\[-0.1em]
+        {\scriptsize Error of the two formulas for $f(x) = e^x \sin x$ at $x = 1$, in 64-bit floating point. The true derivative is $3.7560$.\par}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A large step gives a poor approximation of the limit: \textbf{truncation error}.
+            \item A small step subtracts two nearly equal numbers and divides by $h$. The rounding error of the subtraction is magnified: \textbf{rounding error}.
+            \item The two meet at a best step size. Here:
+            \begin{itemize}\footnotesize
+                \item forward: error $2.2 \times 10^{-8}$ at $h = 10^{-8}$;
+                \item central: error $3.9 \times 10^{-12}$ at $h \approx 3 \times 10^{-6}$.
+            \end{itemize}
+            \item At $h = 10^{-15}$ both are wrong by $0.24$.
+            \item The best step depends on the function and on the input, and it is not known in advance.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Symbolic Differentiation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        A computer algebra system applies the rules of calculus to a \textbf{formula} and returns a formula:
+        \vspace{-0.2em}
+        \[ (u\,v)' = u'\,v + u\,v', \qquad \bigl(g(u)\bigr)' = g'(u)\,u'. \]
+        \vspace{-0.5em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The result is exact, and it holds for every input at once.
+            \item The product rule \textbf{copies} its operands: $u$ and $v$ each appear again in the answer. Nested products copy the copies.
+            \item The formula for the derivative can become far larger than the formula for the function. This is called \textbf{expression swell}.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{An iterated map,} $\ell_{n+1} = 4\,\ell_n\,(1 - \ell_n)$, $\ell_1 = x$
+        \vspace{0.4em}
+
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{crr}
+            \toprule
+            $n$ & size of $\ell_n$ & size of $d\ell_n / dx$ \\
+            \midrule
+            1 & 0 & 0 \\
+            2 & 3 & 2 \\
+            3 & 8 & 21 \\
+            4 & 18 & 82 \\
+            5 & 38 & 264 \\
+            \bottomrule
+        \end{tabular}\\[0.5em]
+        {\scriptsize Size is the number of arithmetic operations in the expression. The derivatives are those returned by SymPy's \texttt{diff}, with no simplification requested.\par}
+    \end{columns}
+    \vspace{0.4em}
+    \caveat{As a program, $\ell_5$ takes 12 operations: three per step. Written out as one formula it has 38, and its derivative has 264.}
+\end{frame}
+

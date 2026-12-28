@@ -1,0 +1,209 @@
+\section{Reverse Mode}
+
+\begin{frame}{Reverse Mode: Ask the Opposite Question}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Forward mode fixes an \textbf{input} and asks how every value depends on it.
+            \item Reverse mode fixes an \textbf{output} $y$ and asks how it depends on every value. For each $v$ it computes the \textbf{adjoint} $\adj{v} = \partial y / \partial v$.
+            \item The adjoint of the output is $\adj{y} = 1$. That is the seed.
+            \item A value passes its adjoint to the values it was computed from. If $v$ is used by later steps $u_1, \dots, u_k$:
+            \[ \adj{v} = \sum_{j=1}^{k} \adj{u}_j\,\frac{\partial u_j}{\partial v}. \]
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Two phases}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Forward sweep.} Run the program, and \textbf{store} every intermediate value and which operation produced it.
+            \item \textbf{Reverse sweep.} Visit the steps in the opposite order. At each step, use the stored values to compute the local derivatives and pass the adjoint to the inputs of that step.
+        \end{enumerate}
+        \vspace{0.4em}
+        {\footnotesize The sum in the rule on the left is the chain rule for a value with several uses. Each use sends back one contribution, and the contributions \textbf{add}.\par}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{Backpropagation is reverse mode applied to the trace of a layered network, with the loss as the output.}
+\end{frame}
+
+\begin{frame}{The Reverse Sweep on the Example}
+    The forward sweep has stored $x_1 = 2$, $x_2 = 5$ and $v_1, \dots, v_5$. The rows below run from the output back to the inputs.
+    \vspace{0.2em}
+
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{lllr}
+        \toprule
+        \textbf{Step undone} & \textbf{Adjoint rule} & \textbf{Uses} & \textbf{Value} \\
+        \midrule
+        output & $\adj{v}_5 = \adj{y} = 1$ & the seed & 1 \\
+        $v_5 = v_4 - v_3$ & $\adj{v}_4 = \adj{v}_5 \cdot 1$ & & 1 \\
+                          & $\adj{v}_3 = \adj{v}_5 \cdot (-1)$ & & $-1$ \\
+        $v_4 = v_1 + v_2$ & $\adj{v}_1 = \adj{v}_4 \cdot 1$, \; $\adj{v}_2 = \adj{v}_4 \cdot 1$ & & 1, \; 1 \\
+        $v_3 = \sin x_2$ & $\adj{x}_2 \mathrel{+}= \adj{v}_3 \cos x_2$ & stored $x_2$ & $-0.2837$ \\
+        $v_2 = x_1 x_2$ & $\adj{x}_1 \mathrel{+}= \adj{v}_2\,x_2$, \; $\adj{x}_2 \mathrel{+}= \adj{v}_2\,x_1$ & stored $x_1$, $x_2$ & 5, \; 2 \\
+        $v_1 = \ln x_1$ & $\adj{x}_1 \mathrel{+}= \adj{v}_1 / x_1$ & stored $x_1$ & 0.5 \\
+        \midrule
+        result & $\adj{x}_1 = 5 + 0.5$, \; $\adj{x}_2 = -0.2837 + 2$ & & \textbf{5.5}, \; \textbf{1.7163} \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.2em}
+
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item \textbf{One} reverse sweep produced \textbf{both} partial derivatives. Forward mode needed two sweeps.
+        \item $x_1$ and $x_2$ are each used twice, so each collects two contributions. The symbol $\mathrel{+}=$ means ``add to what is already there''.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Adjoints Flow Against the Arrows}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, x=1.36cm, y=1.3cm]
+            \node[gvar] (x1) at (0,1.6) {$x_1$};
+            \node[gvar] (x2) at (0,0) {$x_2$};
+            \node[gop] (v1) at (1.3,2.3) {$\ln$};
+            \node[gop] (v2) at (1.3,0.8) {$\times$};
+            \node[gop] (v3) at (1.3,-0.7) {$\sin$};
+            \node[gop] (v4) at (2.6,1.55) {$+$};
+            \node[gout] (v5) at (3.7,0.6) {$-$};
+            \draw[gedge] (x1) -- (v1);
+            \draw[gedge] (x1) -- (v2);
+            \draw[gedge] (x2) -- (v2);
+            \draw[gedge] (x2) -- (v3);
+            \draw[gedge] (v1) -- (v4);
+            \draw[gedge] (v2) -- (v4);
+            \draw[gedge] (v4) -- (v5);
+            \draw[gedge] (v3) -- (v5);
+            \draw[gback] (v5) to[bend right=28] node[blab] {$1$} (v4);
+            \draw[gback] (v5) to[bend left=28] node[blab] {$-1$} (v3);
+            \draw[gback] (v4) to[bend right=28] node[blab] {$1$} (v1);
+            \draw[gback] (v4) to[bend left=28] node[blab] {$1$} (v2);
+            \draw[gback] (v1) to[bend right=28] node[blab] {$0.5$} (x1);
+            \draw[gback] (v2) to[bend left=28] node[blab, pos=0.62] {$5$} (x1);
+            \draw[gback] (v2) to[bend right=28] node[blab, pos=0.62] {$2$} (x2);
+            \draw[gback] (v3) to[bend left=28] node[blab] {$-0.2837$} (x2);
+            \node[right=0.02cm of v5, KAUSTred] {$\adj{y} = 1$};
+            \node[left=0.05cm of x1, KAUSTred] {$5.5$};
+            \node[left=0.05cm of x2, KAUSTred] {$1.7163$};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Grey arrows: the forward sweep. Dashed red arrows: the contribution each step sends back to its inputs.\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item An addition passes the adjoint through unchanged. A subtraction flips the sign on one side.
+            \item A product sends to each input the adjoint times the \textbf{other} input. That needs the stored values.
+            \item A node with two outgoing arrows receives two contributions and adds them: $0.5 + 5$ at $x_1$, and $2 - 0.2837$ at $x_2$.
+            \item Each edge is used once in each direction. The reverse sweep does about as much arithmetic as the forward sweep.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Reverse Mode Computes in General}
+    For $f : \R^n \to \R^m$ with Jacobian $\mJ$ ($m$ rows, $n$ columns):
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Seeding the outputs with a vector $\vseed \in \R^m$ and sweeping backward returns
+            \[ \vseed^\top \mJ \in \R^n, \]
+            the \textbf{vector-Jacobian product}: the gradient of the weighted sum $\sum_i u_i\,y_i$ of the outputs.
+            \item The seed $\vseed = \mathbf{e}_i$ returns row $i$ of $\mJ$: the gradient of output $i$.
+            \item The full Jacobian needs $m$ sweeps: \textbf{one per output}.
+            \item The Jacobian itself is never built. Each step only multiplies an adjoint by its own local derivatives.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize]
+            \draw[thick, KAUSTblue] (0,0) rectangle (3.2,1.6);
+            \foreach \y in {0.4,0.8,1.2} {\draw[gray!40] (0,\y) -- (3.2,\y);}
+            \fill[KAUSTred!25] (0,0.8) rectangle (3.2,1.2);
+            \draw[thick, KAUSTblue] (0,0) rectangle (3.2,1.6);
+            \node at (1.6,1.0) {$\mathbf{e}_i^\top \mJ$};
+            \node[above] at (1.6,1.6) {$n$ columns; one row per output};
+            \node[rotate=90, above] at (0,0.8) {$m$ rows};
+            \node[below, text width=4.6cm, align=center] at (1.6,-0.1) {one reverse sweep fills one row};
+        \end{tikzpicture}
+        \vspace{0.4em}
+
+        \raggedright
+        {\footnotesize A loss is a single number: $m = 1$. The Jacobian is one row, and \textbf{one} reverse sweep fills it, whether the network has a thousand parameters or a billion.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When Each Mode Is Cheap}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{L{3.3cm}L{4.7cm}L{4.7cm}}
+        \toprule
+         & \textbf{Forward mode} & \textbf{Reverse mode} \\
+        \midrule
+        One sweep returns & $\mJ\,\vv$: one column of the Jacobian & $\vseed^\top \mJ$: one row of the Jacobian \\
+        Sweeps for the full Jacobian & $n$, the number of inputs & $m$, the number of outputs \\
+        Memory & values of the current step only & every intermediate value of the forward sweep \\
+        Cheap when & few inputs, many outputs ($n \ll m$) & many inputs, few outputs ($n \gg m$) \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.7em}
+
+    \raggedright
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Reverse mode fits}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item the gradient of a loss with respect to all parameters: $n = P$, $m = 1$.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Forward mode fits}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item the derivative of every output of a model with respect to one scalar, such as time or one setting: $n = 1$;
+            \item a directional derivative along one chosen direction $\vv$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cost, Measured}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/autodiff-initialisation/gradient_cost.pdf}\\[-0.1em]
+        {\scriptsize Time for the full gradient of the loss of a tanh network with two hidden layers, on 64 examples, as the layers widen. All three methods are written in NumPy and timed on one machine.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Finite differences and forward mode both run one pass per parameter. Their time grows with $P$ times the cost of a pass.
+            \item Reverse mode runs one forward and one reverse sweep. In this run it took \textbf{1.6 to 2.0 times} the time of evaluating the loss alone, at every size.
+            \item At $P = 4{,}929$: finite differences 356 ms, forward mode 612 ms, reverse mode 0.11 ms. That is a factor of about 3,300 and 5,700.
+            \item Forward and reverse mode agree to $10^{-16}$. Finite differences agree with them to $5 \times 10^{-7}$ only.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Price of Reverse Mode Is Memory}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The reverse sweep needs values from the forward sweep: a product needs its two inputs, a tanh needs its output.
+            \item So nothing computed on the way forward can be thrown away until the reverse sweep has passed it.
+            \item Memory therefore grows with the \textbf{number of operations}: with the depth of the network, the size of each layer's output and the batch size.
+            \item Forward mode has no such cost. It keeps one tangent next to each live value and forgets both together.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{What this explains in practice}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Training a network needs more memory than running it for prediction with the same batch, and the gap grows with depth.
+            \item ``Out of memory'' during training is usually cured by a smaller batch: fewer stored values per step.
+            \item Prediction and evaluation should tell the library \textbf{to store nothing}. In PyTorch the switch is \texttt{torch.no\_grad()}.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{Reverse mode trades memory for time: it stores the whole forward sweep, and in return one backward sweep gives the entire gradient.}
+\end{frame}

@@ -1,0 +1,193 @@
+\section{Initialisation in Practice}
+
+\begin{frame}[fragile]{Initialisers in PyTorch}
+\begin{columns}[T,onlytextwidth]
+\column{0.59\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torch import nn
+
+torch.manual_seed(0)
+layer = nn.Linear(784, 256)
+w = layer.weight
+print(w.shape)                     # (fan_out, fan_in)
+print(round(w.std().item(), 4))    # the default
+
+nn.init.kaiming_normal_(w, nonlinearity="relu")
+nn.init.zeros_(layer.bias)
+print(round(w.std().item(), 4))    # sqrt(2 / 784)
+
+nn.init.xavier_uniform_(w)
+print(round(w.std().item(), 4))    # sqrt(2 / (784 + 256))
+print(round(w.abs().max().item(), 4))
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+torch.Size([256, 784])
+0.0206
+0.0506
+0.0438
+0.076
+\end{lstlisting}
+\column{0.38\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item The functions in \texttt{torch.nn.init} overwrite a tensor \textbf{in place}. The trailing underscore says so. They run without recording.
+    \item \texttt{kaiming\_normal\_} is He initialisation. It uses the fan-in unless \texttt{mode="fan\_out"} is passed.
+    \item The measured values match the formulas: $0.0505$ for He and $0.0439$ for Xavier, with a largest Xavier weight just under the bound $0.0760$.
+    \item The default of \texttt{nn.Linear} gives $0.0206$ here. That equals $1/\sqrt{3 \cdot 784}$, the standard deviation of a uniform draw on $\pm 1/\sqrt{n_{\text{in}}}$: a variance of $1/(3\,n_{\text{in}})$.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Initialising a Whole Network}
+\begin{columns}[T,onlytextwidth]
+\column{0.62\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torch import nn
+
+def init_he(m):
+    if isinstance(m, nn.Linear):
+        nn.init.kaiming_normal_(m.weight, nonlinearity="relu")
+        nn.init.zeros_(m.bias)
+
+torch.manual_seed(0)
+layers = []
+for _ in range(30):
+    layers += [nn.Linear(256, 256), nn.ReLU()]
+net = nn.Sequential(*layers)        # PyTorch's default start
+x = torch.randn(1000, 256)
+\end{lstlisting}
+\vspace{0.2em}
+{\footnotesize One call, \texttt{net.apply(init\_he)}, then re-initialises every linear layer.\par}
+\column{0.35\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.55em}
+    \item A network is initialised by a function that receives one module and acts on the types it knows.
+    \item \texttt{net.apply(f)} calls \texttt{f} on every submodule, at any depth of nesting.
+    \item Fixing the seed makes the start repeatable. Two runs that differ only in the seed are a fair way to see how much of a result is luck.
+    \item The stack built here has 30 ReLU layers of width 256 and holds PyTorch's default start until \texttt{init\_he} is applied.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Measuring a Start Before Training}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+def mean_squares(net, x):
+    stats = []
+    def record(module, inputs, output):
+        stats.append(output.pow(2).mean().item())
+    hooks = [m.register_forward_hook(record)
+             for m in net if isinstance(m, nn.ReLU)]
+    with torch.no_grad():
+        net(x)
+    for h in hooks:
+        h.remove()
+    return [f"{stats[k]:.1e}" for k in (0, 9, 19, 29)]
+
+def grad_norms(net, x):
+    net.zero_grad()
+    net(x).pow(2).mean().backward()
+    return [f"{net[k].weight.grad.norm().item():.1e}"
+            for k in (0, 18, 38, 58)]
+
+print(mean_squares(net, x), grad_norms(net, x))
+net.apply(init_he)
+print(mean_squares(net, x), grad_norms(net, x))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item A \textbf{forward hook} is a function PyTorch calls with a module's output each time the module runs. It reads statistics without changing the model.
+    \item \texttt{mean\_squares} reports the mean square of the activations after ReLU layers 1, 10, 20 and 30.
+    \item \texttt{grad\_norms} runs one backward sweep and reports the size of the weight gradient of linear layers 1, 10, 20 and 30.
+    \item Both need one batch and no labels. They are run \textbf{before} any training.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the Measurement Shows}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{llrrrr}
+        \toprule
+        \textbf{Start} & \textbf{Quantity} & \textbf{layer 1} & \textbf{layer 10} & \textbf{layer 20} & \textbf{layer 30} \\
+        \midrule
+        default & mean square of activations & $1.7 \times 10^{-1}$ & $8.4 \times 10^{-4}$ & $7.4 \times 10^{-4}$ & $8.6 \times 10^{-4}$ \\
+                & norm of weight gradient & $2.4 \times 10^{-14}$ & $3.7 \times 10^{-11}$ & $2.8 \times 10^{-7}$ & $1.7 \times 10^{-3}$ \\
+        \midrule
+        He & mean square of activations & $1.0$ & $0.54$ & $0.40$ & $0.72$ \\
+           & norm of weight gradient & $0.35$ & $3.1$ & $2.9$ & $1.3$ \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.6em}
+
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Default start:} the activations fall by a factor of 200 in ten layers and then level off near $8 \times 10^{-4}$. The floor comes from the biases, which the default also draws at random and which feed a small signal into every layer.
+        \item The gradient has no such floor. It loses more than ten orders of magnitude between layer 30 and layer 1: the first layers of this network would not move.
+        \item \textbf{He:} both quantities stay within one order of magnitude across the four layers measured.
+        \item The default range is narrow enough to be safe in a shallow network. A plain stack of 30 layers is beyond it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing an Initialisation}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{L{4.0cm}L{3.2cm}L{5.5cm}}
+        \toprule
+        \textbf{Layer is followed by} & \textbf{Weights} & \textbf{Reason} \\
+        \midrule
+        tanh & Xavier & derived for an activation with slope 1 near zero \\
+        ReLU and its variants & He & restores the half of the mean square that ReLU removes \\
+        nothing (a linear output layer) & Xavier & no activation removes any signal \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.7em}
+
+    \raggedright
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Further rules}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Biases start at zero. The random weights already break the symmetry.
+            \item Never a constant for a weight matrix.
+            \item Normal or uniform matters little. The variance is what the derivation fixes.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{What initialisation does not do}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Its guarantees hold at step 0, while weights and inputs are independent. Training moves the weights away from that state.
+            \item It sets the scale of signals and gradients. It does not choose the learning rate.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Diagnosing a Bad Start}
+    \centering
+    \footnotesize
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{L{4.6cm}L{3.9cm}L{4.2cm}}
+        \toprule
+        \textbf{What is seen in the first steps} & \textbf{Likely cause} & \textbf{Check, then remedy} \\
+        \midrule
+        Loss equal to $\ln K$ for $K$ classes and flat & signal or gradient vanished: weights too small or zero & activation and gradient size by layer; use He or Xavier \\
+        First loss far above $\ln K$, then infinite or ``not a number'' (NaN) & weights too large & the first loss and the largest activation; reduce the variance \\
+        Loss moves, but slowly, after a long flat stretch & variance low by a constant factor, such as Xavier under ReLU & the ratio of the mean square between the first and last layer \\
+        All units of a layer have equal weights & constant initialisation & compare two rows of the weight matrix; draw the weights at random \\
+        Most tanh or sigmoid units at the ends of their range & saturation from large weights & histogram of the activations; reduce the variance \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+
+    \raggedright
+    {\footnotesize A network with a softmax output and a sound start predicts roughly equal probabilities for all $K$ classes, so its first loss is close to $\ln K$: $0.693$ for 2 classes and $2.303$ for 10. A first loss near $\ln K$ is necessary for a sound start and not sufficient: the dead networks above start there too.\par}
+\end{frame}

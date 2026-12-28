@@ -1,0 +1,222 @@
+\section{Variance Through Depth}
+
+\begin{frame}{The Variance of One Weighted Sum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        One unit with $n_{\text{in}}$ inputs and a zero bias computes
+        \[ z = \sum_{i=1}^{n_{\text{in}}} w_i\,x_i. \]
+        \textbf{Assumptions at initialisation}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item the weights are independent, with mean 0 and variance $\sigma_w^2$;
+            \item the weights are independent of the inputs;
+            \item the inputs all have the same mean square $\E[x^2]$.
+        \end{itemize}
+        \vspace{0.2em}
+        Then $\E[z] = 0$, the cross terms vanish, and
+        \[ \Var(z) = \sum_{i=1}^{n_{\text{in}}} \E[w_i^2]\,\E[x_i^2] = n_{\text{in}}\,\sigma_w^2\,\E[x^2]. \]
+        \column{0.44\textwidth}
+        \textbf{Check by simulation}
+        \vspace{0.3em}
+
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{rrr}
+            \toprule
+            $\sigma_w$ & \textbf{predicted} & \textbf{measured} \\
+            \midrule
+            0.01 & 0.0576 & 0.0573 \\
+            0.0625 & 2.2511 & 2.2427 \\
+            0.2 & 23.05 & 23.09 \\
+            \bottomrule
+        \end{tabular}\\[0.4em]
+        \raggedright
+        {\scriptsize $\Var(z)$ for $n_{\text{in}} = 256$ and normal inputs with $\E[x^2] \approx 2.25$, over 20,000 inputs and 64 units.\par}
+        \vspace{0.5em}
+        {\footnotesize The number of inputs enters as a factor. A unit with more inputs needs \textbf{smaller} weights to produce a sum of the same size.\par}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{One layer multiplies the mean square of the signal by $n_{\text{in}}\,\sigma_w^2$, before the activation function is applied.}
+\end{frame}
+
+\begin{frame}{From One Layer to Many}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Near zero, $\tanh z \approx z$. While the signal is small the activation passes it on almost unchanged, and each layer multiplies the mean square by
+            \[ g = n_{\text{in}}\,\sigma_w^2. \]
+            \item After $L$ layers of the same width the factor is $g^L$.
+            \item $g < 1$: the signal decays geometrically. $g > 1$: it grows until the activation saturates.
+            \item Only $g = 1$ is stable in depth, which gives
+            \[ \sigma_w^2 = \frac{1}{n_{\text{in}}}. \]
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{The small start, predicted}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item $\sigma_w = 0.01$ and $n_{\text{in}} = 256$ give $g = 0.0256$: a factor of $\sqrt{g} = 0.16$ in standard deviation per layer.
+            \item Ten layers: $0.16^{10} = 1.1 \times 10^{-8}$.
+            \item Measured in the ten-layer stack: $0.156$ at layer 1 and $1.1 \times 10^{-8}$ at layer 10.
+        \end{itemize}
+        \vspace{0.3em}
+        \textbf{The balanced start}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item For width 256, $\sigma_w = 1/\sqrt{256} = 0.0625$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Backward Pass Has Its Own Condition}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Going forward, a unit sums over its $n_{\text{in}}$ \textbf{incoming} weights.
+            \item Going backward, the adjoint of a unit's output is a sum over its $n_{\text{out}}$ \textbf{outgoing} weights: one term from each unit of the next layer.
+            \item The same argument, with the roles of the two sides exchanged, gives the factor by which a layer multiplies the mean square of the gradient: $n_{\text{out}}\,\sigma_w^2$, times the mean squared slope of the activation.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Two conditions on one number}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Forward signal preserved: $n_{\text{in}}\,\sigma_w^2 = 1$.
+            \item Backward gradient preserved: $n_{\text{out}}\,\sigma_w^2 = 1$.
+            \item They agree only when the layer is square, $n_{\text{in}} = n_{\text{out}}$.
+            \item A layer from 784 inputs to 256 units cannot satisfy both.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{$n_{\text{in}}$ and $n_{\text{out}}$ are called the \textbf{fan-in} and the \textbf{fan-out} of a layer. Every standard initialisation sets the variance of the weights from one or both of them.}
+\end{frame}
+
+\begin{frame}{Xavier Initialisation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Glorot and Bengio (2010) take the compromise between the two conditions, the average of the two fans:
+        \[ \sigma_w^2 = \frac{2}{n_{\text{in}} + n_{\text{out}}}. \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Normal form:} $w \sim \mathcal{N}\!\bigl(0,\ \tfrac{2}{n_{\text{in}} + n_{\text{out}}}\bigr)$.
+            \item \textbf{Uniform form:} $w \sim U[-a, a]$ with
+            \[ a = \sqrt{\frac{6}{n_{\text{in}} + n_{\text{out}}}}, \]
+            because a uniform variable on $[-a, a]$ has variance $a^2 / 3$.
+            \item It is named after the first author, Xavier Glorot, and is also called Glorot initialisation.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{For a layer from 784 inputs to 256 units}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item normal form: standard deviation $0.0439$;
+            \item uniform form: bound $a = 0.0760$.
+        \end{itemize}
+        \vspace{0.4em}
+        \textbf{What the derivation assumed}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item An activation that is close to the identity near zero, with slope 1 there: tanh fits.
+            \item Signals that are symmetric about zero.
+            \item Independence between weights and inputs, which holds only \textbf{before training starts}.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \src{Glorot and Bengio, ``Understanding the Difficulty of Training Deep Feedforward Neural Networks'' (2010).}
+\end{frame}
+
+\begin{frame}{ReLU Breaks One Assumption}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The rectified linear unit, $\max(0, z)$, is not close to the identity near zero. It sets every negative sum to 0.
+            \item If $z$ is symmetric about zero, half of its mean square sits on the negative side and is removed:
+            \[ \E\bigl[\max(0, z)^2\bigr] = \tfrac{1}{2}\,\E[z^2]. \]
+            \item Simulation with two million standard normal values of $z$ gives $0.499$.
+            \item The factor of one layer becomes
+            \[ g = \tfrac{1}{2}\,n_{\text{in}}\,\sigma_w^2. \]
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Xavier weights under ReLU}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item In a square layer Xavier sets $n_{\text{in}}\,\sigma_w^2 = 1$, so $g = \tfrac{1}{2}$. The mean square \textbf{halves at every layer}.
+            \item From layer 1 to layer 10 that predicts a factor $(1/2)^9$: from $0.497$ to $0.00097$. Measured at layer 10: $0.00097$.
+            \item The backward pass loses the same half, because the slope of ReLU is 0 on the units that were switched off.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \caveat{An initialisation derived for tanh makes a deep ReLU network lose half of its signal, and half of its gradient, at every layer.}
+\end{frame}
+
+\begin{frame}{He Initialisation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        He, Zhang, Ren and Sun (2015) put the missing factor of 2 back. Setting $g = \tfrac{1}{2}\,n_{\text{in}}\,\sigma_w^2 = 1$ gives
+        \[ \sigma_w^2 = \frac{2}{n_{\text{in}}}. \]
+        \vspace{-0.6em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Normal form:} $w \sim \mathcal{N}\!\bigl(0,\ \tfrac{2}{n_{\text{in}}}\bigr)$.
+            \item \textbf{Uniform form:} $w \sim U[-a, a]$ with $a = \sqrt{6 / n_{\text{in}}}$.
+            \item With $n_{\text{out}}$ in place of $n_{\text{in}}$ the gradient is preserved on the way back instead. Either choice keeps a deep ReLU network trainable.
+            \item Known as He or Kaiming initialisation, after the first author, Kaiming He.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{For a layer from 784 inputs to 256 units}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item normal form: standard deviation $0.0505$;
+            \item uniform form: bound $a = 0.0875$.
+        \end{itemize}
+        \vspace{0.3em}
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{lll}
+            \toprule
+             & \textbf{Xavier} & \textbf{He} \\
+            \midrule
+            variance & $2 / (n_{\text{in}} + n_{\text{out}})$ & $2 / n_{\text{in}}$ \\
+            derived for & tanh & ReLU \\
+            square layer & $1 / n$ & $2 / n$ \\
+            \bottomrule
+        \end{tabular}
+    \end{columns}
+    \src{He, Zhang, Ren and Sun, ``Delving Deep into Rectifiers'' (2015).}
+\end{frame}
+
+\begin{frame}{Thirty ReLU Layers, Measured}
+    \centering
+    \includegraphics[width=0.84\linewidth,height=0.4\textheight,keepaspectratio]{images/autodiff-initialisation/relu_moments_by_layer.pdf}\\[-0.2em]
+    {\scriptsize Mean square of the activations (left) and of the gradient (right) in a stack of 30 ReLU layers of width 256 with zero biases, before training.\par}
+    \vspace{0.2em}
+
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item \textbf{He, variance $2/n$:} the mean square is $0.995$ at layer 1 and $0.401$ at layer 30. The gradient goes from $0.459$ to $0.445$.
+        \item \textbf{Xavier, variance $1/n$:} $0.497$ at layer 1 and $3.7 \times 10^{-10}$ at layer 30. The gradient reaches layer 1 at $8.3 \times 10^{-10}$.
+        \item \textbf{Uniform on $\pm 1/\sqrt{n}$, variance $1/(3n)$, so $g = 1/6$:} the signal ends at $4.3 \times 10^{-24}$ and the gradient at $1.2 \times 10^{-23}$.
+    \end{itemize}
+    {\scriptsize Predicted ratio between layers 30 and 1: 1 for He and $(1/2)^{29} = 1.9 \times 10^{-9}$ for Xavier. Measured: $0.40$ and $7.5 \times 10^{-10}$, both low by the same factor, the random fluctuation of a product of 30 factors at width 256.\par}
+\end{frame}
+
+\begin{frame}{The Effect on Training}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/autodiff-initialisation/training_by_initialisation.pdf}\\[-0.1em]
+        {\scriptsize Training loss of a 20-layer ReLU network of width 64 on a two-class spiral dataset of 1,000 points. Mini-batch gradient descent, batch size 64, learning rate 0.02, same data and same batches for every start.\par}
+        \column{0.45\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item \textbf{Zeros} and \textbf{std 0.01:} the loss stays at $0.693 = \ln 2$ for all 6,000 steps. The first-layer gradient at step 1 is $0$ and $3 \times 10^{-28}$.
+            \item \textbf{Xavier:} the first-layer gradient starts at $3.9 \times 10^{-6}$. The loss first drops below 0.3 at step 1,358, after a long flat stretch.
+            \item \textbf{He:} the gradient starts at $2.8 \times 10^{-3}$ and the loss is below 0.3 at step 253.
+            \item \textbf{Large, variance $8/n$:} the first loss is $16.0$, the first-layer gradient is $4{,}700$, and by the third step the loss is no longer a finite number.
+        \end{itemize}
+        {\scriptsize Xavier and He both reach a training accuracy of 1.000 by step 6,000.\par}
+    \end{columns}
+\end{frame}

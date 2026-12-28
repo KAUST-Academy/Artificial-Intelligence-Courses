@@ -1,0 +1,94 @@
+\section{Derivatives of Programs}
+
+\begin{frame}{The Gradient Is Computed by Software}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.55em}
+            \item Training needs $\nabla_{\theta} L$: one partial derivative of the loss for every parameter, at every step.
+            \item For a network with two or three layers the gradient can be derived on paper and typed in.
+            \item A modern network is a long program: hundreds of layers, branches, loops over a sequence, shared weights. Deriving its gradient by hand is slow, and one wrong sign trains a worse model without raising an error.
+            \item Deep learning libraries therefore compute the gradient \textbf{from the code of the forward pass}. The technique is \textbf{automatic differentiation}.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \textbf{What the technique must deliver}
+        \vspace{0.3em}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Exact} derivatives, up to floating-point rounding.
+            \item A cost close to the cost of \textbf{one forward pass}, whatever the number of parameters.
+            \item It must work on \textbf{any program} built from differentiable steps, with no formula written by the user.
+        \end{enumerate}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{This lecture first shows how that is done. It then turns to the values the parameters hold before the first step, which decide whether those gradients are of any use.}
+\end{frame}
+
+\begin{frame}{Three Ways to Differentiate a Program}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{L{2.4cm}L{3.3cm}L{3.3cm}L{3.3cm}}
+        \toprule
+         & \textbf{Numerical} & \textbf{Symbolic} & \textbf{Automatic} \\
+        \midrule
+        Works on & the function as a black box & a formula & the sequence of operations the program runs \\
+        Produces & an approximate number & a formula for the derivative & an exact number at one input \\
+        Error & truncation and rounding & none & rounding only \\
+        Cost of a gradient with $P$ parameters & $P + 1$ function evaluations & can grow very fast with the size of the formula & a small multiple of one function evaluation (reverse mode) \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.8em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Automatic differentiation is \textbf{neither} of the other two. It applies the exact rules of calculus, as symbolic differentiation does, but to \textbf{numbers}, one elementary operation at a time.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Running Example}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        One function of two inputs is used for every method in this lecture:
+        \[ y = f(x_1, x_2) = \ln x_1 + x_1 x_2 - \sin x_2. \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item At $(x_1, x_2) = (2, 5)$ it gives $y = 11.6521$.
+            \item Calculus gives the exact gradient:
+            \begin{align*}
+                \partial y / \partial x_1 &= 1 / x_1 + x_2 = 5.5, \\
+                \partial y / \partial x_2 &= x_1 - \cos x_2 = 1.7163.
+            \end{align*}
+            \item A program computes $y$ in five elementary steps, $v_1$ to $v_5$. Each has one or two inputs and a derivative known in closed form.
+        \end{itemize}
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, x=1.3cm, y=1.05cm]
+            \node[gvar] (x1) at (0,1.6) {$x_1$};
+            \node[gvar] (x2) at (0,0) {$x_2$};
+            \node[gop] (v1) at (1.2,2.3) {$\ln$};
+            \node[gop] (v2) at (1.2,0.8) {$\times$};
+            \node[gop] (v3) at (1.2,-0.7) {$\sin$};
+            \node[gop] (v4) at (2.4,1.55) {$+$};
+            \node[gout] (v5) at (3.5,0.6) {$-$};
+            \node (y) at (4.4,0.6) {$y$};
+            \draw[gedge] (x1) -- (v1);
+            \draw[gedge] (x1) -- (v2);
+            \draw[gedge] (x2) -- (v2);
+            \draw[gedge] (x2) -- (v3);
+            \draw[gedge] (v1) -- (v4);
+            \draw[gedge] (v2) -- (v4);
+            \draw[gedge] (v4) -- (v5);
+            \draw[gedge] (v3) -- (v5);
+            \draw[gedge] (v5) -- (y);
+            \node[above=0.02cm of v1, gray] {$v_1 = 0.6931$};
+            \node[below=0.02cm of v2, gray] {$v_2 = 10$};
+            \node[below=0.02cm of v3, gray] {$v_3 = -0.9589$};
+            \node[above=0.02cm of v4, gray] {$v_4 = 10.6931$};
+            \node[below=0.02cm of v5, gray] {$v_5 = 11.6521$};
+            \node[left=0.02cm of x1, gray] {$2$};
+            \node[left=0.02cm of x2, gray] {$5$};
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize The computational graph of $f$. Grey numbers are the values at $(2, 5)$.\par}
+    \end{columns}
+    \src{Example function from Baydin et al., ``Automatic Differentiation in Machine Learning: a Survey'' (2018).}
+\end{frame}

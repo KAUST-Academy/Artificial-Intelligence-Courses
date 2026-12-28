@@ -1,0 +1,86 @@
+\section{Where Training Starts}
+
+\begin{frame}{Equal Weights: Units That Stay Identical}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        A network with 2 inputs, 4 tanh hidden units and a sigmoid output, with biases started at zero, is trained for 2,000 steps on 200 points labelled by the sign of $x_1 x_2$.
+        \vspace{0.5em}
+
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{lrr}
+            \toprule
+            \textbf{Start} & \textbf{Loss} & \textbf{Accuracy} \\
+            \midrule
+            all weights 0 & 0.691 & 0.530 \\
+            all weights 0.5 & 0.639 & 0.635 \\
+            random, std 0.5 & 0.130 & 0.975 \\
+            \bottomrule
+        \end{tabular}\\[0.4em]
+        {\scriptsize The larger class holds 53.0\% of the points. A loss of $\ln 2 = 0.693$ is what a constant output of 0.5 gives.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{All zeros:} every hidden unit outputs $\tanh 0 = 0$. The gradients of all weights are zero. Only the output bias learns, and the network predicts the larger class.
+            \item \textbf{All 0.5:} the weights do change, but after training the four hidden units hold the \textbf{same} two weights, $1.214$ and $1.276$. The largest difference between any two units is exactly 0.
+            \item Four units that compute the same function are worth one unit.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \caveat{With equal weights the network has the capacity of a single hidden unit, however wide the layer is.}
+\end{frame}
+
+\begin{frame}{Why the Symmetry Never Breaks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Take two hidden units in the same layer with the same incoming weights and the same outgoing weights.
+            \item \textbf{Forward:} they receive the same inputs through the same weights, so they produce the same activation on every example.
+            \item \textbf{Backward:} they send their activation through the same outgoing weights, so they receive the same adjoint. Their incoming weights get the same gradient.
+            \item \textbf{Update:} equal weights minus equal gradients are still equal.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The argument holds at every step, by induction. Gradient descent \textbf{cannot} separate the two units, whatever the data.
+            \item Nothing here used the value 0.5. Any constant gives the same result, and so does any start in which two units are copies.
+            \item The remedy is to make the units different from the start: draw each weight \textbf{independently at random}. This is called \textbf{symmetry breaking}.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \takeaway{Randomness in the starting weights is a requirement. The remaining choice is the distribution the weights are drawn from, and above all its variance.}
+\end{frame}
+
+\begin{frame}{Random Weights at Three Scales}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/autodiff-initialisation/tanh_activation_histograms.pdf}\\[-0.1em]
+        {\scriptsize Histograms of the activations of layers 1, 5 and 10 in a stack of ten tanh layers of width 256, for 1,000 standard normal inputs, before any training.\par}
+        \column{0.41\textwidth}
+        Weights are drawn from a normal distribution with mean 0. Only the standard deviation differs.
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Small, std 0.01:} the activations shrink at every layer. By layer 10 they are all indistinguishable from 0.
+            \item \textbf{Large, std 1:} the weighted sums are large, tanh saturates, and 87\% of the activations lie within 0.01 of $\pm 1$, in layer 1 and in layer 10 alike.
+            \item \textbf{Xavier, std 0.0625:} the activations stay spread over the range of tanh at every depth.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Same Three Starts, in Numbers}
+    \centering
+    \includegraphics[width=0.84\linewidth,height=0.46\textheight,keepaspectratio]{images/autodiff-initialisation/tanh_std_by_layer.pdf}\\[-0.2em]
+    {\scriptsize Standard deviation of the activations (left) and of the gradient with respect to each layer's weighted sums (right). The backward pass is seeded with a standard normal gradient at layer 10.\par}
+    \vspace{0.2em}
+
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item \textbf{Small:} activations fall from $0.156$ at layer 1 to $1.1 \times 10^{-8}$ at layer 10. The gradient falls from $1.0$ at layer 10 to $6.8 \times 10^{-8}$ at layer 1. Both \textbf{vanish}.
+        \item \textbf{Large:} the forward signal is pinned at saturation. The gradient \textbf{grows} from $0.19$ at layer 10 to $3{,}060$ at layer 1, since each layer multiplies it by a $256 \times 256$ matrix of weights of size 1, which outweighs the small slope of a saturated tanh.
+        \item \textbf{Xavier:} activations $0.63 \to 0.23$ and gradients $0.95 \to 0.27$ over ten layers. Neither collapses.
+    \end{itemize}
+\end{frame}

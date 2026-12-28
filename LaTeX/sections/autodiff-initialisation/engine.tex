@@ -1,0 +1,185 @@
+\section{How an Engine Records and Replays}
+
+\begin{frame}{The Tape}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A reverse-mode engine wraps every number in an object. Each arithmetic operation on such objects does its usual work and also \textbf{writes a record}.
+            \item A record holds three things:
+            \begin{enumerate}\footnotesize
+                \item the \textbf{value} that was computed;
+                \item links to the \textbf{inputs} it was computed from;
+                \item a small function that, given the adjoint of the output, adds the right amounts to the adjoints of the inputs.
+            \end{enumerate}
+            \item The records in order of creation are called the \textbf{tape}. Together with the links they form the computational graph.
+            \item \textbf{Replaying} the tape from the last record to the first, calling each small function, is the reverse sweep.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, node distance=0.42cm]
+            \node[tapebox, draw=gray, fill=gray!10] (a) {leaf \texttt{a}\\value 2};
+            \node[tapebox, draw=gray, fill=gray!10, right=0.5cm of a] (b) {leaf \texttt{b}\\value 5};
+            \node[tapebox, below=0.75cm of a, xshift=1.3cm, minimum width=3.4cm] (m) {\texttt{t = a * b}\quad value 10\\backward: $\adj{a} \mathrel{+}= b\,\adj{t}$, \ $\adj{b} \mathrel{+}= a\,\adj{t}$};
+            \node[tapebox, below=0.75cm of m, minimum width=3.4cm, draw=KAUSTred, fill=KAUSTred!6] (c) {\texttt{c = t + a}\quad value 12\\backward: $\adj{t} \mathrel{+}= \adj{c}$, \ $\adj{a} \mathrel{+}= \adj{c}$};
+            \draw[gedge] (a) -- (m);
+            \draw[gedge] (b) -- (m);
+            \draw[gedge] (m) -- (c);
+            \draw[gedge] (a.west) -- ++(-0.35,0) |- (c.west);
+            \draw[gback, shorten >=2pt] ([xshift=2.45cm]c.north) -- node[right, text=KAUSTred] {replay} ([xshift=2.45cm]m.south);
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize The tape for \texttt{c = a * b + a} at $a = 2$, $b = 5$. Grey arrows show which records are inputs to which.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Minimal Engine: Recording}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+class Value:
+    def __init__(self, data, parents=()):
+        self.data = data
+        self.grad = 0.0
+        self.parents = parents
+        self.backward_fn = lambda: None
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+
+        def backward_fn():
+            self.grad += out.grad
+            other.grad += out.grad
+        out.backward_fn = backward_fn
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+
+        def backward_fn():
+            self.grad += other.data * out.grad
+            other.grad += self.data * out.grad
+        out.backward_fn = backward_fn
+        return out
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item \texttt{data} is the value and \texttt{grad} is the adjoint, zero until the reverse sweep reaches it.
+    \item \texttt{\_\_add\_\_} and \texttt{\_\_mul\_\_} run when Python sees \texttt{+} and \texttt{*}. The user writes ordinary arithmetic.
+    \item Each result remembers its \texttt{parents} and a \texttt{backward\_fn} that knows the local derivatives.
+    \item The product's \texttt{backward\_fn} reads \texttt{self.data} and \texttt{other.data}: the stored values of the forward sweep.
+    \item Every update is \texttt{+=}, because a value used several times receives several contributions.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Minimal Engine: Replaying}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+    def backward(self):
+        order, seen = [], set()
+
+        def visit(node):
+            if node not in seen:
+                seen.add(node)
+                for parent in node.parents:
+                    visit(parent)
+                order.append(node)
+        visit(self)
+        self.grad = 1.0
+        for node in reversed(order):
+            node.backward_fn()
+\end{lstlisting}
+\vspace{-0.3em}
+\begin{lstlisting}[style=py]
+a = Value(2.0)
+b = Value(5.0)
+c = a * b + a
+c.backward()
+print(c.data, a.grad, b.grad)
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+12.0 6.0 2.0
+\end{lstlisting}
+\column{0.47\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item \texttt{visit} lists the nodes so that every node comes \textbf{after} all of its parents. This is a \textbf{topological order} of the graph.
+    \item Walking that list backward guarantees that a node's adjoint is complete before it is passed on: all the steps that used the node have already run their \texttt{backward\_fn}.
+    \item The seed is \texttt{self.grad = 1.0}: the derivative of the output with respect to itself.
+    \item Check: $c = ab + a$ gives $\partial c / \partial a = b + 1 = 6$ and $\partial c / \partial b = a = 2$.
+    \item The class is a complete reverse-mode engine for sums and products. A library adds more operations, arrays in place of single numbers, and speed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Consequences of Adding}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\textbf{A value used many times}
+\begin{lstlisting}[style=py]
+a = Value(3.0)
+y = a * a + a * a
+y.backward()
+print(y.data, a.grad)
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+18.0 12.0
+\end{lstlisting}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item $y = 2a^2$, so $dy/da = 4a = 12$.
+    \item \texttt{a} appears four times in the expression. Four contributions of 3 arrive and are added.
+    \item With \texttt{=} in place of \texttt{+=} the answer would be 3.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{A reverse sweep run twice}
+\begin{lstlisting}[style=py]
+a = Value(2.0)
+b = Value(5.0)
+c = a * b + a
+c.backward()
+c.backward()
+print(a.grad)
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+17.0
+\end{lstlisting}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item The true derivative is 6. The second sweep added to adjoints that the first had left in place.
+    \item An engine that accumulates must be told when to start again from zero.
+\end{itemize}
+\end{columns}
+\vspace{0.2em}
+\caveat{PyTorch accumulates in the same way and for the same reason. Forgetting to reset is a common autograd mistake, and it raises no error.}
+\end{frame}
+
+\begin{frame}{The Graph Is Built While the Program Runs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The tape is written \textbf{during} the forward sweep, by whatever operations are executed. This is called \textbf{define-by-run}, or a dynamic graph.
+            \item Ordinary control flow therefore works with no special support:
+            \begin{itemize}\footnotesize
+                \item a loop that runs seven times leaves seven groups of records;
+                \item of an \texttt{if} and its \texttt{else}, only the branch that ran is on the tape.
+            \end{itemize}
+            \item The graph can differ from one input to the next: a longer sentence gives a longer tape.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The derivative returned is the derivative of the path that was \textbf{actually taken}, at the input that was used.
+            \item A new forward sweep writes a new tape. Records of the previous sweep are no longer needed once its reverse sweep has run.
+            \item Operations done \textbf{outside} the engine's number type leave no record. Converting a value to a plain Python number and back cuts the graph at that point, silently.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \takeaway{Recording has a cost in time and memory on every operation. An engine needs a way to switch it off when no gradient will be asked for.}
+\end{frame}

@@ -1,0 +1,161 @@
+\section{Forward Mode}
+
+\begin{frame}{The Evaluation Trace}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item However complicated a program is, the computer runs it as a \textbf{sequence of elementary operations}: additions, products, logarithms, sines.
+            \item The list of intermediate values in the order they are computed is the \textbf{evaluation trace}. It is the computational graph written as a list.
+            \item Every row has a derivative that is known in closed form:
+            \[ \frac{\partial\,(a b)}{\partial a} = b, \quad \frac{d \ln a}{d a} = \frac{1}{a}, \quad \frac{d \sin a}{d a} = \cos a. \]
+            \item Automatic differentiation is the chain rule applied \textbf{row by row}, with numbers.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.2}
+        \setlength{\tabcolsep}{5pt}
+        \begin{tabular}{llr}
+            \toprule
+            \textbf{Step} & \textbf{Operation} & \textbf{Value} \\
+            \midrule
+            input & $x_1$ & 2 \\
+            input & $x_2$ & 5 \\
+            \midrule
+            $v_1$ & $\ln x_1$ & 0.6931 \\
+            $v_2$ & $x_1 \cdot x_2$ & 10 \\
+            $v_3$ & $\sin x_2$ & $-0.9589$ \\
+            $v_4$ & $v_1 + v_2$ & 10.6931 \\
+            $v_5$ & $v_4 - v_3$ & 11.6521 \\
+            \midrule
+            output & $y = v_5$ & 11.6521 \\
+            \bottomrule
+        \end{tabular}\\[0.5em]
+        {\scriptsize The trace of $y = \ln x_1 + x_1 x_2 - \sin x_2$ at $(2, 5)$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Forward Mode: Carry a Derivative with Every Value}
+    Choose one input, here $x_1$. Next to each value $v$ keep its \textbf{tangent} $\tng{v} = \partial v / \partial x_1$, computed from the tangents of its inputs.
+    \vspace{0.3em}
+
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{llrlr}
+        \toprule
+        \textbf{Step} & \textbf{Value} & & \textbf{Tangent rule} & \textbf{Tangent} \\
+        \midrule
+        input & $x_1$ & 2 & $\tng{x}_1 = 1$ (the seed) & 1 \\
+        input & $x_2$ & 5 & $\tng{x}_2 = 0$ & 0 \\
+        \midrule
+        $v_1$ & $\ln x_1$ & 0.6931 & $\tng{v}_1 = \tng{x}_1 / x_1$ & 0.5 \\
+        $v_2$ & $x_1 x_2$ & 10 & $\tng{v}_2 = \tng{x}_1 x_2 + x_1 \tng{x}_2$ & 5 \\
+        $v_3$ & $\sin x_2$ & $-0.9589$ & $\tng{v}_3 = \cos(x_2)\,\tng{x}_2$ & 0 \\
+        $v_4$ & $v_1 + v_2$ & 10.6931 & $\tng{v}_4 = \tng{v}_1 + \tng{v}_2$ & 5.5 \\
+        $v_5$ & $v_4 - v_3$ & 11.6521 & $\tng{v}_5 = \tng{v}_4 - \tng{v}_3$ & \textbf{5.5} \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.3em}
+
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The value and the tangent are computed \textbf{together}, in one sweep from the inputs to the output. Nothing is stored for later.
+        \item The last tangent is $\partial y / \partial x_1 = 5.5$, the exact answer.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Sweep per Input}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        To get $\partial y / \partial x_2$ the sweep is run again with the other seed, $\tng{x}_1 = 0$ and $\tng{x}_2 = 1$:
+        \vspace{0.5em}
+
+        \centering
+        \small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{llr}
+            \toprule
+            \textbf{Step} & \textbf{Tangent rule} & \textbf{Tangent} \\
+            \midrule
+            $v_1$ & $\tng{x}_1 / x_1$ & 0 \\
+            $v_2$ & $\tng{x}_1 x_2 + x_1 \tng{x}_2$ & 2 \\
+            $v_3$ & $\cos(x_2)\,\tng{x}_2$ & 0.2837 \\
+            $v_4$ & $\tng{v}_1 + \tng{v}_2$ & 2 \\
+            $v_5$ & $\tng{v}_4 - \tng{v}_3$ & \textbf{1.7163} \\
+            \bottomrule
+        \end{tabular}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item One forward sweep answers one question: how does \textbf{everything} change when \textbf{one input} moves?
+            \item With two inputs, two sweeps give the gradient. With $P$ inputs, $P$ sweeps.
+            \item A sweep costs a small constant multiple of evaluating $f$, because each row does a fixed amount of extra arithmetic.
+            \item If $f$ had many outputs, the same single sweep would give the derivative of \textbf{every output} with respect to the seeded input.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Dual Numbers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        Forward mode can be implemented by changing the \textbf{number type}. A \textbf{dual number} is a pair written
+        \[ a + b\,\varepsilon, \qquad \text{with the rule } \varepsilon^2 = 0. \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item $a$ is the value and $b$ is the tangent.
+            \item Arithmetic follows from the rule:
+            \[ (a + b\varepsilon)(c + d\varepsilon) = ac + (ad + bc)\,\varepsilon. \]
+            The $\varepsilon$ part is the product rule.
+            \item For a smooth function, $g(a + b\varepsilon) = g(a) + g'(a)\,b\,\varepsilon$.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Checks by hand}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item $(3 + 1\varepsilon)(4 + 0\varepsilon) = 12 + 4\varepsilon$. The derivative of $4x$ at $x = 3$ is 4.
+            \item $(3 + 1\varepsilon)^2 = 9 + 6\varepsilon$. The derivative of $x^2$ at $x = 3$ is 6.
+            \item Running the example with $x_1 = 2 + 1\varepsilon$ and $x_2 = 5 + 0\varepsilon$ returns $11.6521 + 5.5\,\varepsilon$.
+        \end{itemize}
+        \vspace{0.3em}
+        {\footnotesize The code of $f$ does not change. Only the meaning of $+$, $\times$, $\ln$ and $\sin$ changes, by operator overloading.\par}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{Forward mode is ordinary evaluation on numbers that carry one extra component.}
+\end{frame}
+
+\begin{frame}{What Forward Mode Computes in General}
+    Let $f : \R^n \to \R^m$ have the Jacobian matrix $\mJ$, with $m$ rows and $n$ columns and entries $J_{ij} = \partial y_i / \partial x_j$.
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Seeding the inputs with a vector $\vv \in \R^n$ and sweeping forward returns
+            \[ \mJ\,\vv \in \R^m, \]
+            the \textbf{Jacobian-vector product}: the change in every output when the input moves in direction $\vv$.
+            \item The seed $\vv = \mathbf{e}_j$ returns column $j$ of $\mJ$.
+            \item The full Jacobian needs $n$ sweeps: \textbf{one per input}.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize]
+            \draw[thick, KAUSTblue] (0,0) rectangle (3.2,1.6);
+            \foreach \x in {0.4,0.8,...,2.8} {\draw[gray!40] (\x,0) -- (\x,1.6);}
+            \fill[KAUSTred!25] (1.2,0) rectangle (1.6,1.6);
+            \draw[thick, KAUSTblue] (0,0) rectangle (3.2,1.6);
+            \node at (1.4,0.8) {$\mJ\,\mathbf{e}_j$};
+            \node[above] at (1.6,1.6) {$n$ columns, one per input};
+            \node[rotate=90, above] at (0,0.8) {$m$ rows};
+            \node[below, text width=4.6cm, align=center] at (1.6,-0.1) {one forward sweep fills one column};
+        \end{tikzpicture}
+        \vspace{0.4em}
+
+        \raggedright
+        {\footnotesize For the loss of a network, $n = P$ is the number of parameters and $m = 1$. The Jacobian is one row with $P$ entries, and forward mode fills it one entry per sweep.\par}
+    \end{columns}
+    \vspace{0.4em}
+    \caveat{Forward mode is exact, but for a gradient it has the same weakness as finite differences: its cost grows with the number of inputs.}
+\end{frame}

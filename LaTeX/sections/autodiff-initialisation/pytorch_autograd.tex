@@ -1,0 +1,261 @@
+\section{Autograd in PyTorch}
+
+\begin{frame}[fragile]{The Same Engine, for Tensors}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+x = torch.tensor([2.0, 5.0], requires_grad=True)
+y = torch.log(x[0]) + x[0] * x[1] - torch.sin(x[1])
+
+print(y)          # the value, with a record of its origin
+print(x.grad)     # None: no backward sweep has run yet
+
+y.backward()      # reverse sweep from y, seeded with 1
+print(x.grad)     # dy/dx1 and dy/dx2 at (2, 5)
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+tensor(11.6521, grad_fn=<SubBackward0>)
+None
+tensor([5.5000, 1.7163])
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item \texttt{requires\_grad=True} marks a tensor as one whose adjoint is wanted. Operations on it are recorded from then on.
+    \item \texttt{y} carries \texttt{grad\_fn}: the record of the last operation, a subtraction.
+    \item \texttt{backward()} runs the reverse sweep and \textbf{stores} each adjoint in the \texttt{.grad} field of the tensor it belongs to.
+    \item The result is the gradient computed by hand on the running example: $(5.5,\ 1.7163)$.
+    \item The parameters of an \texttt{nn.Module} are created with \texttt{requires\_grad=True}. Data tensors are not.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Inspecting the Recorded Graph}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+a = torch.tensor(2.0, requires_grad=True)
+b = torch.tensor(5.0, requires_grad=True)
+c = a * b + a
+
+inputs = c.grad_fn.next_functions
+print(type(c.grad_fn).__name__)
+print([type(fn).__name__ for fn, _ in inputs])
+print(a.is_leaf, c.is_leaf, a.grad_fn)
+
+c.backward()
+print(a.grad, b.grad)
+try:
+    c.backward()      # the first sweep freed the records
+except RuntimeError as err:
+    print(str(err).split(" (")[0])
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+AddBackward0
+['MulBackward0', 'AccumulateGrad']
+True False None
+tensor(6.) tensor(2.)
+Trying to backward through the graph a second time
+\end{lstlisting}
+\column{0.42\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item \texttt{grad\_fn} is the tape record. \texttt{next\_functions} links it to the records of its inputs: the product, and the leaf \texttt{a}.
+    \item A \textbf{leaf} is a tensor created by the user. It has no \texttt{grad\_fn}. \texttt{AccumulateGrad} is the record that adds an incoming adjoint to a leaf's \texttt{.grad}.
+    \item Only leaves keep \texttt{.grad} after the sweep. The adjoint of an intermediate tensor such as \texttt{c} is used and dropped.
+    \item After \texttt{backward()} the stored values are freed to save memory, so a second sweep over the same graph fails. Passing \texttt{retain\_graph=True} keeps them.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Gradients Accumulate}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+w = torch.tensor([1.0, -2.0], requires_grad=True)
+
+for step in range(3):
+    loss = (w ** 2).sum()   # gradient: 2w = [2, -4]
+    loss.backward()
+    print(step, w.grad)
+
+w.grad = None               # or optimizer.zero_grad()
+for step in range(3):
+    loss = (w ** 2).sum()
+    loss.backward()
+    print(step, w.grad)
+    w.grad = None
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+0 tensor([ 2., -4.])
+1 tensor([ 4., -8.])
+2 tensor([  6., -12.])
+0 tensor([ 2., -4.])
+1 tensor([ 2., -4.])
+2 tensor([ 2., -4.])
+\end{lstlisting}
+\column{0.44\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item Each forward pass builds a new graph, so calling \texttt{backward()} once per pass is allowed. Each call \textbf{adds} to \texttt{w.grad}.
+    \item In the first loop the weights never change, yet the stored gradient doubles and then triples.
+    \item In a training loop the effect is a step that uses the sum of all gradients since the start. The loss often still falls for a while, which hides the mistake.
+    \item The fix is one line per step: clear the gradients before the backward sweep. For an optimiser this is \texttt{optimizer.zero\_grad()}.
+    \item A training step has a fixed order: clear the gradients, forward, \texttt{backward()}, update.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Switching Recording Off: \texttt{no\_grad} and \texttt{detach}}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+w = torch.tensor(3.0, requires_grad=True)
+
+with torch.no_grad():         # nothing inside is recorded
+    a = w * 2
+print(a.requires_grad, a.grad_fn)
+
+b = (w * w).detach()          # same value, cut from graph
+print(b, b.requires_grad)
+
+c = w * 2 + (w * w).detach()  # 2nd term: a constant
+c.backward()
+print(w.grad)                 # 2, and not 2 + 2w = 8
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+False None
+tensor(9.) False
+tensor(2.)
+\end{lstlisting}
+\column{0.40\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item \texttt{torch.no\_grad()} switches recording off for a \textbf{block of code}. Results have no \texttt{grad\_fn}, and no intermediate value is kept.
+    \item \texttt{.detach()} acts on \textbf{one tensor}. It returns a tensor with the same value that autograd treats as a constant.
+    \item In the last three lines the gradient flows through $2w$ only. The detached term contributes its value to \texttt{c} and nothing to the gradient.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Which Switch, and When}
+    \centering
+    \small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{L{4.3cm}L{3.1cm}L{5.3cm}}
+        \toprule
+        \textbf{Situation} & \textbf{Use} & \textbf{Why} \\
+        \midrule
+        Computing validation or test metrics; making predictions & \texttt{torch.no\_grad()} & No gradient will be asked for. Recording would only spend time and memory. \\
+        Updating parameters by hand & \texttt{torch.no\_grad()} & The update is not part of the function being differentiated. \\
+        Keeping a running total of the loss for a report & \texttt{loss.item()} & Adding the loss tensors themselves keeps every step's graph alive, and memory use grows. \\
+        Using a network's output as a fixed target for another loss & \texttt{.detach()} & The gradient must stop at that tensor. \\
+        Sending a tensor to NumPy or to a plot & \texttt{.detach()} first & \texttt{.numpy()} raises an error on a tensor that requires a gradient. \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+
+    \raggedright
+    {\footnotesize \texttt{model.eval()} is a different switch. It changes how certain layers behave and does not stop recording. Evaluation code normally needs both \texttt{model.eval()} and \texttt{torch.no\_grad()}.\par}
+\end{frame}
+
+\begin{frame}[fragile]{In-Place Operations}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+w = torch.tensor([1.0, 2.0], requires_grad=True)
+h = torch.exp(w)       # backward of exp reuses h
+h += 1                 # overwrites the saved value
+try:
+    h.sum().backward()
+except RuntimeError as err:
+    print(str(err).split(":")[0])
+
+w.grad = None
+loss = (w ** 2).sum()
+loss.backward()
+try:
+    w -= 0.1 * w.grad  # in-place on a tracked leaf
+except RuntimeError as err:
+    print(err)
+
+with torch.no_grad():  # the update stays off the tape
+    w -= 0.1 * w.grad
+print(w)
+\end{lstlisting}
+\column{0.44\textwidth}
+\begin{lstlisting}[style=out]
+one of the variables needed for gradient
+  computation has been modified by an
+  inplace operation
+a leaf Variable that requires grad is being
+  used in an in-place operation.
+tensor([0.8000, 1.6000], requires_grad=True)
+\end{lstlisting}
+\vspace{-0.3em}
+{\scriptsize Output of the listing. The two messages are wrapped here to fit the column.\par}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.35em}
+    \item An in-place operation (\texttt{+=}, \texttt{-=}, methods ending in an underscore such as \texttt{add\_}) overwrites memory. If the tape still needs the old value, the gradient would be wrong.
+    \item PyTorch counts the versions of each tensor and raises an error at \texttt{backward()} in place of returning a wrong gradient.
+    \item \texttt{h = h + 1} makes a new tensor and is always safe.
+    \item Parameter updates are in-place by design, and belong inside \texttt{no\_grad}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Outputs That Are Not a Single Number}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+def f(x):                   # three inputs, two outputs
+    return torch.stack([x[0] * x[1], x[1] * x[2]])
+
+x = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)
+y = f(x)
+try:
+    y.backward()
+except RuntimeError as err:
+    print(err)
+
+u = torch.tensor([1.0, 10.0])
+y.backward(gradient=u)      # u^T J in one sweep
+print(x.grad)
+
+J = torch.autograd.functional.jacobian(f, x)
+print(J)                    # two rows: two sweeps
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+grad can be implicitly created only for scalar outputs
+tensor([ 2., 31., 20.])
+tensor([[2., 1., 0.],
+        [0., 3., 2.]])
+\end{lstlisting}
+\column{0.42\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.5em}
+    \item \texttt{backward()} is a reverse sweep, so it computes a vector-Jacobian product $\vseed^\top \mJ$. For a scalar output the seed is 1 and nothing has to be said.
+    \item For a vector output the seed $\vseed$ must be given. Here $\vseed = (1, 10)$ and the result is row 1 plus ten times row 2 of the Jacobian.
+    \item This is why a per-example loss is reduced to one number, by a mean or a sum, before \texttt{backward()}.
+    \item The full Jacobian costs one sweep per output and is rarely needed in training.
+\end{itemize}
+\end{columns}
+\end{frame}
+
