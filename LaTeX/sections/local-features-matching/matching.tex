@@ -1,0 +1,105 @@
+\section{Matching Descriptors}
+
+\begin{frame}{Nearest Neighbour in Descriptor Space}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item For every descriptor $\vd_i$ of the first image, find the descriptor of the second image at the smallest distance:
+        \[ \mathrm{nn}(i) = \operatorname*{arg\,min}_{j}\ \| \vd_i - \vd'_j \| . \]
+        \item \textbf{Brute force} computes the distance of every pair: 6,658,260 distances for 2,674 and 2,490 keypoints. Search trees and approximate search reduce the cost for large sets of images.
+        \item \textbf{A test pair with a known answer.} The photograph of the wall and a copy of it: warped by a known transformation (turned by $25^\circ$, reduced to 0.75 of its size, tilted), with its contrast reduced to $0.8\,I + 0.1$ and with noise of 2\% of the grey range. A match counts as correct when the second keypoint lies within 3 pixels of the true position.
+        \item \textbf{Every keypoint gets a neighbour, also when its true partner does not exist.} Of the 2,674 keypoints only 1,564 have a keypoint of the copy within 3 pixels of their true position. The nearest neighbour is correct for 1,148: \textbf{42.9\%} of all matches.
+        \item \textbf{A limit on the distance separates poorly.} Keeping the 1,188 matches with the smallest distances gives 73.7\% correct ones. Distances depend on the content: a distinctive patch has no close neighbours, a repeated pattern has many.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Ratio Test}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/local-features-matching/ratio_histogram.pdf}\\[0.1em]
+        {\scriptsize The ratio $r$ for the 2,674 nearest-neighbour matches of the test pair, SIFT descriptors. The medians are 0.35 for the correct and 0.95 for the wrong matches.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Let $\vd'_{(1)}$ and $\vd'_{(2)}$ be the nearest and the second nearest neighbour of $\vd$. The \textbf{distance ratio} is
+            \[ r = \frac{\| \vd - \vd'_{(1)} \|}{\| \vd - \vd'_{(2)} \|}, \qquad 0 \leq r \leq 1 . \]
+            \item \textbf{The ratio test} (Lowe, 2004) keeps a match only if $r$ is below a threshold. Lowe uses 0.8.
+            \item A correct neighbour shows the same point of the scene and is much closer than any other: $r$ is small.
+            \item A wrong neighbour is only the closest of many unrelated descriptors. The second is almost as close: $r$ is near 1.
+            \item The second neighbour measures how crowded the space is around $\vd$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Choosing the Ratio Threshold}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        Rule & Matches kept & Correct & Share correct & Correct ones kept & Wrong ones removed \\
+        \midrule
+        $r < 0.5$ & 835 & 827 & 99.0\% & 72.0\% & 99.5\% \\
+        $r < 0.6$ & 955 & 940 & 98.4\% & 81.9\% & 99.0\% \\
+        $r < 0.7$ & 1,042 & 1,012 & 97.1\% & 88.2\% & 98.0\% \\
+        $r < 0.8$ & 1,188 & 1,065 & 89.6\% & 92.8\% & 91.9\% \\
+        $r < 0.9$ & 1,532 & 1,111 & 72.5\% & 96.8\% & 72.4\% \\
+        no test & 2,674 & 1,148 & 42.9\% & 100.0\% & 0.0\% \\
+        \bottomrule
+    \end{tabular}}\\[0.2em]
+    {\scriptsize The test pair with SIFT descriptors: 1,148 correct and 1,526 wrong nearest-neighbour matches.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item At 0.8 the test removes 91.9\% of the wrong matches and loses 7.2\% of the correct ones. Lowe (2004) reports for the same threshold, on a database of 40,000 keypoints, that it eliminates 90\% of the false matches while discarding less than 5\% of the correct ones.
+        \item A lower threshold gives cleaner matches and fewer of them. A fit that tolerates some wrong matches can use 0.7 to 0.8.
+        \item The test needs the second neighbour to be a \textbf{different} point of the scene. Where a pattern repeats, the correct match has a second neighbour that looks the same, and is rejected.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cross-Check}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.33\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            \node[flabel] at (0,3.0) {image 1};
+            \node[flabel] at (2.6,3.0) {image 2};
+            \node[fpoint, label={[flabel]left:$\vd_1$}] (a1) at (0,2.2) {};
+            \node[fpoint, label={[flabel]left:$\vd_2$}] (a2) at (0,1.1) {};
+            \node[fpoint, label={[flabel]left:$\vd_3$}] (a3) at (0,0) {};
+            \node[fpoint, label={[flabel]right:$\vd'_1$}] (b1) at (2.6,2.2) {};
+            \node[fpoint, label={[flabel]right:$\vd'_2$}] (b2) at (2.6,0.55) {};
+            \draw[fedge, treegreen] ([yshift=2pt]a1.east) -- ([yshift=2pt]b1.west);
+            \draw[fedge, treegreen] ([yshift=-2pt]b1.west) -- ([yshift=-2pt]a1.east);
+            \draw[fedge, treegreen] ([yshift=2pt]a2.east) -- ([yshift=3pt]b2.west);
+            \draw[fedge, treegreen] ([yshift=-1pt]b2.west) -- ([yshift=-2pt]a2.east);
+            \draw[fedge, KAUSTred, dashed] (a3.east) -- ([yshift=-3pt]b2.west);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize An arrow points from a descriptor to its nearest neighbour in the other image. $\vd_3$ has no partner. Its nearest neighbour $\vd'_2$ prefers $\vd_2$, so the dashed match is dropped.\par}
+        \column{0.64\textwidth}
+        {\small \textbf{Cross-check:} keep the pair $(i, j)$ only if $j$ is the nearest neighbour of $i$ \textbf{and} $i$ is the nearest neighbour of $j$. It needs no threshold, and the second search uses the same table of distances.\par}
+        \vspace{0.3em}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            & \multicolumn{2}{c}{SIFT} & \multicolumn{2}{c}{ORB} \\
+            \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+            Rule & Kept & Correct & Kept & Correct \\
+            \midrule
+            Nearest neighbour only & 2,674 & 42.9\% & 2,000 & 67.7\% \\
+            Ratio $r < 0.8$ & 1,188 & 89.6\% & 1,011 & 96.1\% \\
+            Cross-check & 1,343 & 81.0\% & 1,059 & 89.3\% \\
+            Both & 1,088 & 94.5\% & 817 & 97.1\% \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize The test pair. ORB with 2,000 keypoints per image and the Hamming distance.\par}
+        \vspace{0.2em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item The two tests remove different errors, so together they are cleaner than either alone. The price is fewer matches: with SIFT, 1,028 of the 1,148 correct matches remain.
+            \item No test on descriptors reaches 100\%. The wrong matches that remain are left to the fit.
+        \end{itemize}
+    \end{columns}
+\end{frame}

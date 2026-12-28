@@ -1,0 +1,50 @@
+\section{The SIFT Descriptor}
+
+\begin{frame}{A Patch in the Frame of the Keypoint}
+    \centering
+    \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{images/local-features-matching/descriptor_grid.pdf}\\[0.1em]
+    {\scriptsize The keypoint of the orientation example ($\sigma = 8.8$, $\theta = 47.0^\circ$). Left: the window of the descriptor, turned to $\theta$ (red line). Middle: the same window drawn upright. Right: its descriptor, one arrow per orientation bin, with a length in proportion to the entry. Photograph: OpenCV sample image \texttt{home.jpg}, Apache 2.0 licence.\par}
+    \vspace{0.1em}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.1em}
+        \item Lay a square window of $4 \times 4$ cells over the keypoint, turned to its angle $\theta$ and sized by its scale $\sigma$. In OpenCV a cell is $3\sigma$ wide.
+        \item Compute the gradient at every pixel of the window, in the Gaussian image at the scale of the keypoint, and measure its orientation \textbf{relative to} $\theta$.
+        \item In each cell, collect the gradient magnitudes in a histogram with 8 orientation bins of $45^\circ$.
+        \item Write the 16 histograms one after another: $4 \times 4 \times 8 = 128$ numbers, the \textbf{descriptor} $\vd$.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Sixteen Histograms of Eight Bins}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{5.6cm}L{7.7cm}@{}}
+        \toprule
+        Design choice & What it buys \\
+        \midrule
+        Gradients in place of grey values & adding a constant to the image changes nothing \\
+        Window sized by $\sigma$, angles relative to $\theta$ & the size and the rotation of the image drop out \\
+        A histogram per cell & a gradient may move inside its cell, which is $3\sigma$ wide, and still be counted in the same place: small shifts are tolerated \\
+        A Gaussian weight over the window, with standard deviation half its width & pixels near the border count less, so a slightly misplaced window changes the descriptor little \\
+        Each sample shared between neighbouring bins & no jump when a sample crosses the border of a cell or of an orientation bin \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Sharing, worked.} The orientation bins are centred at $0^\circ, 45^\circ, 90^\circ, \dots$ A gradient at $50^\circ$ lies $5/45 = 0.11$ of a bin beyond $45^\circ$. It adds 0.89 of its magnitude to that bin and 0.11 to the bin at $90^\circ$. The same rule applies along the rows and columns of cells.
+        \item Lowe (2004) compared several grids and found $4 \times 4$ cells with 8 orientations to match best.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Normalisation Against Changes of Lighting}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A model of a lighting change:} $I' = aI + b$ with a gain $a > 0$ and an offset $b$. The offset disappears in every gradient. The gain multiplies every gradient, and so every entry of the descriptor, by $a$.
+        \item \textbf{Step 1:} scale the descriptor to unit length, $\vd \leftarrow \vd / \|\vd\|$. The gain cancels.
+        \item \textbf{Step 2:} real changes are not exactly of this form. A highlight or a saturated region makes a few gradients very large. Every entry above 0.2 is cut to 0.2, and the vector is scaled to unit length again. The pattern of orientations then counts for more than a few large magnitudes.
+        \item \textbf{Measured} on the example keypoint with $I' = 0.6\,I + 0.2$: the descriptor moves by $3.3 \times 10^{-7}$, while the $16 \times 16$ patch of grey values moves by 1.00, against a norm of 6.21. In that descriptor 6 of the 128 entries were cut at 0.2.
+        \item Descriptors are compared with the Euclidean distance $\|\vd - \vd'\|$.
+        \item \textbf{Check.} The detector, the orientation and the descriptor were written out in NumPy. At the same 182 keypoints the cosine similarity with the descriptors of OpenCV is 1.0000 in every case. OpenCV stores each entry as an integer, $512\,d_i$ rounded and limited to 255.
+    \end{itemize}
+\end{frame}

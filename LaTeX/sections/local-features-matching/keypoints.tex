@@ -1,0 +1,134 @@
+\section{Keypoints with Scale and Orientation}
+
+\begin{frame}{One Octave of the Pyramid}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            \foreach \lev/\blur in {0/1.60, 1/2.02, 2/2.54, 3/3.20, 4/4.03, 5/5.08} {
+                \node[fgauss] (g\lev) at (0,0.72*\lev) {$\sigma = \blur$};
+            }
+            \foreach \lev/\upper in {0/1, 1/2, 2/3, 3/4, 4/5} {
+                \node[fdog, minimum width=1.0cm] (d\lev) at (2.5,0.72*\lev+0.36) {$D$};
+                \draw[fedge] (g\lev.east) -- (d\lev.west);
+                \draw[fedge] (g\upper.east) -- (d\lev.west);
+            }
+            \draw[decorate, decoration={brace, mirror, amplitude=4pt}, semithick] (3.2,0.72+0.16) -- (3.2,0.72*3+0.56);
+            \node[flabel, align=left, anchor=west] at (3.4,0.72*2+0.36) {searched\\ for\\ extrema};
+            \node[flabel] at (0,4.2) {Gaussian images $L$};
+            \node[flabel] at (2.6,4.2) {differences};
+            \draw[fedge, KAUSTred] (g3.west) -- ++(-0.45,0) |- (-0.2,-0.8);
+            \node[flabel, anchor=west, text=KAUSTred] at (-0.2,-0.8) {every second pixel: next octave};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize One octave with $m = 3$. The numbers are the blur of each image in the pixels of this octave.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item An \textbf{octave} is a doubling of $\sigma$. It is divided into $m$ intervals, so neighbouring levels differ by the factor $k = 2^{1/m}$. \textbf{SIFT}, the scale-invariant feature transform of Lowe (2004), uses $m = 3$ and a first blur of 1.6: $k = 1.26$.
+            \item An extremum needs a level above and a level below it. To search $m$ levels, $m + 2$ differences are needed, and so $m + 3 = 6$ Gaussian images.
+            \item The image with twice the first blur, here $\sigma = 3.20$, is reduced by taking every second pixel. In its own pixels its blur is 1.6 again, and it starts the next octave with a quarter of the pixels.
+            \item Lowe first doubles the size of the input image, which he reports to increase the number of stable keypoints by almost a factor of 4.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Extrema in Space and Scale}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.5cm, y=0.5cm]
+            \foreach \oy/\name in {0/{level below}, 4/{same level}, 8/{level above}} {
+                \fill[KAUSTblue!14] (0,\oy) rectangle (3,\oy+3);
+                \foreach \tick in {0,1,2,3} {
+                    \draw[black!60, semithick] (\tick,\oy) -- (\tick,\oy+3);
+                    \draw[black!60, semithick] (0,\oy+\tick) -- (3,\oy+\tick);
+                }
+                \node[flabel, anchor=west] at (3.4,\oy+1.5) {\name};
+            }
+            \fill[white] (1,5) rectangle (2,6);
+            \draw[black!60, semithick] (1,5) rectangle (2,6);
+            \node[text=KAUSTred, font=\sffamily\bfseries] at (1.5,5.5) {$\times$};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The sample marked with a cross is compared with the 26 shaded samples: 8 in its own difference image and 9 in each of the two neighbouring ones.\par}
+        \column{0.61\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A sample of $D$ is a \textbf{candidate keypoint} if it is positive and at least as large as all 26 neighbours, or negative and at most as large as all of them.
+            \item It is then located more finely than one pixel and one level. A quadratic is fitted to $D$ around the sample. With $\vg$ the gradient and $\mB$ the $3 \times 3$ matrix of second derivatives of $D$ in $(x, y, \text{level})$, taken from differences of neighbouring samples, the extremum of the quadratic lies at the offset
+            \[ \hat{\vx} = -\mB^{-1} \vg, \qquad D(\hat{\vx}) = D + \tfrac{1}{2}\, \vg^{\top} \hat{\vx} . \]
+            \item If an entry of $\hat{\vx}$ exceeds 0.5, the extremum is closer to another sample: move there and fit again.
+            \item The scale follows from the octave $o$ and the refined level $l$: \ $\sigma = 1.6 \cdot 2^{\,o + l/m}$, in pixels of the input image.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Rejecting Weak and Edge-Like Extrema}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Contrast.} An extremum with $|D(\hat{\vx})| < 0.03$, for pixel values between 0 and 1, is discarded: a little noise moves it or removes it.
+        \item \textbf{Edges.} $D$ also responds along edges, where the position along the edge is poorly determined. With the second derivatives $D_{xx}$, $D_{yy}$, $D_{xy}$ of $D$ in the image plane, a keypoint is kept only if
+        \[ D_{xx} D_{yy} - D_{xy}^2 > 0 \qquad \text{and} \qquad \frac{(D_{xx} + D_{yy})^2}{D_{xx} D_{yy} - D_{xy}^2} < \frac{(\gamma + 1)^2}{\gamma} = 12.1 \quad \text{for } \gamma = 10 . \]
+        The first condition holds when the two principal curvatures of $D$ have the same sign. The fraction depends only on their ratio: a ratio of $\gamma$ or more is rejected.
+    \end{itemize}
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        Octave & Image size & Extrema & Located by the fit & Contrast test passed & Edge test passed \\
+        \midrule
+        0 & $512 \times 384$ & 652 & 525 & 154 & 113 \\
+        1 & $256 \times 192$ & 125 & 104 & 42 & 32 \\
+        2 & $128 \times 96$ & 35 & 26 & 15 & 11 \\
+        3 & $64 \times 48$ & 9 & 7 & 3 & 3 \\
+        \midrule
+        All & & 821 & 662 & 214 & 159 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize One photograph of 512 by 384 pixels, with the detector written out in NumPy and the thresholds of Lowe (2004). The image is not doubled first. The 159 survivors lie at 156 distinct places.\par}
+    \end{center}
+\end{frame}
+
+\begin{frame}{The Keypoints of One Photograph}
+    \centering
+    \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{images/local-features-matching/dog_extrema.pdf}\\[0.1em]
+    {\scriptsize Left: the 821 extrema of the difference of Gaussians. Right: the 156 keypoints that pass both tests, each drawn as a circle of radius $3\sigma$. Photograph: OpenCV sample image \texttt{home.jpg} (github.com/opencv/opencv, \texttt{samples/data}, tag 4.10.0), Apache 2.0 licence.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The sky and the clouds are full of extrema, and almost none survives the contrast test. The keypoints sit on windows, ornaments and corners, with circles that match the size of the structure.
+        \item \textbf{Check.} OpenCV doubles the image and uses a lower contrast limit, so it returns 885 keypoints. Of the 156 found here, 139 lie within 2 pixels and a factor of 1.5 in scale of one of them.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Assigning an Orientation}
+    \centering
+    \includegraphics[width=\textwidth,height=0.41\textheight,keepaspectratio]{images/local-features-matching/orientation_histogram.pdf}\\[0.1em]
+    {\scriptsize One keypoint with $\sigma = 8.8$ pixels: a circle of radius $3\sigma$ with its angle, the gradients around it with a circle of radius $1.5\sigma$, and its orientation histogram. The peak is at $\theta = 47.0^\circ$, measured from the $x$ axis towards the $y$ axis. Photograph: OpenCV sample image \texttt{home.jpg}, Apache 2.0 licence.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The gradients around the keypoint, in the Gaussian image closest to its scale, fill a histogram with 36 bins of $10^\circ$. Each pixel adds its gradient magnitude times a Gaussian weight of width $1.5\sigma$.
+        \item The highest peak, refined by a parabola, is the orientation $\theta$. Another local peak above 80\% of it creates a second keypoint at the same place. Here the second peak has 70\%.
+        \item A keypoint is now $(x, y, \sigma, \theta)$. The 156 positions give 182 keypoints. Lowe reports more than one orientation for about 15\% of points.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Points Found Again After a Change of Size}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/local-features-matching/repeatability.pdf}\\[0.1em]
+        {\scriptsize The 500 strongest points of a photograph of 800 by 640 pixels, and at most 500 of a reduced copy of it: at the factor 0.3 the difference of Gaussians finds only 455. A point counts as found again when a point of the copy lies within 3 pixels of it, in the pixels of the original.\par}
+        \column{0.51\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Harris corners with one window size:} 91\% are found again at a size factor of 0.9, 52\% at 0.5 and 12\% at 0.3.
+            \item \textbf{Extrema of the difference of Gaussians:} 78\% at 0.9, 61\% at 0.5 and 33\% at 0.3.
+            \item For a small change of size the corner detector is the more repeatable one. Below a factor of about 0.6 it falls behind: its window no longer covers the same structure.
+            \item The difference of Gaussians also reports the scale. With the image halved, the scale of a keypoint that is found again is 0.50 times the original one in the median.
+            \item Both curves fall: detail finer than the pixels of the reduced copy is lost for any detector.
+        \end{itemize}
+    \end{columns}
+\end{frame}

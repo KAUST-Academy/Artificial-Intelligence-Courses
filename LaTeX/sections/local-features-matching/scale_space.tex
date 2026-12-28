@@ -1,0 +1,78 @@
+\section{Scale Space}
+
+\begin{frame}{A Corner Needs a Scale}
+    \centering
+    \includegraphics[width=\textwidth,height=0.43\textheight,keepaspectratio]{images/local-features-matching/corner_fixed_window.pdf}\\[0.1em]
+    {\scriptsize One bright corner at three magnifications: its tip is rounded with a radius of 2, 8 and 32 pixels. Red circle: the window of the structure tensor, a Gaussian with a standard deviation of 2 pixels, drawn at three standard deviations.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The structure tensor $\mM$ is computed in a window of fixed size. Its eigenvalues $\lambda_1 \geq \lambda_2$ say what the window contains: two large values for a corner, one for an edge.
+        \item At the tip the measured ratio $\lambda_2 / \lambda_1$ is 0.45, then 0.04, then 0.01. The Harris response $R$, with the constant 0.05, is positive in the first image and negative in the other two: the window now sees a curved edge.
+        \item ``Corner'' is a statement about a structure \textbf{at a size}. To find the same points after a change of size, a detector must return a size together with each position.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Scale Space}
+    Let $G_\sigma$ be the Gaussian kernel with standard deviation $\sigma$. The \textbf{scale space} of an image $I$ is the family of its blurred versions, and $\sigma$, in pixels, is the \textbf{scale}:
+    \[ L(x, y, \sigma) = (G_\sigma * I)(x, y), \qquad \sigma > 0 . \]
+    \vspace{-1.2em}
+    \begin{center}
+        \includegraphics[width=0.9\textwidth,height=0.24\textheight,keepaspectratio]{images/local-features-matching/scale_space_levels.pdf}\\[0.1em]
+        {\scriptsize Four levels of the scale space of one photograph (a detail). Photograph: OpenCV sample image \texttt{home.jpg} (github.com/opencv/opencv, \texttt{samples/data}, tag 4.10.0), Apache 2.0 licence.\par}
+    \end{center}
+    \vspace{-0.6em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item Level $\sigma$ has lost the structures much smaller than $\sigma$ and keeps the larger ones. Lowe (2004) cites Koenderink (1984) and Lindeberg (1994) for the result that, under reasonable assumptions, the Gaussian is the only kernel that can build a scale space.
+        \item Two blurs in a row are one blur: $G_{\sigma_1} * G_{\sigma_2} = G_{\sigma}$ with $\sigma^2 = \sigma_1^2 + \sigma_2^2$. A blur of 1.6 followed by one of 1.2 is a blur of 2.0, since $2.56 + 1.44 = 4$. On this image the two results differ by at most 0.00001 of the grey range, so each level can be computed from the one below it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Blob Has a Characteristic Scale}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The Laplacian $\nabla^2 L = L_{xx} + L_{yy}$ responds to blobs. It is strongly negative at the centre of a bright blob.
+            \item Blurring flattens the image, so the response shrinks as $\sigma$ grows. Multiplying by $\sigma^2$ compensates: $\sigma^2 \nabla^2 L$ is the \textbf{scale-normalised Laplacian}.
+            \item At the centre of a bright disc of radius $\rho$ it is
+            \[ -\frac{\rho^2}{\sigma^2}\, e^{-\rho^2 / (2 \sigma^2)} , \]
+            largest in size at $\sigma = \rho / \sqrt{2}$, where it is $-2/e = -0.74$.
+            \item The scale of the peak is the \textbf{characteristic scale} of the structure. Enlarge the image by 2 and the peak moves to twice the scale.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.56\textheight,keepaspectratio]{images/local-features-matching/blob_response.pdf}\\[0.1em]
+        {\scriptsize Scale-normalised Laplacian at the centre of three discs, with its sign changed, computed on images of 257 by 257 pixels. Dotted lines: $\rho / \sqrt{2}$. The measured peaks lie at $\sigma = 2.83$, 5.66 and 11.31 for $\rho = 4$, 8 and 16.\par}
+        \vspace{0.5em}
+        \raggedright
+        \begin{itemize}\small
+            \item Lindeberg (1998) proposed to select scales at such extrema over scale.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Difference of Gaussians}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The \textbf{difference of Gaussians} subtracts two levels of the scale space that are a constant factor $k > 1$ apart:
+            \[ D(x, y, \sigma) = L(x, y, k\sigma) - L(x, y, \sigma) . \]
+            \item The Gaussian obeys $\partial G_\sigma / \partial \sigma = \sigma \nabla^2 G_\sigma$. Replacing the derivative by a difference over the step $k\sigma - \sigma$ gives
+            \[ G_{k\sigma} - G_{\sigma} \;\approx\; (k - 1)\, \sigma^2\, \nabla^2 G_\sigma . \]
+            \item So $D$ is close to the scale-normalised Laplacian times $k - 1$, a factor that is the same at every scale and does not move an extremum.
+            \item The levels $L$ are needed anyway, so $D$ costs one subtraction.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.54\textheight,keepaspectratio]{images/local-features-matching/dog_laplacian.pdf}\\[0.1em]
+        {\scriptsize The two kernels along a radius for $\sigma = 1.6$ and $k = 2^{1/3} = 1.26$. Both are negative at the centre ($-0.023$ and $-0.032$) and change sign once, at 2.53 and at 2.26 pixels.\par}
+        \vspace{0.5em}
+        \raggedright
+        \begin{itemize}\small
+            \item At the centre the two sides have the ratio $(k + 1) / (2k^2)$: 0.71 for $k = 2^{1/3}$, 0.985 for $k = 1.01$.
+        \end{itemize}
+    \end{columns}
+\end{frame}

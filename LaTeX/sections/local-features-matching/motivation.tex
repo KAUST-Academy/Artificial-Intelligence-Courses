@@ -1,0 +1,67 @@
+\section{Correspondence Between Two Images}
+
+\begin{frame}{The Same Points in Two Photographs}
+    \centering
+    \includegraphics[width=\textwidth,height=0.44\textheight,keepaspectratio]{images/local-features-matching/pair_matches.pdf}\\[0.1em]
+    {\scriptsize Two photographs of a painted wall from different positions, with 66 of the 462 pairs of points that the methods of this lecture find and keep. Photographs: OpenCV sample images \texttt{graf1.png} and \texttt{graf3.png} (github.com/opencv/opencv, folder \texttt{samples/data}, tag 4.10.0), Apache 2.0 licence.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item A \textbf{correspondence}, or \textbf{match}, is a pair of positions, one in each image, that show the same point of the scene.
+        \item From enough matches the transformation between the images can be computed. Stitching, finding a known object, following a camera and reconstruction in three dimensions start from matches.
+        \item Position, size, orientation and lighting differ between the images. Matching therefore compares small regions through a description that survives those changes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Four Stages: Detect, Describe, Match, Fit}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[fstage] (det) at (0,0) {Detect};
+        \node[fstage] (des) at (3.5,0) {Describe};
+        \node[fstage] (mat) at (7.0,0) {Match};
+        \node[fstage] (fit) at (10.5,0) {Fit};
+        \draw[fedge] (det) -- (des);
+        \draw[fedge] (des) -- (mat);
+        \draw[fedge] (mat) -- (fit);
+        \node[fdata] at (0,-0.95) {keypoints: position,\\ scale and angle};
+        \node[fdata] at (3.5,-0.95) {one vector, the\\ descriptor, per keypoint};
+        \node[fdata] at (7.0,-0.95) {pairs of keypoints with\\ similar descriptors};
+        \node[fdata] at (10.5,-0.95) {one transformation and\\ the matches that obey it};
+        \node[fdata, text=KAUSTred] at (0,-1.75) {2,674 and 3,506};
+        \node[fdata, text=KAUSTred] at (3.5,-1.75) {128 numbers each};
+        \node[fdata, text=KAUSTred] at (7.0,-1.75) {2,674, then 675};
+        \node[fdata, text=KAUSTred] at (10.5,-1.75) {462 matches agree};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The pipeline of this lecture. Red: what each stage returned for the two photographs of the wall.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Detect} points that can be found again in another image. \textbf{Describe} the surroundings of each point by a vector. \textbf{Match} the vectors of the two images. \textbf{Fit} the transformation that the matches agree on.
+        \item The features are \textbf{local}. Each uses a small patch, so an object that is partly hidden still gives matches from its visible part.
+        \item Every stage makes errors and the next one removes some of them. Of the 2,674 nearest-neighbour matches here, 27.0\% agree with the final transformation. A test on the descriptor distances keeps 675, and the fit keeps 462 of those.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Changes Between Two Views}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{3.3cm}L{4.3cm}L{5.4cm}@{}}
+        \toprule
+        Change & Effect on a patch & Answer in this lecture \\
+        \midrule
+        Size in the image & the same structure covers more or fewer pixels & a keypoint carries a scale $\sigma$, found in scale space \\
+        Rotation in the image plane & the patch is turned & a keypoint carries an angle $\theta$; the descriptor is measured relative to it \\
+        Brightness and contrast & grey values become $aI + b$ & gradients, and a descriptor of unit length \\
+        Viewpoint & the patch is stretched & histograms over cells tolerate small shifts \\
+        Noise & every value is perturbed & smoothing before every measurement \\
+        Clutter, repeated patterns & the nearest descriptor is another point & the ratio test, the cross-check and RANSAC \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A detector should \textbf{follow} a change: in a turned or resized image it should pick the same points of the scene.
+        \item A descriptor should be \textbf{invariant} to it: the same point should give nearly the same vector in both images.
+    \end{itemize}
+\end{frame}

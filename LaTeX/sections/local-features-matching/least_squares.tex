@@ -1,0 +1,29 @@
+\section{Least Squares and Outliers}
+
+\begin{frame}{Fitting a Transformation to Matches}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The matches are pairs of positions $(\vx_i, \vx'_i)$, $i = 1, \dots, n$: $\vx_i = (x_i, y_i)^{\top}$ in the first image, $\vx'_i$ in the second.
+        \item A \textbf{model} is a transformation $f(\vx; \vparam)$ with a parameter vector $\vparam$. It predicts where a point of the first image lies in the second. The \textbf{residual} of a match is the error of that prediction, and least squares minimises the sum of its squares:
+        \[ \mathbf{e}_i = \vx'_i - f(\vx_i; \vparam), \qquad \min_{\vparam}\ \sum_{i=1}^{n} \| \mathbf{e}_i \|^2 . \]
+        \item \textbf{The simplest model} is a shift, $f(\vx) = \vx + \vt$. Its solution is the mean displacement,
+        \[ \vt = \frac{1}{n} \sum_{i=1}^{n} (\vx'_i - \vx_i) . \]
+        One match determines $\vt$. More matches average out the noise of the positions.
+        \item Every match gives two equations, one for $x'$ and one for $y'$. A model needs at least half as many matches as parameters: one for the 2 of a shift, three for the 6 of a $2 \times 2$ matrix and a shift.
+        \item When $f$ is linear in $\vparam$, the minimum solves one linear system.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What One Outlier Does}
+    \centering
+    \includegraphics[width=\textwidth,height=0.33\textheight,keepaspectratio]{images/local-features-matching/outlier_line.pdf}\\[0.1em]
+    {\scriptsize Least squares for a line $y = ax + b$. True line: $y = 0.5x + 1$, noise with standard deviation 0.15. Left: $a = 0.515$, $b = 0.910$. Middle, with the orange point added: $a = 0.314$, $b = 1.498$. Right, 60 points on the line and 40 at random: $a = 0.320$, $b = 1.776$.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item An \textbf{outlier} is a datum that does not follow the model at all: here, a wrong match. An \textbf{inlier} follows it up to noise.
+        \item \textbf{A shift, worked.} Nine matches move by $(10, 0)$ and one wrong match by $(210, -100)$. The mean is $(30, -10)$: off by 22.4 pixels for each of the nine correct matches.
+        \item \textbf{A line.} One wrong point among eleven moves the fitted line at $x = 9$ from 5.54 to 4.33.
+        \item A residual 10 times larger weighs 100 times more, so the fit gives up accuracy on all inliers to shorten one large residual. Wrong matches must be set aside \textbf{before} the least-squares fit.
+    \end{itemize}
+\end{frame}

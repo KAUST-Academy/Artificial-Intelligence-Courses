@@ -1,0 +1,93 @@
+\section{Warping and Stitching}
+
+\begin{frame}{Forward and Inverse Warping}
+    \centering
+    \includegraphics[width=\textwidth,height=0.39\textheight,keepaspectratio]{images/local-features-matching/warp_forward_inverse.pdf}\\[0.1em]
+    {\scriptsize A detail of 120 by 100 pixels warped by a homography that enlarges it 1.7 times and turns it by $12^\circ$. Photograph: a detail of the OpenCV sample image \texttt{graf1.png}, Apache 2.0 licence.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Warping} $I$ by $\mH$ produces the image $J$ with $J(\vx') = I(\vx)$ for $\hx' \sim \mH \hx$.
+        \item \textbf{Forward warping} sends every pixel of $I$ to $\mH \hx$, rounds, and writes its value there. Where the mapping enlarges, pixels of $J$ receive nothing: here 65\% of those inside the detail, which is $1 - 1/1.7^2$.
+        \item \textbf{Inverse warping} runs over the pixels of $J$. For each $\vx'$ it computes $\hx \sim \mH^{-1} \hx'$ and reads $I$ there by bilinear interpolation. Every output pixel gets one value. Written out in NumPy for a whole photograph, it differs from \texttt{cv2.warpPerspective} by 0.25 grey levels of 255 on average and by 1 at most.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Canvas}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.0058cm, y=-0.0058cm]
+            \draw[black!55, dashed, semithick] (0,-80) rectangle (800,663);
+            \draw[KAUSTcyan, very thick] (0,0) rectangle (800,640);
+            \draw[darkorange, very thick] (223.7,-79.8) -- (654.7,145.5) -- (509.1,661.7) -- (42.8,576.0) -- cycle;
+            \node[flabel, text=KAUSTcyan!70!black] at (690,40) {image 2};
+            \node[flabel, text=darkorange!85!black] at (360,300) {image 1, warped};
+            \node[flabel, anchor=south west] at (223.7,-79.8) {$(224, -80)$};
+            \node[flabel, anchor=north west] at (509.1,668) {$(509, 662)$};
+            \node[circle, fill=black, inner sep=1.2pt] at (0,0) {};
+            \node[flabel, anchor=east] at (0,0) {$(0,0)$};
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize The second photograph (800 by 640 pixels), the first one warped into its frame, and the bounding box of both (dashed). Coordinates in pixels of image 2.\par}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Choose one image as the \textbf{reference}. The other is warped into its frame by the estimated homography, here
+            \[ \mH = \begin{pmatrix} 0.7598 & -0.2826 & 223.70 \\ 0.3310 & 1.0337 & -79.85 \\ 0.000337 & 0.0000127 & 1 \end{pmatrix} . \]
+            \item The four corners of image 1 land, to the nearest pixel, at $(224, -80)$, $(655, 145)$, $(509, 662)$ and $(43, 576)$.
+            \item The bounding box of these and of the corners of image 2 runs from 0 to 799 in $x$ and from $-80$ to 662 in $y$. The \textbf{canvas} is 800 by 743 pixels.
+            \item A row index cannot be negative. With $\mT$ the shift by $(0, 80)$, warp image 1 with $\mT \mH$ and place image 2 with its corner at $(0, 80)$.
+            \item 55\% of image 2 is covered by image 1 as well.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Two Photographs Stitched}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{images/local-features-matching/stitched_pair.pdf}\\[0.1em]
+        {\scriptsize The two photographs on one canvas. Orange: the outline of the first, warped. Cyan: the second. Photographs: OpenCV sample images \texttt{graf1.png} and \texttt{graf3.png}, Apache 2.0 licence.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{The whole pipeline:} 2,674 and 3,506 keypoints; 675 matches after the ratio test; 462 inliers of one homography; a canvas of 800 by 743 pixels; inverse warping; blending.
+            \item The estimated homography agrees with the one supplied with the photographs to 1.7 pixels on average.
+            \item On the wall the two photographs fit. The pale car at the bottom of the first stands in front of the wall, off the plane. The homography does not hold for it, and the blend mixes it with the wall behind it.
+            \item Where both photographs are present their grey values differ by 18.8 of 255 on average, with a median of 9.3. The alignment error, the different viewing directions and the exposure all contribute.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Blending the Overlap}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{images/local-features-matching/blending.pdf}\\[0.1em]
+        {\scriptsize A detail of the canvas at the upper border of the second photograph, under two rules. Photographs: OpenCV sample images \texttt{graf1.png} and \texttt{graf3.png}, Apache 2.0 licence.\par}
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Rule in the overlap & Step at the border \\
+            \midrule
+            Image 2 written over image 1 & 29.4 \\
+            Mean of the two images & 16.3 \\
+            Feathering & 8.8 \\
+            Image 1 alone, for comparison & 8.5 \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize Mean grey-level step, of 255, across the border of image 2 where image 1 continues beyond it.\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item In the overlap two values compete for each pixel. Writing one image over the other leaves a visible \textbf{seam} where the upper image ends.
+            \item The mean of the two roughly halves the step.
+            \item \textbf{Feathering} weights each image by the distance $w_k(\vx)$ of the pixel to the nearest border of that image:
+            \[ J = \frac{w_1 I_1 + w_2 I_2}{w_1 + w_2} . \]
+            The weight falls to zero at the image's own border, so nothing jumps there.
+            \item Blending hides differences of brightness. It does not repair a wrong alignment.
+        \end{itemize}
+    \end{columns}
+\end{frame}

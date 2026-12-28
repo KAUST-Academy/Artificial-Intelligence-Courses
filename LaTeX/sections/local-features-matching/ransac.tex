@@ -1,0 +1,106 @@
+\section{RANSAC}
+
+\begin{frame}{RANSAC on a Line, Sample by Sample}
+    \small RANSAC (random sample consensus; Fischler and Bolles, 1981) on a line: a sample is $s = 2$ points, and a point within $\tau$ of their line is an \textbf{inlier}.\par
+    \vspace{0.1em}
+    \centering
+    \includegraphics[width=\textwidth,height=0.29\textheight,keepaspectratio]{images/local-features-matching/ransac_line.pdf}\\[0.1em]
+    {\scriptsize The 100 points of the least-squares example: 60 on the line $y = 0.5x + 1$ and 40 at random. Red circles: the two points of the sample. Band: distance below $\tau = 0.4$. Green: inliers. Three of 11 samples and the final fit are shown.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.02em}
+        \item \textbf{Sample 1} drew two wrong points. Its line has 8 inliers. Sample 8 also drew two wrong points, but its line happens to run close to the true one and has 50 inliers.
+        \item \textbf{Sample 4} drew two points of the true line, 0.53 apart. Its line has 22 inliers: with noise, two close points fix the direction badly. A clean sample is not always a good model.
+        \item \textbf{Sample 6} drew two points of the true line, 3.67 apart: 63 inliers, the best of the 11 samples. They are the 60 points of the line and 3 others that happen to lie near it.
+        \item \textbf{Refit} on the 63 inliers: $a = 0.503$, $b = 0.953$. Least squares on all points: $a = 0.320$, $b = 1.776$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Sample Count, Checked and Applied}
+    \small With $p_{\mathrm{in}}$ the fraction of inliers in the data, $s$ the size of a sample and $p$ the probability with which at least one sample should be clean, the number of samples is $N = \lceil \log(1 - p) / \log(1 - p_{\mathrm{in}}^{\,s}) \rceil$.
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Worked.} A line, $s = 2$, with half of the data wrong, $p_{\mathrm{in}} = 0.5$, and $p = 0.99$: \ $p_{\mathrm{in}}^{\,s} = 0.25$ and $\log(0.01) / \log(0.75) = 16.01$, so $N = 17$.
+        \item \textbf{Checked by simulation.} For 60 inliers among 100 points the formula gives $N = 11$. In 20,000 runs of 11 samples, 99.2\% contained at least one clean sample.
+        \item The formula counts clean samples. Of 1,000 complete runs on the line data with 11 samples, 98.3\% ended with a slope within 0.05 of the true one.
+        \item $p_{\mathrm{in}}$ is not known in advance. In practice $N$ starts from a cautious guess and is recomputed whenever a better model is found, from the inlier fraction of that model.
+        \item \textbf{Raise the inlier fraction first.} This is what the ratio test and the cross-check are for. The model for the two photographs of the wall needs samples of 4 matches. Of all nearest-neighbour matches, 26.5\% are inliers of the best model found, which asks for 930 samples. After the ratio test 65.6\% are, and the formula gives 23.
+        \item Raising $p$ is cheap: for $s = 4$ and $p_{\mathrm{in}} = 0.5$, $p = 0.999$ needs 108 samples in place of 72.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Inlier Threshold}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item $\tau$ is a distance in the units of the data: pixels for matches. It should reflect how far a \textbf{correct} datum can lie from the true model because of noise.
+            \item \textbf{A rule from the noise.} If each coordinate of a correct datum has Gaussian noise with standard deviation $\sigma_n$, the squared distance divided by $\sigma_n^2$ follows a chi-square distribution. To accept 95\% of the inliers:
+            \begin{itemize}
+                \setlength\itemsep{0.1em}
+                \item point to line, one degree of freedom: $\tau^2 = 3.84\,\sigma_n^2$, so $\tau = 1.96\,\sigma_n$;
+                \item point to point in the plane, two degrees of freedom: $\tau^2 = 5.99\,\sigma_n^2$, so $\tau = 2.45\,\sigma_n$.
+            \end{itemize}
+            \item \textbf{Too small:} correct data are rejected, and the final fit rests on few points.
+            \item \textbf{Too large:} wrong data count as inliers, and the final least-squares fit bends towards them.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            $\tau$ & Inliers & On the line & Slope error \\
+            \midrule
+            0.05 & 23 & 23 & 0.007 \\
+            0.1 & 38 & 38 & 0.007 \\
+            0.2 & 55 & 55 & 0.004 \\
+            0.4 & 66 & 60 & 0.007 \\
+            0.8 & 72 & 60 & 0.015 \\
+            1.6 & 81 & 60 & 0.012 \\
+            3.2 & 94 & 60 & 0.099 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The line data: 60 points on the line and 40 at random. The noise of 0.15 in $y$ is $\sigma_n = 0.134$ across the line, so the rule gives $\tau = 0.26$. Medians over 200 runs of 50 samples. Slope error: distance of the refitted slope from 0.5.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{RANSAC for a Line in NumPy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def ransac_line(x, y, tau, n_iter, rng):
+    best = np.zeros(len(x), dtype=bool)
+    for _ in range(n_iter):
+        i, j = rng.choice(len(x), 2, replace=False)
+        a = (y[j] - y[i]) / (x[j] - x[i])
+        b = y[i] - a * x[i]
+        dist = np.abs(a * x - y + b) / np.sqrt(a * a + 1)
+        inliers = dist < tau
+        if inliers.sum() > best.sum():
+            best = inliers
+    a, b = np.polyfit(x[best], y[best], 1)     # refit
+    return a, b, best
+
+rng = np.random.default_rng(0)
+x = rng.uniform(0, 10, 100)
+y = 0.5 * x + 1 + rng.normal(0, 0.15, 100)
+y[60:] = rng.uniform(0, 7, 40)                 # 40 wrong
+a, b, best = ransac_line(x, y, 0.4, 11, rng)
+print(round(a, 3), round(b, 3), best.sum(), best[:60].sum())
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+0.494 1.003 62 58
+\end{lstlisting}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The loop: two indices, the line through the two points, the distance of every point to that line, the count.
+            \item \texttt{np.polyfit} of degree 1 is the least-squares line. On the 62 inliers of the best sample its slope is 0.494; on all 100 points it would be 0.28. Of the 62 inliers, 58 are points of the true line.
+            \item The result depends on the samples drawn. With 20 other seeds for the sampler, 19 runs return a slope between 0.489 and 0.500. One run ends with 36 inliers and a slope of 0.422.
+        \end{itemize}
+    \end{columns}
+\end{frame}

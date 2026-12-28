@@ -1,0 +1,190 @@
+\section{The Homography}
+
+\begin{frame}{A Homography Applied to a Point}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.62\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item A \textbf{homography} $\hx' \sim \mH \hx$ acts on the homogeneous coordinates $\hx = (x, y, 1)^{\top}$ of a point $\vx = (x, y)^{\top}$, where $\sim$ means equal up to a non-zero factor. With $h_{ij}$ the entries of $\mH$, dividing by the third coordinate gives
+            \[ x' = \frac{h_{11} x + h_{12} y + h_{13}}{h_{31} x + h_{32} y + h_{33}}, \quad y' = \frac{h_{21} x + h_{22} y + h_{23}}{h_{31} x + h_{32} y + h_{33}} . \]
+            \item $\mH$ is defined up to a factor, so one usually fixes $h_{33} = 1$.
+            \item One homography fits two images of a plane, or of any scene when the camera only rotates. Otherwise near points shift more than far ones (\textbf{parallax}) and no single homography fits.
+            \item \textbf{Worked.} For $\vx = (100, 50)^{\top}$ and
+            \[ \mH = \begin{pmatrix} 1 & 0.2 & 30 \\ 0.1 & 1.1 & -10 \\ 0.001 & 0 & 1 \end{pmatrix}: \quad \mH \hx = \begin{pmatrix} 140 \\ 55 \\ 1.1 \end{pmatrix}, \]
+            so $\vx' = (140 / 1.1,\ 55 / 1.1) = (127.27,\ 50.00)$.
+        \end{itemize}
+        \column{0.35\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1.25cm, y=-1.25cm]
+            \draw[KAUSTblue, thick, fill=KAUSTblue!8] (0,0) -- (1,0) -- (1,1) -- (0,1) -- cycle;
+            \draw[KAUSTblue, thin, dashed] (0,0) -- (1,1) (1,0) -- (0,1);
+            \node[fpoint] at (0.5,0.5) {};
+            \node[flabel, anchor=south east] at (0,0) {$(0,0)$};
+            \node[flabel, anchor=south west] at (1,0) {$(1,0)$};
+            \node[flabel, anchor=north west] at (1,1) {$(1,1)$};
+            \node[flabel, anchor=north east] at (0,1) {$(0,1)$};
+            \draw[fedge] (0.5,1.5) -- node[right, flabel] {$\mH$} (0.5,1.95);
+            \begin{scope}[shift={(-0.25,2.5)}]
+                \draw[KAUSTred, thick, fill=KAUSTred!8] (0,0) -- (2,0) -- (1.5,1) -- (0,1) -- cycle;
+                \draw[KAUSTred, thin, dashed] (0,0) -- (1.5,1) (2,0) -- (0,1);
+                \node[fwrong] at (0.857,0.571) {};
+                \node[flabel, anchor=south east] at (0,0) {$(0,0)$};
+                \node[flabel, anchor=south west] at (2,0) {$(2,0)$};
+                \node[flabel, anchor=north west] at (1.5,1) {$(1.5,1)$};
+                \node[flabel, anchor=north east] at (0,1) {$(0,1)$};
+            \end{scope}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize A homography sends the unit square to a quadrilateral. Lines stay lines, so the crossing of the diagonals goes to the crossing of the diagonals.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Linear Solve, Worked}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item A match, $(x, y)$ in the first image and $(x', y')$ in the second, gives two equations that are linear in the nine entries of $\mH$. With the entries row by row in $\vh = (h_{11}, h_{12}, h_{13}, h_{21}, \dots, h_{33})^{\top}$:
+        \[ \begin{pmatrix} -x & -y & -1 & 0 & 0 & 0 & x'x & x'y & x' \\ 0 & 0 & 0 & -x & -y & -1 & y'x & y'y & y' \end{pmatrix} \vh = \mathbf{0} . \]
+        \item $n$ matches stack into a matrix $\mA$ with $2n$ rows and 9 columns. The direct linear transformation takes $\vh$ as the right singular vector of $\mA$ with the smallest singular value (Hartley and Zisserman, 2004, chapter 4). Four matches are the minimum, with no three of the points on one line: $\mA$ then has 8 rows and 9 columns, and the solution fits all four without error.
+        \item \textbf{More matches with noise:} the solution minimises $\|\mA \vh\|$, an \textbf{algebraic} error, which is not a distance in the image. Libraries start from it and then reduce the distances in pixels by an iterative method.
+        \item \textbf{Worked.} The unit square and the quadrilateral $(0,0)$, $(2,0)$, $(1.5,1)$, $(0,1)$ give
+        \[ \mH = \begin{pmatrix} 2 & 0 & 0 \\ 0 & 4/3 & 0 \\ 0 & 1/3 & 1 \end{pmatrix}, \qquad \mH\, (0.5, 0.5, 1)^{\top} = (1,\ 0.667,\ 1.167)^{\top} \ \Rightarrow\ (0.857,\ 0.571) . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Linear Solve in NumPy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def homography(src, dst):
+    rows = []
+    for (x, y), (u, v) in zip(src, dst):
+        rows.append([-x, -y, -1, 0, 0, 0, u * x, u * y, u])
+        rows.append([0, 0, 0, -x, -y, -1, v * x, v * y, v])
+    _, s, Vt = np.linalg.svd(np.array(rows, dtype=float))
+    H = Vt[-1].reshape(3, 3)       # smallest singular value
+    return H / H[2, 2]
+
+src = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+dst = np.array([[0, 0], [2, 0], [1.5, 1], [0, 1]])
+H = homography(src, dst)
+print(np.round(H, 4) + 0.0)
+q = H @ np.array([0.5, 0.5, 1.0])     # centre of the square
+print(q.round(4), (q[:2] / q[2]).round(4))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[[2.     0.     0.    ]
+ [0.     1.3333 0.    ]
+ [0.     0.3333 1.    ]]
+[1.     0.6667 1.1667] [0.8571 0.5714]
+\end{lstlisting}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item \texttt{src} and \texttt{dst} hold $n \geq 4$ matches, one per row: \texttt{(x, y)} in the first image, \texttt{(u, v)} for $(x', y')$. Each match appends its two rows of $\mA$.
+            \item \texttt{np.linalg.svd} returns the full $9 \times 9$ matrix $\mathbf{V}^{\top}$ with its rows ordered by falling singular value, so \texttt{Vt[-1]} is the solution, also for four matches.
+            \item The division by \texttt{H[2, 2]} sets $h_{33} = 1$.
+            \item The result is the matrix of the worked example. \texttt{cv2.getPerspectiveTransform} agrees to within $10^{-15}$.
+            \item The last two lines apply $\mH$ to the centre of the square and divide by the third coordinate.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{RANSAC for a Homography}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{images/local-features-matching/ransac_homography.pdf}\\[0.1em]
+        {\scriptsize Two of 500 samples on the two photographs of the wall. Orange: the four matches of the sample. Green: every sixth match that agrees with the homography of the sample to within 3 pixels. Photographs: OpenCV sample images \texttt{graf1.png} and \texttt{graf3.png}, Apache 2.0 licence.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Sample:} $s = 4$ matches. \textbf{Fit:} the linear solve.
+            \item \textbf{Distance} of a match to the model, in pixels: where $\mH$ sends the first point against where the second point is,
+            \[ e_i = \big\| \vx'_i - \pi(\mH \hx_i) \big\|, \]
+            with $\pi\big((a, b, c)^{\top}\big) = (a/c,\ b/c)^{\top}$. A match is an inlier if $e_i < \tau$. Here $\tau = 3$.
+            \item \textbf{The data:} the 675 matches that pass the ratio test. A sample with a wrong match usually gives a homography that few matches obey: 290 of the 500 samples have fewer than 10 inliers.
+            \item \textbf{The best sample} has 443 inliers, 65.6\% of the matches. Refitting on the inliers and counting again, until the set is stable, ends with 462.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Inliers Against the Threshold}
+    \centering
+    \includegraphics[width=\textwidth,height=0.47\textheight,keepaspectratio]{images/local-features-matching/inliers_threshold.pdf}\\[0.1em]
+    {\scriptsize The test pair with a known homography: all 2,674 nearest-neighbour matches, 1,148 of them correct; 500 samples per threshold. Left: inliers of the best sample. Right: mean distance, over a grid of 80 points, between where the refitted and the true homography send a point.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Small $\tau$:} at 0.25 pixels only 208 of the 1,148 correct matches are accepted, and the error is 0.57 pixels.
+        \item \textbf{Middle:} from 1 to 12 pixels the error stays between 0.12 and 0.22 pixels. At $\tau = 5$ all correct matches and 46 wrong ones are inliers. OpenCV uses 3 pixels unless told otherwise.
+        \item \textbf{Large $\tau$:} at 80 pixels, 300 wrong matches count as inliers and the error is 17.2 pixels.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Least Squares, RANSAC and the Sample Count, Measured}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}L{8.0cm}rr@{}}
+        \toprule
+        Method, on the 675 matches of the two photographs & Matches used & Gap (pixels) \\
+        \midrule
+        Linear solve on all matches, written out & 675 & 392.2 \\
+        Least squares on all matches, OpenCV & 675 & 53.0 \\
+        RANSAC with 500 samples and one refit, written out & 443 & 1.7 \\
+        RANSAC, OpenCV & 457 & 1.9 \\
+        \bottomrule
+    \end{tabular}}\\[0.2em]
+    {\scriptsize Gap: mean distance, over a grid of 80 points, to where the homography supplied with the photographs sends the point. That homography is a measurement as well. The two RANSAC results differ from each other by 0.3 pixels.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item About a third of the matches are outliers, and least squares on all of them is useless.
+        \item \textbf{The formula is optimistic.} It asks for 23 samples. In 100 such runs with one refit, the best sample had 115 to 444 inliers, and the gap reached 9.7 pixels. Yet each run drew a sample of four final inliers: four correct matches carry noise, and their homography can be poor far from them.
+        \item \textbf{Refit and recount.} With the refit repeated until the inlier set is stable, the same 100 runs end with 388 to 463 inliers, 462 in the median, and the gap never exceeds 1.7 pixels.
+        \item Libraries are generous for this reason. By default OpenCV allows up to 2,000 samples, asks for a confidence of 0.995, and refines the result on the inliers by an iterative method.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Matching and RANSAC in OpenCV}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.61\textwidth}
+\begin{lstlisting}[style=py]
+import cv2
+import numpy as np
+
+a = cv2.imread("graf1.png")                  # B, G, R order
+b = cv2.imread("graf3.png")
+ga = cv2.cvtColor(a, cv2.COLOR_BGR2GRAY)
+gb = cv2.cvtColor(b, cv2.COLOR_BGR2GRAY)
+sift = cv2.SIFT_create()
+ka, da = sift.detectAndCompute(ga, None)
+kb, db = sift.detectAndCompute(gb, None)
+two = cv2.BFMatcher(cv2.NORM_L2).knnMatch(da, db, k=2)
+keep = [m for m, n in two if m.distance < 0.8 * n.distance]
+src = np.float32([ka[m.queryIdx].pt for m in keep])
+dst = np.float32([kb[m.trainIdx].pt for m in keep])
+H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 3.0)
+print(len(ka), len(kb), len(keep), int(mask.sum()))
+
+h, w = gb.shape
+warped = cv2.warpPerspective(a, H, (w, h))
+filled = (warped.sum(axis=2) > 0).mean()
+print(warped.shape, filled.round(2))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+2674 3506 675 457
+(640, 800, 3) 0.55
+\end{lstlisting}
+        \column{0.36\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \texttt{detectAndCompute} returns the keypoints and one row of 128 numbers per keypoint.
+            \item \texttt{knnMatch} with \texttt{k=2} returns the two nearest neighbours, which the ratio test needs.
+            \item \texttt{findHomography} runs RANSAC with $\tau = 3$ pixels. \texttt{mask} marks the inliers: 457 of 675.
+            \item \texttt{warpPerspective} draws the first photograph in the frame of the second. It fills 55\% of it.
+            \item The files are the two OpenCV sample images. Run with OpenCV 5.0.0.
+        \end{itemize}
+    \end{columns}
+\end{frame}

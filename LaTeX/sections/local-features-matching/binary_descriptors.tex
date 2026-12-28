@@ -1,0 +1,83 @@
+\section{Binary Descriptors}
+
+\begin{frame}{A Descriptor Made of Bits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{images/local-features-matching/brief_pairs.pdf}\\[0.1em]
+        {\scriptsize A patch of 31 by 31 pixels, and its smoothed version with 24 of the 256 pairs of positions that are compared. Photograph: a detail of the OpenCV sample image \texttt{graf1.png}, Apache 2.0 licence.\par}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{BRIEF}, ``Binary Robust Independent Elementary Features'' (Calonder et al., 2010), compares brightness values. In the smoothed patch, for $n_d$ pairs of positions $(\mathbf{u}_i, \mathbf{v}_i)$,
+            \[ \text{bit}_i = 1 \ \text{ if } \ I(\mathbf{u}_i) < I(\mathbf{v}_i), \quad \text{and } 0 \text{ otherwise.} \]
+            \item The pairs are drawn at random \textbf{once} and used for every patch. The authors found a Gaussian spread with standard deviation $S/5$ in an $S \times S$ patch to work best.
+            \item With $n_d = 256$ the descriptor has 32 bytes. The 128 numbers of SIFT take 512 bytes as 32-bit floats.
+            \item A comparison is unchanged by $I' = aI + b$ with $a > 0$.
+            \item The bits carry no scale and no orientation. The pairs sit at fixed places, so a turned patch gives other bits.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Hamming Distance}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The \textbf{Hamming distance} of two bit strings is the number of positions in which they differ: the count of ones in their exclusive or.
+            \begin{center}
+            \vspace{0.2em}
+            {\ttfamily
+            \begin{tabular}{@{}rl@{}}
+                & 10110100 \\
+                xor & 10011101 \\
+                \midrule
+                & 00101001
+            \end{tabular}}
+            \qquad distance 3
+            \end{center}
+            \item For 256 bits that is four exclusive-or operations on 64-bit words and four counts of ones, with no multiplication.
+            \item If the bits of two unrelated descriptors were independent and fair, their distance would have mean $256 / 2 = 128$ and standard deviation $\sqrt{256}/2 = 8$.
+            \item Measured: random pairs have mean 126.2 and standard deviation 20.4. The bits are correlated, so the descriptor holds less than 256 independent bits.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{images/local-features-matching/hamming_histogram.pdf}\\[0.1em]
+        {\scriptsize ORB descriptors, 2,000 per image, of a photograph and of a warped copy whose true mapping is known. Blue and red: distance to the nearest neighbour in the other image when it is the correct point (median 31) and when it is a wrong one (median 62). Grey: 20,000 random pairs. Dotted line: 128.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{ORB: Orientation and Scale for a Bit Descriptor}
+    \small ORB (Rublee et al., 2011), ``Oriented FAST and Rotated BRIEF'', gives the bit descriptor what the keypoint of SIFT has.
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{1.8cm}L{11.5cm}@{}}
+        \toprule
+        Stage & How ORB does it \\
+        \midrule
+        Detect & \textbf{FAST}, features from accelerated segment test (Rosten et al., 2010): a pixel is a corner if, on a circle of 16 pixels around it, $n$ contiguous pixels are all brighter than the centre by more than a threshold $t$, or all darker. ORB uses $n = 9$. \\
+        Rank & The authors found that FAST also responds strongly along edges. ORB orders the corners by their Harris response and keeps the best. \\
+        Scale & FAST runs on every level of an image pyramid. OpenCV defaults: 8 levels, a factor of 1.2 apart. \\
+        Orientation & The \textbf{intensity centroid}: with $m_{10} = \sum x\, I(x, y)$ and $m_{01} = \sum y\, I(x, y)$ over the patch, taken about its centre, \ $\theta = \operatorname{atan2}(m_{01}, m_{10})$. \\
+        Describe & 256 comparisons in a patch of 31 by 31 pixels, the pairs rotated by $\theta$ in steps of $12^\circ$. The pairs come from a greedy search for bits with a mean near 0.5 and little correlation. \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.4em}
+    Unlike SIFT, a keypoint gets one orientation only, and its scale is one of the pyramid levels.
+\end{frame}
+
+\begin{frame}{Rotation and Size: Three Descriptors Measured}
+    \centering
+    \includegraphics[width=\textwidth,height=0.41\textheight,keepaspectratio]{images/local-features-matching/invariance_curves.pdf}\\[0.1em]
+    {\scriptsize A photograph of 800 by 640 pixels against a rotated copy (left) and a reduced copy (right), each with noise of 2\% of the grey range; about 1,000 keypoints per image. Plotted: the share of keypoints whose nearest descriptor in the copy is the correct point. The plain bit descriptor is the 256 comparisons in NumPy at the ORB keypoints, without orientation or scale.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Rotation.} The plain bit descriptor falls from 98\% at $0^\circ$ to 72\% at $15^\circ$, 44\% at $20^\circ$ and 7\% at $30^\circ$. ORB stays between 76\% and 86\% from $5^\circ$ to $180^\circ$, and SIFT between 67\% and 78\%.
+        \item \textbf{Size.} At half the size: SIFT 52.4\%, ORB 43.3\%, the plain bit descriptor 10.9\%.
+        \item \textbf{Cost} on one laptop processor with four threads, shared with other programs, in seven rounds: detecting and describing took 58 to 112~ms with SIFT and 6 to 22~ms with ORB; brute-force matching of 2,000 against 2,000 descriptors took 12 to 27~ms and 7 to 15~ms.
+    \end{itemize}
+\end{frame}

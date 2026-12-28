@@ -1,0 +1,36 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\small
+        \setlength\itemsep{0.5em}
+        \item \textbf{A corner exists at a size.} One rounded corner gave $\lambda_2 / \lambda_1 = 0.45$, 0.04 and 0.01 in the same window at three magnifications. The scale space $L(x, y, \sigma) = G_\sigma * I$ holds the image at every size, and the difference of Gaussians $D = L(k\sigma) - L(\sigma) \approx (k - 1)\sigma^2 \nabla^2 L$ peaks at the characteristic scale of a structure, $\sigma = \rho / \sqrt{2}$ for a disc.
+        \item \textbf{A keypoint is $(x, y, \sigma, \theta)$.} It is an extremum of $D$ among 26 neighbours that passes a contrast test ($|D| \geq 0.03$) and an edge test (limit 12.1), with $\theta$ from a 36-bin histogram of gradient orientations. On one photograph 821 extrema became 156 positions and 182 keypoints.
+        \item \textbf{The SIFT descriptor is 16 histograms of 8 orientation bins,} measured in the frame of the keypoint, scaled to unit length, cut at 0.2 and scaled again: 128 numbers. Each step removes one change: size, rotation, offset and gain of the lighting, small shifts.
+        \item \textbf{A binary descriptor is 256 brightness comparisons,} compared with the Hamming distance. Without orientation it failed beyond $15^\circ$ to $20^\circ$ of rotation; ORB adds an angle and a pyramid.
+        \item \textbf{The nearest neighbour is often wrong:} 42.9\% correct on the test pair. The ratio test at 0.8 removed 91.9\% of the wrong matches and lost 7.2\% of the correct ones. The cross-check removes other errors.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summary (Continued)}
+    \begin{itemize}\small
+        \setlength\itemsep{0.5em}
+        \item \textbf{Least squares cannot tolerate one outlier.} One wrong match in ten moved the estimated shift by 22.4 pixels, because a residual 10 times larger weighs 100 times more.
+        \item \textbf{RANSAC searches for a clean minimal sample} and counts the data within $\tau$ of its model. The number of samples is $N = \lceil \log(1 - p) / \log(1 - p_{\mathrm{in}}^{\,s}) \rceil$: 17 for a line at 50\% inliers, 72 for $s = 4$. The threshold comes from the noise: $1.96\,\sigma_n$ for a line, $2.45\,\sigma_n$ for a point.
+        \item \textbf{A homography is a $3 \times 3$ matrix acting on homogeneous coordinates,} $\hx' \sim \mH \hx$, with 8 degrees of freedom. It holds for a plane and for a camera that only rotates. Each match gives two linear equations; four matches, or more in the least-squares sense, give $\mH$ as the singular vector of the smallest singular value.
+        \item \textbf{On two real photographs} 675 matches passed the ratio test and 462 obeyed one homography, which agreed with the supplied one to 1.7 pixels. Least squares on all 675 was off by 53 pixels or more. The sample count of the formula was too small until the refit was repeated.
+        \item \textbf{Stitching is inverse warping onto a canvas and blending.} Forward warping left 65\% of the pixels empty at a magnification of 1.7. Feathering reduced the step at the seam from 29.4 to 8.8 grey levels. What is not on the plane does not line up.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{-0.05em}
+        \item A bright disc of radius 10 pixels is photographed again from twice the distance. At which scale does the scale-normalised Laplacian peak in each photograph?
+        \item An octave is divided into $m = 2$ intervals in place of 3. Give the factor $k$, the blur of each Gaussian image of the first octave, and the number of difference images.
+        \item A gradient lies at $80^\circ$ relative to the angle of the keypoint. Which two orientation bins receive it, and with which weights? What changes in the descriptor if all gradients double?
+        \item Two 8-bit descriptors are 11001010 and 01001110. Compute their Hamming distance. Why does a plain bit descriptor change when the patch is turned by $90^\circ$?
+        \item One descriptor has distances 120 and 130 to its two nearest neighbours, another has 200 and 400. Which match passes the ratio test at 0.8? Which would a limit of 150 on the distance keep? Explain the disagreement.
+        \item A model needs $s = 3$ matches and 40\% of the data are outliers. Compute the number of samples for $p = 0.99$. What is it if a ratio test first brings the outliers down to 20\%?
+        \item Two photographs of a room, taken a metre apart, are stitched. The floor lines up and the chairs appear twice. Explain why, and say which case for a homography the floor satisfies.
+    \end{enumerate}
+\end{frame}
