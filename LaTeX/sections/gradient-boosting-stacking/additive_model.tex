@@ -1,0 +1,71 @@
+\section{Boosting as an Additive Model}
+
+\begin{frame}{The Running Example: Adult Census Income}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.25em}
+            \item \textbf{Task:} predict whether a person's annual income exceeds 50,000 US dollars from 1994 census records. 48,842 rows; 23.9\% are positive.
+            \item \textbf{Features used:} 12. Five are numeric (age, years of education, capital gain, capital loss, hours per week) and seven are categorical (work class, marital status, occupation, relationship, race, sex, native country).
+            \item \textbf{Missing values:} 3,620 rows (7.4\%) lack work class, occupation or native country.
+            \item \textbf{Split}, stratified by the label: 29,304 rows for training, 9,769 for validation, 9,769 for the test.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{l c}
+            \toprule
+            \multicolumn{2}{c}{\textbf{Predict 23.9\% for everyone}} \\
+            \midrule
+            Test accuracy & 0.761 \\
+            Test log loss & 0.550 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.8em}
+        \raggedright
+        {\footnotesize Every test result in this lecture is read against these two numbers. Settings are chosen on the validation rows or by cross-validation inside the training rows; the test rows never choose one.\par}
+    \end{columns}
+    \vspace{0.5em}
+    {\scriptsize Data: B. Becker and R. Kohavi, \textit{Adult}, UCI Machine Learning Repository, 1996, licence CC BY 4.0, read from OpenML (data set 1590). Dropped: the survey weight \texttt{fnlwgt}, and \texttt{education}, which repeats \texttt{education-num} as text. A benchmark table: a model fitted to it gives no ground for decisions about people.\par}
+\end{frame}
+
+\begin{frame}{An Additive Model Built in Stages}
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item \textbf{Additive model:} the prediction is a constant $F_0$ plus $M$ basis functions, here trees $h_m$, each scaled by the learning rate $0 < \nu \leq 1$:
+        \[ F_M(\mathbf{x}) = F_0 + \sum_{m=1}^{M} \nu \, h_m(\mathbf{x}) . \]
+        \item Fitting all $M$ trees jointly is out of reach: the structure of one tree is already a search over splits.
+        \item \textbf{Forward stagewise fitting} adds one tree at a time and never returns to an earlier one. Stage $m$ solves
+        \[ h_m = \operatorname*{arg\,min}_{h} \; \sum_{n=1}^{N} L\big( y_n , \, F_{m-1}(\mathbf{x}_n) + h(\mathbf{x}_n) \big) . \]
+        \item The model after stage $m$ is a legitimate model on its own. This is why one fitted ensemble gives a whole \textbf{path} of models, one for each number of trees.
+    \end{itemize}
+    \vspace{0.2em}
+    {\footnotesize The stage problem needs only the loss $L$: changing the loss changes the algorithm.\par}
+    \vspace{0.4em}
+\end{frame}
+
+\begin{frame}{What the Loss Function Decides}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.4cm} L{2.6cm} L{2.6cm} L{4.2cm}}
+        \toprule
+        \textbf{Loss} $L(y, F)$ & \textbf{Formula} & \textbf{Best constant} $F_0$ & \textbf{Stagewise fitting gives} \\
+        \midrule
+        Squared & $\tfrac{1}{2} (y - F)^2$ & Mean of $y$ & Residual fitting \\
+        \addlinespace[0.35em]
+        Absolute & $|y - F|$ & Median of $y$ & A fit that follows the median and resists outliers \\
+        \addlinespace[0.35em]
+        Logistic (log loss), $y \in \{0, 1\}$ & $\log(1 + e^{F}) - y F$ & Log-odds of the positive share & A classifier whose output $\sigma(F)$ is a probability \\
+        \addlinespace[0.35em]
+        Exponential, $\tilde{y} \in \{-1, +1\}$ & $e^{-\tilde{y} F}$ & Half the log-odds & AdaBoost \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item AdaBoost reweights points and residual fitting subtracts predictions. Both are this one procedure, applied to two different losses.
+        \item For the exponential loss the stage problem can be solved exactly, and its solution is the classifier vote and the weight update of AdaBoost.
+        \item For most other losses the stage problem has no closed form. Gradient boosting replaces it by one step of gradient descent.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,140 @@
+\section{Regularising a Boosted Model}
+
+\begin{frame}{Shrinkage: Loss Against the Number of Trees}
+    \centering
+    \includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{images/gradient-boosting-stacking/learning_rates.pdf}\\[0.2em]
+    {\scriptsize Adult: log loss on the 29,304 training rows and the 9,769 validation rows against the number of trees (logarithmic axis), for three learning rates. Trees of depth 3, histogram split search. The dashed line marks the lowest validation loss.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The training loss falls for as long as trees are added. The validation loss turns: after 115 trees for $\nu = 0.5$, 776 for $\nu = 0.1$ and 3,683 for $\nu = 0.02$.
+        \item Past the turn the model keeps the trees and pays for them. With $\nu = 0.5$ the validation loss rises from 0.2802 to 0.2954 by tree 600.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Trade Between $\nu$ and the Number of Trees}
+    \centering
+    {\footnotesize
+    \begin{tabular}{c c c c c}
+        \toprule
+        $\nu$ & \textbf{Best} $M$ & $\nu \times M$ & \textbf{Validation log loss} & \textbf{Unbroken run within 0.001} \\
+        \midrule
+        0.5 & 115 & 58 & 0.2802 & trees 104 to 157 \\
+        0.1 & 776 & 78 & 0.2760 & trees 593 to 1,189 \\
+        0.02 & 3,683 & 74 & 0.2758 & trees 2,713 to 5,886 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.2em}
+        \item $\nu$ and $M$ are one decision: the product $\nu \times M$ stayed between 58 and 78 while $M$ changed by a factor of 32.
+        \item Going from 0.5 to 0.1 lowered the validation loss by 0.004. Going from 0.1 to 0.02 lowered it by 0.0002, which is no gain, at almost five times the number of trees.
+        \item The curve is \textbf{flat around its minimum}: with $\nu = 0.1$ every $M$ from 593 to 1,189 is within 0.001 of the best. The stretch is 54, 597 and 3,174 trees long, or 0.47, 0.77 and 0.86 of the best $M$: a smaller $\nu$ widens it mostly because every count scales with $1 / \nu$.
+        \item Practical order: fix a moderate $\nu$ and let the data choose $M$. Every tree is evaluated for every prediction, so $M$ is also the cost of using the model.
+    \end{itemize}
+    \vspace{0.2em}
+    {\scriptsize Adult, trees of depth 3, histogram split search. One table and one split of it.\par}
+\end{frame}
+
+\begin{frame}{Row and Column Subsampling}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item \textbf{Rows:} fit each tree on a random fraction of the training rows, drawn afresh for every tree (stochastic gradient boosting; Friedman, 2002).
+        \item \textbf{Columns:} let each tree, or each split, choose among a random fraction of the features, as a random forest does.
+    \end{itemize}
+    \vspace{0.1em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{c c c c}
+        \toprule
+        \textbf{Fraction of rows} & \textbf{Fraction of columns} & \textbf{Lowest validation log loss} & \textbf{At tree} \\
+        \midrule
+        1.0 & 1.0 & 0.2768 & 1,083 \\
+        0.5 & 1.0 & 0.2841, 0.2856, 0.2853 & 475, 568, 543 \\
+        1.0 & 0.5 & 0.2774, 0.2777, 0.2777 & 985, 1,058, 873 \\
+        0.5 & 0.5 & 0.2839, 0.2847, 0.2848 & 1,031, 865, 587 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    {\scriptsize Adult, exact split search (scikit-learn \texttt{GradientBoostingClassifier}), depth 3, $\nu = 0.1$, up to 1,500 trees; columns drawn per split. Three random seeds for each subsampled setting.\par}
+    \vspace{-0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Half of the columns: the same loss to within 0.001 on all three seeds, while each split examines half as many features.
+        \item Half of the rows: a \textbf{higher} loss on all three seeds, by 0.007 to 0.009. On this table row subsampling cost accuracy; its benefit has to be tested before it is assumed.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Tree Depth Is the Order of Interaction}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item A stump looks at one feature. A sum of stumps is therefore a sum of one-feature functions,
+        \[ F(\mathbf{x}) = F_0 + f_1(x_1) + f_2(x_2) + \dots + f_D(x_D) , \]
+        an \textbf{additive} model: the effect of one feature cannot depend on the value of another.
+        \item A tree of depth 2 can ask about a second feature inside each branch of the first. Its leaves are regions such as ``$x_1 > a$ and $x_2 \leq b$'', which is an \textbf{interaction} of two features.
+        \item A tree of depth $d$ tests at most $d$ features on the way to a leaf, so a boosted model of such trees represents interactions among at most $d$ features.
+        \item Depth is therefore a statement about the problem: how many features have to be known \textbf{together} before the target can be predicted?
+    \end{itemize}
+    {\footnotesize Deeper trees also have more leaves and fewer points in each, so depth raises the variance of every stage. Small depths with many trees are the usual starting point.\par}
+\end{frame}
+
+\begin{frame}{Depth on Two Problems}
+    \centering
+    \includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{images/gradient-boosting-stacking/depth.pdf}\\[0.2em]
+    {\scriptsize Left: Adult, log loss at the best number of trees for each depth ($\nu = 0.1$). Right: a synthetic target that is positive when $x_1$ and $x_2$ have the same sign; 4 features, 4,000 training points, 300 trees, accuracy on 2,000 test points.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Adult:} depth 2 (0.2762) and depth 3 (0.2760) are the best; deeper trees fit the training rows better and validate slightly worse (0.2788 at depth 8). Stumps reached 0.2846 and were still improving when the run ended at 6,000 trees.
+        \item \textbf{Interaction target:} stumps score 0.498, the accuracy of a coin, however many are added, because neither feature carries any signal alone. Depth 2 scores 0.9695 and depth 3 scores 0.997.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Early Stopping on a Validation Set}
+    The validation curve has a minimum, and the staged model gives every $M$ from one fit. \textbf{Early stopping} reads $M$ off the curve while the model is being built.
+    \begin{enumerate}
+        \setlength\itemsep{0.35em}
+        \item Hold out a validation set from the training data. It is used for this purpose only.
+        \item After each tree, evaluate the loss on the validation set.
+        \item Stop when the loss has not improved for a set number of trees, the \textbf{patience}. Report the tree at which it was lowest.
+    \end{enumerate}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item The patience guards against stopping at a random wiggle of the curve. Too small a patience stops too early; a large one only costs time.
+        \item The validation loss at the stopping point is \textbf{optimistic}: $M$ was chosen to make it small. An honest estimate needs rows that took no part, the test set.
+        \item Early stopping replaces a search over $M$. The other settings ($\nu$, depth, subsampling, $\lambda$) still need their own comparison, each with early stopping inside it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Early Stopping in Code}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false]
+gb = HistGradientBoostingClassifier(
+    learning_rate=0.1, max_depth=3, max_leaf_nodes=None,
+    max_iter=5000,              # an upper limit; the data picks M
+    early_stopping=True,
+    validation_fraction=0.25,   # held out from the rows given to fit
+    n_iter_no_change=50,        # patience, in trees
+    scoring="loss", random_state=0)
+gb.fit(X_dev, y_dev)
+
+val_loss = -gb.validation_score_        # entry 0 is the constant model
+print("trees built:", gb.n_iter_)
+print("best tree  :", val_loss.argmin())
+print("loss there :", round(val_loss.min(), 4))
+p_test = gb.predict_proba(X_test)
+print("test loss  :", round(log_loss(y_test, p_test), 4))
+\end{lstlisting}
+    \vspace{-0.3em}
+    {\footnotesize
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item Output on Adult, with the 39,073 training and validation rows as \texttt{X\_dev}: 681 trees built, best tree 631, validation loss there 0.2818, test loss 0.2758.
+        \item This implementation keeps all 681 trees, including the 50 built during the patience window.
+        \item Refitting on all 39,073 rows with \texttt{max\_iter=631} and no early stopping gave a test loss of 0.2733: one comparison on one split, with no interval on the difference.
+    \end{itemize}\par}
+\end{frame}

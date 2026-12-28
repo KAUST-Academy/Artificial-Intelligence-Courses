@@ -1,0 +1,199 @@
+\section{Gradient Descent on the Predictions}
+
+\begin{frame}{Gradient Descent on the Predictions}
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item Forget the trees for a moment. Treat the $N$ predictions on the training points, $F(\mathbf{x}_1), \dots, F(\mathbf{x}_N)$, as $N$ free numbers and write the training loss as a function of them:
+        \[ J(F) = \sum_{n=1}^{N} L\big( y_n , F(\mathbf{x}_n) \big) . \]
+        \item Gradient descent would move every prediction against its own partial derivative:
+        \[ F(\mathbf{x}_n) \leftarrow F(\mathbf{x}_n) + \nu \, r_n , \qquad r_n = - \frac{\partial L(y_n, F)}{\partial F} \bigg|_{F = F_{m-1}(\mathbf{x}_n)} . \]
+        \item This lowers the training loss and says nothing about a new point, which has no label.
+        \item \textbf{The tree is what generalises the step.} Fit a regression tree $h_m$ to the pairs $(\mathbf{x}_n, r_n)$ by least squares and move along the tree in place of the raw gradient. Points that fall in the same leaf move together, and so does any new point that falls there.
+    \end{itemize}
+    \vspace{0.2em}
+    {\footnotesize The numbers $r_n$ are called \textbf{pseudo-residuals}.\par}
+    \vspace{0.5em}
+\end{frame}
+
+\begin{frame}{Negative Gradients of Three Losses}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.8cm} L{3.4cm} L{2.2cm} L{3.4cm}}
+        \toprule
+        \textbf{Loss} & \textbf{Pseudo-residual} $r_n$ & \textbf{Range of} $r_n$ & \textbf{Leaf value used} \\
+        \midrule
+        Squared, $\tfrac{1}{2} (y - F)^2$ & $y_n - F(\mathbf{x}_n)$ & Unbounded & Mean of the residuals in the leaf \\
+        \addlinespace[0.4em]
+        Absolute, $|y - F|$ & $\operatorname{sign}\big( y_n - F(\mathbf{x}_n) \big)$ & $-1$, $0$ or $+1$ & Median of the residuals in the leaf \\
+        \addlinespace[0.4em]
+        Logistic, $y \in \{0, 1\}$ & $y_n - p_n$, with $p_n = \sigma\big( F(\mathbf{x}_n) \big)$ & Between $-1$ and $+1$ & $\dfrac{\sum r_n}{\sum p_n (1 - p_n)}$ over the leaf \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item With the squared loss the pseudo-residual \textbf{is} the residual, which is where the idea of fitting what is left over comes from.
+        \item With the absolute loss a point reports only on which side of the prediction it lies. A target that is wrong by 100 pulls no harder than one that is wrong by 1.
+        \item With the logistic loss $F$ is a log-odds and the pseudo-residual is the error of the predicted probability.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Gradient Boosting Algorithm}
+    \begin{enumerate}
+        \setlength\itemsep{0.2em}
+        \item \textbf{Start} from the best constant: $F_0 = \operatorname*{arg\,min}_{c} \sum_n L(y_n, c)$.
+        \item For $m = 1, \dots, M$:
+        \begin{enumerate}
+            \setlength\itemsep{0.25em}
+            \item compute the pseudo-residuals $r_n$ at the current predictions $F_{m-1}(\mathbf{x}_n)$;
+            \item fit a regression tree to $(\mathbf{x}_n, r_n)$ by least squares; call its leaves $R_1, \dots, R_J$;
+            \item give each leaf the value that minimises the \textbf{loss itself} over the points in it,
+            \[ w_j = \operatorname*{arg\,min}_{w} \sum_{\mathbf{x}_n \in R_j} L\big( y_n , F_{m-1}(\mathbf{x}_n) + w \big) ; \]
+            \item update $F_m(\mathbf{x}) = F_{m-1}(\mathbf{x}) + \nu \, w_j$ for $\mathbf{x}$ in leaf $R_j$.
+        \end{enumerate}
+    \end{enumerate}
+    \vspace{-0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item The tree decides only the \textbf{regions}. The values come from step 2.3: a mean for the squared loss and a median for the absolute loss, both exact. For the logistic loss the minimiser has no closed form, and one Newton step towards it is used.
+        \item Any differentiable loss can be plugged in by supplying its gradient (Friedman, 2001).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Round One, Squared Loss}
+    Six points, one feature, stumps (trees with one split), learning rate $\nu = 0.5$.
+    \vspace{0.3em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        $x_n$ & 1 & 2 & 3 & 4 & 5 & 6 \\
+        $y_n$ & 2 & 3 & 1 & 6 & 7 & 11 \\
+        \midrule
+        $F_0 = \bar{y}$ & 5 & 5 & 5 & 5 & 5 & 5 \\
+        $r_n = y_n - F_0$ & $-3$ & $-2$ & $-4$ & $1$ & $2$ & $6$ \\
+        Stump $h_1$ (split at $x < 3.5$) & $-3$ & $-3$ & $-3$ & $3$ & $3$ & $3$ \\
+        $F_1 = F_0 + 0.5 \, h_1$ & 3.5 & 3.5 & 3.5 & 6.5 & 6.5 & 6.5 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The stump tries the five thresholds between neighbouring points. Their sums of squared errors on the residuals are 59.2, 51.25, 16, 22 and 26.8, so the split is at $x < 3.5$.
+        \item Leaf values are the means of the residuals: $(-3 - 2 - 4)/3 = -3$ on the left and $(1 + 2 + 6)/3 = 3$ on the right.
+        \item Training loss $\tfrac{1}{2} \sum_n r_n^2$: \textbf{35} before the round, \textbf{14.75} after it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Round Two, Squared Loss}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        $x_n$ & 1 & 2 & 3 & 4 & 5 & 6 \\
+        $y_n$ & 2 & 3 & 1 & 6 & 7 & 11 \\
+        \midrule
+        $F_1$ & 3.5 & 3.5 & 3.5 & 6.5 & 6.5 & 6.5 \\
+        $r_n = y_n - F_1$ & $-1.5$ & $-0.5$ & $-2.5$ & $-0.5$ & $0.5$ & $4.5$ \\
+        Stump $h_2$ (split at $x < 5.5$) & $-0.9$ & $-0.9$ & $-0.9$ & $-0.9$ & $-0.9$ & $4.5$ \\
+        $F_2 = F_1 + 0.5 \, h_2$ & 3.05 & 3.05 & 3.05 & 6.05 & 6.05 & 8.75 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The largest residual now belongs to the last point, and the second stump isolates it: the sums of squared errors are 26.8, 26.5, 16, 10.75 and \textbf{5.2}.
+        \item Left leaf: $(-1.5 - 0.5 - 2.5 - 0.5 + 0.5)/5 = -0.9$. Right leaf: $4.5$.
+        \item Training loss: 35, then 14.75, then \textbf{5.6375}.
+        \item Two stumps with different thresholds already give a function with three levels. A sum of stumps is a step function with as many steps as there are distinct thresholds.
+    \end{itemize}
+    {\scriptsize The hand computation and scikit-learn's \texttt{GradientBoostingRegressor} with the same settings agree to every printed digit on both rounds (largest difference 0 in 64-bit floating point).\par}
+\end{frame}
+
+\begin{frame}{The Same Six Points with the Absolute Loss}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        $x_n$ & 1 & 2 & 3 & 4 & 5 & 6 \\
+        $y_n$ & 2 & 3 & 1 & 6 & 7 & 11 \\
+        \midrule
+        $F_0 = \operatorname{median}(y)$ & 4.5 & 4.5 & 4.5 & 4.5 & 4.5 & 4.5 \\
+        Residual $y_n - F_0$ & $-2.5$ & $-1.5$ & $-3.5$ & $1.5$ & $2.5$ & $6.5$ \\
+        $r_n = \operatorname{sign}(y_n - F_0)$ & $-1$ & $-1$ & $-1$ & $+1$ & $+1$ & $+1$ \\
+        Leaf value (median of residuals) & $-2.5$ & $-2.5$ & $-2.5$ & $2.5$ & $2.5$ & $2.5$ \\
+        $F_1$ & 3.25 & 3.25 & 3.25 & 5.75 & 5.75 & 5.75 \\
+        $F_2$ & 2.625 & 2.625 & 2.625 & 6.375 & 6.375 & 6.375 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The tree is fitted to the signs, so it splits at $x < 3.5$ in both rounds: the last point looks like its two neighbours. Training loss $\sum_n |y_n - F|$: 18, then 10.5, then 8.25.
+        \item After two rounds the prediction at $x = 6$ is 6.375, against 8.75 with the squared loss.
+        \item Move the last target from 11 to 31 and refit. With the absolute loss no prediction changes. With the squared loss the prediction at $x = 6$ moves by 16.58 and those at the other five points by up to 1.88.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: One Round with the Log Loss}
+    Same six inputs, now with class labels. $F$ is a log-odds and $p = \sigma(F)$; $\nu = 0.5$.
+    \vspace{0.3em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        $x_n$ & 1 & 2 & 3 & 4 & 5 & 6 \\
+        $y_n$ & 0 & 0 & 1 & 1 & 0 & 1 \\
+        \midrule
+        $F_0 = \log \dfrac{3/6}{3/6}$ & 0 & 0 & 0 & 0 & 0 & 0 \\
+        \addlinespace[0.2em]
+        $p_n = \sigma(F_0)$ & 0.5 & 0.5 & 0.5 & 0.5 & 0.5 & 0.5 \\
+        $r_n = y_n - p_n$ & $-0.5$ & $-0.5$ & $0.5$ & $0.5$ & $-0.5$ & $0.5$ \\
+        Leaf value $w_j$ (split at $x < 2.5$) & $-2$ & $-2$ & $1$ & $1$ & $1$ & $1$ \\
+        $F_1 = F_0 + 0.5 \, w_j$ & $-1$ & $-1$ & 0.5 & 0.5 & 0.5 & 0.5 \\
+        $p_n = \sigma(F_1)$ & 0.269 & 0.269 & 0.622 & 0.622 & 0.622 & 0.622 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The stump is fitted to $r_n$ by least squares; the sums of squared errors of the five thresholds are 1.2, 0.75, 1.33, 1.5 and 1.2.
+        \item Leaf values are one Newton step: left $\dfrac{-0.5 - 0.5}{2 \times 0.25} = -2$, right $\dfrac{0.5 + 0.5 - 0.5 + 0.5}{4 \times 0.25} = 1$.
+        \item Mean log loss: 0.693 before the round, \textbf{0.504} after it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Each Stage Fits What the Stages Before Left}
+    \centering
+    \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/gradient-boosting-stacking/staged_fit.pdf}\\[0.1em]
+    {\scriptsize 120 points from $y = \sin x + 0.3 x$ plus noise of standard deviation 0.3; squared loss, trees of depth 2, $\nu = 0.5$. Top: the data and the model $F_m$. Bottom: the residuals that tree $m$ was fitted to, and that tree.\par}
+    \vspace{0.2em}
+    \raggedright
+    {\footnotesize Training mean squared error: 1.2033 for the constant, then 0.4390, 0.2145 and 0.1399 after one, two and three trees. By tree 30 the residuals have no shape left for a tree to find and the error is 0.0231, below the noise variance $0.3^2 = 0.09$: the model has started to fit the noise.\par}
+\end{frame}
+
+\begin{frame}{The Loss Decides What an Outlier Costs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/gradient-boosting-stacking/loss_outliers.pdf}\\[0.2em]
+        {\scriptsize The same 120 points with 8 targets shifted by 4 to 6 units; 200 trees of depth 2, $\nu = 0.1$, fitted with two losses.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Squared loss: a shifted target has a large pseudo-residual in every round, and the trees spend splits on it. The fit grows a spike at each one.
+            \item Absolute loss: a shifted target has the same pseudo-residual as any other point on its side of the curve.
+            \item Root mean squared error against the noise-free curve: \textbf{1.300} with the squared loss, \textbf{0.197} with the absolute loss.
+            \item The price: the absolute loss has no curvature to use, and its gradient does not shrink near the optimum.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\scriptsize One synthetic data set and one setting of the trees; the size of the gap depends on both.\par}
+\end{frame}

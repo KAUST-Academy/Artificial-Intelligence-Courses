@@ -1,0 +1,196 @@
+\section{Voting and Stacking}
+
+\begin{frame}{Combining Different Models}
+    \begin{itemize}
+        \setlength\itemsep{0.2em}
+        \item Bagging and boosting combine many copies of \textbf{one} kind of model. The same idea applies to models of \textbf{different} kinds, each fitted to the same training data.
+        \item \textbf{Hard voting:} every member predicts a class and the majority wins.
+        \item \textbf{Soft voting:} average the predicted probabilities of the members, with equal or chosen weights, and threshold the average:
+        \[ \bar{p}(\mathbf{x}) = \frac{1}{K} \sum_{k=1}^{K} p_k(\mathbf{x}) . \]
+        \item An average helps when the members are \textbf{each good and wrong in different places}. Their errors then partly cancel. Members that agree everywhere give back the same model at $K$ times the cost.
+        \item Voting has nothing to fit, which is its strength and its limit: a poor member gets the same say as a good one. For regression the same construction averages the predicted values.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Stacking: Learning the Combination}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Stacking} replaces the fixed average by a model. The predictions of the $K$ members become the $K$ input features of a \textbf{second-stage} model, which is trained to predict the label from them (Wolpert, 1992; Breiman, 1996).
+        \item The second stage is usually small: a linear or logistic regression, whose coefficients act as learned weights of the members.
+        \item It can do what voting cannot. It can give a weak member a weight near zero, and it can correct a member whose probabilities are systematically too high or too low.
+    \end{itemize}
+    \vspace{0.2em}
+    \begin{block}{The question that decides whether a stack works}
+        Which predictions of the members is the second stage trained on? The obvious answer, their predictions on the training set, is wrong: the members have already seen those rows, and a member that memorised them looks perfect.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Out-of-Fold Predictions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\scriptsize, cell/.style={draw=black!60, minimum width=0.98cm, minimum height=0.42cm, inner sep=0pt}]
+            \foreach \c in {1,...,5} {
+                \node at (\c*1.02, 0.02) {fold \c};
+            }
+            \foreach \r in {1,...,5} {
+                \node[anchor=east] at (0.45, -\r*0.47) {round \r};
+                \foreach \c in {1,...,5} {
+                    \ifnum\r=\c
+                        \node[cell, fill=red!30] at (\c*1.02, -\r*0.47) {predict};
+                    \else
+                        \node[cell, fill=blue!12] at (\c*1.02, -\r*0.47) {fit};
+                    \fi
+                }
+            }
+            \node[draw=black!60, fill=red!30, minimum width=5.0cm, minimum height=0.42cm, inner sep=0pt] (oof) at (3.06, -3.35) {out-of-fold predictions for every training row};
+            \node[draw=black!60, minimum width=5.0cm, minimum height=0.42cm, inner sep=0pt] (meta) at (3.06, -4.25) {second stage fitted on these and the labels};
+            \draw[->, thick] (3.06, -2.62) -- (oof.north);
+            \draw[->, thick] (oof.south) -- (meta.north);
+        \end{tikzpicture}
+        \column{0.46\textwidth}
+        \begin{enumerate}
+            \setlength\itemsep{0.4em}
+            \item Split the training rows into $K$ folds.
+            \item For each fold, fit every member on the other $K - 1$ folds and predict the rows of the fold that was left out.
+            \item Every training row now has one prediction per member, made by a model that \textbf{never saw that row}.
+            \item Fit the second stage on these predictions.
+            \item Refit every member on all training rows for use at prediction time.
+        \end{enumerate}
+    \end{columns}
+    \vspace{0.4em}
+    {\footnotesize With five folds each member is fitted six times. That is the price of a stack.\par}
+\end{frame}
+
+\begin{frame}{The Leak Without Them}
+    \centering
+    \includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{images/gradient-boosting-stacking/stack_leak.pdf}\\[0.2em]
+    {\scriptsize Adult. Left: weights of the second stage on a fully grown tree, a default forest and boosting, fitted on in-sample and on out-of-fold predictions. Right: test log loss of the stack with 95\% intervals, for these untuned members and for tuned ones.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item A fully grown tree reproduces its training labels: its log loss is 0.038 on the rows it was fitted to and 5.76 out of fold. Judged in-sample it looks like the best member, and the second stage gives it the weight 9.63.
+        \item That stack scores \textbf{0.834} on the test set, worse than predicting the base rate (0.550). With out-of-fold inputs the same members give \textbf{0.291}, and the tree's weight is 0.03.
+        \item Tuned members overfit less and leak less: 0.3209 against 0.2905, still a paired difference of 0.030 [0.025, 0.036].
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Stacking in Code}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false]
+members = [
+    ("tree", DecisionTreeClassifier(
+        max_depth=best_depth, random_state=0)),
+    ("forest", RandomForestClassifier(
+        n_estimators=300, min_samples_leaf=best_leaf,
+        n_jobs=-1, random_state=0)),
+    ("boost", HistGradientBoostingClassifier(
+        learning_rate=0.1, max_depth=3, max_leaf_nodes=None,
+        max_iter=best_m, early_stopping=False, random_state=0)),
+]
+stack = StackingClassifier(
+    members, final_estimator=LogisticRegression(),
+    cv=folds,                       # 5 folds: out-of-fold inputs
+    stack_method="predict_proba")
+stack.fit(X_train, y_train)
+
+print("weights  :", stack.final_estimator_.coef_.round(2))
+print("intercept:", stack.final_estimator_.intercept_.round(2))
+print("test loss:", round(log_loss(
+    y_test, stack.predict_proba(X_test)), 4))
+\end{lstlisting}
+    \vspace{-0.3em}
+    {\footnotesize Settings chosen on the validation rows: tree depth 6, forest leaves of at least 5 rows, 776 boosted trees. Output: weights 0.02, 2.03 and 4.76 on the tree, the forest and boosting; intercept $-3.36$; test log loss 0.2905.\par}
+\end{frame}
+
+\begin{frame}{The Worked Example on the Test Set}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c}
+        \toprule
+        \textbf{Model} & \textbf{Test accuracy} & \textbf{Test log loss} \\
+        \midrule
+        Single tree, depth 6 & 0.8553 [0.8484, 0.8619] & 0.3281 [0.3147, 0.3435] \\
+        Random forest, 300 trees & 0.8641 [0.8570, 0.8712] & 0.2976 [0.2863, 0.3106] \\
+        Gradient boosting, $\nu = 0.5$, 115 trees & 0.8736 [0.8670, 0.8804] & 0.2789 [0.2679, 0.2899] \\
+        Gradient boosting, $\nu = 0.1$, 776 trees & 0.8743 [0.8676, 0.8809] & 0.2743 [0.2635, 0.2846] \\
+        Gradient boosting, $\nu = 0.02$, 3,683 trees & 0.8751 [0.8685, 0.8816] & 0.2750 [0.2643, 0.2856] \\
+        \midrule
+        Soft vote of tree, forest and boosting ($\nu = 0.1$) & 0.8701 [0.8635, 0.8769] & 0.2863 [0.2769, 0.2954] \\
+        Stack of the same three, as in the listing & 0.8742 [0.8675, 0.8811] & 0.2905 [0.2791, 0.3015] \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    {\scriptsize 9,769 test rows. Brackets: 95\% percentile intervals from 2,000 bootstrap resamples of the test rows. They describe the uncertainty from the test sample and leave out the variation from refitting the models.\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Tree to forest to boosting: each step lowers the log loss, by 0.0305 and 0.0233, and both paired intervals exclude zero. Among the learning rates, 0.1 and 0.02 cannot be told apart; 0.5 is worse than 0.1 by 0.0047 [0.0028, 0.0065].
+        \item \textbf{Neither ensemble beats its best member.} The vote gives the tree and the forest the same say as boosting and scores between the forest and boosting. The stack matches boosting in accuracy and is worse in log loss.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Stack Against Its Best Member}
+    \centering
+    \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/gradient-boosting-stacking/stack_paired.pdf}\\[0.1em]
+    {\scriptsize Left: test log loss with 95\% intervals (blue: single models, red: ensembles). Right: log loss of each ensemble minus that of boosting with $\nu = 0.1$, row by row on the same test rows (paired bootstrap).\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item The intervals of the ensembles and of boosting on the left overlap, yet the paired differences are sharp: two models scored on the same rows share most of their noise.
+        \item Stack as in the listing minus boosting: $+0.016$ [$+0.013$, $+0.020$]. The stack is worse, and the interval excludes zero.
+        \item Changing only the form in which the members' predictions enter the second stage, a choice made by cross-validation on the training rows, gives $-0.0008$ [$-0.0022$, $+0.0002$]: level with boosting.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Default Second Stage Lost}
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item The second stage in the listing is a logistic regression on the members' \textbf{probabilities}:
+        \[ p_{\text{stack}} = \sigma\big( b + w_1 p_1 + w_2 p_2 + w_3 p_3 \big) . \]
+        \item No choice of weights makes this return a member's probability unchanged: $\sigma(b + w p)$ is an S-shaped function of $p$ and never the straight line $p$. A member that is already well calibrated is bent out of shape.
+        \item Feed the \textbf{log-odds} $\log \dfrac{p_k}{1 - p_k}$ instead. Now $w = 1$, $b = 0$ returns the member exactly, and other weights blend members on the scale on which boosting itself adds trees.
+    \end{itemize}
+    \vspace{0.2em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Inputs} & \textbf{Weights (tree, forest, boosting)} & \textbf{Intercept} & \textbf{Cross-validated log loss} & \textbf{Test log loss} \\
+        \midrule
+        Probabilities & 0.02, 2.03, 4.76 & $-3.36$ & 0.2938 & 0.2905 \\
+        Log-odds & $-0.04$, 0.20, 0.84 & 0.00 & 0.2751 & 0.2734 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    {\scriptsize The form is chosen by 5-fold cross-validation of the second stage on the out-of-fold predictions of the training rows. The test rows agree: paired difference $-0.017$ [$-0.020$, $-0.014$]. Test accuracy is 0.874 for both; test AUC is 0.929 and 0.930 (boosting alone: 0.930). The default stack orders the rows as well and states its probabilities worse: its output cannot leave [0.034, 0.969]. Probabilities were clipped to [0.001, 0.999] before the log-odds.\par}
+    \vspace{0.4em}
+\end{frame}
+
+\begin{frame}{When an Ensemble Does Not Pay}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \textbf{What happened here}
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item Likely cause: the members were too alike. Their test probabilities correlate at 0.91 to 0.96, and one was clearly the best.
+            \item The log-odds stack gained 0.0008 in log loss over boosting, with an interval that includes zero, and nothing in accuracy.
+            \item A stack of the three boosted models (correlations 0.994 to 0.999, log-odds inputs) differed from boosting by $+0.0001$ [$-0.0013$, $+0.0012$]: three copies of one model.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \textbf{What it cost}
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item Six fits of every member in place of one.
+            \item Every prediction runs all members: 0.160 s for the 9,769 test rows against 0.088 s for boosting alone (single runs).
+            \item Three models to tune, store, monitor and explain in place of one.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \begin{block}{When to expect a gain}
+        Members from different families with \textbf{similar} accuracy and \textbf{different} errors. Check the correlation of their out-of-fold predictions first, and judge the result with a paired interval against the best single member.
+    \end{block}
+\end{frame}

@@ -1,0 +1,90 @@
+\section{Leaf Values and Split Gain with Regularisation}
+
+\begin{frame}{Gradients and Curvatures of Two Losses}
+    The regularised second-order objective charges $\gamma$ per leaf and $\tfrac{1}{2} \lambda w_j^2$ per leaf value $w_j$. With $G$ and $H$ the sums over a node of the first and second derivatives $g_n$, $h_n$ of the loss with respect to the prediction, it gives
+    \[ w_j^{\star} = - \frac{G_j}{H_j + \lambda} , \qquad \text{Gain} = \frac{1}{2} \left[ \frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda} \right] - \gamma . \]
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{3.4cm} L{3.4cm} L{3.4cm}}
+        \toprule
+        \textbf{Loss} & \textbf{Gradient} $g_n$ & \textbf{Curvature} $h_n$ \\
+        \midrule
+        Squared, $\tfrac{1}{2} (y - F)^2$ & $F(\mathbf{x}_n) - y_n$ & $1$ \\
+        Logistic, $y \in \{0, 1\}$ & $p_n - y_n$ & $p_n (1 - p_n)$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item $g_n$ is the pseudo-residual with its sign reversed: $g_n = - r_n$.
+        \item A point already predicted with $p_n$ near 0 or 1 has a small $h_n$ and counts for little.
+        \item With $\lambda = 0$, $w_j^{\star}$ is the mean residual of the leaf for the squared loss and the Newton step $\sum r_n / \sum p_n (1 - p_n)$ for the logistic loss: plain gradient boosting is the case without penalties.
+    \end{itemize}
+    {\scriptsize Equations 5 and 7 of Chen and Guestrin (2016). Defaults: $\lambda = 1$ and $\gamma = 0$ in XGBoost, $\lambda = 0$ in scikit-learn.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: One Split by Hand}
+    The six regression points at $F_0 = 5$ with the squared loss: $g_n = F_0 - y_n$ and $h_n = 1$. Take $\lambda = 1$ and $\gamma = 0$.
+    \vspace{0.3em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c c}
+        \toprule
+        $x_n$ & 1 & 2 & 3 & 4 & 5 & 6 \\
+        $g_n$ & $3$ & $2$ & $4$ & $-1$ & $-2$ & $-6$ \\
+        \bottomrule
+    \end{tabular}
+    \hspace{1.5em}
+    \begin{tabular}{l c c c c c}
+        \toprule
+        \textbf{Split at} $x <$ & 1.5 & 2.5 & 3.5 & 4.5 & 5.5 \\
+        \midrule
+        $G_L$, $H_L$ & 3, 1 & 5, 2 & 9, 3 & 8, 4 & 6, 5 \\
+        $G_R$, $H_R$ & $-3$, 5 & $-5$, 4 & $-9$, 3 & $-8$, 2 & $-6$, 1 \\
+        Gain & 3.00 & 6.67 & \textbf{20.25} & 17.07 & 12.00 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item All gradients sum to $G = 0$, so the third term of the bracket vanishes. For the split at $x < 3.5$:
+        \[ \text{Gain} = \tfrac{1}{2} \left[ \frac{9^2}{3 + 1} + \frac{(-9)^2}{3 + 1} \right] = \tfrac{1}{2} (20.25 + 20.25) = 20.25 . \]
+        \item Leaf values: $w_L = -9 / (3 + 1) = -2.25$ and $w_R = 9 / (3 + 1) = 2.25$. Without the penalty they would be $-3$ and $3$, the means of the residuals.
+    \end{itemize}
+    {\scriptsize XGBoost with one tree of depth 1, exact search, learning rate 1, $\lambda = 1$ and a starting value of 5 predicts $5 - 2.25$ and $5 + 2.25$ on these points (difference from the hand values 0 in its 32-bit output).\par}
+\end{frame}
+
+\begin{frame}{What $\lambda$ and $\gamma$ Do}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{c c c}
+            \toprule
+            $\lambda$ & \textbf{Best gain} & \textbf{Leaf values} \\
+            \midrule
+            0 & 27.00 & $-3.00$, $+3.00$ \\
+            1 & 20.25 & $-2.25$, $+2.25$ \\
+            10 & 6.23 & $-0.69$, $+0.69$ \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        {\scriptsize The six points, best split at $x < 3.5$ for each $\lambda$, gain before $\gamma$ is subtracted.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item $\lambda$ shrinks leaf values by the factor $H_j / (H_j + \lambda)$. With three points per leaf, $\lambda = 1$ keeps three quarters of the value and $\lambda = 10$ keeps $3/13$.
+            \item A leaf with a large $H_j$ is hardly touched. $\lambda$ acts where the data is thin.
+            \item With $\lambda = 1$, any $\gamma$ above 20.25 leaves these six points unsplit.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item \textbf{With the logistic loss the effect is stronger}, because $h_n \leq \tfrac{1}{4}$. For the six class labels the left leaf of the split at $x < 2.5$ has $G = 1$ and $H = 0.5$: its value is $-2$ with $\lambda = 0$ and $-0.667$ with $\lambda = 1$.
+        \item A third control bounds $H$ directly: XGBoost's \texttt{min\_child\_weight} refuses a split that leaves a child with a sum of $h_n$ below it. For the squared loss this is a minimum number of points per leaf.
+    \end{itemize}
+\end{frame}

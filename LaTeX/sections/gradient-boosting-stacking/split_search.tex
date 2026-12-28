@@ -1,0 +1,189 @@
+\section{Finding Splits Fast}
+
+\begin{frame}{The Cost of Exact Split Search}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Exact} search sorts the points of a node by each feature and evaluates the gain at every threshold between two neighbouring values.
+        \item A feature with $N$ distinct values offers $N - 1$ thresholds. With $D$ features, one level of one tree costs on the order of $N \times D$ gain evaluations, after the sorting.
+        \item Boosting builds its trees one after another, so this cost is paid $M$ times in sequence. The trees of a random forest are independent and can be built in parallel; boosted trees cannot.
+    \end{itemize}
+    \vspace{0.3em}
+    \begin{block}{Where the time goes}
+        Almost all of those thresholds are wasted. Two thresholds that differ by one training point split the data almost identically, and the gain of a split is a noisy quantity to begin with. The search is far finer than the decision it serves.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Histogram Split Search}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item \textbf{Once, before training:} replace every feature value by the index of a bin. Common defaults allow about 255 bins, so one value fits in one byte.
+            \item \textbf{At each node:} one pass over its points adds each $g_n$ and $h_n$ to the bin of the point. This gives a \textbf{histogram} of $G$ and $H$ for every feature.
+            \item \textbf{Then:} sweep the bins. A feature offers at most 254 thresholds, whatever $N$ is.
+            \item The histogram of one child is the parent's minus the other child's, so only the smaller child has to be scanned.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{images/gradient-boosting-stacking/gradient_histogram.pdf}\\[0.2em]
+        {\scriptsize Adult, feature age, first split of the first tree. Top: the sum of $g_n = p - y_n$ in each of 16 bins. Bottom: gain at every exact threshold and at the 15 bin edges.\par}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize Exact search has 73 thresholds on age and picks age $\leq 29$ (gain 1218.3). Sixteen bins offer 15 and pick age $\leq 30$ (gain 1208.5, 99.2\% of the exact gain).\par}
+\end{frame}
+
+\begin{frame}{Fit Time Against the Number of Rows}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/gradient-boosting-stacking/split_time.pdf}\\[0.2em]
+        {\scriptsize Fit time of 50 trees of depth 3 on a synthetic table with 20 features, both axes logarithmic. scikit-learn's exact and histogram implementations.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item At 100,000 rows: exact search 52.8 s, histogram search on one thread 0.46 s, a ratio of 115.
+            \item The advantage \textbf{grew with the table}: ratios of 11, 40, 51, 114 and 115 over the five sizes.
+            \item The exact implementation fits on one thread, so the one-thread line is the like-for-like comparison. More threads were faster only at the two largest sizes.
+            \item After these 50 trees the histogram model was a little less accurate on 20,000 held-out rows at every size: 0.900 against 0.904 at 100,000 rows. The two classes also differ in defaults (smallest leaf 20 rows against 1); the cause was not isolated.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.2em}
+    {\scriptsize Single runs on one laptop with 16 logical processors and other programs running. Two other runs of the same experiment gave ratios of 78 and 116 at 100,000 rows. The ratios will differ on other hardware and tables.\par}
+\end{frame}
+
+\begin{frame}{What Binning Can Cost}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{c c c}
+            \toprule
+            & \multicolumn{2}{c}{\textbf{Validation log loss}} \\
+            \textbf{Bins} & all 12 features & without the two \\
+            \midrule
+            255 & 0.2760 & 0.3379 \\
+            127 & 0.2760 & \\
+            63 & 0.3011 & 0.3372 \\
+            15 & 0.3219 & \\
+            3 & 0.3624 & \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        {\scriptsize Adult, depth 3, $\nu = 0.1$, lowest validation loss over up to 1,500 trees. ``The two'' are capital gain and capital loss.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item No numeric feature has more than 119 distinct values in the training rows, so 127 and 255 bins lose nothing.
+            \item At 63 bins the loss jumps by 0.025. Remove capital gain and capital loss and the jump is gone (0.3379 against 0.3372): the damage comes from those two columns.
+            \item They are 91.7\% and 95.4\% zeros. The likely mechanism: bin edges are placed at quantiles, almost all quantiles of such a column are zero, and the rare large values, which carry the signal, are left to share a few bins.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\footnotesize Binning is close to free for features with a smooth spread of values. A column with a spike and a long tail deserves a look before the number of bins is lowered.\par}
+\end{frame}
+
+\begin{frame}{Missing Values}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item A tree can treat ``missing'' as information. At each split the search sends all rows with a missing value of that feature to the left child, then to the right, and keeps the direction with the larger gain. The split stores a \textbf{default direction}.
+        \item XGBoost calls this sparsity-aware split finding (Chen and Guestrin, 2016). scikit-learn's histogram models learn the direction in the same way and reserve one extra bin for missing values. LightGBM handles missing values by default as well.
+        \item In scikit-learn, a feature with no missing value during training sends such rows to the child that received more training rows. CatBoost by default treats a missing number as smaller than every observed value.
+    \end{itemize}
+    \vspace{0.2em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c}
+        \toprule
+        \textbf{Adult: treatment of the 3,620 incomplete rows} & \textbf{Validation log loss} \\
+        \midrule
+        Missing left as missing, direction learned & 0.2759 \\
+        Missing coded as one more category & 0.2760 \\
+        Missing replaced by the most frequent category & 0.2784 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    {\scriptsize One split of one table: imputing the mode was worse by 0.0025, and the first two treatments did not differ.\par}
+\end{frame}
+
+\begin{frame}{Categorical Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Indicator columns} (one-hot). Each split separates one category from the rest. Many categories need many splits and widen the table.
+            \item \textbf{Integer codes read as numbers.} The order of the codes is arbitrary, yet enough splits can still isolate any group of categories.
+            \item \textbf{Native handling.} At each node, sort the categories by their gradient statistics (LightGBM uses $G / H$ per category) and search for a threshold in that order, a method that goes back to Fisher (1958).
+            \item \textbf{Target statistics.} CatBoost replaces a category by a statistic of the target, computed over random orderings of the rows so that a row's own label does not leak into its feature (Prokhorenkova et al., 2018).
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{l c c}
+            \toprule
+            \textbf{Adult} & \textbf{Loss} & \textbf{Trees} \\
+            \midrule
+            Indicators & 0.2754 & 832 \\
+            Codes & 0.2760 & 776 \\
+            Native & 0.2767 & 699 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        \raggedright
+        {\scriptsize Lowest validation log loss and the number of trees at which it occurred; scikit-learn histogram model, depth 3, $\nu = 0.1$. The indicator table has 88 columns in place of 12.\par}
+        \vspace{0.5em}
+        {\footnotesize The three differ by 0.0013, which this single split cannot distinguish. The largest feature here has 41 categories; the table says nothing about features with thousands.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Differs Between the Libraries}
+    \centering
+    {\scriptsize
+    \begin{tabular}{L{2.2cm} L{3.6cm} L{3.0cm} L{3.3cm}}
+        \toprule
+        \textbf{Library} & \textbf{How a tree grows by default} & \textbf{Default size and rate} & \textbf{Categorical features} \\
+        \midrule
+        XGBoost & Depth-wise: nodes nearest the root are split first. Growth by largest loss change is an option (\texttt{lossguide}) & \texttt{max\_depth} 6, learning rate 0.3, $\lambda = 1$, 256 bins & Optional: one-hot splits or a partition of the categories \\
+        \addlinespace[0.3em]
+        LightGBM & Leaf-wise (best-first): the leaf with the largest loss reduction is split next & \texttt{num\_leaves} 31, learning rate 0.1, 255 bins & Native, by sorting the category histogram \\
+        \addlinespace[0.3em]
+        CatBoost & Symmetric: all leaves of a level are split with the same condition & Not measured in this lecture & Target statistics; one-hot for features with few categories \\
+        \addlinespace[0.3em]
+        scikit-learn histogram models & Leaf-wise (best-first), at most 31 leaves, no depth limit & Learning rate 0.1, 255 bins, $\lambda = 0$, 100 trees & Native, for features declared categorical \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item All four accept missing values without imputation. They differ in the \textbf{shape} of the trees and in their \textbf{defaults}.
+        \item ``Depth 6 at rate 0.3'' and ``31 leaves at rate 0.1'' are different models: a comparison has to set the defaults explicitly.
+        \item scikit-learn switches early stopping on by itself when the training set has more than 10,000 rows.
+    \end{itemize}
+    \vspace{0.3em}
+    {\scriptsize Every entry is taken from the documentation of the library, read in December 2026.\par}
+\end{frame}
+
+\begin{frame}{Four Implementations on the Same Rows}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{6.2cm} c c c}
+        \toprule
+        \textbf{Implementation} & \textbf{Validation log loss} & \textbf{Accuracy} & \textbf{Fit time} \\
+        \midrule
+        scikit-learn \texttt{GradientBoostingClassifier} (exact) & 0.2819 & 0.8743 & 4.13 s \\
+        scikit-learn \texttt{HistGradientBoostingClassifier} & 0.2807 & 0.8725 & 0.36 s \\
+        XGBoost 3.4.1, histogram method & 0.2811 & 0.8731 & 0.15 s \\
+        LightGBM 4.6.0 & 0.2800 & 0.8736 & 0.15 s \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    {\scriptsize Adult, 29,304 training rows, 9,769 validation rows. Each model: 300 trees, depth 3 (at most 8 leaves), learning rate 0.1, everything else at the library default. Categories as integer codes. Fit times: single runs on one laptop, the exact model on one thread, the other three on all 16 logical processors (their default).\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item With the settings made equal the four agree to within 0.002 in log loss and 0.002 in accuracy. They implement one algorithm.
+        \item The remaining differences likely come from defaults that were left alone (the leaf penalty $\lambda$ is 1 in XGBoost and 0 in the others) and from details of the binning. This was not tested.
+        \item The three histogram implementations fitted in under a second and exact search took 4 s, on unequal thread counts. Their order changed between runs; larger tables are outside this experiment.
+    \end{itemize}
+\end{frame}

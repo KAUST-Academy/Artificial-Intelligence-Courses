@@ -1,0 +1,26 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item \textbf{Boosting fits an additive model one stage at a time.} The loss function decides the algorithm: the exponential loss gives AdaBoost, the squared loss gives residual fitting.
+        \item \textbf{Gradient boosting is gradient descent on the predictions.} Each tree is fitted to the negative gradient of the loss: the residual, its sign, or $y - p$. The tree chooses the regions and the loss chooses the leaf values.
+        \item \textbf{The learning rate and the number of trees are one decision.} On Adult the product $\nu \times M$ stayed between 58 and 78; below $\nu = 0.1$ the loss did not improve.
+        \item \textbf{Depth is the order of interaction.} Stumps give an additive model and scored 0.498 on a pure two-feature interaction. Early stopping reads the number of trees off the validation curve.
+        \item \textbf{The penalties act where the evidence is thin.} $\lambda$ shrinks a leaf value by the factor $H / (H + \lambda)$, three quarters on the six points with $\lambda = 1$. $\gamma$ is the gain a split has to exceed.
+        \item \textbf{Histogram search trades thresholds for speed.} It was about 10 to 115 times faster than exact search on one thread, in single timing runs. Binning cost nothing on Adult at 127 bins and 0.025 in log loss at 63, through two columns that are mostly zeros.
+        \item \textbf{A stack is trained on out-of-fold predictions.} With in-sample predictions the second stage trusted a memorising tree and the test log loss went from 0.291 to 0.834.
+        \item \textbf{An ensemble has to be tested against its best member.} Here neither the vote nor the stack beat tuned boosting; the paired interval showed it, and the cost was six fits per member.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}
+        \setlength\itemsep{0.5em}
+        \item Four points have targets 1, 2, 4 and 10. Compute the pseudo-residuals for the squared loss, starting from the mean, and for the absolute loss, starting from the median. Which point dominates the first tree in each case?
+        \item A leaf holds three points with gradients $g = 0.4, 0.3, -0.1$ and curvatures $h = 0.2, 0.2, 0.1$. Compute its value for $\lambda = 0$ and for $\lambda = 1$. Why does the penalty change this leaf so much?
+        \item A boosted model with $\nu = 0.1$ has its lowest validation loss at 800 trees. A colleague proposes $\nu = 0.01$ with 800 trees ``to regularise more''. What will happen, and what should be changed together?
+        \item A feature records a payment amount that is zero for 95\% of the rows. What could go wrong with 32 bins, and how would you find out?
+        \item A stack has a test log loss 0.002 below its best member, with a paired 95\% interval of [$-0.005$, $+0.001$]. Would you deploy the stack? What else would you want to know?
+    \end{enumerate}
+\end{frame}
