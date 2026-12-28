@@ -1,0 +1,90 @@
+\section{Evaluating a Classifier with Many Classes}
+
+\begin{frame}{Recall per Class, Top-$k$ and the Confusion Matrix}
+    A classifier with $K$ classes gives scores $\vz_i \in \R^{K}$ for test image $i$ of true class $y_i$. Its answer $\hat{y}_i$ is the class with the largest score.
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Recall of class $c$:} of the test images of class $c$, the fraction answered $c$. The mean of the $K$ recalls is the macro average, also called the \textbf{balanced accuracy}.
+        \item \textbf{Precision of class $c$:} of the images answered $c$, the fraction that are of class $c$.
+        \item \textbf{Top-$k$ accuracy} counts an answer as correct when $y_i$ is among the $k$ largest scores.
+        \item \textbf{The confusion matrix} has a row per true class and a column per answer. With $K = 1{,}000$ it has a million cells, 999,000 of them off the diagonal.
+    \end{itemize}
+    {\small \textbf{The measurement of this section}\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Network:} MobileNetV3-Large with torchvision's first ImageNet weights. It answers among 1,000 classes.
+        \item \textbf{Images:} the 50 ImageNet validation images of each of 20 classes, 1,000 in all: those inside Imagenette (ten unrelated classes) and Imagewoof (ten kinds of dog). The other images of those sets come from the ImageNet training set, which the network has seen, and are left out.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Recall Class by Class}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{images/efficient-cnn-classification/per_class_accuracy.pdf}\\[0.1em]
+        {\scriptsize Recall (top-1) and top-5 accuracy of each class, 50 images per class. Dashed: top-1 over all 1,000 images.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Over all images the top-1 accuracy is 0.748 and the top-5 accuracy 0.943. On the full validation set the published figures of these weights are 0.740 and 0.913.
+            \item \textbf{The classes are far apart.} Recall runs from 0.28 for the cassette player to 0.94 for the tench and the parachute. Four classes are below 0.60.
+            \item With 50 images a recall of 0.75 has a standard error of 0.06. The gap of 0.66 between the best and the worst class is more than ten times that.
+            \item \textbf{Top-5 closes most of the gap.} The cassette player goes from 0.28 to 0.96.
+            \item The classes have equal counts here, so the balanced accuracy equals the top-1 accuracy.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Confusion Matrix at 1,000 Classes}
+    \centering
+    \includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{images/efficient-cnn-classification/confusion_many_classes.pdf}\\[0.1em]
+    {\scriptsize The 169 filled cells of the 20 by 1,000 confusion matrix, one row per true class. The area of a disc grows with the number of images. Blue: correct answers. Red: errors, with the count for six of them. Right: columns 151 to 275 enlarged.\par}
+\end{frame}
+
+\begin{frame}{Reading a Large Confusion Matrix}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.08}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}llr@{}}
+            \toprule
+            True class & Answer & Images \\
+            \midrule
+            cassette player & tape player & 23 \\
+            English foxhound & Walker hound & 10 \\
+            Australian terrier & Norwich terrier & 10 \\
+            church & monastery & 9 \\
+            English foxhound & beagle & 7 \\
+            cassette player & CD player & 6 \\
+            Rhodesian ridgeback & vizsla & 5 \\
+            French horn & cornet & 5 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize The eight largest cells off the diagonal, each out of 50 images of the true class.\par}
+        \vspace{0.6em}
+        {\small The network gave 145 different answers, and 242 of the 1,000 answers are classes outside the 20. A table of 20 by 20 would not show them.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Sort the cells.} The 252 errors fall into 149 of the 19,980 cells off the diagonal. The ten largest hold a third of the errors.
+            \item \textbf{Errors go to neighbours.} Ten classes are breeds of domestic dog: the English springer and Imagewoof without its dingo. Of the 119 errors on them, 115 name another breed.
+            \item \textbf{Top-5 forgives a neighbour:} 195 of the 252 errors have the true class among the five largest scores.
+            \item \textbf{Precision depends on the test set.} The beagle has 0.84, because some foxhounds are answered beagle. The cassette player has 1.00 on a set with no tape players.
+            \item A low recall has two possible causes: the network cannot tell two classes apart, or their labels overlap.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Four Confident Errors}
+    \centering
+    \includegraphics[width=\textwidth,height=0.58\textheight,keepaspectratio]{images/efficient-cnn-classification/confident_errors.pdf}\\[0.1em]
+    {\scriptsize The three largest probabilities of the network for four validation images that it answers wrongly. Red: its answer. Blue: the label of the data set.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item In all four the label is the second or third choice of the network. The answers are neighbours of the labels: another spaniel, another tape machine, another building with a tower, another brass instrument.
+        \item The fourth answer comes with a probability of 0.99. Whether such a number can be trusted is a separate question from accuracy.
+    \end{itemize}
+\end{frame}

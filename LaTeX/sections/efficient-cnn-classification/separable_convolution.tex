@@ -1,0 +1,208 @@
+\section{Grouped and Depthwise-Separable Convolution}
+
+\begin{frame}{The Cost of a Convolution Layer}
+    A convolution with a $k \times k$ kernel, $\Cin$ input and $\Cout$ output channels, and an output map of $\Hout \times \Wout$ (biases left out):
+    \[
+        \text{weights} = k^2\, \Cin\, \Cout,
+        \qquad
+        \text{multiply-adds} = k^2\, \Cin\, \Cout \cdot \Hout\, \Wout .
+    \]
+    \vspace{-1.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0em}
+        \item A \textbf{multiply-add} is one weight times one input value, added to a sum, for one image.
+        \item \textbf{Example.} 3 by 3, 64 to 128 channels, 56 by 56 output: $9 \cdot 64 \cdot 128 = 73{,}728$ weights and $73{,}728 \cdot 3{,}136 = 231.2$ million multiply-adds.
+        \item The product $\Cin\, \Cout$ means that every output channel reads every input channel. In a wide network this product is where the cost sits.
+    \end{itemize}
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Factor & How to reduce it & Where \\
+        \midrule
+        $k^2$ & small kernels, stacked & VGG \\
+        $\Cin\, \Cout$ & a 1 by 1 layer that narrows the block & the bottleneck block \\
+        $\Cin\, \Cout$ & fewer connections between channels & groups and depthwise layers \\
+        $\Hout\, \Wout$ & stride, or a smaller input image & every stem; the resolution multiplier \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Grouped Convolution}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Split the input channels and the output channels into $g$ \textbf{groups}. An output channel reads only the input channels of its own group.
+            \item Each output channel then has weights for $\Cin / g$ input channels:
+            \[ \text{weights} = k^2\, \frac{\Cin}{g}\, \Cout . \]
+            The multiply-adds fall by the same factor $g$.
+            \item \textbf{The price:} inside the layer nothing passes from one group to another. A 1 by 1 layer before or after it mixes the groups again.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            % Three panels: which input channel (top) feeds which output channel (bottom).
+            \foreach \p/\lab in {0/{$g = 1$}, 2.25/{$g = 2$}, 4.5/{$g = 4$}} {
+                \foreach \i in {0,1,2,3} {
+                    \node[chan, fill=KAUSTblue!15] at (\p+0.5*\i, 1.4) {};
+                    \node[chan, fill=darkorange!20] at (\p+0.5*\i, 0) {};
+                }
+                \node[io] at (\p+0.75, -0.45) {\lab};
+            }
+            \foreach \i in {0,1,2,3} { \foreach \j in {0,1,2,3} {
+                \draw[link] (0.5*\i, 1.28) -- (0.5*\j, 0.12);
+            } }
+            \foreach \i/\j in {0/0, 0/1, 1/0, 1/1, 2/2, 2/3, 3/2, 3/3} {
+                \draw[link] (2.25+0.5*\i, 1.28) -- (2.25+0.5*\j, 0.12);
+            }
+            \foreach \i in {0,1,2,3} {
+                \draw[link] (4.5+0.5*\i, 1.28) -- (4.5+0.5*\i, 0.12);
+            }
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Four input channels (top) and four output channels (bottom). A line is one $k \times k$ filter: one input channel read by one output channel. There are 16, 8 and 4 of them.\par}
+        \vspace{0.5em}
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}rrr@{}}
+            \toprule
+            $g$ & Weights & Multiply-adds \\
+            \midrule
+            1 & 73,728 & 231.2 million \\
+            4 & 18,432 & 57.8 million \\
+            32 & 2,304 & 7.2 million \\
+            64 & 1,152 & 3.6 million \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The example layer: 3 by 3, 64 to 128 channels, 56 by 56 output.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Groups in a Residual Block: ResNeXt}
+    Xie et al.\ (2017) put 32 groups into the 3 by 3 layer of the bottleneck block.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}lrlr@{}}
+        \toprule
+        ResNet-50, first stage & Weights & ResNeXt-50, first stage & Weights \\
+        \midrule
+        1 by 1, 256 to 64 & 16,384 & 1 by 1, 256 to 128 & 32,768 \\
+        3 by 3, 64 to 64 & 36,864 & 3 by 3, 128 to 128, 32 groups & 4,608 \\
+        1 by 1, 64 to 256 & 16,384 & 1 by 1, 128 to 256 & 32,768 \\
+        \midrule
+        Block & 69,632 & Block & 70,144 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Without groups the 3 by 3 layer at 128 channels would need 147,456 weights. With 32 groups it needs 4,608, so the block can be twice as wide inside for the same total.
+        \item \textbf{Published result at equal cost:} the top-1 error on ImageNet falls from 23.9\% to 22.2\%.
+        \item The pattern returns throughout this lecture: replace an operation by a cheaper one, then spend the saving on more channels or more layers.
+    \end{itemize}
+    \src{Xie et al.\ (2017), Tables 1 and 3: 4.1 against 4.2 billion multiply-adds, 25.5 against 25.0 million parameters, single 224 by 224 crop.}
+\end{frame}
+
+\begin{frame}{Depthwise and Pointwise Convolution}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[tens, minimum width=1.7cm] (x) at (0,0) {$\Cin \times H \times W$};
+        \node[dwlay, minimum width=2.9cm] (dw) at (3.0,0) {depthwise $k \times k$\\one filter per channel};
+        \node[tens, minimum width=1.7cm] (m) at (6.0,0) {$\Cin \times H \times W$};
+        \node[pwlay, minimum width=2.3cm] (pw) at (8.75,0) {pointwise $1 \times 1$\\$\Cin$ to $\Cout$};
+        \node[tens, minimum width=1.7cm] (y) at (11.5,0) {$\Cout \times H \times W$};
+        \draw[flow] (x) -- (dw);
+        \draw[flow] (dw) -- (m);
+        \draw[flow] (m) -- (pw);
+        \draw[flow] (pw) -- (y);
+        \node[io] at (3.0,-0.7) {$k^2\, \Cin$ weights};
+        \node[io] at (8.75,-0.7) {$\Cin\, \Cout$ weights};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize A depthwise-separable convolution. In MobileNet each of the two layers is followed by batch normalisation and ReLU.\par}
+    \vspace{0.1em}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item A \textbf{depthwise convolution} is a grouped convolution with one group per channel. Each channel is filtered by its own $k \times k$ kernel. It looks at neighbours and never mixes channels.
+        \item A \textbf{pointwise convolution} is a 1 by 1 convolution. At each position it forms $\Cout$ weighted sums of the $\Cin$ channels. It mixes channels and never looks at a neighbour.
+        \item A standard convolution does both jobs with one set of weights. The \textbf{depthwise-separable convolution} gives each job its own layer. Chollet (2017) and Howard et al.\ (2017) built whole networks from it.
+        \item \textbf{A published layer, recomputed.} With 512 channels in and out on a 14 by 14 map, a standard 3 by 3 layer costs $9 \cdot 512 \cdot 512 \cdot 196 = 462.4$ million multiply-adds and the separable pair $(9 \cdot 512 + 512 \cdot 512) \cdot 196 = 52.3$ million, as in Table 3 of Howard et al. The ratio is $0.113 = 1/\Cout + 1/k^2$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Factorisation Gives Up}
+    Write $x_c$ for input channel $c$, $z_o$ for output channel $o$, and $\star$ for the sliding sum of a $k \times k$ filter over one channel.
+    \[
+        \text{standard:}\quad z_o = \sum_{c=1}^{\Cin} w_{o,c} \star x_c ,
+        \qquad\qquad
+        \text{separable:}\quad z_o = \sum_{c=1}^{\Cin} a_{o,c}\, \big( w_c \star x_c \big) .
+    \]
+    \vspace{-1.0em}
+    \begin{itemize}\small
+        \setlength\itemsep{0em}
+        \item The standard layer has a filter $w_{o,c}$ of its own for every pair of channels. The separable layer has one filter $w_c$ per input channel and one number $a_{o,c}$ per pair.
+        \item With no activation between the two layers, this is a standard layer restricted to $w_{o,c} = a_{o,c}\, w_c$: every output channel gets the same filtered channel $c$, only rescaled.
+        \item MobileNet puts a ReLU between them. What the exchange costs is settled by experiment:
+    \end{itemize}
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        MobileNet built from & Top-1 accuracy & Multiply-adds & Parameters \\
+        \midrule
+        standard convolutions & 71.7\% & 4,866 million & 29.3 million \\
+        depthwise-separable convolutions & 70.6\% & 569 million & 4.2 million \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.7em}
+    \src{Howard et al.\ (2017), Table 4, ImageNet: 1.1 points for 8.6 times fewer multiply-adds and 7.0 times fewer parameters.}
+\end{frame}
+
+\begin{frame}[fragile]{Groups in PyTorch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+import torch.nn as nn
+
+def weights(*layers):
+    return sum(l.weight.numel() for l in layers)
+
+std = nn.Conv2d(64, 128, 3, padding=1, bias=False)
+grp = nn.Conv2d(64, 128, 3, padding=1, groups=4,
+                bias=False)
+dw = nn.Conv2d(64, 64, 3, padding=1, groups=64,
+               bias=False)                 # depthwise
+pw = nn.Conv2d(64, 128, 1, bias=False)     # pointwise
+
+x = torch.randn(1, 64, 56, 56)
+print(std(x).shape == pw(dw(x)).shape)
+print(weights(std), weights(grp), weights(dw, pw))
+for layer in (std, grp, dw, pw):
+    print(tuple(layer.weight.shape))
+\end{lstlisting}
+        \column{0.44\textwidth}
+\begin{lstlisting}[style=py]
+True
+73728 18432 8768
+(128, 64, 3, 3)
+(128, 16, 3, 3)
+(64, 1, 3, 3)
+(128, 64, 1, 1)
+\end{lstlisting}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The argument \texttt{groups} turns a standard convolution into a grouped or a depthwise one. It must divide both channel counts.
+            \item The second axis of the weight is $\Cin / g$: 64, 16 and 1.
+            \item The separable pair gives the same output shape with $576 + 8{,}192 = 8{,}768$ weights in place of 73,728.
+            \item No biases: a batch normalisation layer follows each convolution.
+        \end{itemize}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,75 @@
+\section{Accuracy Within a Budget}
+
+\begin{frame}{Where Residual Networks Leave Off}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item A ResNet-50 holds 25.6 million parameters and needs 4.09 billion multiply-adds for one image of 224 by 224 pixels. Its top-1 accuracy on ImageNet is 76.1\%.
+        \item On one thread of a laptop processor its forward pass took 84 ms: 12 images per second, where a camera delivers 25 or 30.
+    \end{itemize}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        Network & Parameters & Multiply-adds & Time per image & Top-1 accuracy \\
+        \midrule
+        ResNet-50 & 25.6 million & 4.09 billion & 83.8 ms & 76.1\% \\
+        MobileNetV3-Large & 5.5 million & 0.22 billion & 8.0 ms & 74.0\% \\
+        EfficientNet-B0 & 5.3 million & 0.39 billion & 15.4 ms & 77.7\% \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    \src{Counted from the torchvision definitions at 224 by 224. Time: median of 30 runs on one thread of an Intel Core Ultra 9 285H laptop processor. Accuracy: torchvision's published ImageNet results for its first set of weights.}
+    \vspace{0.1em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The second network runs about 10 times faster for 2.1 points less. The third runs 5.4 times faster and its weight file is 1.6 points \emph{more} accurate than that of ResNet-50.
+        \item The three files come from different training recipes, so the gaps in accuracy are indicative only.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Changes Made After Residual Networks}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}llL{9.0cm}@{}}
+        \toprule
+        Year & Network & What it changed \\
+        \midrule
+        2017 & ResNeXt & The 3 by 3 layer of the bottleneck block is split into groups of channels. \\
+        2017 & MobileNet & Every layer is factorised into a filter per channel and a mixing of channels. \\
+        2018 & MobileNetV2 & The block is turned inside out: narrow at its ends, wide in the middle. \\
+        2018 & SENet & Each channel is multiplied by a weight computed from the image. \\
+        2019 & EfficientNet & One rule enlarges depth, width and image size together. \\
+        2022 & ConvNeXt & A residual network is revised step by step with choices taken from transformers. \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.6em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item All six keep one plan: a stem, stages of repeated blocks, global average pooling and one linear layer. Five of them use shortcuts around their blocks. The first MobileNet has none.
+        \item What changes is the block, and the way the size of the network is chosen.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Accuracy Is Not an Evaluation}
+    A network that fits the budget still has to be evaluated. Three measurements of this lecture, each hidden behind one accuracy figure:
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{4.1cm}L{4.5cm}L{4.5cm}@{}}
+        \toprule
+        Question & Measured on & Result \\
+        \midrule
+        Is the accuracy the same for every class? & MobileNetV3-Large, 50 validation images of each of 20 ImageNet classes & 0.748 over all images; 0.28 to 0.94 by class \\
+        Can the probability of the answer be trusted? & the same network with a second set of weights & mean confidence 0.575 at an accuracy of 0.766 \\
+        What happens to classes with few training images? & a small network trained on 120 down to 2 images per class & 0.99 for the largest class, 0.07 for the smallest \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Each question has its tool: recall per class and the confusion matrix, the expected calibration error with temperature scaling, and accuracy by class frequency.
+    \end{itemize}
+\end{frame}

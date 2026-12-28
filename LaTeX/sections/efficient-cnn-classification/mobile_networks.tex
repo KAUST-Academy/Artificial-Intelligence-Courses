@@ -1,0 +1,203 @@
+\section{The Mobile Line}
+
+\begin{frame}{MobileNet: A Stack of Separable Layers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.51\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item \textbf{The network:} one standard 3 by 3 convolution with stride 2, then 13 depthwise-separable layers, global average pooling and one fully connected layer.
+            \item Batch normalisation and ReLU follow every convolution. The map is halved by stride 2 in a depthwise layer. There is no shortcut.
+            \item \textbf{On ImageNet:} 70.6\% top-1 accuracy with 4.2 million parameters and 569 million multiply-adds.
+            \item VGG-16 in the same table: 71.5\% with 138 million parameters and 27 times the multiply-adds.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Layer type & Multiply-adds & Parameters \\
+            \midrule
+            1 by 1 convolution & 94.86\% & 74.59\% \\
+            3 by 3 depthwise & 3.06\% & 1.06\% \\
+            3 by 3 standard & 1.19\% & 0.02\% \\
+            Fully connected & 0.18\% & 24.33\% \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Where MobileNet spends its computation and keeps its parameters.\par}
+        \vspace{0.5em}
+        {\small The depthwise layers do all the spatial filtering for 3\% of the multiply-adds. A cheaper network then needs cheaper 1 by 1 layers.\par}
+    \end{columns}
+    \vspace{0.4em}
+    \src{Howard et al.\ (2017), Tables 1, 2 and 8.}
+\end{frame}
+
+\begin{frame}{Two Multipliers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The \textbf{width multiplier} $\omega$ gives every layer $\omega C$ channels in place of $C$. MobileNet takes $\omega \leq 1$. A separable layer then costs
+            \[ \big( k^2\, \omega \Cin + \omega \Cin \cdot \omega \Cout \big)\, \Hout \Wout , \]
+            about $\omega^2$ times as much. The parameters shrink by about $\omega^2$ too.
+            \item The \textbf{resolution multiplier} $\rho$ multiplies the side of the input image, and of every map, by $\rho$, here with $\rho \leq 1$. The multiply-adds change by the factor $\rho^2$. The parameters stay.
+            \item Each setting is a network of its own and is trained from the start.
+            \item \textbf{Published:} half the width costs 6.9 points for 3.8 times fewer multiply-adds. An input of 128 pixels costs 6.2 points for 3.1 times fewer.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.64\textheight,keepaspectratio]{images/efficient-cnn-classification/mobilenet_multipliers.pdf}\\[0.1em]
+        {\scriptsize MobileNet on ImageNet at four widths and four input sizes. Howard et al.\ (2017), Tables 6 and 7.\par}
+        \vspace{0.3em}
+        {\footnotesize Counted on torchvision's MobileNetV2: an input of 160 pixels needs 0.512 of the multiply-adds at 224, where $(160/224)^2 = 0.510$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{From the Bottleneck to the Inverted Residual}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        % Bar widths: 0.01 cm per channel. Left: residual bottleneck. Right: inverted residual.
+        \node[io] at (0,3.3) {\textbf{Residual bottleneck}};
+        \node[tens, minimum width=2.56cm] (a0) at (0,2.75) {256};
+        \node[tens, minimum width=0.64cm] (a1) at (0,1.95) {64};
+        \node[tens, minimum width=0.64cm] (a2) at (0,1.15) {64};
+        \node[tens, minimum width=2.56cm] (a3) at (0,0.35) {256};
+        \node[plus] (ap) at (0,-0.35) {$+$};
+        \draw[flow] (a0) -- node[right, io, xshift=2pt] {$1 \times 1$, ReLU} (a1);
+        \draw[flow] (a1) -- node[right, io, xshift=2pt] {$3 \times 3$ standard, ReLU} (a2);
+        \draw[flow] (a2) -- node[right, io, xshift=2pt] {$1 \times 1$} (a3);
+        \draw[flow] (a3) -- (ap);
+        \draw[shortcut] (a0.west) -- ++(-0.5,0) |- (ap.west);
+        \node[io, anchor=west] at (0.4,-0.35) {then ReLU};
+
+        \node[io] at (7.6,3.3) {\textbf{Inverted residual}};
+        \node[tens, minimum width=0.64cm] (b0) at (7.6,2.75) {64};
+        \node[tens, minimum width=3.84cm] (b1) at (7.6,1.95) {384};
+        \node[tens, minimum width=3.84cm] (b2) at (7.6,1.15) {384};
+        \node[tens, minimum width=0.64cm] (b3) at (7.6,0.35) {64};
+        \node[plus] (bp) at (7.6,-0.35) {$+$};
+        \draw[flow] (b0) -- node[right, io, xshift=2pt] {$1 \times 1$, ReLU6} (b1);
+        \draw[flow] (b1) -- node[right, io, xshift=2pt] {$3 \times 3$ depthwise, ReLU6} (b2);
+        \draw[flow] (b2) -- node[right, io, xshift=2pt] {$1 \times 1$, no activation} (b3);
+        \draw[flow] (b3) -- (bp);
+        \draw[shortcut] (b0.west) -- ++(-2.3,0) |- (bp.west);
+        \node[io, anchor=west] at (8.0,-0.35) {no activation};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The width of a bar is proportional to its number of channels. Batch normalisation follows every convolution and is not drawn.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The residual bottleneck is narrow in the middle so that its costly 3 by 3 layer runs on few channels.
+        \item A depthwise 3 by 3 layer is cheap, so the middle can be the \emph{wide} part. The \textbf{inverted residual block} of Sandler et al.\ (2018) expands by a factor $t$, filters, and projects back. Its shortcut joins the narrow ends.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Inverted Residual Block in Numbers}
+    A block with 64 channels at its ends and expansion factor $t = 6$, on a 14 by 14 map:
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}llrr@{}}
+        \toprule
+        Layer & Channels & Weights & Multiply-adds \\
+        \midrule
+        1 by 1, expand & 64 to 384 & $64 \cdot 384 = 24{,}576$ & 4.82 million \\
+        3 by 3 depthwise & 384 to 384 & $9 \cdot 384 = 3{,}456$ & 0.68 million \\
+        1 by 1, project & 384 to 64 & $384 \cdot 64 = 24{,}576$ & 4.82 million \\
+        \midrule
+        Block & & 52,608 & 10.31 million \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The depthwise layer filters 384 channels with 6.6\% of the weights. A standard 3 by 3 layer at that width would cost 260.1 million multiply-adds, 25 times the whole block.
+        \item The tensors that pass from block to block have 64 channels, $64 \cdot 196 = 12{,}544$ numbers. The wide tensors of 75,264 numbers exist only inside the block, which keeps the memory of a forward pass small.
+        \item The block has a shortcut only when its stride is 1 and both ends have the same number of channels.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Linear Bottleneck and ReLU6}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item The last 1 by 1 layer of the block has \textbf{no activation}. Sandler et al.\ call the narrow end a \textbf{linear bottleneck}.
+            \item \textbf{Their argument.} A ReLU sets negative values to zero. A wide layer has spare channels that still carry the information. A narrow layer has none, and what a ReLU removes there is lost.
+            \item \textbf{Their evidence.} With an activation in the narrow layer the ImageNet accuracy is lower by several percent.
+            \item The wide layers use $\operatorname{ReLU6}(x) = \min( \max(x, 0),\, 6)$. A bounded output is easier to represent when the network is run in low-precision arithmetic.
+        \end{itemize}
+        \column{0.37\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.34cm, y=0.34cm]
+            \draw[->, >=latex, gray] (-4.2,0) -- (9.6,0) node[below, io] {$x$};
+            \draw[->, >=latex, gray] (0,-0.8) -- (0,7.8);
+            \draw[gray!50, dashed] (-4.2,6) -- (9.3,6);
+            \node[io, anchor=east] at (-0.1,6.45) {6};
+            \draw[gray] (6,-0.15) -- (6,0.15) node[below=3pt, io] {6};
+            \draw[KAUSTblue, very thick] (-4.2,0) -- (0,0) -- (6,6) -- (9.3,6);
+            \draw[darkorange, thick, dashed] (6,6) -- (7.6,7.6);
+            \node[io, text=darkorange, anchor=east] at (6.6,7.3) {ReLU};
+            \node[io, text=KAUSTblue, anchor=west] at (6.4,5.2) {ReLU6};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize ReLU6 follows ReLU up to 6 and is constant from there on.\par}
+    \end{columns}
+    \vspace{0.3em}
+    \src{Sandler et al.\ (2018), sections 3.2, 4 and 6.4.}
+\end{frame}
+
+\begin{frame}[fragile]{An Inverted Residual Block in PyTorch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+import torch.nn as nn
+
+class InvertedResidual(nn.Module):
+    def __init__(self, c_in, c_out, stride=1, t=6):
+        super().__init__()
+        mid = t * c_in
+        self.skip = stride == 1 and c_in == c_out
+        self.body = nn.Sequential(
+            nn.Conv2d(c_in, mid, 1, bias=False),
+            nn.BatchNorm2d(mid), nn.ReLU6(),
+            nn.Conv2d(mid, mid, 3, stride, 1,
+                      groups=mid, bias=False),
+            nn.BatchNorm2d(mid), nn.ReLU6(),
+            nn.Conv2d(mid, c_out, 1, bias=False),
+            nn.BatchNorm2d(c_out))  # no activation
+
+    def forward(self, x):
+        y = self.body(x)
+        return x + y if self.skip else y
+\end{lstlisting}
+        \column{0.47\textwidth}
+\begin{lstlisting}[style=py]
+from torchvision.models import mobilenet_v2
+
+x = torch.randn(2, 64, 14, 14)
+a = InvertedResidual(64, 64)
+b = InvertedResidual(64, 96, stride=2)
+print(a(x).shape)
+print(b(x).shape)
+ref = mobilenet_v2().features[8]
+for m in (a, ref):
+    n = sum(p.numel() for p in m.parameters())
+    print(n)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+torch.Size([2, 64, 14, 14])
+torch.Size([2, 96, 7, 7])
+54272
+54272
+\end{lstlisting}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0em}
+            \item \texttt{groups=mid} makes the 3 by 3 layer depthwise. The stride sits in that layer.
+            \item 54,272 parameters: 52,608 weights and two numbers per channel in each normalisation, $2 \cdot (384 + 384 + 64)$.
+            \item torchvision's block of this shape has the same count.
+        \end{itemize}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,99 @@
+\section{A Modernised Convolutional Network}
+
+\begin{frame}{A Residual Network, Changed Step by Step}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{images/efficient-cnn-classification/convnext_steps.pdf}\\[0.1em]
+        {\scriptsize ImageNet top-1 accuracy after each change, mean of three training runs. Each bar includes all changes above it. Liu et al.\ (2022), Table 10.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \item Liu et al.\ (2022) start from ResNet-50 and change one thing at a time, with one fixed training recipe. The last version is the network they name \textbf{ConvNeXt}.
+            \item \textbf{The first step changes no layer.} Training for 300 epochs in place of 90, with AdamW and stronger augmentation and regularisation, lifts ResNet-50 from 76.1\% to 78.8\%.
+            \item \textbf{Twelve changes of the architecture} follow and end at 82.0\%.
+            \item Two steps lower the accuracy and are kept. The depthwise layer halves the computation, which the next step spends on width. Moving it to the front of the block makes a 7 by 7 kernel affordable.
+            \item Dashed: Swin-T, a transformer network for images with the same computation.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Twelve Changes in Five Groups}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabular}{@{}L{2.5cm}L{4.6cm}L{4.6cm}r@{}}
+        \toprule
+        Group & ResNet-50 & ConvNeXt & Top-1 \\
+        \midrule
+        Stages and stem & 3, 4, 6, 3 blocks; a 7 by 7 stem with stride 2 and max pooling & 3, 3, 9, 3 blocks; a 4 by 4 stem with stride 4 & 79.5\% \\
+        Grouping and width & a standard 3 by 3 layer on 64 channels in the first stage & a depthwise layer on 96 channels & 80.5\% \\
+        Block shape & narrow in the middle & four times wider in the middle; a 7 by 7 depthwise layer first & 80.6\% \\
+        Activation and normalisation & ReLU and batch normalisation after every convolution & one GELU and one layer normalisation per block & 81.5\% \\
+        Downsampling & stride 2 in the first block of a stage & a separate 2 by 2 layer with stride 2 between stages & 82.0\% \\
+        \bottomrule
+    \end{tabular}}
+    \src{Liu et al.\ (2022), sections 2.2 to 2.6 and Table 10. Last column: accuracy after the group, starting from 78.8\%.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Every item was known: depthwise layers from MobileNet, the wide middle from MobileNetV2.
+        \item The rest is taken from the transformer block: a middle four times wider than the input, layer normalisation, one activation per block, the GELU.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Block Before and After}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            \node[io] at (0,4.1) {\textbf{ResNet-50}};
+            \node[io] (xa) at (0,3.65) {256};
+            \node[pwlay, minimum width=2.5cm] (a1) at (0,2.95) {$1 \times 1$, 64, BN, ReLU};
+            \node[lay, minimum width=2.5cm] (a2) at (0,2.1) {$3 \times 3$, 64, BN, ReLU};
+            \node[pwlay, minimum width=2.5cm] (a3) at (0,1.25) {$1 \times 1$, 256, BN};
+            \node[plus] (ap) at (0,0.45) {$+$};
+            \node[io] (ao) at (0,-0.25) {ReLU};
+            \draw[flow] (xa) -- (a1);
+            \draw[flow] (a1) -- (a2);
+            \draw[flow] (a2) -- (a3);
+            \draw[flow] (a3) -- (ap);
+            \draw[flow] (ap) -- (ao);
+            \draw[shortcut] (0,3.4) -- (-1.55,3.4) |- (ap.west);
+
+            \node[io] at (3.7,4.1) {\textbf{ConvNeXt}};
+            \node[io] (xb) at (3.7,3.65) {96};
+            \node[dwlay, minimum width=2.5cm] (b1) at (3.7,2.95) {depthwise $7 \times 7$, 96, LN};
+            \node[pwlay, minimum width=2.5cm] (b2) at (3.7,2.1) {$1 \times 1$, 384, GELU};
+            \node[pwlay, minimum width=2.5cm] (b3) at (3.7,1.25) {$1 \times 1$, 96};
+            \node[plus] (bp) at (3.7,0.45) {$+$};
+            \node[io] (bo) at (3.7,-0.25) {96};
+            \draw[flow] (xb) -- (b1);
+            \draw[flow] (b1) -- (b2);
+            \draw[flow] (b2) -- (b3);
+            \draw[flow] (b3) -- (bp);
+            \draw[flow] (bp) -- (bo);
+            \draw[shortcut] (3.7,3.4) -- (5.25,3.4) |- (bp.east);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Blocks of the first stage, with the output channels of each layer. BN: batch normalisation. LN: layer normalisation.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The ConvNeXt block is an inverted residual with its depthwise layer moved to the front. The 7 by 7 kernel runs on the narrow end and costs $49 \cdot 96 = 4{,}704$ weights.
+            \item The two 1 by 1 layers hold $2 \cdot 96 \cdot 384 = 73{,}728$ weights. The block has 78,432, against 69,632 for the bottleneck.
+            \item One normalisation and one activation remain, where the bottleneck has three of each.
+            \item The one activation is the GELU, which takes the place of the ReLU.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Reading the Experiment}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{Training against architecture.} Of the 5.84 points between 76.13\% and 81.97\%, the training recipe gives 2.69 and the twelve changes of the architecture 3.15. Two architectures trained with different recipes cannot be compared.
+        \item \textbf{A step against the noise.} The standard deviation over the three runs is 0.02 to 0.18 points. Five steps move the accuracy by 0.15 points or less. The evidence is in the larger steps and in the total.
+        \item \textbf{Selection.} Twelve decisions were taken on the ImageNet validation images that also report the result. The paper supports the design with detection and segmentation results on other data.
+        \item \textbf{Counted and timed for this lecture.} torchvision's ConvNeXt-Tiny has 28.6 million parameters and 4.46 billion multiply-adds, against 25.6 million and 4.09 billion for ResNet-50. On one processor thread it took 83.1 ms per image, and ResNet-50 took 83.8 ms.
+    \end{itemize}
+    \vspace{0.2em}
+    \src{Liu et al.\ (2022), Table 10 and section 4.}
+\end{frame}

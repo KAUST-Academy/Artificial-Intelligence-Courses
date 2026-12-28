@@ -1,0 +1,148 @@
+\section{Choosing a Backbone}
+
+\begin{frame}{Nine Backbones, Counted and Timed}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{0.95}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        & & & & & \multicolumn{2}{c}{Top-1 accuracy} \\
+        \cmidrule(l){6-7}
+        Network & Input & Parameters & Multiply-adds & Time & first weights & second weights \\
+        \midrule
+        ResNet-18 & 224 & 11.69 million & 1.814 billion & 42.1 ms & 69.8\% & \\
+        ResNet-50 & 224 & 25.56 million & 4.089 billion & 83.8 ms & 76.1\% & 80.9\% \\
+        ResNeXt-50 & 224 & 25.03 million & 4.230 billion & 95.1 ms & 77.6\% & 81.2\% \\
+        MobileNetV2 & 224 & 3.50 million & 0.301 billion & 9.9 ms & 71.9\% & 72.2\% \\
+        MobileNetV3-Small & 224 & 2.54 million & 0.057 billion & 3.2 ms & 67.7\% & \\
+        MobileNetV3-Large & 224 & 5.48 million & 0.217 billion & 8.0 ms & 74.0\% & 75.3\% \\
+        EfficientNet-B0 & 224 & 5.29 million & 0.386 billion & 15.4 ms & 77.7\% & \\
+        EfficientNet-B2 & 288 & 9.11 million & 1.088 billion & 39.3 ms & 80.6\% & \\
+        ConvNeXt-Tiny & 224 & 28.59 million & 4.456 billion & 83.1 ms & 82.5\% & \\
+        \bottomrule
+    \end{tabular}}
+    \src{Parameters and multiply-adds: counted from the torchvision definitions for one image. Time: one image, one thread pinned to one core of an Intel Core Ultra 9 285H laptop processor, PyTorch 2.15, median of 30 runs, on an otherwise idle machine. Accuracy: torchvision's published ImageNet results for its weight files; a blank means there is one file only.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0em}
+        \item Weight files differ in training recipe: the two of one network, and the first ones across networks.
+        \item The time is the only column that must be measured again on another machine.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Accuracy Against Multiply-Adds and Against Time}
+    \centering
+    \includegraphics[width=\textwidth,height=0.53\textheight,keepaspectratio]{images/efficient-cnn-classification/accuracy_cost_latency.pdf}\\[0.1em]
+    {\scriptsize The nine networks. Filled marker: first weight file. Open marker, joined by a line: second weight file of the same network.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Against multiply-adds} EfficientNet-B0 is above the first ResNet-50 file at a tenth of the cost.
+        \item \textbf{Against time} the gaps shrink: ResNet-50 has 13.6 times the multiply-adds of MobileNetV2 and 8.4 times its time. ConvNeXt-Tiny has the most multiply-adds, yet ResNeXt-50 is slower.
+        \item \textbf{The training recipe moves a point upwards} as far as a new architecture does: 4.7 points for ResNet-50, which puts its second file 3.2 points above EfficientNet-B0.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Multiply-Adds Do Not Predict Time}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.34\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.02}
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Network & ms per billion \\
+            \midrule
+            ConvNeXt-Tiny & 18.6 \\
+            ResNet-50 & 20.5 \\
+            ResNeXt-50 & 22.5 \\
+            ResNet-18 & 23.2 \\
+            MobileNetV2 & 33.0 \\
+            EfficientNet-B2 & 36.2 \\
+            MobileNetV3-Large & 37.0 \\
+            EfficientNet-B0 & 40.0 \\
+            MobileNetV3-Small & 56.6 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Measured time per billion multiply-adds.\par}
+        \column{0.63\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item If multiply-adds set the time, the left column would hold one number. It spreads by a factor of 3.0, with the depthwise networks at the slow end.
+            \item \textbf{The convolution layers of MobileNetV2, timed by type:}
+        \end{itemize}
+        \vspace{0.3em}
+        {\centering\small
+        \renewcommand{\arraystretch}{1.02}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Layers & Multiply-adds & Time \\
+            \midrule
+            1 by 1 & 89.5\% & 62.9\% \\
+            3 by 3 depthwise & 6.9\% & 33.1\% \\
+            3 by 3 standard (the stem) & 3.6\% & 4.0\% \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item A multiply-add of a depthwise layer took 6.8 times as long as one of a 1 by 1 layer. The grouped layers of ResNeXt-50 agree: 5.5\% of the multiply-adds, 16.8\% of the time.
+            \item Ma et al.\ (2018): ``FLOPs is an indirect metric. It is an approximation of, but usually not equivalent to the direct metric that we really care about, such as speed or latency.''
+        \end{itemize}
+    \end{columns}
+    \src{Shares: the convolution layers of one network, each timed on the same processor thread. FLOPs: multiply-adds.}
+\end{frame}
+
+\begin{frame}{Measuring Latency}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Latency} is the time from an input to its output. It is measured for one image, on the device and with the library that will run the network.
+            \item \textbf{For the table:} one image, one thread, pinned to one core. For each network 3 passes thrown away and 10 timed, the whole sequence three times. The median of the 30 times is reported. The medians of the three sequences agree within about 5\%.
+            \item \textbf{The cores of one processor differ.} The table on the right gives the time of the same pass on each of the 16 logical processors of the laptop.
+            \item \textbf{The state of the machine counts.} While the laptop was busy with other jobs, the same measurement with 24 timed passes gave 177 ms for ResNet-50 in place of 84 ms.
+            \item \textbf{Throughput,} images per second with large batches, is another quantity.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Logical processors & One pass \\
+            \midrule
+            6 of the 16 & 40 to 43 ms \\
+            8 of the 16 & 58 to 60 ms \\
+            2 of the 16 & 196 and 197 ms \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize One pass of ResNet-18, fastest of 3, with the process pinned to each logical processor in turn.\par}
+        \vspace{0.7em}
+        {\small
+        \textbf{Report a latency with}
+        \begin{itemize}
+            \setlength\itemsep{0.1em}
+            \item the device and the number of threads,
+            \item the batch size and the input size,
+            \item the library and its version,
+            \item the statistic and the spread of the runs.
+        \end{itemize}}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Procedure for Choosing a Backbone}
+    \begin{enumerate}
+        \setlength\itemsep{0.15em}
+        \item \textbf{Write down the budget} on the device that will run the network: time per image, memory, size of the weight file.
+        \item \textbf{Shortlist} from published accuracy against multiply-adds.
+        \item \textbf{Time the shortlist} on the device, at the input size and batch size of the application.
+        \item \textbf{Compare like with like:} accuracies from weight files trained with the same recipe.
+        \item \textbf{Check what the task needs} besides a class, such as the feature maps and strides that a detection or segmentation head will read.
+        \item \textbf{Evaluate the choice on your own data,} class by class.
+    \end{enumerate}
+    \vspace{0.3em}
+    {\small \textbf{Example.} The budget is 20 ms per image on one thread of the processor of the table. Four networks fit: MobileNetV3-Small (3.2 ms, 67.7\%), MobileNetV3-Large (8.0 ms, 74.0\%), MobileNetV2 (9.9 ms, 71.9\%) and EfficientNet-B0 (15.4 ms, 77.7\%). EfficientNet-B0 has the highest figure and uses about three quarters of the budget. MobileNetV3-Large leaves more than half of it free. MobileNetV2 is slower and lower than MobileNetV3-Large and drops out. The four files do not share one recipe, so step 4 is not met and the order is provisional until step 6.\par}
+\end{frame}

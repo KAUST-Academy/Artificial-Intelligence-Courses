@@ -1,0 +1,141 @@
+\section{Channel Attention}
+
+\begin{frame}{Squeeze and Excitation}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[tens, minimum width=1.6cm] (u) at (0,0) {$C \times H \times W$};
+        \node[pwlay, minimum width=1.5cm] (gap) at (2.3,0) {global\\average};
+        \node[lay, minimum width=2.0cm] (f1) at (4.8,0) {linear, ReLU\\ $C$ to $C/r$};
+        \node[lay, minimum width=2.0cm] (f2) at (7.4,0) {linear, sigmoid\\ $C/r$ to $C$};
+        \node[tens, minimum width=1.2cm] (s) at (9.6,0) {$\vs$};
+        \node[plus] (mul) at (9.6,-1.2) {$\times$};
+        \node[tens, minimum width=1.6cm] (out) at (11.8,-1.2) {$C \times H \times W$};
+        \draw[flow] (u) -- (gap);
+        \draw[flow] (gap) -- node[above, io] {$\mathbf{m}$} (f1);
+        \draw[flow] (f1) -- (f2);
+        \draw[flow] (f2) -- (s);
+        \draw[flow] (s) -- (mul);
+        \draw[flow] (u.south) |- (mul.west);
+        \draw[flow] (mul) -- (out);
+        \node[io] at (4.8,-0.98) {the feature maps themselves};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The block of Hu et al.\ (2020). Upper path: one weight per channel, computed from the whole map. Lower path: the feature maps, multiplied channel by channel.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Squeeze.} Channel $c$ of the feature maps, $u_c$, is reduced to its mean over all positions:
+        $m_c = \frac{1}{HW} \sum_{i,j} u_c(i, j)$.
+        \item \textbf{Excitation.} Two small linear layers turn the $C$ means into $C$ weights between 0 and 1:
+        \[ \vs = \sigma\big( \mW_2\, \operatorname{ReLU}(\mW_1\, \mathbf{m}) \big), \qquad \mW_1 \in \R^{(C/r) \times C}, \quad \mW_2 \in \R^{C \times (C/r)} , \]
+        with $\sigma$ the sigmoid and $r$ the \textbf{reduction ratio}, 16 in the paper.
+        \item \textbf{Scale.} Every channel is multiplied by its weight: $\tilde{u}_c = s_c\, u_c$.
+        \item The weights are computed from the input and differ from image to image. Hu et al.\ describe the block as attention over channels. The weights need not sum to one.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Block Adds and What It Returns}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item \textbf{One block} has $C \cdot \frac{C}{r} + \frac{C}{r} \cdot C = \frac{2 C^2}{r}$ weights: 8,192 for $C = 256$ and $r = 16$.
+            \item \textbf{In ResNet-50,} a block inside each of the 16 bottleneck blocks, on the residual branch before the addition, adds 2,514,944 weights, 9.8\% of the network. The last stage holds 62.5\% of them.
+            \item \textbf{Multiply-adds:} the two linear layers act on vectors, with no map behind them. The published increase is 0.26\%.
+            \item A tenth more parameters and almost no more computation lowered the top-1 error by 1.5 points.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            Stage & $C$ & Blocks & Added weights \\
+            \midrule
+            1 & 256 & 3 & 24,576 \\
+            2 & 512 & 4 & 131,072 \\
+            3 & 1,024 & 6 & 786,432 \\
+            4 & 2,048 & 3 & 1,572,864 \\
+            \midrule
+            & & 16 & 2,514,944 \\
+            \bottomrule
+        \end{tabular}}\\[0.7em]
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            & ResNet-50 & with the block \\
+            \midrule
+            Top-1 error & 24.80\% & 23.29\% \\
+            Top-5 error & 7.48\% & 6.62\% \\
+            Multiply-adds & 3.86 billion & 3.87 billion \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+    \vspace{0.3em}
+    \src{Hu et al.\ (2020), Table 2, their own training of both networks, single crop on ImageNet. Added weights: $2 C^2 / r$ for each block of a stage, with $r = 16$, as in their equation 5.}
+\end{frame}
+
+\begin{frame}{Channel Attention in Small Networks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item MobileNetV3 puts the block inside the inverted residual, on the wide tensor that leaves the depthwise layer.
+            \item A sigmoid is expensive on a phone. MobileNetV3 replaces it with the piecewise-linear \textbf{hard sigmoid}:
+            \[ \operatorname{hsig}(x) = \operatorname{ReLU6}(x + 3)\, /\, 6 . \]
+            \item The smooth activation $x\, \sigma(x)$, called swish, becomes the \textbf{hard swish}, $x \cdot \operatorname{hsig}(x)$. Both need only an addition, a clamp and a multiplication.
+            \item \textbf{Counted from the torchvision definitions:} the 8 attention blocks of MobileNetV3-Large hold 27.6\% of its 5.48 million parameters. The 16 blocks of EfficientNet-B0 hold 12.0\% of its 5.29 million.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.36cm, y=2.3cm]
+            \draw[->, >=latex, gray] (-6.4,0) -- (6.9,0) node[below, io] {$x$};
+            \draw[->, >=latex, gray] (0,-0.05) -- (0,1.22);
+            \draw[gray!50, dashed] (-6.4,1) -- (6.4,1);
+            \node[io, anchor=east] at (-0.15,1.1) {1};
+            \foreach \t in {-3,3} { \draw[gray] (\t,-0.02) -- (\t,0.02) node[below=3pt, io] {$\t$}; }
+            \draw[darkorange, thick] plot[smooth] coordinates {(-6,0.0025) (-5,0.0067) (-4,0.018) (-3,0.047) (-2,0.119) (-1,0.269) (0,0.5) (1,0.731) (2,0.881) (3,0.953) (4,0.982) (5,0.9933) (6,0.9975)};
+            \draw[KAUSTblue, very thick] (-6,0) -- (-3,0) -- (3,1) -- (6,1);
+            \node[io, text=darkorange, anchor=west] at (-6.3,0.22) {sigmoid};
+            \node[io, text=KAUSTblue, anchor=west] at (1.4,0.5) {hard sigmoid};
+        \end{tikzpicture}\\[0.4em]
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \setlength{\tabcolsep}{2.5pt}
+        \begin{tabular}{@{}lrrrrr@{}}
+            \toprule
+            $x$ & $-3$ & $-1$ & 0 & 1 & 3 \\
+            \midrule
+            sigmoid & 0.047 & 0.269 & 0.5 & 0.731 & 0.953 \\
+            hard sigmoid & 0 & 0.333 & 0.5 & 0.667 & 1 \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+    \vspace{0.3em}
+    \src{Howard et al.\ (2019), section 5.2.}
+\end{frame}
+
+\begin{frame}{Three Generations of MobileNet}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.02}
+    \begin{tabular}{@{}L{2.2cm}L{2.8cm}L{3.0cm}L{4.5cm}@{}}
+        \toprule
+        & MobileNet (2017) & MobileNetV2 (2018) & MobileNetV3-Large (2019) \\
+        \midrule
+        Block & separable layer, no shortcut & inverted residual & inverted residual, some blocks with channel attention \\
+        Activation & ReLU & ReLU6 & ReLU and hard swish \\
+        Design & by hand & by hand & a search that timed candidates on a phone \\
+        Top-1 accuracy & 70.6\% & 72.0\% & 75.2\% \\
+        Multiply-adds & 569 million & 300 million & 219 million \\
+        Parameters & 4.2 million & 3.4 million & 5.4 million \\
+        \bottomrule
+    \end{tabular}}
+    \src{As published: Howard et al.\ (2017), Table 8; Sandler et al.\ (2018), Table 4; Howard et al.\ (2019), Table 3.}
+    \vspace{0em}
+    \begin{itemize}\small
+        \setlength\itemsep{0em}
+        \item From the first to the third generation the accuracy rose by 4.6 points while the multiply-adds fell to 38\%. The parameters did not fall. In torchvision's MobileNetV3-Large the attention blocks hold 1.51 of the 5.48 million parameters, and they add almost no computation.
+        \item The search for MobileNetV3 had measured latency in its objective, in place of multiply-adds. Published time on one core of a Pixel 1 phone: 51 ms per image, against 64 ms for MobileNetV2.
+    \end{itemize}
+\end{frame}

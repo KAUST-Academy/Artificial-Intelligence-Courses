@@ -1,0 +1,112 @@
+\section{Long-Tailed and Fine-Grained Data}
+
+\begin{frame}{Long-Tailed Training Sets}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item In collected data a few classes have many images and many classes have few. Sorted by size, the class counts $n_1 \geq n_2 \geq \dots \geq n_K$ form a \textbf{long tail}. The \textbf{imbalance factor} is $n_1 / n_K$.
+            \item \textbf{A benchmark.} ImageNet-LT of Liu et al.\ (2019) keeps 115.8 thousand training images of the 1,000 ImageNet classes, from 1,280 images for the largest class down to 5. Its test set is balanced.
+            \item \textbf{Why plain training fails on the tail.} The loss is a mean over images, so the large classes supply most of it. The network also learns how frequent each class is, and in doubt it answers a frequent class.
+            \item \textbf{How to report.} Test on a balanced set, or give the balanced accuracy. Add the accuracy of groups of classes ordered by their number of training images.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}L{3.1cm}r@{}}
+            \toprule
+            Training images of the class & Top-1 accuracy \\
+            \midrule
+            more than 100 & 40.9\% \\
+            20 to 100 & 10.7\% \\
+            fewer than 20 & 0.4\% \\
+            \midrule
+            all 1,000 classes & 20.9\% \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize A ResNet-10 trained with plain cross-entropy on ImageNet-LT. Liu et al.\ (2019), Table 3a, closed-set setting.\par}
+        \vspace{0.5em}
+        {\small Classes with fewer than 20 training images are almost never answered correctly. The overall figure does not show it.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Accuracy by Class Frequency}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{images/efficient-cnn-classification/long_tail_per_class.pdf}\\[0.1em]
+        {\scriptsize Test accuracy of each class against its number of training images. Mean of 10 runs. Band: one standard deviation, for plain cross-entropy.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Data.} The 1,797 digit images of 8 by 8 pixels, ten classes, 50 test images per class. The training set has 120, 76, 48, 31, 19, 12, 8, 5, 3 and 2 images per class: an imbalance factor of 60. Each of the 10 runs assigns the digits to the counts anew.
+            \item \textbf{Model.} Three convolution layers, 23,946 parameters, 300 steps of Adam.
+            \item \textbf{Cross-entropy:} 0.99 for the largest class, 0.07 for the smallest, 0.710 on average over classes.
+            \item Weighted by the training frequencies, the same accuracies give 0.937: what a test set drawn like the training set reports.
+            \item \textbf{Dotted:} with 32 training images for every class, all classes reach 0.89 to 0.96. The rare classes are not harder.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Remedies and What They Cost}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Class-weighted loss:} the loss of an image of class $c$ is multiplied by a weight proportional to $1 / n_c$.
+        \item \textbf{Logit adjustment} (Menon et al., 2021). The network has learned the class shares $\pi_c = n_c / n$. Remove them after training by answering $\arg\max_c\, (z_c - \ln \pi_c)$, or add $\ln \pi_c$ to the scores inside the loss. Scores $(1.2,\ 0.8)$ with shares $(0.9,\ 0.1)$ become $(1.305,\ 3.103)$: the rare class wins.
+    \end{itemize}
+    \vspace{0.1em}
+    {\centering\small
+    \renewcommand{\arraystretch}{1.0}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Training on the long-tailed digits & Mean over classes & 3 largest & 3 smallest \\
+        \midrule
+        Cross-entropy & 0.710 & 0.978 & 0.274 \\
+        Cross-entropy, logits adjusted after training & 0.785 & 0.933 & 0.574 \\
+        Logit-adjusted loss & 0.799 & 0.935 & 0.612 \\
+        Class-weighted loss & 0.834 & 0.975 & 0.601 \\
+        \midrule
+        Balanced training set (32 per class, 320 images) & 0.934 & 0.935 & 0.938 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item Each remedy more than doubles the accuracy of the three smallest classes. None reaches the balanced set. Run by run, on the same split and initial weights, the class-weighted loss is ahead of each logit adjustment in 9 of 10 runs, by 0.049 and 0.035 on average. The two adjustments are not separated: 0.014 with a standard error of 0.010.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Fine-Grained Classes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Classes are \textbf{fine-grained} when they subdivide one kind of object: breeds of dog, species of bird, models of car. Two classes differ in a detail, while pose, light and background vary widely inside each class.
+            \item \textbf{The network knows the family and misses the member.} The English foxhound is answered correctly in 48\% of its images and is among the first five answers in 90\%.
+            \item Of the 119 errors on the ten classes that are breeds of domestic dog, 115 name another breed.
+            \item \textbf{What such data ask for:} enough resolution to show the detail, which a small resolution multiplier removes; labels from people who know the classes; an evaluation by class and by pair of classes.
+            \item Fine-grained and long-tailed data come together: a collection of species has a few common ones and many rare ones.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Class & Top-1 & Top-5 \\
+            \midrule
+            English foxhound & 0.48 & 0.90 \\
+            Australian terrier & 0.56 & 0.88 \\
+            dingo & 0.70 & 0.90 \\
+            Shih-Tzu & 0.72 & 0.92 \\
+            Rhodesian ridgeback & 0.74 & 0.98 \\
+            beagle & 0.76 & 0.98 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize The six lowest of the ten Imagewoof classes. MobileNetV3-Large, 50 validation images per class. The ten breeds of domestic dog are Imagewoof without the dingo, with the English springer.\par}
+        \vspace{0.5em}
+        {\small Answers for the 50 English foxhounds: English foxhound 24, Walker hound 10, beagle 7, other classes 9.\par}
+    \end{columns}
+\end{frame}

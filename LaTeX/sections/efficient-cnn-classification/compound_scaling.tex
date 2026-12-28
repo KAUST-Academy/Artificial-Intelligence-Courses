@@ -1,0 +1,66 @@
+\section{Compound Scaling}
+
+\begin{frame}{The Compound Rule Against the Released Networks}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{0.9}
+    \begin{tabular}{@{}lrrrrrcrrr@{}}
+        \toprule
+        & \multicolumn{5}{c}{Released network} & & \multicolumn{3}{c}{$\phi$ implied by its} \\
+        \cmidrule(lr){2-6} \cmidrule(l){8-10}
+        Name & Depth & Width & Image & FLOPs & Cost & & depth & width & image \\
+        \midrule
+        B0 & 1.0 & 1.0 & 224 & 0.39 billion & 1 & & 0.0 & 0.0 & 0.0 \\
+        B1 & 1.1 & 1.0 & 240 & 0.70 billion & 1.8 & & 0.5 & 0.0 & 0.5 \\
+        B2 & 1.2 & 1.1 & 260 & 1.0 billion & 2.6 & & 1.0 & 1.0 & 1.1 \\
+        B3 & 1.4 & 1.2 & 300 & 1.8 billion & 4.6 & & 1.8 & 1.9 & 2.1 \\
+        B4 & 1.8 & 1.4 & 380 & 4.2 billion & 11 & & 3.2 & 3.5 & 3.8 \\
+        B5 & 2.2 & 1.6 & 456 & 9.9 billion & 25 & & 4.3 & 4.9 & 5.1 \\
+        B6 & 2.6 & 1.8 & 528 & 19 billion & 49 & & 5.2 & 6.2 & 6.1 \\
+        B7 & 3.1 & 2.0 & 600 & 37 billion & 95 & & 6.2 & 7.3 & 7.0 \\
+        \bottomrule
+    \end{tabular}}
+    \src{Depth, width, image side: the authors' reference implementation. FLOPs (multiply-adds): Tan and Le (2019), Table 2. Cost: FLOPs over those of B0. Implied $\phi$: from the rule of the paper, depth $d = 1.2^{\phi}$, width $\omega = 1.1^{\phi}$ and image side over 224 $\rho = 1.15^{\phi}$, at a cost of about $2^{\phi}$.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{The paper gives no $\phi$ for a released network.} B1, B2 and B3 match the rule at $\phi = 0.5$, 1 and 2, rounded to one decimal and to ten pixels. For B4 to B7 no single $\phi$ fits: the depth lags behind.
+        \item \textbf{The cost rule is an idealisation.} B2 is the rule at $\phi = 1$ and costs about 2.6 times B0, where $2^1 = 2$. One cause: rounding up gives it 23 blocks where B0 has 16.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Baseline, the Block and the Published Result}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{The baseline,} EfficientNet-B0, was found by an automated search that scored candidates by accuracy and by multiply-adds, with a target of 400 million.
+            \item \textbf{The block} is the inverted residual with squeeze and excitation, named MBConv. Its depthwise kernels are 3 by 3 or 5 by 5 and its activation is $x\, \sigma(x)$.
+            \item \textbf{The layout:} a stem with 32 channels, then seven stages with 16, 24, 40, 80, 112, 192 and 320 channels and 1, 2, 2, 3, 3, 4 and 1 blocks.
+            \item \textbf{The claim:} B0 is 1.1 points more accurate than ResNet-50 with 11 times fewer multiply-adds and 4.9 times fewer parameters.
+            \item \textbf{Timed for this lecture} on one processor thread: B0 took 5.4 times less time than ResNet-50.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Network & Top-1 & Parameters & FLOPs \\
+            \midrule
+            ResNet-50 & 76.0\% & 26 million & 4.1 billion \\
+            B0 & 77.1\% & 5.3 million & 0.39 billion \\
+            B1 & 79.1\% & 7.8 million & 0.70 billion \\
+            B3 & 81.6\% & 12 million & 1.8 billion \\
+            B5 & 83.6\% & 30 million & 9.9 billion \\
+            B7 & 84.3\% & 66 million & 37 billion \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize ImageNet top-1 accuracy as published, each network at its own image size.\par}
+        \vspace{0.4em}
+        {\small From B0 to B7 the accuracy rises by 7.2 points for about 95 times the computation. The last doubling, B6 to B7, buys 0.3 points.\par}
+    \end{columns}
+    \vspace{0.3em}
+    \src{Tan and Le (2019), sections 4 and 5.2, Tables 1 and 2.}
+\end{frame}

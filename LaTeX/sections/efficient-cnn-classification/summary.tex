@@ -1,0 +1,36 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A convolution layer costs $k^2\, \Cin\, \Cout$ per output position.} Groups divide the cost by $g$. A depthwise layer followed by a pointwise layer costs $1/\Cout + 1/k^2$ of the standard layer: 8,768 weights in place of 73,728. The factorisation cost MobileNet 1.1 points for 8.6 times fewer multiply-adds.
+        \item \textbf{The inverted residual block is narrow at its ends and wide in the middle:} expand by $t = 6$, filter depthwise, project back without an activation. A width multiplier $\omega$ scales the cost by about $\omega^2$ and a resolution multiplier $\rho$ by $\rho^2$.
+        \item \textbf{Squeeze and excitation multiplies each channel by a weight computed from the channel means.} It adds $2C^2/r$ weights and almost no computation: 9.8\% more parameters and 1.5 points less top-1 error on ResNet-50.
+        \item \textbf{Compound scaling sets depth, width and image size from one number,} $d = \alpha^{\phi}$, $\omega = \beta^{\phi}$, $\rho = \gamma^{\phi}$ with $\alpha\, \beta^2\, \gamma^2 \approx 2$. The rule is an idealisation: B2 is the rule at $\phi = 1$ and costs about 2.6 times B0, where the rule says 2, and B4 to B7 fit no single $\phi$.
+        \item \textbf{ConvNeXt is ResNet-50 after thirteen documented steps,} from 76.1\% to 82.0\%. The training recipe gives 2.69 of the 5.84 points.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summary (Continued)}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A backbone is chosen on time measured on the device.} ResNet-50 needs 13.6 times the multiply-adds of MobileNetV2 and 8.4 times its time. Depthwise layers hold 6.9\% of MobileNetV2's multiply-adds and take 33\% of its convolution time.
+        \item \textbf{One accuracy hides the classes.} At a top-1 accuracy of 0.748 the recall of the 20 classes ran from 0.28 to 0.94. In a large confusion matrix, sort the cells: ten of them held a third of the errors, and 115 of 119 errors on dog breeds named another breed.
+        \item \textbf{Calibration is measured with the ECE and repaired with one temperature,} $\vq = \operatorname{softmax}(\vz / T)$, fitted on held-out images, with no change in accuracy. The second weights of MobileNetV3-Large were underconfident: ECE 0.195, and 0.046 at $T = 0.72$.
+        \item \textbf{On a long-tailed training set the accuracy follows the class frequency:} 0.99 for the largest class, 0.07 for the smallest, 0.710 on average over classes where a frequency-weighted test reports 0.937. Class weights and logit adjustment by $\ln \pi_c$ raised the three smallest classes from 0.27 to about 0.6.
+        \item \textbf{Fine-grained classes fail towards their neighbours.} Report them by class and by pair of classes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{-0.1em}
+        \item A 5 by 5 layer maps 96 channels to 96 channels on a 28 by 28 map. Count the weights and the multiply-adds of the standard layer and of its depthwise-separable version, and check the ratio.
+        \item An inverted residual block has 32 channels at its ends, $t = 6$ and a 3 by 3 depthwise kernel. Count its weights. Why has its last layer no activation, and when has the block no shortcut?
+        \item A width multiplier of 0.5 and an input of 112 pixels in place of 224 both cut the multiply-adds. By how much each? Which would hurt a fine-grained task more, and why?
+        \item Compute the depth, width and image size of the compound rule for $\phi = 2$. B3 was released with 1.4, 1.2 and 300 pixels. What cost does the rule predict, and what does the paper report?
+        \item One paper reports 78\% for network A, another 80\% for network B. On your device B is faster although it needs twice the multiply-adds. What must you know before you call B the better architecture?
+        \item The reliability diagram of a classifier lies above the diagonal. Is its fitted temperature above or below 1? What happens to its accuracy after scaling?
+        \item A classifier reaches 94\% on a test set with the class frequencies of its long-tailed training set. How can its balanced accuracy be near 70\%, and which reports would have shown it?
+    \end{enumerate}
+\end{frame}

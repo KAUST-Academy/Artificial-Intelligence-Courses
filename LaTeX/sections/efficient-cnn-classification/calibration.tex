@@ -1,0 +1,165 @@
+\section{Calibration of a Deep Classifier}
+
+\begin{frame}{The Expected Calibration Error with Many Classes}
+    The probabilities of image $i$ are $\vp_i = \operatorname{softmax}(\vz_i)$. The \textbf{confidence} of the answer is the largest of them, $\hat{p}_i = \max_k p_{ik}$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A classifier is \textbf{calibrated} when, among the answers given with confidence $p$, a fraction $p$ is correct. The reliability diagram draws accuracy against confidence, bin by bin.
+        \item The \textbf{expected calibration error} (ECE) turns the diagram into one number. Cut $[0, 1]$ into $M$ bins of equal width, and let $B_m$ be the answers whose confidence falls into bin $m$, out of $n$:
+        \[ \mathrm{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{n}\, \big|\, \operatorname{acc}(B_m) - \operatorname{conf}(B_m) \,\big| , \]
+        where $\operatorname{acc}(B_m)$ is the fraction of correct answers in the bin and $\operatorname{conf}(B_m)$ their mean confidence.
+    \end{itemize}
+    \vspace{0.1em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            Bin & $|B_m|$ & conf & acc & Term \\
+            \midrule
+            $(0.25, 0.50]$ & 2 & 0.45 & 0.50 & $0.10 \cdot 0.05$ \\
+            $(0.50, 0.75]$ & 6 & 0.65 & 0.50 & $0.30 \cdot 0.15$ \\
+            $(0.75, 1.00]$ & 12 & 0.92 & 0.75 & $0.60 \cdot 0.17$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        {\small \textbf{Example:} 20 answers, $M = 4$ bins, one empty.
+        \[ \mathrm{ECE} = 0.005 + 0.045 + 0.102 = 0.152 . \]
+        Accuracy 0.65, mean confidence 0.79: the classifier is overconfident.\par}
+    \end{columns}
+    \src{Naeini et al.\ (2015); Guo et al.\ (2017), section 2.}
+\end{frame}
+
+\begin{frame}{Temperature Scaling}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Divide the scores by one positive number $T$, the \textbf{temperature}, before the softmax:
+            \[ \vq_i = \operatorname{softmax}\!\Big( \frac{\vz_i}{T} \Big) . \]
+            \item $T > 1$ flattens the probabilities and lowers the confidence. $T < 1$ sharpens them.
+            \item Dividing all scores by one positive number keeps their order. Every answer stays the same, so \textbf{the accuracy does not change}.
+            \item \textbf{Fitting $T$.} Take labelled images used neither for training nor for the final test. Choose the $T$ that minimises their mean negative log-likelihood, $-\frac{1}{n} \sum_i \ln q_{i, y_i}$. The network is not touched.
+            \item One number is fitted, so a few hundred images are enough.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}rccc@{}}
+            \toprule
+            $T$ & \multicolumn{3}{c}{softmax of $(2.0,\ 1.0,\ 0.1) / T$} \\
+            \midrule
+            0.5 & 0.864 & 0.117 & 0.019 \\
+            1 & 0.659 & 0.242 & 0.099 \\
+            2 & 0.502 & 0.304 & 0.194 \\
+            10 & 0.366 & 0.331 & 0.303 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize One score vector at four temperatures. The first class stays the answer, and its probability moves towards $1/3$ as $T$ grows.\par}
+    \end{columns}
+    \vspace{0.3em}
+    \src{Guo et al.\ (2017), section 4.2.}
+\end{frame}
+
+\begin{frame}{Measured: Two Weight Files of One Network}
+    \centering
+    \includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{images/efficient-cnn-classification/reliability_temperature.pdf}\\[0.1em]
+    {\scriptsize MobileNetV3-Large with two weight files of torchvision, 500 test images, ten bins. Wide bars: accuracy of a bin with at least 10 images. Narrow dark bars: share of the images in the bin. Dashed: perfect calibration. The ECE counts all bins.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item The 1,000 images are split by class: 500 to fit $T$, 500 to test. The second file was trained with label smoothing of 0.1 and with mixup and CutMix, which blend pairs of images and their labels.
+        \item \textbf{First weights:} the bars follow the diagonal. \textbf{Second weights:} the bars lie far above it. An answer with confidence 0.6 to 0.7 is correct 95\% of the time: the network is \textbf{underconfident}, and its fitted $T$ is below 1.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Before and After}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        & & \multicolumn{2}{c}{Mean confidence} & \multicolumn{2}{c}{ECE} & \\
+        \cmidrule(lr){3-4} \cmidrule(lr){5-6}
+        Weights & Accuracy & before & after & before & after & Fitted $T$ \\
+        \midrule
+        First & 0.746 & 0.781 & 0.728 & 0.038 & 0.037 & 1.21 \\
+        Second & 0.776 & 0.581 & 0.788 & 0.195 & 0.046 & 0.72 \\
+        \bottomrule
+    \end{tabular}}
+    \src{500 test images, 25 of each of 20 classes, ten bins.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Second weights:} the ECE falls from 0.195 to 0.046 with one number and no change in accuracy. Before scaling, 28 of the 500 answers had a confidence above 0.9. After it 242 have, and 98.8\% of those are correct.
+        \item \textbf{First weights:} the ECE does not move. A perfectly calibrated classifier would itself show an ECE of 0.037 on 500 images, because each bin holds few of them. A test set this small cannot resolve such a difference.
+        \item \textbf{The direction differs from the classic finding.} Guo et al.\ (2017) found the networks of their time overconfident: a ResNet-152 on ImageNet had an ECE of 5.48\%, and 1.86\% after scaling. Smoothed and blended labels train towards targets below 1 and push the other way.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Temperature Scaling in PyTorch}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+import torch.nn.functional as F
+
+def fit_temperature(logits, labels):
+    log_t = torch.zeros(1, requires_grad=True)
+    opt = torch.optim.LBFGS([log_t], lr=0.5,
+                            max_iter=50)
+
+    def closure():
+        opt.zero_grad()
+        scaled = logits / log_t.exp()
+        loss = F.cross_entropy(scaled, labels)
+        loss.backward()
+        return loss
+
+    opt.step(closure)
+    return log_t.exp().item()
+
+torch.manual_seed(0)
+y = torch.randint(0, 100, (4000,))
+z = torch.randn(4000, 100) + 3 * F.one_hot(y, 100)
+z = 5 * z                 # scores too far apart
+\end{lstlisting}
+        \column{0.47\textwidth}
+\begin{lstlisting}[style=py]
+T = fit_temperature(z[:2000], y[:2000])
+for t in (1.0, T):
+    p = F.softmax(z[2000:] / t, dim=1)
+    conf, pred = p.max(dim=1)
+    acc = (pred == y[2000:]).float().mean()
+    print(f"T {t:.2f}: accuracy {acc:.3f},",
+          f"confidence {conf.mean():.3f}")
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+T 1.00: accuracy 0.667, confidence 0.818
+T 1.71: accuracy 0.667, confidence 0.666
+\end{lstlisting}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item The temperature is stored as its logarithm, so it stays positive.
+            \item The loss is the cross-entropy of the scaled scores. Only \texttt{log\_t} receives a gradient.
+            \item \texttt{LBFGS} suits a smooth loss on all examples at once. One call of \texttt{step} runs \texttt{closure} repeatedly, until the temperature settles.
+            \item The scores are built so that $T = 5/3$ is exactly right. The fit on 2,000 examples gives 1.71.
+            \item The accuracy is the same in both lines, and the confidence falls to it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What a Calibration Figure Does and Does Not Say}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item \textbf{The ECE depends on its bins and on the number of images.} For the first weights it is 0.038 with ten bins and 0.052 with fifteen, on the same 500 answers. Compare two networks only on the same images with the same bins.
+        \item \textbf{It looks at the answer only.} The ECE uses the largest probability of each image and says nothing about the other classes.
+        \item \textbf{One temperature for all classes} cannot repair a network that is overconfident on some classes and underconfident on others.
+        \item \textbf{It holds for images like those it was fitted on.} On images of another kind the confidence can be wrong again.
+        \item \textbf{Calibration is separate from accuracy.} A calibrated classifier can be inaccurate. It then says so through low confidence.
+        \item \textbf{Where confidence is used:} to pass uncertain images to a person, or to set a threshold for accepting an answer. Both assume that 0.9 means nine correct answers in ten.
+    \end{itemize}
+\end{frame}
