@@ -1,0 +1,173 @@
+\section{Capacity and the Generalisation Gap}
+
+\begin{frame}{Training Error, Test Error and the Gap}
+    \vspace{-0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0em}
+        \item \textbf{Training error:} the error on the examples the weights were fitted to. \textbf{Test error:} the error on examples from the same source that took no part in training.
+        \item \textbf{Generalisation gap:} the difference between the two,
+        \[
+            \text{test error} \;=\; \text{training error} \;+\; \underbrace{(\text{test error} - \text{training error})}_{\text{generalisation gap}} .
+        \]
+        \item A high test error therefore has two possible parts, and each has its own remedies:
+    \end{itemize}
+    \centering
+    \renewcommand{\arraystretch}{1.0}
+    {\small
+    \begin{tabular}{L{0.22\textwidth}L{0.3\textwidth}L{0.36\textwidth}}
+        \toprule
+        Part & Name of the problem & Remedies \\
+        \midrule
+        Training error is high & Underfitting, or training has failed & A larger network, longer or better optimisation, a repaired pipeline \\
+        The gap is large & Overfitting & More data, regularisation, augmentation, early stopping \\
+        \bottomrule
+    \end{tabular}}
+
+    \vspace{0.3em}
+    {\small The \textbf{capacity} of a model is the range of functions it can fit. This section asks how much capacity a network has and whether capacity decides the gap.\par}
+    \vspace{0.8em}
+\end{frame}
+
+\begin{frame}{The Classical Expectation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.55em}
+            \item \textbf{Bias:} the error of a model that is too simple for the data. It falls as capacity grows.
+            \item \textbf{Variance:} the change in the fitted model from one training set to another. It rises as capacity grows.
+            \item The test error is expected to follow a U shape, with the best model at a middle capacity.
+            \item \textbf{Prediction for a network:} a model with enough capacity to fit pure noise is far to the right of the minimum, so it should generalise badly.
+            \item Both halves of that sentence can be tested on the digits.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, scale=0.95]
+            \draw[-{Latex[length=2mm]}, thick, gray] (0,0) -- (5.6,0) node[right] {};
+            \draw[-{Latex[length=2mm]}, thick, gray] (0,0) -- (0,3.1) node[above right] {error};
+            \draw[very thick, KAUSTblue] plot[smooth] coordinates {(0.2,2.2) (0.7,1.55) (1.2,1.09) (1.7,0.77) (2.2,0.54) (2.7,0.38) (3.2,0.27) (3.7,0.19) (4.2,0.13) (4.7,0.09) (5.2,0.07)};
+            \draw[very thick, KAUSTred] plot[smooth] coordinates {(0.2,2.45) (0.7,1.82) (1.2,1.43) (1.7,1.22) (2.2,1.15) (2.7,1.19) (3.2,1.33) (3.7,1.54) (4.2,1.82) (4.7,2.16) (5.2,2.57)};
+            \node[KAUSTblue, anchor=west] at (3.3,0.55) {training};
+            \node[KAUSTred, anchor=east] at (4.1,2.35) {test};
+            \draw[dashed, gray] (2.2,0) -- (2.2,1.15);
+            \node[gray, anchor=north] at (2.2,-0.05) {best};
+            \node[gray, anchor=north] at (0.8,-0.05) {underfits};
+            \node[gray, anchor=north] at (3.6,-0.05) {overfits};
+            \node[gray, anchor=north east] at (5.7,-0.05) {capacity};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize A sketch of the classical picture. The curves are drawn by hand and are not a measurement.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Network Fits Any Labelling}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.56\textheight,keepaspectratio]{images/generalisation-diagnosis/random_labels.pdf}\\[0.1em]
+    {\scriptsize The 64-256-256-10 network on 1,000 digits. A label is ``corrupted'' by replacing it with a digit drawn uniformly at random. Each run stops when the training accuracy reaches 100\%.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Left:} the training loss reaches the same low level for every labelling, including one with no information in it.
+        \item \textbf{Right:} the training accuracy is 100\% in every run. The test accuracy falls roughly in proportion to the share of corrupted labels, from 0.970 to 0.085.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Measurements}
+    \centering
+    \renewcommand{\arraystretch}{1.1}
+    {\footnotesize
+    \begin{tabular}{lcccc}
+        \toprule
+        Training set & Labels changed & Epochs to fit & Training acc. & Test acc. \\
+        \midrule
+        True labels & 0\% & 26 & 1.000 & 0.970 \\
+        25\% corrupted & 24.6\% & 129 & 1.000 & 0.777 \\
+        50\% corrupted & 45.3\% & 154 & 1.000 & 0.604 \\
+        75\% corrupted & 67.4\% & 125 & 1.000 & 0.332 \\
+        100\% corrupted & 89.6\% & 113 & 1.000 & 0.085 \\
+        \midrule
+        Random pixels, true labels & 0\% & 41 & 1.000 & 0.068 \\
+        100\% corrupted, weight decay & 89.6\% & 130 & 1.000 & \\
+        100\% corrupted, dropout & 89.6\% & 172 & 1.000 & \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item ``Labels changed'' is lower than the share corrupted because a random digit equals the old label one time in ten.
+        \item \textbf{Random pixels:} each image is replaced by uniform noise. The network memorises 1,000 noise images in 41 epochs.
+        \item \textbf{Regularisers:} weight decay of 0.0005 and dropout of 0.2 slow the memorisation of random labels down. They do not prevent it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Experiment Rules Out}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{The network has the capacity to memorise.} With 85,002 parameters and 1,000 examples it stores an arbitrary label for every image, and even for images of noise.
+        \item \textbf{Capacity does not decide the gap.} The architecture, the optimiser and the number of parameters are the same in the first and the fifth row. The gap is 0.030 in one and 0.915 in the other.
+        \item \textbf{The training error does not decide it either.} It is zero in all eight rows.
+        \item \textbf{Explicit regularisation is not the explanation.} The first row generalises with no regulariser at all, and the regularised runs still memorise.
+        \item What differs between the rows is the \textbf{data}: whether the labels are related to the images in a way that also holds for new images.
+    \end{itemize}
+    \vspace{0.3em}
+    {\small \textbf{The published result.} Zhang et al.\ (2017) report that convolutional networks for image classification, trained with stochastic gradient methods, easily fit a random labelling of their training data, that explicit regularisation does not change this qualitatively, and that it also happens when the images are replaced by unstructured noise.\par}
+\end{frame}
+
+\begin{frame}{Noise Is Fitted Last}
+    \vspace{-0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item The true labels are fitted in 26 epochs. The corrupted labellings need 113 to 154 epochs, four to six times as long.
+            \item With 25\% of the labels corrupted, the training loss falls quickly at first and then slowly. This is what a network does that first fits what most of the images have in common and then the exceptions one by one.
+            \item \textbf{Consequence:} with some wrong labels in the training set, the validation accuracy peaks before the wrong labels have been memorised.
+            \item The table shows a run with 60 wrong labels among 300 training images. Training on to epoch 200 costs 13 points of validation accuracy against the epoch with the lowest validation loss.
+        \end{itemize}
+        \column{0.45\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        {\small
+        \begin{tabular}{lc}
+            \toprule
+            Epoch & Val. accuracy \\
+            \midrule
+            Best during the run & 0.867 \\
+            54 (lowest validation loss) & 0.843 \\
+            200 (last) & 0.713 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        {\scriptsize The 64-128-64-10 network on 300 images, 60 of them with a wrong label. The training accuracy at epoch 200 is 0.993.\par}
+    \end{columns}
+    \vspace{0.2em}
+    \takeaway{Stopping early is a defence against label noise because clean structure is learned before the noise.}
+\end{frame}
+
+\begin{frame}{What Does Control the Gap: The Amount of Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/generalisation-diagnosis/gap_vs_data.pdf}\\[0.1em]
+        {\scriptsize The 64-256-256-10 network, true labels, trained until every training image is classified correctly. Mean of five runs on different subsets.\par}
+        \column{0.54\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.2}
+        {\small
+        \begin{tabular}{rccc}
+            \toprule
+            Training images & Training acc. & Test acc. & Gap \\
+            \midrule
+            50 & 1.000 & 0.777 & 0.223 \\
+            100 & 1.000 & 0.871 & 0.129 \\
+            200 & 1.000 & 0.914 & 0.086 \\
+            400 & 1.000 & 0.950 & 0.050 \\
+            1,000 & 1.000 & 0.972 & 0.028 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The network and its 85,002 parameters do not change. The gap falls by a factor of eight as the data grows by a factor of twenty.
+            \item Each doubling of the data removes roughly a third to a half of the remaining gap.
+            \item More data, or augmented data that behaves like more data, is the first remedy for a large gap.
+        \end{itemize}
+    \end{columns}
+\end{frame}

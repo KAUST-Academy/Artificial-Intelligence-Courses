@@ -1,0 +1,136 @@
+\section{Baselines, a Shifted Test Set and Augmentation, Measured}
+
+\begin{frame}{Baselines on the Digits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        {\small
+        \begin{tabular}{lc}
+            \toprule
+            Method, on raw pixels & Test accuracy \\
+            \midrule
+            Most frequent class & 0.101 \\
+            Nearest class mean & 0.897 \\
+            Logistic regression & 0.966 \\
+            Network 64-128-64-10 & 0.972 \\
+            1-nearest neighbour & 0.982 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Fitted on the 1,300 training and validation images together, evaluated on the 497 test images. The network has 17,226 parameters and was trained for 100 epochs.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The most frequent class, the digit 1, makes up 132 of the 1,300 training images.
+            \item Averaging the images of each class and assigning a test image to the nearest average already gives 0.897.
+            \item \textbf{The network does not beat the simplest strong baseline.} It is 0.010 below the nearest-neighbour rule, which is five test images and about one standard error.
+            \item On small, centred, clean images there is little left for a network to gain. Without the table, 0.972 would have looked like a success of the network.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{An accuracy means something only next to the accuracy of a blind guess and of a simple baseline on the same test images.}
+\end{frame}
+
+\begin{frame}{One Pixel to the Right}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        {\small
+        \begin{tabular}{lccc}
+            \toprule
+            & \multicolumn{3}{c}{Test images shifted right by} \\
+            Method & 0 & 1 pixel & 2 pixels \\
+            \midrule
+            Nearest class mean & 0.897 & 0.288 & 0.093 \\
+            Logistic regression & 0.966 & 0.392 & 0.048 \\
+            Network 64-128-64-10 & 0.972 & 0.497 & 0.153 \\
+            1-nearest neighbour & 0.982 & 0.660 & 0.135 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize The four models are fitted on unshifted images and are not retrained. Every test image is moved by whole pixels, and the column that enters on the left is filled with zeros.\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item A person reads the shifted digit as easily as the original.
+            \item The network loses half of its accuracy with a shift of one pixel and is close to a blind guess with two.
+            \item \textbf{Reason:} each of the 64 pixels is a separate input with its own weights. Nothing in a fully connected layer says that a stroke in column 3 and the same stroke in column 4 are the same thing.
+            \item There are two ways to supply that knowledge: show the network shifted examples during training, or build it into the architecture.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Augmentation, Measured on 100 Training Images}
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    {\small
+    \begin{tabular}{lccccc}
+        \toprule
+        & \multicolumn{2}{c}{Training} & \multicolumn{3}{c}{Test} \\
+        Augmentation & Loss & Accuracy & Loss & Accuracy & Accuracy, shifted \\
+        \midrule
+        None & 0.0012 & 1.000 & 0.433 & 0.896 & 0.342 \\
+        Shift and rotation & 0.0386 & 0.998 & 0.341 & 0.894 & 0.796 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The 64-128-64-10 network, 100 training images, 400 epochs, mean of five runs (standard deviation of the test accuracy 0.010). Augmentation: a random shift of up to one pixel and a rotation of up to 10 degrees. ``Shifted'': the test set moved one pixel to the right.\par}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item \textbf{The training loss is about 30 times higher} with augmentation. The network can no longer memorise the training set to the last digit, which is the regularising effect.
+        \item \textbf{The test loss falls by 21\%,} from 0.433 to 0.341. The predictions on new images are less overconfident.
+        \item \textbf{The test accuracy does not change:} 0.896 and 0.894 differ by less than the spread between runs. The test digits are centred and upright, like the training digits, so there is no shift or tilt for the augmentation to prepare the network for.
+        \item \textbf{On shifted test images the accuracy rises from 0.342 to 0.796.} Augmentation helps for the variation it imitates, and only if the data the network will meet contains that variation.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Curves with and without Augmentation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/generalisation-diagnosis/augmentation_curves.pdf}\\[0.1em]
+        {\scriptsize One of the five runs. Solid: validation loss. Dashed: training loss, measured on the unaugmented training images.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Without augmentation} the validation loss is lowest at epoch 86 (0.365) and has risen to 0.450 by epoch 400, while the training loss falls to 0.001.
+            \item \textbf{With augmentation} the validation loss is still falling late in the run. Its minimum, 0.313, comes at epoch 346, and it ends at 0.334.
+            \item The training loss stays about 45 times higher, at 0.045, and the final gap between the two curves is 0.29 in place of 0.45.
+            \item \textbf{Cost:} training is slower. The augmented run needs four times as many epochs to reach its best validation loss.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{An Augmentation That Changes the Label}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \renewcommand{\arraystretch}{1.25}
+        {\footnotesize
+        \begin{tabular}{lcc}
+            \toprule
+            & \multicolumn{2}{c}{Test accuracy} \\
+            Augmentation & All digits & Sixes and nines \\
+            \midrule
+            None & 0.896 & 0.870 \\
+            Shift and rotation & 0.894 & 0.846 \\
+            The same, plus a half-turn & 0.863 & 0.762 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize The half-turn rotates a training image by 180 degrees with probability one half and keeps its label. There are 100 sixes and nines among the 497 test images.\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item A six turned by 180 degrees is a nine. With the half-turn, a training six is shown half of the time as a nine that is still labelled six.
+            \item The accuracy on sixes and nines falls from 0.846 to 0.762, and the overall accuracy by three points.
+            \item The augmentation has added label noise, and the network fits it.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\small \textbf{Choosing augmentations.}\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Use only transformations under which the label is certain to stay the same for this task.
+        \item Look at a grid of augmented samples with their labels before training.
+        \item Start weak, and compare the validation result with and without each transformation.
+    \end{itemize}
+\end{frame}

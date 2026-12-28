@@ -1,0 +1,138 @@
+\section{Reading Training and Validation Curves}
+
+\begin{frame}[fragile]{What to Log}
+\begin{columns}[T,onlytextwidth]
+\column{0.63\textwidth}
+\begin{lstlisting}[style=py]
+@torch.no_grad()
+def evaluate(model, loader):
+    model.eval()            # dropout off, batch statistics fixed
+    total, correct, n = 0.0, 0, 0
+    for x, y in loader:
+        z = model(x)
+        total += F.cross_entropy(z, y, reduction="sum").item()
+        correct += (z.argmax(dim=1) == y).sum().item()
+        n += len(y)
+    model.train()           # back to training behaviour
+    return total / n, correct / n
+
+for epoch in range(1, epochs + 1):
+    train_one_epoch(model, train_loader, optimizer)
+    tr_loss, tr_acc = evaluate(model, train_loader)
+    va_loss, va_acc = evaluate(model, val_loader)
+    history.append((epoch, tr_loss, tr_acc, va_loss, va_acc))
+\end{lstlisting}
+\column{0.35\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.45em}
+    \item \textbf{Two curves on one axis:} the loss on the training set and the loss on the validation set, once per epoch.
+    \item \textbf{The same function for both}, in evaluation mode, so that the two numbers are comparable.
+    \item \textbf{Loss and metric:} the loss is what the optimiser sees, the accuracy is what will be reported. They can move in different directions.
+    \item \textbf{Sum, then divide:} \texttt{reduction="sum"} gives the exact mean over the set even when the last batch is smaller.
+    \item A logarithmic loss axis shows a fall from 0.1 to 0.001 that a linear axis hides.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Six Runs, Six Shapes}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.68\textheight,keepaspectratio]{images/generalisation-diagnosis/curve_gallery.pdf}\\[0.1em]
+    {\scriptsize Loss against epoch for six runs on the digits, training in blue and validation in red, on a logarithmic axis. The dotted line is $\ln 10 = 2.303$, the loss of a network that gives every class the same probability. Each panel is one real training run.\par}
+\end{frame}
+
+\begin{frame}{Underfitting and a Healthy Run}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Underfitting}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A network with one hidden layer of 2 units on 300 images.
+            \item After 200 epochs the training loss is 1.858 and the validation loss 1.918. The training accuracy is 0.247.
+            \item \textbf{Signature:} both curves are high, close together and nearly flat. There is no gap to speak of because nothing has been fitted.
+            \item \textbf{Remedy:} more capacity, or a better optimisation if the capacity is there. Regularisation would make it worse.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Healthy}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The 64-128-64-10 network on 1,000 images with a weight decay of 0.001.
+            \item After 200 epochs the training loss is 0.0115 and the validation loss 0.079, its lowest value of the run. The validation accuracy is 0.973.
+            \item \textbf{Signature:} both curves fall, the validation curve flattens and does not turn upwards, and a moderate gap remains.
+            \item A gap is normal. The training set has been seen 200 times and the validation set never.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Overfitting: Loss and Accuracy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{images/generalisation-diagnosis/loss_vs_accuracy.pdf}\\[0.1em]
+        {\scriptsize Loss and accuracy of the overfitting run: 300 training images, 60 of them with a wrong label.\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Signature:} the training loss keeps falling while the validation loss turns upwards.
+            \item The validation loss is lowest at epoch 54 (0.589) and has risen to 1.039 by epoch 200. The validation accuracy falls from 0.843 to 0.713 over the same epochs.
+            \item \textbf{Remedies:} more or cleaner data, regularisation, augmentation, or stopping at epoch 54.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\small \textbf{Loss and accuracy can disagree.} On 300 clean images, at a rate of 0.003, the validation loss rose by 22\%, from 0.202 at epoch 41 to 0.247 at epoch 200, while the validation accuracy was 0.947 at both epochs. The cross-entropy grows when the network becomes more confident on the examples it gets wrong. The accuracy counts only which class is largest, so it does not move.\par}
+\end{frame}
+
+\begin{frame}{A Rate That Is Too High, and Two Faults}
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    {\footnotesize
+    \begin{tabular}{L{0.19\textwidth}L{0.36\textwidth}L{0.35\textwidth}}
+        \toprule
+        Panel & What was done & What the curves show \\
+        \midrule
+        Learning rate too high & Gradient descent with batches of 50 at a rate of 1.0 & The loss falls to 0.029 by epoch 42, jumps to 35.5 at epoch 53, and ends at 1.93 with a training accuracy of 0.263 \\
+        Labels not aligned & The labels are shuffled against the images anew in every epoch & Both losses are at 2.31 at the end, where they started. The training accuracy is 0.120 \\
+        Validation not scaled & Training pixels lie in 0 to 1, validation pixels were left in 0 to 16 & The training loss falls to 0.002. The validation loss never drops below 1.62 and ends at 2.68 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.1em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item \textbf{A loss that sits at $\ln K$} means the outputs do not depend on the inputs in any useful way. Either the inputs carry no information about the labels, or a step that was too large has damaged the network.
+        \item \textbf{A validation loss that is far above the training loss from the first epochs} points at the validation pipeline. Overfitting takes time to develop. A fault is there from the start.
+        \item In the third row the validation \textbf{accuracy} is 0.940 and looks normal. Only the loss shows the fault, because scaling the inputs mostly scales the class scores and leaves their order unchanged.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Symptom, Likely Cause, First Action}
+    \centering
+    \vspace{-0.3em}
+    \renewcommand{\arraystretch}{1.08}
+    {\footnotesize
+    \begin{tabular}{L{0.32\textwidth}L{0.27\textwidth}L{0.31\textwidth}}
+        \toprule
+        The two curves & Likely cause & First action \\
+        \midrule
+        Both high, close together, nearly flat & Underfitting & Add capacity, check the optimiser, remove regularisation \\
+        Training falls, validation turns upwards & Overfitting & More data, regularise, augment, stop at the minimum \\
+        Both at $\ln K$ from the first epoch & Inputs and labels are unrelated & Inspect what the loader returns, image next to label \\
+        Loss jumps by orders of magnitude and does not recover & Learning rate too high & Lower the rate, add warm-up \\
+        Validation far above training from the first epochs & Validation data processed differently & Send training images through the validation pipeline and compare \\
+        Validation below training & Training loss measured with dropout or augmentation active & Measure the training loss in evaluation mode \\
+        Validation almost equal to training, both very low & Possibly the same examples in both sets & Search for duplicates between the sets \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.2em}
+
+    {\footnotesize \textbf{The sixth row, measured:} with dropout at 0.5, the training loss averaged over the batches of epoch 30 is 0.277, above the validation loss of 0.127. Measured in evaluation mode, the loss on the same training set is 0.101.\par}
+\end{frame}
+
+\begin{frame}{Three Cautions When Reading Curves}
+    \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Which training loss is plotted?} The loss averaged over the batches of an epoch is measured while the weights are still changing and with dropout switched on. At epoch 5 of the dropout run it is 1.350, against 0.973 for the same training set in evaluation mode. Only the second can be compared with the validation loss.
+        \item \textbf{One run is one sample.} Five runs that differ only in their random start and their 100 training images gave test accuracies with a standard deviation of 0.010. A difference smaller than that between two runs is not evidence for a change.
+        \item \textbf{A small validation set is coarse.} With 497 images, one image is 0.20 points of accuracy, and an accuracy of 0.97 has a standard error of 0.008. Two results that differ by five images, such as 0.972 and 0.982, are about one standard error apart.
+    \end{itemize}
+    \vspace{0.2em}
+    \takeaway{Compare losses measured in the same mode, repeat a run before believing a small difference, and count the images behind an accuracy.}
+\end{frame}

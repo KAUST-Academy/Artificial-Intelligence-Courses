@@ -1,0 +1,206 @@
+\section{A Debugging Order}
+
+\begin{frame}{Networks Fail Silently}
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    {\small
+    \begin{tabular}{L{0.48\textwidth}cc}
+        \toprule
+        The code & Training loss after 60 epochs & Test accuracy \\
+        \midrule
+        Correct & 0.009 & 0.966 \\
+        The softmax is applied twice & 1.469 & 0.962 \\
+        Test images left unscaled (0 to 16) & 0.009 & 0.960 \\
+        Dropout of 0.5 left switched on at test time & & 0.935 \\
+        The gradients are never cleared & 0.140 & 0.920 \\
+        Labels shuffled against the images & 2.302 & 0.151 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The 64-128-64-10 network on 1,000 digits, with one fault in each row. The dropout row is the same network with dropout layers, which reaches 0.968 when they are switched off for testing.
+        \item \textbf{None of the six programs raises an error.} Four of the five faulty ones still report a test accuracy of 0.92 or more, a number that would be accepted in many settings.
+        \item A program with a shape error stops. A network with a fault trains to a worse result, and nothing marks it as wrong. The defence is a fixed order of checks with known outcomes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Order of the Checks}
+    \centering
+    \begin{tikzpicture}[
+        font=\sffamily\footnotesize,
+        stepbox/.style={draw=KAUSTblue, thick, rounded corners=2pt, fill=KAUSTblue!6, align=center, text width=2.85cm, minimum height=1.25cm},
+        lastbox/.style={stepbox, draw=KAUSTred, fill=KAUSTred!6},
+        arr/.style={-{Latex[length=2mm]}, thick, gray}]
+        \node[stepbox] (a) at (0,2.1) {\textbf{1. The data}\\look at images with their labels};
+        \node[stepbox] (b) at (3.6,2.1) {\textbf{2. A baseline}\\the metric, chance, a simple model};
+        \node[stepbox] (c) at (7.2,2.1) {\textbf{3. Loss at the start}\\compare with $\ln K$};
+        \node[stepbox] (d) at (10.8,2.1) {\textbf{4. One batch}\\drive its loss to zero};
+        \node[stepbox] (e) at (10.8,0) {\textbf{5. The training set}\\fit it, no regulariser};
+        \node[stepbox] (f) at (7.2,0) {\textbf{6. Regularise}\\one change at a time};
+        \node[stepbox] (g) at (3.6,0) {\textbf{7. Tune}\\on the validation set};
+        \node[lastbox] (h) at (0,0) {\textbf{8. Test}\\once, and report};
+        \draw[arr] (a) -- (b);
+        \draw[arr] (b) -- (c);
+        \draw[arr] (c) -- (d);
+        \draw[arr] (d) -- (e);
+        \draw[arr] (e) -- (f);
+        \draw[arr] (f) -- (g);
+        \draw[arr] (g) -- (h);
+    \end{tikzpicture}\\[0.5em]
+    {\scriptsize The order follows Karpathy (2019) and section 11.5 of Goodfellow, Bengio and Courville (2016).\par}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Each step has an outcome that is known in advance. A step that does not give it stops the procedure there.
+        \item Steps 1 to 4 take minutes and use almost no computation. Most faults are caught before step 5.
+        \item Complexity is added only after the simpler version has passed: no augmentation, no dropout and no schedule until step 6.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Steps 1 and 2: The Data and a Baseline}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Look at the data}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Display a few dozen examples exactly as the loader returns them, each with its label.
+            \item Check the range and type of the values (0 to 1, or 0 to 255), the shape, and the number of examples per class.
+            \item Search for duplicates within the training set and between the training, validation and test sets.
+            \item Read some of the labels critically. Wrong labels are fitted last and cost accuracy.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Fix the metric and a baseline}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Choose the metric before training, together with the result of a blind guess. On the digits a guess gives an accuracy of 0.10.
+            \item Train a simple model that cannot hide a fault. Logistic regression on the pixels reaches 0.966 on the digits.
+            \item A network that scores below the simple model has a fault, or the task does not need a network.
+            \item The baseline also tests the data pipeline and the evaluation code before any network exists.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 3: The Loss at the Start}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\begin{itemize}\small
+    \setlength\itemsep{0.4em}
+    \item An untrained network knows nothing, so it should give each of the $K$ classes a probability near $1/K$. The cross-entropy is then
+    \[
+        -\ln\frac{1}{K} = \ln K, \qquad \ln 10 = 2.303 .
+    \]
+    \item \textbf{Measured:} over 20 random starts of the digits network the loss on 300 images is 2.305 on average, between 2.299 and 2.314. One batch of 32, as in the listing, scatters a little more.
+    \item \textbf{With a fault:} when the pixels are left on their original scale of 0 to 16, the mean is 2.572. The scores are too large at the start, and the check shows it before a single update.
+    \item A start well above $\ln K$ points at the input scale or the initialisation of the last layer.
+\end{itemize}
+\column{0.45\textwidth}
+\begin{lstlisting}[style=py]
+model = make_model()         # nothing trained
+x, y = next(iter(train_loader))
+loss = F.cross_entropy(model(x), y)
+print(f"measured {loss.item():.3f}")
+print(f"expected {math.log(10):.3f}")
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+measured 2.280
+expected 2.303
+\end{lstlisting}
+\vspace{0.3em}
+{\footnotesize For regression with a squared error and outputs near zero at the start, the expected value is the mean of the squared targets. The same check applies.\par}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Step 4: Overfit One Batch}
+\begin{columns}[T,onlytextwidth]
+\column{0.62\textwidth}
+\begin{lstlisting}[style=py]
+x, y = next(iter(train_loader))   # one batch, reused every step
+optimizer = torch.optim.Adam(model.parameters(), lr=1e-2)
+
+for step in range(1, 201):
+    optimizer.zero_grad()
+    loss = F.cross_entropy(model(x), y)
+    loss.backward()
+    optimizer.step()
+    if step in (1, 10, 20, 50, 200):
+        hits = (model(x).argmax(dim=1) == y).float().mean()
+        print(f"step {step:3d}  loss {loss.item():.4f}"
+              f"  accuracy {hits.item():.2f}")
+\end{lstlisting}
+\vspace{-0.5em}
+\begin{lstlisting}[style=out]
+step   1  loss 2.3036  accuracy 0.41
+step  10  loss 0.5637  accuracy 0.84
+step  20  loss 0.0237  accuracy 1.00
+step  50  loss 0.0000  accuracy 1.00
+step 200  loss 0.0000  accuracy 1.00
+\end{lstlisting}
+\column{0.36\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item Take one batch of 32 images and train on it alone. A network with thousands of parameters must be able to memorise 32 examples.
+    \item \textbf{Expected outcome:} the loss goes to zero and the accuracy on the batch to 1.00 within a few dozen updates.
+    \item The test runs the forward pass, the loss, the backward pass and the update together, in seconds.
+    \item If the loss stops above zero, something between the input and the update is wrong. No amount of data or training time will repair it.
+    \item Regularisation is switched off for this test, since its purpose is to prevent exactly this fit.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the One-Batch Test Catches}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/generalisation-diagnosis/one_batch.pdf}\\[0.1em]
+        {\scriptsize Loss on one fixed batch of 32 digits, Adam at a rate of 0.01, for the correct code and two faulty versions.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.1em}
+            \item \textbf{Correct code:} the loss is below 0.01 at update 20.
+            \item \textbf{Softmax applied twice:} the loss is still 1.672 after 400 updates. It cannot go below $-\ln\!\big(e/(e+9)\big) = 1.461$, the value when the inner softmax is as confident as it can be.
+            \item \textbf{Labels reshuffled at every step:} the loss stays at 2.14. There is nothing consistent to memorise.
+            \item \textbf{Gradients never cleared:} the loss is 2.25 after 100 updates and 1.89 after 400, where the correct code is at zero.
+        \end{itemize}
+        \vspace{0.2em}
+        {\small \textbf{What it does not catch.} Labels that are wrong but fixed are memorised like any others, so the batch passes. Faults in the validation pipeline and in the switch to evaluation mode are outside the test as well. Those are found by step 1 and by evaluating the same data twice.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Steps 5 to 8: Fit, Regularise, Tune, Test}
+    \vspace{-0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Step 5, fit the training set.} Train on all the training data with no regulariser and watch the training loss alone. If it does not come down, the problem is the optimisation or the capacity, and regularisation is not yet the topic.
+        \item \textbf{Step 6, regularise.} Once the training set is fitted, the gap is visible. Add weight decay, dropout, augmentation or early stopping one at a time, and keep a change only if the validation result improves by more than the spread between repeated runs.
+        \item \textbf{Step 7, tune.} Search the learning rate first, then the strength of the regularisers, always on the validation set.
+        \item \textbf{Step 8, test.} Evaluate on the test set once, with the settings chosen in step 7, and report that number together with the baseline.
+        \item \textbf{Throughout:} fix the random seed while debugging so that a run can be repeated exactly, and change one thing between two runs.
+    \end{itemize}
+    \takeaway{Each step isolates one part: the data, the code, the optimisation, then generalisation. A fault is searched for in one part at a time.}
+\end{frame}
+
+\begin{frame}{Each Fault and the Check That Finds It}
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    {\footnotesize
+    \begin{tabular}{L{0.27\textwidth}L{0.2\textwidth}L{0.42\textwidth}}
+        \toprule
+        Fault & Found at & Evidence on the digits \\
+        \midrule
+        Inputs on the wrong scale & Step 3 & Loss at the start 2.572 where 2.303 is expected \\
+        Softmax applied twice & Step 4 & One-batch loss stops near 1.67 and cannot pass 1.461 \\
+        Gradients never cleared & Step 4 & One-batch loss still 1.89 after 400 updates \\
+        Labels shuffled against the images & Steps 1 and 5 & Displayed pairs do not match. Training loss stays at 2.30 \\
+        Validation data processed differently & Step 5 & Validation loss far above training loss from the first epochs, 2.68 against 0.002 at the end \\
+        Dropout left on at test time & Evaluate twice & Twenty passes over the same test set give accuracies from 0.924 to 0.954 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item An evaluation must be deterministic. If the same weights and the same data give two different results, a random component is still switched on.
+        \item None of these checks needs the full training run. The most expensive one is a few hundred updates on 32 images.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,123 @@
+\section{Double Descent}
+
+\begin{frame}{The Interpolation Threshold}
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item A model \textbf{interpolates} its training set when its training error is zero: the fitted function passes through every training label, including the wrong ones.
+        \item The \textbf{interpolation threshold} is the smallest model size at which this becomes possible. For a linear model with $P$ linearly independent features and $N$ training examples it lies at $P = N$.
+        \item \textbf{Classical view:} stay below the threshold. A model that interpolates noisy labels has fitted the noise.
+        \item \textbf{Practice with networks:} most networks are trained far beyond the threshold, to a training error of zero, and are then used.
+        \item \textbf{Double descent} is the observation that connects the two: as the model grows, the test error falls, rises to a peak near the threshold, and then falls a second time.
+        \item It is an observation about measured test error, so it can be checked on the digits: first in a model simple enough to explain the peak, then in a trained network.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Model in Which the Threshold Is Exact}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Random features.} A network with one hidden layer of $P$ ReLU units whose first-layer weights are drawn at random and never trained:
+            \[
+                \mA = \operatorname{ReLU}(\mathbf{X}\mW_1 + \mathbf{b}_1) \in \mathbb{R}^{N \times P}.
+            \]
+            \item \textbf{Only the output layer is fitted}, by least squares on one-hot targets $\mY$:
+            \[
+                \mW_2 = \mA^{+}\,\mY ,
+            \]
+            where $\mA^{+}$ is the pseudo-inverse. When many weight matrices fit equally well, it returns the one with the smallest norm.
+            \item The prediction is the class with the largest output.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.2em}
+            \item \textbf{Data:} $N = 200$ training digits, of which 28 carry a wrong label, and the 497 test images. The mean training image is subtracted, so that no ReLU unit is zero on all of them.
+            \item \textbf{Size:} $P$ runs from 10 to 5,000. Each point is the mean over 20 draws of the random first layer.
+            \item \textbf{Why this model:} fitting is a linear problem with an exact solution, so nothing depends on an optimiser or a stopping time.
+            \item The exact fit needs $\operatorname{rank}(\mA) = N$. Here $\mA$ had rank $\min(N, P)$ in every draw, so from $P = N$ on the 200 equations are met exactly.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Double Descent, Measured}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.6\textheight,keepaspectratio]{images/generalisation-diagnosis/double_descent_features.pdf}\\[0.1em]
+    {\scriptsize Random ReLU features on 200 digits with 28 wrong labels. Left: classification error. Right: the norm of the fitted output weights $\mW_2$. The dotted line marks $P = N = 200$.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The test error falls to 0.212 at $P = 80$, climbs to 0.871 at $P = 200$, and falls again to 0.171 at $P = 5{,}000$.
+        \item The training error, counted as wrong classes, reaches zero at $P = 160$ and stays there. Everything to the right of the dotted line has zero training error.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading the Curve}
+    \centering
+    \renewcommand{\arraystretch}{1.05}
+    {\footnotesize
+    \begin{tabular}{rcccc}
+        \toprule
+        Features $P$ & Training error & Test error & Norm of $\mW_2$ & Test error with ridge \\
+        \midrule
+        40 & 0.164 & 0.215 & 6.4 & 0.206 \\
+        80 & 0.083 & 0.212 & 9.5 & 0.173 \\
+        160 & 0.000 & 0.447 & 24.7 & 0.202 \\
+        200 & 0.000 & 0.871 & 3408.0 & 0.199 \\
+        220 & 0.000 & 0.619 & 41.7 & 0.207 \\
+        400 & 0.000 & 0.293 & 13.2 & 0.215 \\
+        1,000 & 0.000 & 0.203 & 6.4 & 0.189 \\
+        5,000 & 0.000 & 0.171 & 2.6 & 0.168 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.1em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item \textbf{Below the threshold} the curve is the classical U: best at $P = 80$, worse on both sides.
+        \item \textbf{At the threshold} the fit is exact and there is only one. Meeting 28 wrong labels with no freedom to spare takes very large weights, a norm of 3,408 at $P = 200$, and large weights make wild predictions between the training points.
+        \item \textbf{Beyond it} many weight matrices fit exactly, and the pseudo-inverse picks the smallest. The norm falls to 2.6 and the test error to 0.171, below the best value on the left.
+        \item \textbf{With a ridge penalty} of 0.1 the peak is gone: 0.199 at the threshold.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Trained Network on the Same Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/generalisation-diagnosis/double_descent_network.pdf}\\[0.1em]
+        {\scriptsize One hidden layer of 1 to 512 ReLU units, all weights trained with Adam (rate 0.003, full-batch updates) on the same 200 digits until the training error is zero or 3,000 epochs have passed. Mean of five starts.\par}
+        \column{0.51\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The training error reaches zero at 8 hidden units (610 parameters).
+            \item \textbf{No peak appears.} The test error falls from 0.804 at one unit to 0.340 at 8 units and 0.177 at 512 units. Its only rise is a step of 0.008 between 3 and 4 units.
+            \item The widest network, with 38,410 parameters for 200 examples, is the best one in the sweep.
+            \item The second descent is there, and the peak is missing. On this small problem the trained network does not reproduce the textbook curve.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Double Descent in the Literature}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item \textbf{Belkin et al.\ (2019)} describe a single curve that joins the classical U shape to the behaviour of models beyond the interpolation threshold, name it double descent, and report it for several model families and data sets.
+        \item \textbf{Nakkiran et al.\ (2019)} report double descent for modern deep networks as the model size grows and also as the number of training epochs grows. They also describe settings in which more training data makes the test error worse.
+        \item \textbf{Measured here:} a clear peak in the random-feature model, where the fit at the threshold is forced, and none in the network trained by gradient descent on the same 200 digits.
+        \item Whether a peak is visible depends on the model, the amount of label noise and the training procedure. The fall of the test error beyond the threshold appears in both experiments here.
+    \end{itemize}
+    \vspace{0.2em}
+    \caveat{Double descent is an observation about measured test error. It is reported for many settings and is absent in others, so it has to be measured for the problem at hand.}
+\end{frame}
+
+\begin{frame}{What Double Descent Changes in Practice}
+    \vspace{-0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item \textbf{A training error of zero is not a warning sign by itself.} Both the random-feature model at $P = 5{,}000$ and the 512-unit network interpolate 28 wrong labels and still have the lowest test error of their sweeps.
+        \item \textbf{A larger network is not worse by rule.} The parameter count does not place a network on the right-hand side of a U curve. The validation set decides.
+        \item \textbf{The risky region is the threshold,} where the model has just enough capacity to fit the training set and the labels contain noise.
+        \item \textbf{Regularisation removes the peak.} The ridge penalty brought the error at the threshold from 0.871 to 0.199. Weight decay and early stopping play this role in a network.
+        \item \textbf{The classical U curve is still correct} for models below the threshold and for regularised models. Double descent adds a second part to the right of the threshold.
+    \end{itemize}
+    \vspace{0.2em}
+    \takeaway{Choose the model size by validation error, with regularisation switched on, and do not stop a sweep at the first rise.}
+\end{frame}
