@@ -1,0 +1,247 @@
+\section{The Multilayer Perceptron in Matrix Notation}
+
+\begin{frame}{Notation}
+    A \textbf{multilayer perceptron} (MLP) is a chain of fully connected layers. Layers are numbered $\ell = 1, \dots, L$, and the input counts as layer 0.
+    \vspace{0.4em}
+
+    \centering
+    {\small
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        \textbf{Symbol} & \textbf{Shape} & \textbf{Meaning} \\
+        \midrule
+        $n_\ell$ & a whole number & width of layer $\ell$; $n_0 = d$ is the number of inputs \\
+        $\vh^{(0)} = \vx$ & $n_0$ & the input \\
+        $\mW^{(\ell)}$ & $n_\ell \times n_{\ell-1}$ & weights of layer $\ell$; row $j$ belongs to unit $j$ \\
+        $\vbias^{(\ell)}$ & $n_\ell$ & biases of layer $\ell$ \\
+        $\vz^{(\ell)}$ & $n_\ell$ & scores of layer $\ell$, before the activation \\
+        $\vh^{(\ell)}$ & $n_\ell$ & activations of layer $\ell$, after the activation \\
+        $g$ & acts on each entry & activation function of the hidden layers \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Layers 1 to $L-1$ are hidden. Layer $L$ is the output layer. A network with $L$ layers has $L - 1$ hidden layers.
+        \item Vectors are columns. A superscript in brackets is a layer number and never a power.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Layer}
+    \[
+        \vz^{(\ell)} = \mW^{(\ell)} \vh^{(\ell-1)} + \vbias^{(\ell)}, \qquad \vh^{(\ell)} = g\!\left( \vz^{(\ell)} \right)
+    \]
+    \vspace{-0.6em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Entry by entry}
+        \[
+            z^{(\ell)}_j = \sum_{i=1}^{n_{\ell-1}} W^{(\ell)}_{ji}\, h^{(\ell-1)}_i + b^{(\ell)}_j
+        \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item $W^{(\ell)}_{ji}$ is the weight \emph{into} unit $j$ \emph{from} unit $i$ of the layer before.
+            \item Unit $j$ computes the dot product of row $j$ with the incoming vector.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Shapes}
+        \[
+            \underbrace{\vz^{(\ell)}}_{n_\ell}
+            = \underbrace{\mW^{(\ell)}}_{n_\ell \times n_{\ell-1}}\; \underbrace{\vh^{(\ell-1)}}_{n_{\ell-1}}
+            + \underbrace{\vbias^{(\ell)}}_{n_\ell}
+        \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The inner sizes must agree: the number of columns of $\mW^{(\ell)}$ equals the width of the layer before.
+            \item The number of rows is the width of this layer.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\small The matrix form replaces $n_\ell$ separate sums with one product. It is shorter to write and it is how the computation runs on a processor.\par}
+\end{frame}
+
+\begin{frame}{The Whole Network}
+    \centering
+    \begin{tikzpicture}[node distance=0.3cm]
+        \node[vecbox] (x) {$\vx$\\[-1pt]{\tiny $n_0$}};
+        \node[opbox, right=of x] (l1) {$\mW^{(1)}, \vbias^{(1)}$\\then $g$};
+        \node[vecbox, right=of l1] (h1) {$\vh^{(1)}$\\[-1pt]{\tiny $n_1$}};
+        \node[opbox, right=of h1] (l2) {$\mW^{(2)}, \vbias^{(2)}$\\then $g$};
+        \node[vecbox, right=of l2] (h2) {$\vh^{(2)}$\\[-1pt]{\tiny $n_2$}};
+        \node[right=0.25cm of h2, font=\sffamily] (dots) {$\cdots$};
+        \node[opbox, right=0.25cm of dots] (lL) {$\mW^{(L)}, \vbias^{(L)}$\\no $g$};
+        \node[outbox, right=of lL] (z) {$\vz^{(L)}$\\[-1pt]{\tiny $n_L$}};
+        \draw[conn] (x) -- (l1);
+        \draw[conn] (l1) -- (h1);
+        \draw[conn] (h1) -- (l2);
+        \draw[conn] (l2) -- (h2);
+        \draw[conn] (h2) -- (dots);
+        \draw[conn] (dots) -- (lL);
+        \draw[conn] (lL) -- (z);
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize Blue boxes are vectors with their sizes. Grey boxes are layers with their parameters. The red box is the output score.\par}
+    \vspace{0.3em}
+    \[
+        f(\vx) = \mW^{(L)}\, g\!\Big( \mW^{(L-1)} \cdots\, g\!\big( \mW^{(1)} \vx + \vbias^{(1)} \big) \cdots + \vbias^{(L-1)} \Big) + \vbias^{(L)}
+    \]
+    \vspace{-0.6em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \raggedright
+        \item A network is a composition of functions, one per layer. Data flows from left to right only, which is why it is called \textbf{feedforward}.
+        \item The shape of a network is written as its list of widths, for example 784--256--128--10.
+        \item The last layer here returns scores. What is done with them depends on the task.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Forward Pass}
+    Computing the output from the input is called the \textbf{forward pass}.
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{block}{Forward pass for one input}
+            \begin{enumerate}
+                \setlength\itemsep{0.3em}
+                \item Set $\vh^{(0)} = \vx$.
+                \item For $\ell = 1, \dots, L-1$:\\
+                      \quad $\vz^{(\ell)} = \mW^{(\ell)} \vh^{(\ell-1)} + \vbias^{(\ell)}$\\
+                      \quad $\vh^{(\ell)} = g\big( \vz^{(\ell)} \big)$
+                \item $\vz^{(L)} = \mW^{(L)} \vh^{(L-1)} + \vbias^{(L)}$
+                \item Return $\vz^{(L)}$.
+            \end{enumerate}
+        \end{block}
+        \column{0.49\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Each layer needs only the output of the layer before it, so the vectors can be computed in order and one at a time.
+            \item The work in layer $\ell$ is $n_\ell \times n_{\ell-1}$ multiplications, one for each weight.
+            \item No decision is taken along the way. The same sequence of operations runs for every input.
+            \item The activation is left off the last layer, so that the scores can take any value.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Example: One Input}
+    A network of shape 2--3--2 with ReLU, and the input $\vx = (2, 1)^\top$.
+    \vspace{-0.3em}
+    \[
+        \mW^{(1)} = \begin{bmatrix} 1 & -1 \\ 0.5 & 2 \\ -2 & 1 \end{bmatrix}, \quad
+        \vbias^{(1)} = \begin{bmatrix} 0 \\ -1 \\ 0.5 \end{bmatrix}, \quad
+        \mW^{(2)} = \begin{bmatrix} 1 & 2 & -1 \\ -1 & 0.5 & 3 \end{bmatrix}, \quad
+        \vbias^{(2)} = \begin{bmatrix} 0.5 \\ -0.5 \end{bmatrix}
+    \]
+    \vspace{-0.6em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{align*}
+            \vz^{(1)} &= \begin{bmatrix} 1 \cdot 2 - 1 \cdot 1 + 0 \\ 0.5 \cdot 2 + 2 \cdot 1 - 1 \\ -2 \cdot 2 + 1 \cdot 1 + 0.5 \end{bmatrix}
+                       = \begin{bmatrix} 1 \\ 2 \\ -2.5 \end{bmatrix} \\[0.3em]
+            \vh^{(1)} &= \relu\big(\vz^{(1)}\big) = \begin{bmatrix} 1 \\ 2 \\ 0 \end{bmatrix}
+        \end{align*}
+        \column{0.42\textwidth}
+        \begin{align*}
+            \vz^{(2)} &= \begin{bmatrix} 1 + 4 - 0 + 0.5 \\ -1 + 1 + 0 - 0.5 \end{bmatrix} \\[0.2em]
+                      &= \begin{bmatrix} 5.5 \\ -0.5 \end{bmatrix}
+        \end{align*}
+    \end{columns}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Shapes: $\mW^{(1)}$ is $3 \times 2$, $\vh^{(1)}$ has 3 entries, $\mW^{(2)}$ is $2 \times 3$, and the output has 2 entries.
+        \item The third hidden unit is switched off for this input, so the third column of $\mW^{(2)}$ plays no part.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Batch of Inputs}
+    In practice $N$ inputs go through the network together. Stack them as the \emph{rows} of a matrix:
+    \[
+        \mX \in \R^{N \times n_0}, \qquad \mH^{(\ell)} \in \R^{N \times n_\ell}, \qquad \mH^{(0)} = \mX .
+    \]
+    \vspace{-0.8em}
+    \[
+        \mZ^{(\ell)} = \mH^{(\ell-1)}\, \mW^{(\ell)\top} + \vone\, \vbias^{(\ell)\top}, \qquad \mH^{(\ell)} = g\!\left( \mZ^{(\ell)} \right)
+    \]
+    \vspace{-0.8em}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Row $i$ of every matrix belongs to input $i$. Transposing the single-input formula gives $\vz^\top = \vh^\top \mW^\top + \vbias^\top$, and that is one row of the batch formula.
+        \item $\vone$ is a column of $N$ ones, so $\vone\, \vbias^\top$ repeats the bias in every row. Software does this repetition automatically and calls it \textbf{broadcasting}.
+        \item Shape check: $(N \times n_{\ell-1})$ times $(n_{\ell-1} \times n_\ell)$ gives $N \times n_\ell$.
+        \item The rows do not interact. The batch result equals $N$ separate forward passes.
+    \end{itemize}
+    \vspace{0.2em}
+    {\small One matrix product over the whole batch is much faster than a loop over the inputs, because the processor handles the rows in parallel.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: Four Inputs}
+    The same 2--3--2 network, now with $N = 4$ inputs as rows. The first row is the input $(2, 1)$.
+    \vspace{-0.2em}
+    \[
+        \mX = \begin{bmatrix} 2 & 1 \\ 0 & 1 \\ -1 & -1 \\ 1 & 3 \end{bmatrix}
+        \;\;
+        \mZ^{(1)} = \begin{bmatrix} 1 & 2 & -2.5 \\ -1 & 1 & 1.5 \\ 0 & -3.5 & 1.5 \\ -2 & 5.5 & 1.5 \end{bmatrix}
+        \;\;
+        \mH^{(1)} = \begin{bmatrix} 1 & 2 & 0 \\ 0 & 1 & 1.5 \\ 0 & 0 & 1.5 \\ 0 & 5.5 & 1.5 \end{bmatrix}
+        \;\;
+        \mZ^{(2)} = \begin{bmatrix} 5.5 & -0.5 \\ 1 & 4.5 \\ -1 & 4 \\ 10 & 6.75 \end{bmatrix}
+    \]
+    \vspace{-0.4em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Shapes: $\mX$ is $4 \times 2$, $\mZ^{(1)}$ and $\mH^{(1)}$ are $4 \times 3$, and $\mZ^{(2)}$ is $4 \times 2$.
+        \item The first rows of $\mZ^{(1)}$, $\mH^{(1)}$ and $\mZ^{(2)}$ repeat the single-input result.
+        \item The zeros in $\mH^{(1)}$ show which units are off for which input. Rows 2 and 4 share a pattern, so those two inputs lie in the same linear region.
+        \item Check one entry: row 2 of $\mZ^{(1)}$, unit 3 is $-2 \cdot 0 + 1 \cdot 1 + 0.5 = 1.5$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Shapes as a Check}
+    A batch of 32 inputs through a network of shape 784--256--128--10:
+    \vspace{0.3em}
+
+    \centering
+    {\small
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        \textbf{Step} & \textbf{Weights} & \textbf{Bias} & \textbf{Result} \\
+        \midrule
+        Input $\mX$ & & & $32 \times 784$ \\
+        Layer 1 & $256 \times 784$ & 256 & $32 \times 256$ \\
+        Layer 2 & $128 \times 256$ & 128 & $32 \times 128$ \\
+        Layer 3 (output) & $10 \times 128$ & 10 & $32 \times 10$ \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item The first number of every result is the batch size. It never appears in a parameter.
+        \item Reading down the table, the column count of each weight matrix equals the width of the result above it.
+        \item Most errors in network code are shape errors. Writing the expected shape next to each line finds them before the code runs.
+        \item Some software stores the weight of a layer as $n_{\ell-1} \times n_\ell$ and drops the transpose. The convention must be checked once per library.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Output Layer Returns Scores}
+    The last layer has one unit per number that the task asks for.
+    \vspace{0.4em}
+
+    \centering
+    {\small
+    \begin{tabular}{@{}L{0.3\textwidth}L{0.17\textwidth}L{0.42\textwidth}@{}}
+        \toprule
+        \textbf{Task} & \textbf{Width $n_L$} & \textbf{Reading of the scores} \\
+        \midrule
+        Predict one real number & 1 & the prediction itself \\
+        Predict $m$ real numbers & $m$ & one prediction per entry \\
+        Two classes & 1 & positive score means the positive class \\
+        $K$ classes & $K$ & the largest score names the predicted class \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.6em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item In the 2--3--2 example the first input has scores $(5.5, -0.5)$, so the network predicts the first class. The fourth input has $(10, 6.75)$: also the first class.
+        \item Everything before the last layer is a feature map. The last layer is a linear model on $\vh^{(L-1)}$.
+        \item Turning scores into probabilities, and measuring how wrong they are, is a separate step that is added on top of the forward pass.
+    \end{itemize}
+\end{frame}

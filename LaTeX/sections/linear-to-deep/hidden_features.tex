@@ -1,0 +1,197 @@
+\section{The Hidden Layer as Learned Features}
+
+\begin{frame}{One Hidden Layer}
+    Put a simple nonlinear function $g$ between the two linear steps and apply it to each component:
+    \begin{align*}
+        \vh &= g\!\left( \mW^{(1)} \vx + \vbias^{(1)} \right) && \text{features, computed by the hidden layer} \\
+        \vz &= \mW^{(2)} \vh + \vbias^{(2)} && \text{a linear model on those features}
+    \end{align*}
+    \vspace{-1em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Compare with the hand-made version: $\vh$ takes the place of $\phi(\vx)$. The difference is that $\mW^{(1)}$ and $\vbias^{(1)}$ are fitted to the data.
+        \item The layer is called \textbf{hidden} because the data gives no target values for $\vh$. Only the final output is compared with a label.
+        \item This lecture uses the rectified linear unit (ReLU) for $g$ unless stated otherwise:
+        \[ \relu(z) = \max(0, z). \]
+        \item The two layers can no longer be merged into one matrix, because $g(\mathbf{a} + \mathbf{b}) \neq g(\mathbf{a}) + g(\mathbf{b})$ in general.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Learned Features on the Rings}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/linear-to-deep/hidden_features.pdf}\\[-0.2em]
+        {\scriptsize A network with three ReLU hidden units fitted to the rings. Left: its predicted classes and the line where each hidden unit switches on. Right: the output score of the 600 test points.\par}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Each hidden unit is zero on one side of its line and grows on the other side.
+            \item Added with the fitted output weights, the three units give a score that peaks in the middle and falls in every direction.
+            \item One threshold on that score separates the classes: test accuracy 1.00.
+            \item With two hidden units the best of 20 fits reaches 0.87. Two units cannot close off a bounded region.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Reading the Fitted Weights}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        {\small
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            \textbf{Unit} & $w_{j1}$ & $w_{j2}$ & $b_j$ & \textbf{Output weight} \\
+            \midrule
+            1 & 4.33 & 5.53 & 8.04 & 13.44 \\
+            2 & $-3.71$ & 14.73 & $-4.81$ & $-11.33$ \\
+            3 & 12.97 & 1.31 & $-2.16$ & $-13.62$ \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.5em}
+
+        {\small Output bias: $-11.50$.\par}
+        \vspace{0.3em}
+        \[ z = 13.44\,h_1 - 11.33\,h_2 - 13.62\,h_3 - 11.50 \]
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Row $j$ of $\mW^{(1)}$ and entry $j$ of $\vbias^{(1)}$ define the line $w_{j1} x_1 + w_{j2} x_2 + b_j = 0$ of unit $j$.
+            \item Unit 1 has a positive output weight: it raises the score as a point moves into its active side.
+            \item Units 2 and 3 have negative output weights: they pull the score down once a point crosses their lines.
+            \item On the test set the inner class has scores of 0.24 and above, and the outer class $-5.83$ and below.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\small Nobody told the network where to put its three lines. These weights came out of the fit.\par}
+\end{frame}
+
+\begin{frame}{A ReLU Unit Is a Hinge}
+    Take one input $x$ and one hidden unit with weight $w$, bias $b$ and output weight $v$:
+    \[
+        v \cdot \relu(w x + b)
+    \]
+    \vspace{-1.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize]
+            \draw[->, gray] (-1.9,0) -- (2.3,0) node[below] {$x$};
+            \draw[->, gray] (0,-0.5) -- (0,2.3);
+            \draw[KAUSTblue, very thick] (-1.8,0) -- (0.5,0) -- (1.9,2.1);
+            \draw[gray, dashed] (0.5,-0.35) -- (0.5,0.35);
+            \node[below] at (0.5,-0.35) {$-b/w$};
+            \node[KAUSTblue, right] at (1.3,1.0) {slope $v w$};
+            \node[KAUSTblue, above] at (-1.0,0) {zero};
+        \end{tikzpicture}
+        \column{0.6\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The unit is zero until $w x + b$ becomes positive. The switch happens at the \textbf{hinge} $x = -b/w$.
+            \item Past the hinge the output is a straight line with slope $v w$.
+            \item The bias moves the hinge. The weights set the slope and its sign.
+            \item With a negative $w$ the unit is active to the left of its hinge.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\small A hidden layer of $D$ such units, followed by a linear output, adds $D$ hinges together.\par}
+\end{frame}
+
+\begin{frame}{Adding Hinges Builds a Piecewise-Linear Function}
+    \centering
+    \includegraphics[width=0.8\linewidth,height=0.56\textheight,keepaspectratio]{images/linear-to-deep/relu_pieces.pdf}\\[-0.1em]
+    {\scriptsize Four ReLU units with hinges at 0, 1, 2 and 3. Left: each unit multiplied by its output weight. Right: the network output, which is their sum plus the output bias.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The output is made of straight pieces that join at the hinges. Such a function is called \textbf{piecewise linear}.
+        \item Four units give five pieces. In one dimension $D$ units give at most $D + 1$ pieces.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Same Function by Hand}
+    The four-unit network with hinges at 0, 1, 2 and 3 is $f(x) = 0.2 + \relu(x) - 2.5\,\relu(x - 1) + 2.5\,\relu(x - 2) - 1.5\,\relu(x - 3)$.
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            \textbf{Interval} & \textbf{Active units} & \textbf{Slope} \\
+            \midrule
+            $x < 0$ & none & 0 \\
+            $0 < x < 1$ & 1 & 1 \\
+            $1 < x < 2$ & 1, 2 & $1 - 2.5 = -1.5$ \\
+            $2 < x < 3$ & 1, 2, 3 & $-1.5 + 2.5 = 1$ \\
+            $x > 3$ & all four & $1 - 1.5 = -0.5$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Each output weight is the \textbf{change of slope} at its hinge.
+            \item The values at $x = 0, 1, 2, 3, 4$ are 0.2, 1.2, $-0.3$, 0.7 and 0.2.
+            \item To draw any chain of straight pieces, place a hinge at every corner and set each output weight to the change of slope there.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \begin{block}{Check}
+        At $x = 2$: $\ 0.2 + 2 - 2.5 \times 1 + 0 - 0 = -0.3$.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Two Inputs: Lines Cut the Plane into Regions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, scale=0.92]
+            \draw[gray!50] (-2,-2) rectangle (2,2);
+            \begin{scope}
+                \clip (-2,-2) rectangle (2,2);
+                \draw[KAUSTblue, thick] (-2.4,-1.56) -- (2.4,0.36);
+                \draw[KAUSTred, thick] (-1.2,2.4) -- (-0.2,-2.4);
+                \draw[gray!70!black, thick] (-2.4,1.5) -- (2.4,-1.3);
+            \end{scope}
+            \node at (-1.6,1.6) {1};
+            \node at (0.6,1.2) {2};
+            \node at (-1.5,0.0) {3};
+            \node at (-0.2,-0.18) {4};
+            \node at (1.6,-0.4) {5};
+            \node at (-1.4,-1.5) {6};
+            \node at (0.9,-1.3) {7};
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Three hidden units, three lines, seven regions.\par}
+        \column{0.6\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item With two inputs, each ReLU unit switches along a line.
+            \item Inside one region the set of active units is fixed, so the network is an ordinary linear function there.
+            \item The function changes slope only when a line is crossed.
+            \item $D$ lines cut the plane into at most $1 + D + D(D-1)/2$ regions: 7 for $D = 3$, 137 for $D = 16$ and 2,081 for $D = 64$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    {\small The number of linear regions is a measure of how detailed a function a ReLU network can draw.\par}
+\end{frame}
+
+\begin{frame}{Designed Features and Learned Features}
+    \centering
+    {\small
+    \begin{tabular}{@{}L{0.2\textwidth}L{0.35\textwidth}L{0.35\textwidth}@{}}
+        \toprule
+        & \textbf{Designed by hand} & \textbf{Learned by a hidden layer} \\
+        \midrule
+        Where they come from & A person studies the problem and writes a formula & Weights fitted to the data together with the output layer \\
+        Needs & Knowledge of the problem, and inputs that can be inspected & Enough data, and a way to fit the weights \\
+        Number of inputs & Works for a few; grows out of hand for hundreds & The same recipe for 2 inputs or 784 \\
+        Can be read afterwards & Yes, the formula is known & Sometimes, as on the rings; often with difficulty \\
+        Typical failure & The designer misses the feature that matters & The fit finds poor weights or memorises the data \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.7em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The two can be combined: scaling the inputs and encoding categories are still done by hand.
+        \item A network with several hidden layers builds features of features.
+    \end{itemize}
+\end{frame}

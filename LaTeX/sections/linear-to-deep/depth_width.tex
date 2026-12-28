@@ -1,0 +1,177 @@
+\section{What Depth Adds over Width}
+
+\begin{frame}{Two Ways to Make a Network Larger}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[font=\sffamily\scriptsize, u/.style={circle, draw=KAUSTblue, fill=KAUSTblue!10, minimum size=0.26cm, inner sep=0pt}]
+            % wide and shallow
+            \foreach \y in {-1.5,-1.0,...,1.5} { \node[u] at (0.9,\y) {}; }
+            \node[u, draw=gray, fill=gray!10] at (0,0.3) {};
+            \node[u, draw=gray, fill=gray!10] at (0,-0.3) {};
+            \node[u, draw=KAUSTred, fill=KAUSTred!10] at (1.8,0) {};
+            \node at (0.9,-2.0) {wide: 1 layer of 7};
+            % narrow and deep
+            \begin{scope}[xshift=3.1cm]
+                \node[u, draw=gray, fill=gray!10] at (0,0.3) {};
+                \node[u, draw=gray, fill=gray!10] at (0,-0.3) {};
+                \foreach \x in {0.7,1.4,2.1} { \foreach \y in {-0.5,0,0.5} { \node[u] at (\x,\y) {}; } }
+                \node[u, draw=KAUSTred, fill=KAUSTred!10] at (2.8,0) {};
+                \node at (1.4,-2.0) {deep: 3 layers of 3};
+            \end{scope}
+        \end{tikzpicture}
+        \column{0.47\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Width}: the number of units in a layer.
+            \item \textbf{Depth}: the number of layers.
+            \item A network with one hidden layer is called \textbf{shallow}. One with several is called \textbf{deep}. There is no fixed number at which a network becomes deep.
+            \item Both networks in the drawing compute a piecewise-linear function of two inputs.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    {\small Question for this section: for the same number of units, or of parameters, which arrangement can represent more?\par}
+\end{frame}
+
+\begin{frame}{A Layer That Folds Its Input}
+    Take one input in $[0, 1]$ and a layer of two ReLU units that computes
+    \[
+        t(x) = 2\,\relu(x) - 4\,\relu\!\left(x - \tfrac{1}{2}\right).
+    \]
+    \vspace{-0.8em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{images/linear-to-deep/tent_composition.pdf}\\[-0.2em]
+        {\scriptsize The output after one, two and three copies of the same two-unit layer applied in sequence.\par}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item $t$ rises from 0 to 1 on the first half of the interval and falls back to 0 on the second half.
+            \item Both halves are mapped onto the whole interval. The layer \textbf{folds} the input.
+            \item The next layer then draws its own shape once for each half.
+            \item Every extra layer doubles the number of pieces.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Counting the Pieces}
+    \centering
+    {\small
+    \begin{tabular}{@{}rrrr@{}}
+        \toprule
+        \textbf{Layers $k$} & \textbf{Hidden units, deep} & \textbf{Linear pieces} & \textbf{Hidden units, one layer} \\
+        \midrule
+        1 & 2 & 2 & 2 \\
+        2 & 4 & 4 & 4 \\
+        3 & 6 & 8 & 8 \\
+        5 & 10 & 32 & 32 \\
+        10 & 20 & 1,024 & 1,024 \\
+        20 & 40 & 1,048,576 & 1,048,576 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The deep network has $k$ layers of two units: $2k$ units give $2^k$ pieces.
+        \item A network with one hidden layer of $D$ units makes at most $D + 1$ pieces of one input. Here the $2^k - 1$ inner corners need one unit each and the end slopes one more: $2^k$ units.
+        \item In the deep network the cost grows in proportion to $k$. In the shallow one it doubles with every step.
+        \item The reason is \textbf{reuse}: a later layer applies to every fold made before it, at no extra cost.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Has Been Proved}
+    The folding example is a special case of two general results.
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{block}{Mont\'ufar, Pascanu, Cho and Bengio (2014)}
+            The largest number of linear regions of a deep ReLU network grows exponentially with its depth. For a network with one hidden layer and a fixed number of inputs it grows only polynomially with the width.
+        \end{block}
+        \column{0.48\textwidth}
+        \begin{block}{Telgarsky (2016)}
+            For every $k$ there are networks with about $k^3$ layers of constant width whose function cannot be approximated by any network of about $k$ layers, unless that network has at least on the order of $2^k$ units.
+        \end{block}
+    \end{columns}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Both statements are about what a network \emph{can} represent with the best possible weights.
+        \item They do not say that a fitted deep network actually uses all those regions.
+        \item They do not say that every problem needs depth. They say that some functions are cheap for deep networks and very expensive for shallow ones.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Experiment: Two Spirals}
+    \centering
+    \includegraphics[width=0.95\linewidth,height=0.46\textheight,keepaspectratio]{images/linear-to-deep/width_depth_regions.pdf}\\[-0.1em]
+    {\scriptsize Predicted classes of four models fitted to the same 600 simulated points. The number in each title is the accuracy on 2,000 fresh points.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The linear model draws one line through two interleaved arms and reaches 0.65.
+        \item Four hidden units give a boundary with a few corners: 0.73. The model is too small for the shape.
+        \item One hidden layer of 64 units and three hidden layers of 16 units both follow the arms.
+        \item Each network panel shows the run with the middle test accuracy out of five random starts.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Same Experiment in Numbers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            \textbf{Hidden layers} & \textbf{Parameters} & \textbf{Mean} & \textbf{Lowest} \\
+            \midrule
+            $1 \times 4$ & 17 & 0.731 & 0.693 \\
+            $1 \times 16$ & 65 & 0.958 & 0.910 \\
+            $1 \times 64$ & 257 & 0.986 & 0.980 \\
+            $1 \times 256$ & 1,025 & 0.986 & 0.983 \\
+            \midrule
+            $2 \times 8$ & 105 & 0.914 & 0.820 \\
+            $2 \times 16$ & 337 & 0.980 & 0.977 \\
+            $3 \times 16$ & 609 & 0.977 & 0.966 \\
+            $3 \times 32$ & 2,241 & 0.982 & 0.976 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Test accuracy over five random starts. $2 \times 16$ means two hidden layers of 16 units.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Growing a small network helps in both directions: from 0.73 to about 0.98.
+            \item Once the network is large enough, more units change little. Width 64 and width 256 both give 0.986.
+            \item On this problem depth gives no advantage. The wide shallow networks are as good as the deep ones, with fewer parameters.
+            \item The narrow deep network ($2 \times 8$) varies most between starts: its worst run reaches 0.82.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\small Two inputs and a smooth boundary do not need many folds. The proved advantage of depth shows on functions with repeated structure.\par}
+\end{frame}
+
+\begin{frame}{What Depth Adds and What It Costs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{What it adds}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Reuse.} A feature computed once in an early layer serves every later unit.
+            \item \textbf{Composition.} Features of features: edges, then shapes made of edges, then objects made of shapes.
+            \item \textbf{Economy} for functions with repeated or nested structure, as in the folding example.
+            \item Images, speech and text have such structure, and that is where deep networks displaced shallow models.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{What it costs}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A deep network is harder to fit. The spread between random starts in the experiment is a small sign of this.
+            \item The signal that guides the fit has to pass through every layer and can shrink or grow on the way.
+            \item More choices to make: the number of layers and the width of each.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \begin{block}{Working rule}
+        Depth is a way to spend units efficiently when the problem has structure to reuse. It is one design choice among several, and it has to be checked on held-out data like any other.
+    \end{block}
+\end{frame}

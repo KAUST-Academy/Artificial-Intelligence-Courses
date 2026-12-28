@@ -1,0 +1,83 @@
+\section{Activation Functions}
+
+\begin{frame}{What the Activation Has to Do}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Requirements}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Nonlinear.} Otherwise the layers collapse into one matrix.
+            \item \textbf{Cheap.} It is applied to every unit of every layer for every input.
+            \item \textbf{A usable slope.} Fitting the weights relies on the slope of $g$, so the slope should not be zero almost everywhere.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{What is not required}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item A bounded output. ReLU is unbounded and works well.
+            \item A slope at every point. ReLU has a corner at zero, and software simply picks a value there.
+            \item A match with biology. The functions in use were chosen because networks built from them fit well.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.7em}
+    {\small The same $g$ is normally used in every hidden layer. It has no parameters of its own in the common cases, so it adds nothing to the parameter count.\par}
+\end{frame}
+
+\begin{frame}{Five Activation Functions}
+    \centering
+    \includegraphics[width=0.82\linewidth,height=0.56\textheight,keepaspectratio]{images/linear-to-deep/activations.pdf}\\[-0.1em]
+    {\scriptsize Left: the sigmoid and tanh flatten out for large positive and negative inputs. Right: the rectifier family keeps a slope of one for positive inputs.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Saturating} functions have a slope close to zero away from the origin. The sigmoid has slope 0.25 at $z = 0$ and 0.0066 at $z = 5$.
+        \item The Gaussian error linear unit (GELU) is a smooth relative of ReLU. It dips to $-0.17$ near $z = -0.75$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Side by Side}
+    \centering
+    {\small
+    \begin{tabular}{@{}L{0.13\textwidth}L{0.27\textwidth}L{0.14\textwidth}L{0.35\textwidth}@{}}
+        \toprule
+        \textbf{Name} & \textbf{Formula} & \textbf{Range} & \textbf{Note} \\
+        \midrule
+        Sigmoid & $\sigma(z) = 1 / (1 + e^{-z})$ & $(0, 1)$ & Saturates on both sides; output never negative \\
+        Tanh & $\tanh(z)$ & $(-1, 1)$ & Saturates on both sides; centred on zero \\
+        ReLU & $\max(0, z)$ & $[0, \infty)$ & Slope 1 when active, 0 when off; a unit that is off for every input stops changing \\
+        Leaky ReLU & $\max(\alpha z, z)$, small $\alpha > 0$ & $(-\infty, \infty)$ & Keeps a small slope $\alpha$ when off \\
+        GELU & $z\,\Phi(z)$ & about $[-0.17, \infty)$ & Smooth; $\Phi$ is the standard normal distribution function \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.6em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item With ReLU or leaky ReLU the network is piecewise linear, which is why the counting of linear regions applies.
+        \item With the sigmoid, tanh or GELU the network is a smooth curve. The picture of units that switch on across a boundary still holds approximately.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing One}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \textbf{Hidden layers}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Start with \textbf{ReLU}. Glorot, Bordes and Bengio (2011) reported that deep networks with it did as well as or better than with tanh, and it has been the common default since.
+            \item Try leaky ReLU if many units end up switched off for all inputs.
+            \item GELU, introduced by Hendrycks and Gimpel (2016), is the usual choice in transformer networks.
+            \item Avoid the sigmoid in hidden layers of deep networks. Its slope is at most 0.25, and many such factors multiplied together become very small.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{Output layer}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item No activation inside the network: the last layer returns scores.
+            \item The sigmoid survives here, outside the hidden layers, as the function that turns one score into a probability.
+        \end{itemize}
+        \vspace{0.4em}
+        \begin{block}{Rule of thumb}
+            The choice among ReLU, leaky ReLU and GELU usually changes the result by little. The width, the depth and the quality of the fit matter more.
+        \end{block}
+    \end{columns}
+\end{frame}

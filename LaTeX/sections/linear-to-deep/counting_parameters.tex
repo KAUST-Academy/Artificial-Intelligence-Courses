@@ -1,0 +1,106 @@
+\section{Counting Parameters}
+
+\begin{frame}{The Formula}
+    Layer $\ell$ has a weight matrix of shape $n_\ell \times n_{\ell-1}$ and a bias vector of length $n_\ell$:
+    \[
+        \text{parameters of layer } \ell \;=\; n_\ell\, n_{\ell-1} + n_\ell \;=\; n_\ell\,(n_{\ell-1} + 1).
+    \]
+    \vspace{-0.6em}
+    \[
+        \text{parameters of the network} \;=\; \sum_{\ell=1}^{L} n_\ell\,(n_{\ell-1} + 1).
+    \]
+    \vspace{-0.6em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Each unit has one weight for every unit of the layer before it, and one bias. That is the ``$+1$''.
+        \item The input layer has no parameters. The activation function has none either.
+        \item The batch size does not enter. The same parameters serve every input.
+        \item The 2--3--2 network of the worked example has $3 \times (2 + 1) + 2 \times (3 + 1) = 17$ parameters.
+    \end{itemize}
+    \vspace{0.2em}
+    {\small The parameter count is the usual one-number summary of the size of a network.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: 784--256--128--10}
+    A network for images of $28 \times 28$ pixels, flattened into 784 inputs, with 10 output classes.
+    \vspace{0.4em}
+
+    \centering
+    {\small
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        \textbf{Layer} & \textbf{Shape of $\mW$} & \textbf{Weights} & \textbf{Biases} & \textbf{Total} \\
+        \midrule
+        1 & $256 \times 784$ & 200,704 & 256 & 200,960 \\
+        2 & $128 \times 256$ & 32,768 & 128 & 32,896 \\
+        3 (output) & $10 \times 128$ & 1,280 & 10 & 1,290 \\
+        \midrule
+        Network & & 234,752 & 394 & 235,146 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.6em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The first layer holds 85.5\% of all parameters, because it meets the widest vector: the raw input.
+        \item Stored as 32-bit numbers, the parameters take 0.94 megabytes.
+        \item One forward pass for one input costs 234,752 multiplications, one per weight.
+        \item Biases are a small share of the total: 394 out of 235,146.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Parameters Against Depth and Width}
+    \centering
+    \includegraphics[width=0.82\linewidth,height=0.54\textheight,keepaspectratio]{images/linear-to-deep/parameter_count.pdf}\\[-0.1em]
+    {\scriptsize Parameter counts of networks with 784 inputs, 10 outputs and hidden layers of equal width. Left: more hidden layers at a fixed width. Right: wider layers at a fixed depth. The vertical axes are logarithmic.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item One more hidden layer of width $n$ adds $n(n + 1)$ parameters: 4,160 at width 64, 65,792 at width 256, and 1,049,600 at width 1,024.
+        \item Depth adds a fixed amount per layer. Width multiplies: doubling the width of two neighbouring layers makes the matrix between them four times larger.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Count Tells You}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{It does tell you}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{Memory for the model}: four bytes per parameter in the usual 32-bit format.
+            \item \textbf{Work per input}: about one multiplication per weight in a fully connected network.
+            \item \textbf{Where the size sits}: usually between the two widest neighbouring layers.
+            \item A first warning about memorising: 235,146 parameters fitted to a few thousand examples deserve a careful check on held-out data.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{It does not tell you}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item \textbf{What the network can represent.} On one input, 20 layers of two units have 121 parameters and draw over a million pieces. One hidden layer with 121 parameters draws at most 41.
+            \item \textbf{How well it will predict.} In the spiral experiment 257 parameters matched 2,241.
+            \item \textbf{Memory while running.} A batch of 32 inputs also stores $32 \times (256 + 128 + 10) = 12{,}608$ activations.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Check: Count the Parameters and the Shapes}
+    A network takes 20 inputs, has two hidden layers of 64 units with ReLU, and returns 3 scores. A batch of 50 inputs is passed through it.
+    \vspace{0.4em}
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item Give the shape of every weight matrix and bias vector.
+        \item Give the shape of $\mH^{(1)}$, $\mH^{(2)}$ and $\mZ^{(3)}$.
+        \item Count the parameters.
+        \item Which layer holds the most parameters, and why is it not the first one?
+    \end{enumerate}
+    \vspace{0.3em}
+    \begin{block}{Answers}
+        \small
+        \begin{enumerate}
+            \setlength\itemsep{0.2em}
+            \item $\mW^{(1)}$: $64 \times 20$; $\mW^{(2)}$: $64 \times 64$; $\mW^{(3)}$: $3 \times 64$. Biases: 64, 64 and 3.
+            \item $50 \times 64$, $50 \times 64$ and $50 \times 3$.
+            \item $64 \times 21 + 64 \times 65 + 3 \times 65 = 1{,}344 + 4{,}160 + 195 = 5{,}699$.
+            \item The second: it joins two layers of width 64, and the input here is narrower than the hidden layers.
+        \end{enumerate}
+    \end{block}
+\end{frame}

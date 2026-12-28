@@ -1,0 +1,81 @@
+\section{What a Linear Model Cannot Represent}
+
+\begin{frame}{A Linear Model in One Line}
+    For an input $\vx \in \R^{d}$ and $K$ output scores:
+    \[
+        \vz = \mW \vx + \vbias, \qquad \mW \in \R^{K \times d}, \quad \vbias \in \R^{K}, \quad \vz \in \R^{K}.
+    \]
+    \vspace{-0.8em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Row $k$ of $\mW$ holds the weights of output $k$. Linear regression has $K = 1$ and uses the score as the prediction.
+        \item Logistic regression has $K = 1$ and passes the score through the sigmoid. It predicts the positive class when $z > 0$.
+        \item The set of inputs with $z = 0$ is the \textbf{decision boundary}. For a linear model it is a line in two dimensions, a plane in three, and a hyperplane in general.
+        \item The model can place and tilt that hyperplane. It cannot bend it.
+    \end{itemize}
+    \vspace{0.3em}
+    {\small Linear models are fast, well understood and hard to beat when the classes are separated by a flat boundary. The question is what happens when they are not.\par}
+\end{frame}
+
+\begin{frame}{A Dataset That No Line Can Split}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/linear-to-deep/linear_fails.pdf}\\[-0.2em]
+        {\scriptsize Shaded areas are the predicted classes of logistic regression. Left: the two raw inputs. Right: one extra input, the squared distance from the origin.\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Simulated data: one class sits inside a ring of the other. 600 points for fitting, 600 for testing.
+            \item On the raw inputs, logistic regression reaches a test accuracy of 0.59. Guessing gives 0.50.
+            \item Any line leaves part of the ring on the wrong side. More data or longer fitting cannot change that.
+            \item With the added input $x_1^2 + x_2^2$ the same model reaches 1.00. Its boundary is a circle of radius 1.37.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Hand-Made Features and Their Cost}
+    The model with the added input is still a linear model. It is linear in the \textbf{features} $\phi(\vx) = (x_1, x_2, x_1^2 + x_2^2)$, and the features do the bending.
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Why this worked}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item We looked at a plot and saw a circle.
+            \item We knew which formula turns a circle into a threshold.
+            \item There were only two inputs.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Why it does not scale}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item An image of $28 \times 28$ pixels has 784 inputs. Nobody can plot it.
+            \item Adding every square and every product of two inputs gives 307,720 extra features, and most of them are useless.
+            \item The useful features differ from one problem to the next.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \begin{block}{The idea of this lecture}
+        Let the model compute its own features from the raw inputs, with weights that are fitted together with the rest of the model.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Stacking Linear Layers Gains Nothing}
+    A first attempt: feed the output of one linear model into another.
+    \begin{align*}
+        \vh &= \mW^{(1)} \vx + \vbias^{(1)} \\
+        \vz &= \mW^{(2)} \vh + \vbias^{(2)}
+             = \underbrace{\mW^{(2)} \mW^{(1)}}_{\mW'} \vx + \underbrace{\mW^{(2)} \vbias^{(1)} + \vbias^{(2)}}_{\vbias'}
+    \end{align*}
+    \vspace{-0.6em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The result is $\vz = \mW' \vx + \vbias'$: one linear model with different names for its weights.
+        \item The same algebra works for any number of layers. A product of matrices is a matrix.
+        \item The boundary is still a hyperplane, so the ring is still out of reach.
+        \item If the middle layer is narrower than both the input and the output, the stacked model is weaker than one linear layer, because $\mW'$ then has a limited rank.
+    \end{itemize}
+    \vspace{0.2em}
+    {\small Something that is not linear has to act between the two layers.\par}
+\end{frame}

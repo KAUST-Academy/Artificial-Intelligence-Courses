@@ -1,0 +1,115 @@
+\section{Universal Approximation and Its Limits}
+
+\begin{frame}{The Universal Approximation Theorem}
+    \begin{block}{Theorem (one hidden layer)}
+        Let $f$ be a continuous function on a closed and bounded set $S \subset \R^{d}$, and let $\varepsilon > 0$. If the activation $g$ is continuous and is not a polynomial, there is a network with one hidden layer, of some finite width $D$, such that
+        \[
+            \left| f(\vx) - \hat{f}(\vx) \right| < \varepsilon \quad \text{for every } \vx \in S .
+        \]
+    \end{block}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Cybenko (1989) proved it for sigmoid-shaped activations. Hornik, Stinchcombe and White (1989) proved it for a wider class in the same year.
+        \item Leshno, Lin, Pinkus and Schocken (1993) showed that the condition ``not a polynomial'' is exactly what is needed. ReLU qualifies.
+        \item In words: one hidden layer, made wide enough, can come as close as we like to any continuous function on a closed and bounded region.
+        \item The theorem names no value for $D$. It says only that some finite width is enough.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why It Is True in One Dimension}
+    \centering
+    \includegraphics[width=0.82\linewidth,height=0.52\textheight,keepaspectratio]{images/linear-to-deep/approximation_error.pdf}\\[-0.1em]
+    {\scriptsize Left: $\sin(2\pi x)$ and two ReLU networks with one hidden layer that touch it at equally spaced points. Right: the largest gap between network and target against the number of hidden units, on logarithmic axes.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item A continuous curve can be traced by straight pieces. Shorter pieces give a closer fit.
+        \item Each piece costs one ReLU unit, with the output weight set to the change of slope at the hinge.
+        \item More units mean shorter pieces, and the gap can be pushed below any $\varepsilon$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How Many Units for How Much Accuracy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}rr@{}}
+            \toprule
+            \textbf{Units $D$} & \textbf{Largest error} \\
+            \midrule
+            4 & 0.2105 \\
+            8 & 0.0704 \\
+            16 & 0.0188 \\
+            32 & 0.0048 \\
+            64 & 0.0012 \\
+            128 & 0.0003 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Target $\sin(2\pi x)$ on $[0, 1]$, pieces of equal length.\par}
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Doubling the number of units divides the error by about four: from 64 to 128 units the ratio is 4.00.
+            \item The error of this construction falls as $1/D^2$.
+            \item An error below 0.01 needs 23 units.
+            \item These weights were written down from the target function. No fitting was involved.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    {\small For one input and a smooth target, the theorem is cheap to satisfy. With more inputs the picture changes.\par}
+\end{frame}
+
+\begin{frame}{Limit 1: The Width Can Be Enormous}
+    Repeat the construction with more inputs. Keeping 23 pieces along every input direction, the input space is cut into $23^d$ cells, and a network that treats every cell separately needs a number of units of that order.
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}rr@{}}
+            \toprule
+            \textbf{Inputs $d$} & \textbf{Cells} \\
+            \midrule
+            1 & 23 \\
+            2 & 529 \\
+            3 & $1.22 \times 10^{4}$ \\
+            5 & $6.44 \times 10^{6}$ \\
+            10 & $4.14 \times 10^{13}$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.6\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item The count grows exponentially with the number of inputs. An image has hundreds or thousands of inputs.
+            \item This is the cost of one simple construction. It is an upper estimate: targets with structure can need far fewer units.
+            \item The theorem guarantees a finite width. It does not guarantee a practical one.
+            \item Depth is one way to exploit structure: the folding layers did exactly that.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Limits 2 and 3: Finding the Weights, and New Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{block}{Limit 2: existence only}
+            The theorem says that good weights exist. It gives no method to find them from data.
+        \end{block}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item In the construction we knew the target at every point. In practice we have a finite sample of it.
+            \item A fitting procedure can stop at weights that are much worse than the best ones. On the rings, some of the 20 starts with three units did worse than the one shown.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \begin{block}{Limit 3: nothing about new data}
+            The theorem is about matching a known function on a region. It says nothing about inputs outside the training sample.
+        \end{block}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A network wide enough to match anything can also match the noise in its training data.
+            \item Outside the bounded region $S$ the theorem promises nothing at all. A ReLU network continues as a straight line there.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    {\small What the theorem does settle: when a network fails, the cause is its size, its fit or its data. A lack of expressive power in principle is ruled out.\par}
+\end{frame}
