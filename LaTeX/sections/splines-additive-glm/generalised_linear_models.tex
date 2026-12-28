@@ -1,0 +1,85 @@
+\section{Generalised Linear Models}
+
+\begin{frame}{Least Squares on a Count}
+    The additive model was fitted by least squares to a target that is a count.
+    \vspace{0.3em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{It predicts impossible values.} 374 of the 3,380 test predictions (11.1\%) are below zero, 329 of them between hour 0 and hour 5. The lowest is $-195.4$; the smallest count in the test set is 1.
+        \item \textbf{It assumes the wrong scatter.} Squared error corresponds to Gaussian noise with the same spread at every prediction. In the training set the counts at hour 3 have mean 12.0 and standard deviation 13.7; at hour 17 they have mean 457.4 and standard deviation 231.0.
+        \item \textbf{It adds where the data come closer to multiplying.} At hour 4 the mean count is 6.5 in clear weather and 5.0 in rain: a difference of 1.5, a ratio of 0.77. At hour 17 it is 493.5 against 275.7: a difference of 217.8, a ratio of 0.56. Over the 24 hours the difference varies by a factor of 144 and the ratio by a factor of 2.2.
+    \end{itemize}
+    \vspace{0.3em}
+    \caveat{Clipping negative predictions at zero repairs the output and leaves the fitted model unchanged.}
+\end{frame}
+
+\begin{frame}{Three Parts of a Generalised Linear Model}
+    \begin{enumerate}
+        \setlength\itemsep{0.6em}
+        \item \textbf{A distribution for the target.} Given the features, $y$ follows a distribution from the exponential family with mean $\mu$: Gaussian, Bernoulli, Poisson, gamma and others.
+        \item \textbf{A linear predictor.} The features enter through $\eta = \mathbf{w}^\top \mathbf{x}$. The vector $\mathbf{x}$ may hold spline columns, so an additive model can serve as $\eta$.
+        \item \textbf{A link function.} A function $g$ connects the two: $g(\mu) = \eta$, or $\mu = g^{-1}(\eta)$.
+    \end{enumerate}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The weights are found by maximum likelihood: minimise the negative log-likelihood of the chosen distribution.
+        \item The framework is due to Nelder and Wedderburn (1972).
+    \end{itemize}
+    \vspace{0.3em}
+    \takeaway{The model stays linear in the weights. What changes is how the linear predictor becomes a mean, and how the target scatters around that mean.}
+\end{frame}
+
+\begin{frame}{Two Known Models Are Members}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{1.6cm} L{2.5cm} L{2.8cm} L{2.3cm} L{2.3cm}}
+        \toprule
+        \textbf{Family} & \textbf{Target} & \textbf{Usual link} $g(\mu) = \eta$ & \textbf{Mean} $\mu = g^{-1}(\eta)$ & \textbf{Variance} \\
+        \midrule
+        Gaussian & Any real number & Identity: $\mu$ & $\eta$ & $\sigma^2$, constant \\
+        \addlinespace[0.4em]
+        Bernoulli & 0 or 1 & Logit: $\log \dfrac{\mu}{1 - \mu}$ & $\dfrac{1}{1 + e^{-\eta}}$ & $\mu (1 - \mu)$ \\
+        \addlinespace[0.4em]
+        Poisson & Count: 0, 1, 2, \dots & Log: $\log \mu$ & $e^{\eta}$ & $\mu$ \\
+        \addlinespace[0.4em]
+        Gamma & Positive amount & Log: $\log \mu$ & $e^{\eta}$ & Proportional to $\mu^2$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The first row is linear regression and the second is logistic regression. Both are already known; here they appear as two members of one family.
+        \item Each family fixes how the variance depends on the mean. This is the part of the noise model that squared error gets wrong for counts.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Link Function}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/inverse_links.pdf}\\[0.2em]
+    {\scriptsize The inverse of three links: how the linear predictor $\eta$ becomes the mean $\mu$.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The linear predictor can be any real number. The link maps the allowed range of the mean onto the whole real line: $(0, 1)$ for a probability, $(0, \infty)$ for a rate.
+        \item With the log link, $\mu = e^{w_0} \, e^{w_1 x_1} \cdots e^{w_D x_D}$. Effects that add in $\eta$ multiply in $\mu$.
+        \item The link acts on the mean. Fitting least squares to $\log y$ is a different model: it fails at $y = 0$ and it predicts the mean of $\log y$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Gradient for the Whole Family}
+    For the Gaussian, Bernoulli and Poisson models, each with its canonical link (identity, logit, log), the gradient of the negative log-likelihood has the same form:
+    \[
+        \nabla_{\mathbf{w}} \, \mathrm{NLL}(\mathbf{w}) \; = \; \mathbf{X}^\top (\boldsymbol{\mu} - \mathbf{y}), \qquad \mu_n = g^{-1}(\mathbf{w}^\top \mathbf{x}_n),
+    \]
+    with a factor $1 / \sigma^2$ in the Gaussian case.
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item Each point pushes the weights along its own features, in proportion to its error on the scale of the mean.
+        \item At the solution the errors are orthogonal to every column: $\mathbf{X}^\top (\boldsymbol{\mu} - \mathbf{y}) = \mathbf{0}$. With an intercept column and no penalty, the predicted means sum to the observed total.
+        \item In general only the Gaussian case has a closed-form solution. The others are solved by iteration: gradient methods, or Newton's method, which for these models is known as iteratively reweighted least squares.
+    \end{itemize}
+    {\footnotesize The gamma model with the log link is not of this form: the log is not its canonical link, and each term carries an extra factor $1 / \mu_n$. Check for the Poisson case on six points: formula and central differences agree within $4.2 \times 10^{-10}$.\par}
+\end{frame}

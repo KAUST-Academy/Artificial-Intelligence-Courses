@@ -1,0 +1,183 @@
+\section{Additive Models}
+
+\begin{frame}{Several Features: The Cost of Full Flexibility}
+    A spline handles one feature. With $D$ features there are two ways to extend it.
+    \vspace{0.5em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{4.4cm} L{3.4cm} ccc}
+        \toprule
+        & \textbf{Number of weights} & $D = 2$ & $D = 5$ & $D = 10$ \\
+        \midrule
+        Every product of one basis function per feature & $M^D$ & 100 & 100,000 & 10,000,000,000 \\
+        \addlinespace[0.4em]
+        One curve per feature, added up & $1 + D(M - 1)$ & 19 & 46 & 91 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    {\scriptsize With $M = 10$ basis functions per feature.\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item The product basis can represent any smooth surface, and no realistic table has enough rows to fit it beyond a few features.
+        \item The additive form grows in proportion to $D$. It pays with an assumption: the effect of one feature does not depend on the values of the others.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Additive Model}
+    \[
+        y \; = \; \alpha + f_1(x_1) + f_2(x_2) + \dots + f_D(x_D) + \varepsilon
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Each $f_j$ is a smooth function of one feature, for example a cubic spline or a smoothing spline.
+        \item A constant can move between $\alpha$ and any $f_j$ without changing the prediction. To fix this, each $f_j$ is centred to average zero over the training points, and then $\hat{\alpha} = \bar{y}$.
+        \item Linear regression is the special case $f_j(x_j) = w_j x_j$.
+        \item Terms can be mixed: curves for the features that need them, a single weight for those that do not, indicator columns for a category.
+        \item The model stays readable. Each $f_j$ can be drawn as a curve, which is called a \textbf{partial effect plot}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Backfitting}
+    Backfitting fits an additive model with any one-feature smoother, one function at a time.
+    \vspace{0.3em}
+    \begin{enumerate}
+        \setlength\itemsep{0.45em}
+        \item Set $\hat{\alpha} = \bar{y}$ and every $\hat{f}_j = 0$.
+        \item For $j = 1, \dots, D$ in turn:
+        \begin{itemize}
+            \setlength\itemsep{0.25em}
+            \item compute the \textbf{partial residual} $r_n = y_n - \hat{\alpha} - \sum_{k \neq j} \hat{f}_k(x_{nk})$, which is what the other functions leave unexplained;
+            \item smooth $r$ against feature $j$ alone and call the result $\hat{f}_j$;
+            \item subtract the average of $\hat{f}_j$ over the training points.
+        \end{itemize}
+        \item Repeat step 2 until the functions stop changing.
+    \end{enumerate}
+    \vspace{0.3em}
+    \takeaway{Each pass asks one feature to explain what the others have left over. It is coordinate descent with functions in place of weights.}
+\end{frame}
+
+\begin{frame}{Backfitting on Two Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.38\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{ccc}
+            \toprule
+            \textbf{Pass} & \textbf{Change} & \textbf{To joint fit} \\
+            \midrule
+            1 & $1.1$ & $2.2 \times 10^{-1}$ \\
+            2 & $2.2 \times 10^{-1}$ & $7.1 \times 10^{-3}$ \\
+            3 & $7.0 \times 10^{-3}$ & $3.5 \times 10^{-4}$ \\
+            4 & $3.5 \times 10^{-4}$ & $2.4 \times 10^{-5}$ \\
+            5 & $1.9 \times 10^{-5}$ & $1.5 \times 10^{-6}$ \\
+            10 & $1.7 \times 10^{-11}$ & $1.5 \times 10^{-12}$ \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        {\scriptsize 400 simulated points, $y = 1 + \sin(2\pi x_1) + 4(x_2 - 0.5)^2$ plus noise of standard deviation 0.3. Each smoother is a least squares fit on 8 spline columns. Change: the largest change of a fitted function in the pass. To joint fit: the largest distance of the fitted values from the joint least squares fit.\par}
+        \column{0.6\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item When each smoother is a least squares fit on that feature's columns, backfitting arrives at the least squares fit on all columns together. Here the two agree to $1.5 \times 10^{-12}$ after 10 passes.
+            \item Both functions are recovered: the RMSE against the centred true functions is 0.034 for $f_1$ and 0.034 for $f_2$.
+            \item These two features are nearly unrelated (correlation $-0.040$). With a second feature that almost copies the first (correlation $0.988$), the distance after 10 passes is still 0.17, and 529 passes are needed to reach $10^{-6}$.
+            \item With spline columns the joint fit is one call to least squares. Backfitting is convenient when the smoother is not a least squares fit on columns, as with local regression.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Data: Hourly Bike Rentals}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item 17,379 rows, one per hour, from a bike-sharing system in Washington, D.C., in 2011 and 2012.
+            \item \textbf{Target:} the number of rentals in the hour. Minimum 1, median 142, mean 189.5, maximum 977.
+            \item \textbf{Features used:} hour of day, temperature, humidity, wind speed, weather (clear, misty, rain), working day or other day, year, month.
+            \item Three rows of heavy rain are joined to the level rain.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Split:} the rows are cut in time order into 104 blocks of 7 days and a last block of 2 days, with 48 to 168 recorded hours each. Every fifth block is the test set: 13,999 training hours and 3,380 test hours.
+            \item Neighbouring hours resemble each other. A random split of single hours would place near copies of test rows in the training set.
+            \item Every result on this table is from this one split.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    {\scriptsize Data: H. Fanaee-T, Bike Sharing dataset, UCI Machine Learning Repository, licence CC BY 4.0, read from its OpenML copy (data id 42712).\par}
+\end{frame}
+
+\begin{frame}[fragile]{An Additive Model in scikit-learn}
+\begin{columns}[T,onlytextwidth]
+\column{0.64\textwidth}
+\begin{lstlisting}[style=py]
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, SplineTransformer
+
+hour_knots = np.linspace(0, 24, 13).reshape(-1, 1)
+hour_spline = SplineTransformer(knots=hour_knots, degree=3,
+                                extrapolation="periodic")
+terms = ColumnTransformer([
+    ("hour", hour_spline, ["hour"]),
+    ("smooth", SplineTransformer(n_knots=5, degree=3),
+     ["temp", "humidity", "windspeed"]),
+    ("levels", OneHotEncoder(drop="first", sparse_output=False),
+     ["weather", "workingday", "year", "month"]),
+])
+additive = make_pipeline(terms, Ridge(alpha=1e-6))
+additive.fit(bike_train, count_train)
+pred = additive.predict(bike_test)
+rmse_test = float(np.sqrt(np.mean((count_test - pred) ** 2)))
+print(additive[0].transform(bike_train).shape[1], "columns")
+print("test RMSE", round(rmse_test, 1))
+print("below zero:", int((pred < 0).sum()), "of", len(pred))
+\end{lstlisting}
+\column{0.34\textwidth}
+\begin{lstlisting}[style=py]
+48 columns
+test RMSE 104.0
+below zero: 374 of 3380
+\end{lstlisting}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.35em}
+    \item One block of columns per term, then one least squares fit.
+    \item The hour is periodic: the curve at hour 24 joins the curve at hour 0.
+    \item The spline columns of each term sum to 1, so they are collinear with the intercept. The very small ridge penalty makes the solution unique.
+    \item 374 negative predictions for a count: least squares does not know the target is a count.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Partial Effects}
+    \centering
+    \includegraphics[width=0.82\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/partial_effects.pdf}\\[0.2em]
+    {\scriptsize The four fitted curves of the additive model, each centred to average zero over the training hours. Vertical axis: rentals per hour. Temperature in degrees Celsius.\par}
+    \vspace{0.1em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Hour} has the largest effect, from $-161$ to $+230$, lowest near hour 4.4 and highest near hour 17.7.
+        \item \textbf{Temperature} runs from $-117$ to $+94$ and bends down again at the hottest hours. A single weight could not show that.
+        \item Each curve is read with the other terms held fixed. It describes the model and is no proof of cause.
+        \item The ends of a curve rest on few rows: 54 of the 13,999 training hours are at 37 degrees or above. The bend at the hottest hours and the drop in high wind are uncertain.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Additivity Cannot Represent}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/hour_by_day_type.pdf}\\[0.2em]
+    {\scriptsize Mean count by hour in the training set (dots) and mean fitted value (lines). Right: with an hour curve for each kind of day.\par}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item At hour 8 a working day has 472 rentals on average and another day 106. At hour 13 the order is reversed: 197 against 381.
+        \item The additive model has one hour curve and can only shift it up or down. Its largest gap to the 48 cell means is 213 rentals.
+        \item \textbf{An interaction term:} add $\text{workingday} \times g(\text{hour})$, a second hour curve that is switched on for working days. This costs 12 more columns, and the largest gap falls to 61.
+    \end{itemize}
+\end{frame}

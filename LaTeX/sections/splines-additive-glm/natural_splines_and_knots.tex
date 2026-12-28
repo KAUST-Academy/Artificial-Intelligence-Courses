@@ -1,0 +1,104 @@
+\section{Natural Cubic Splines and the Choice of Knots}
+
+\begin{frame}{The Fit Is Least Certain at the Edges}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/splines-additive-glm/spread_at_the_edges.pdf}\\[0.2em]
+        {\scriptsize Standard deviation of the fitted value at each $x$, over 500 simulated training sets of 120 points. Each model has 8 columns.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Three models of the same size: a polynomial of degree 7, a cubic spline with 4 knots, and a natural cubic spline with 8 knots.
+            \item In the middle of the range ($0.3 < x < 0.7$) the spread is 0.107, 0.110 and 0.125.
+            \item At $x = 0$ it is 0.490, 0.408 and 0.282; at $x = 1$ it is 0.431, 0.387 and 0.261.
+            \item Near an edge a point has neighbours on one side only, and a cubic is free to bend there.
+            \item The two splines are biased at $x = 0$ and $x = 1$ by about the same amount: $+0.18$ and $-0.19$ for the cubic spline, $-0.21$ and $+0.18$ for the natural one.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Natural Cubic Splines}
+    \begin{block}{Natural cubic spline}
+        A cubic spline that is required to be a straight line beyond the smallest and the largest knot. Its second derivative is zero there.
+    \end{block}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The two requirements at each end remove 4 weights. With $K$ knots, the two boundary knots included, a natural cubic spline has $K$ weights.
+        \item The weights that are saved can pay for more knots inside the range at the same model size.
+        \item Beyond the boundary knots the prediction continues as a straight line, which is a safer extrapolation than a cubic.
+        \item The price is bias when the true curve does bend near an edge, and the curve of this lecture does: a natural spline with 8 knots is off by about 0.2 on average at each end.
+    \end{itemize}
+    \vspace{0.2em}
+    {\footnotesize Check: for a basis with 8 knots, the second derivative outside the boundary knots, computed by finite differences in 64-bit numbers, is at most $3.2 \times 10^{-10}$ in absolute value.\par}
+\end{frame}
+
+\begin{frame}{Where to Put the Knots}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/knot_placement.pdf}\\[0.2em]
+    {\scriptsize Cubic splines with 3 knots (red marks) in three places; test RMSE in each title. The true curve is dashed.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item With 3 knots the place matters: 0.576 when they are spread out, 0.681 and 0.685 when they are crowded on one side.
+        \item With 8 knots it matters little on this data: 0.516 equally spaced, 0.517 dense on the left, 0.524 dense on the right.
+        \item Two common defaults: equally spaced knots, or knots at quantiles of $x$, so that each interval holds the same number of points.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How Many Knots}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/splines-additive-glm/number_of_knots.pdf}\\[0.2em]
+        {\scriptsize Cubic splines with 0 to 24 equally spaced knots on the 120 points. The dotted line is the noise level, 0.5.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The number of knots is a hyperparameter. It is chosen by cross-validation, like the degree of a polynomial.
+            \item 10-fold cross-validation (CV) picks 4 knots (RMSE 0.496). The test RMSE there is 0.518; its lowest value, 0.516, is at 8 knots.
+            \item The curve is flat near its minimum: from 4 to 13 knots the cross-validated RMSE is within 3\% of the best.
+            \item With 24 knots the training RMSE falls to 0.418 and the test RMSE rises to 0.542.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Regression Splines in scikit-learn}
+\begin{columns}[T,onlytextwidth]
+\column{0.64\textwidth}
+\begin{lstlisting}[style=py]
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import SplineTransformer
+
+X_train = x_train.reshape(-1, 1)       # one feature, 120 rows
+for n_knots in (3, 6, 12, 24):
+    model = make_pipeline(
+        SplineTransformer(n_knots=n_knots, degree=3),
+        LinearRegression())
+    mse = -cross_val_score(model, X_train, y_train, cv=10,
+                           scoring="neg_mean_squared_error")
+    model.fit(X_train, y_train)
+    print(n_knots, "knots,", model[0].n_features_out_, "columns,",
+          "CV RMSE", round(mse.mean() ** 0.5, 3))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+3 knots, 5 columns, CV RMSE 0.825
+6 knots, 8 columns, CV RMSE 0.478
+12 knots, 14 columns, CV RMSE 0.49
+24 knots, 26 columns, CV RMSE 0.527
+\end{lstlisting}
+\column{0.34\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item \texttt{SplineTransformer} builds a B-spline design matrix. The model after it is ordinary least squares.
+    \item \texttt{n\_knots} counts the two boundary knots, at the smallest and largest training value. There are \texttt{n\_knots + degree - 1} columns.
+    \item The default places knots uniformly; \texttt{knots="quantile"} uses quantiles.
+    \item In a pipeline the knots are set again inside each fold.
+    \item Folds and boundary knots differ from those of the hand-built basis, so the values differ in the second decimal.
+\end{itemize}
+\end{columns}
+\end{frame}

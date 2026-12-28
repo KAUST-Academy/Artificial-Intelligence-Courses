@@ -1,0 +1,190 @@
+\section{Poisson Regression for Counts}
+
+\begin{frame}{The Poisson Distribution}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        A count $y \in \{0, 1, 2, \dots\}$ follows a Poisson distribution with mean $\mu > 0$ when
+        \[
+            P(y \mid \mu) = \frac{\mu^{y} \, e^{-\mu}}{y!} .
+        \]
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item It describes the number of events in a fixed interval when events arrive independently and at a constant rate.
+            \item It has one parameter. The mean and the variance are both $\mu$.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \begin{block}{Mean-variance relation}
+            $\operatorname{Var}(y) = \mathbb{E}(y) = \mu$. A larger expected count comes with a larger spread, and the standard deviation is $\sqrt{\mu}$.
+        \end{block}
+        \vspace{0.3em}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item An hour with 4 expected rentals scatters by about 2; an hour with 400 scatters by about 20.
+            \item Real counts often scatter more than this. The worked example measures by how much.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Poisson Regression Model}
+    \[
+        y_n \sim \mathrm{Poisson}(\mu_n), \qquad \log \mu_n = \mathbf{w}^\top \mathbf{x}_n \quad \Longleftrightarrow \quad \mu_n = \exp(\mathbf{w}^\top \mathbf{x}_n)
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The predicted mean is positive for every $\mathbf{w}$ and every $\mathbf{x}$.
+        \item The negative log-likelihood, without the term $\log y_n!$ that does not involve the weights:
+        \[
+            \mathrm{NLL}(\mathbf{w}) = \sum_{n=1}^{N} \bigl( \mu_n - y_n \log \mu_n \bigr) = \sum_{n=1}^{N} \bigl( e^{\mathbf{w}^\top \mathbf{x}_n} - y_n \, \mathbf{w}^\top \mathbf{x}_n \bigr).
+        \]
+        \item It is convex in $\mathbf{w}$, with gradient $\mathbf{X}^\top (\boldsymbol{\mu} - \mathbf{y})$. There is no closed-form minimiser in general.
+        \item As with logistic regression, a ridge or lasso penalty can be added to the loss.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Poisson Fit by Hand}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.34\textwidth}
+        Six counts and one feature that is 0 or 1.
+        \vspace{0.4em}
+
+        \centering
+        {\footnotesize
+        \begin{tabular}{cc}
+            \toprule
+            $x$ & $y$ \\
+            \midrule
+            0 & 2, \ 3, \ 1 \\
+            1 & 5, \ 7, \ 6 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.6em}
+        \raggedright
+        Model: $\log \mu = w_0 + w_1 x$.
+        \column{0.64\textwidth}
+        Set the gradient $\mathbf{X}^\top (\boldsymbol{\mu} - \mathbf{y})$ to zero, one equation per column.
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Intercept column: $3 e^{w_0} + 3 e^{w_0 + w_1} = 24$, the total count.
+            \item Feature column: $3 e^{w_0 + w_1} = 18$, the total where $x = 1$.
+            \item So $e^{w_0 + w_1} = 6$ and $e^{w_0} = 2$: each group is predicted at its own mean.
+            \item $\hat{w}_0 = \log 2 = 0.693$ and $\hat{w}_1 = \log 6 - \log 2 = \log 3 = 1.099$.
+            \item $e^{\hat{w}_1} = 3$: the expected count is three times as large when $x = 1$.
+        \end{itemize}
+        \vspace{0.2em}
+        {\footnotesize Check: an iterative solver without a penalty returns the same two weights to within $2.5 \times 10^{-11}$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Coefficients as Rate Ratios}
+    Raise feature $j$ by one unit and hold the others fixed. The predicted mean is multiplied by a constant:
+    \[
+        \frac{\mu(x_j + 1)}{\mu(x_j)} = e^{w_j} \qquad \text{(the \textbf{rate ratio})}.
+    \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{L{2.9cm} cc}
+            \toprule
+            \textbf{Term} & $w_j$ & $e^{w_j}$ \\
+            \midrule
+            Rain against clear & $-0.447$ & 0.640 \\
+            Misty against clear & $-0.045$ & 0.956 \\
+            2012 against 2011 & $+0.460$ & 1.584 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        {\scriptsize Poisson model of hourly rentals with an hour curve for each kind of day.\par}
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Rain multiplies the expected rentals by 0.640, a fall of 36\%, at a busy hour and at a quiet one.
+            \item In logistic regression $e^{w_j}$ is an odds ratio. Here it is a ratio of expected counts.
+            \item A ratio is read with the rest of the model fixed. In a Poisson model with only linear terms, the ratio for misty weather is 1.077, on the other side of 1.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Deviance: The Loss of a Poisson Model}
+    \[
+        D(\mathbf{y}, \boldsymbol{\mu}) \; = \; 2 \sum_{n=1}^{N} \Bigl[ \, y_n \log \frac{y_n}{\mu_n} - (y_n - \mu_n) \Bigr], \qquad \text{with } y_n \log y_n = 0 \text{ when } y_n = 0 .
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.15em}
+        \item It is twice the log-likelihood gap between a model that fits every point exactly, $\mu_n = y_n$, and the fitted model. Minimising it and maximising the likelihood give the same weights.
+        \item The same construction for the Gaussian family gives the sum of squared errors divided by $\sigma^2$. Deviance is the squared error of the other families.
+        \item \textbf{It is not symmetric.} For $y = 4$, predicting $\mu = 2$ costs 1.545 and predicting $\mu = 6$ costs 0.756. The squared error is 4 in both cases.
+        \item $D^2 = 1 - D_{\text{model}} / D_{\text{constant}}$ plays the part of $R^2$. In the hand example: $1 - 1.381 / 7.660 = 0.820$.
+    \end{itemize}
+    {\scriptsize Checks: formula against twice the log-likelihood gap on the hand example, $2.9 \times 10^{-15}$ apart; Gaussian case on four points, both sides 3.571429.\par}
+\end{frame}
+
+\begin{frame}{Exposure and the Offset}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Counts are often collected over unequal amounts of time, distance or population: claims per policy-year, faults per kilometre of pipe. This amount $t_n$ is the \textbf{exposure}.
+            \item Model the rate per unit of exposure, so that $\mu_n = t_n \exp(\mathbf{w}^\top \mathbf{x}_n)$:
+            \[
+                \log \mu_n = \log t_n + \mathbf{w}^\top \mathbf{x}_n .
+            \]
+            \item $\log t_n$ is an \textbf{offset}: a term whose weight is fixed at 1.
+            \item The same fit is obtained by Poisson regression on the rate $y_n / t_n$ with sample weights $t_n$.
+            \item In the bike table every row covers one hour, so no offset is needed.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{L{3.0cm} cc}
+            \toprule
+            \textbf{Fit} & $w_0$ & $w_1$ \\
+            \midrule
+            True values & 0.500 & 0.800 \\
+            Exposure ignored & 0.597 & 1.306 \\
+            Rate with weights $t_n$ & 0.508 & 0.792 \\
+            Offset $\log t_n$ & 0.508 & 0.792 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        \raggedright
+        {\scriptsize 4,000 simulated counts with rate $\exp(0.5 + 0.8 x)$ and exposure between 0.06 and 9.50 that tends to be longer for larger $x$. The last two rows agree to within $2.6 \times 10^{-11}$; the offset fit uses Newton's method written out in the script.\par}
+        \vspace{0.3em}
+        \caveat{Ignoring exposure credits the feature with the effect of longer observation.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Poisson Regression in scikit-learn}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+from sklearn.linear_model import PoissonRegressor
+from sklearn.metrics import mean_poisson_deviance
+
+glm = PoissonRegressor(alpha=1e-6, max_iter=5000)
+poisson = make_pipeline(terms, glm)
+poisson.fit(bike_train, count_train)
+mu = poisson.predict(bike_test)
+rmse_test = float(np.sqrt(np.mean((count_test - mu) ** 2)))
+print("smallest prediction", round(float(mu.min()), 2))
+print("test RMSE", round(rmse_test, 1))
+print("mean Poisson deviance",
+      round(mean_poisson_deviance(count_test, mu), 1))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+smallest prediction 1.7
+test RMSE 88.1
+mean Poisson deviance 31.5
+\end{lstlisting}
+\column{0.38\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item \texttt{terms} is the same block of spline and indicator columns as before. Only the last step has changed.
+    \item \texttt{predict} returns the mean $\mu$, which is always positive.
+    \item The default \texttt{alpha=1.0} is a ridge penalty; set it on purpose.
+    \item The default \texttt{max\_iter=100} was too few here: the solver used 931 iterations.
+    \item \texttt{fit} takes \texttt{sample\_weight} and has no offset argument.
+    \item With the same columns, least squares had a test RMSE of 104.0.
+\end{itemize}
+\end{columns}
+\end{frame}

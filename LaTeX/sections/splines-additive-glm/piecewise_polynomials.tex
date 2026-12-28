@@ -1,0 +1,96 @@
+\section{Piecewise Polynomials and Knots}
+
+\begin{frame}{Piecewise Polynomials and Knots}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Choose $K$ points $\xi_1 < \xi_2 < \dots < \xi_K$ inside the range of $x$. They are called \textbf{knots} and they cut the range into $K + 1$ intervals.
+        \item Fit a separate polynomial of degree $d$ in each interval. A cubic has 4 weights, so $K + 1$ separate cubics have $4(K + 1)$ weights.
+        \item Separate pieces jump at the knots. To join them, require at each knot that the curve, its slope and its second derivative agree from both sides.
+        \item Each requirement at each knot removes one free weight.
+    \end{itemize}
+    \vspace{0.4em}
+    \begin{block}{Cubic spline}
+        A piecewise cubic polynomial that is continuous and has continuous first and second derivatives at every knot. It has $4(K + 1) - 3K = K + 4$ free weights.
+    \end{block}
+\end{frame}
+
+\begin{frame}{From Separate Cubics to a Cubic Spline}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/piecewise_to_spline.pdf}\\[0.2em]
+    {\scriptsize The same 120 points with two knots at $1/3$ and $2/3$ (dotted). Each panel adds one continuity requirement at each knot.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The count of columns falls by 2 at each step, one per knot: 12, 10, 8, 6.
+        \item The training RMSE can only rise as weights are removed: 0.443, 0.446, 0.446, 0.543.
+        \item What remains free at a knot is a jump in the third derivative, which is hard to see in a plot.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Truncated Power Basis}
+    Write $(u)_+ = \max(u, 0)$. A cubic spline with knots $\xi_1, \dots, \xi_K$ is a linear model in these $K + 4$ basis functions:
+    \[
+        h_1(x) = 1, \quad h_2(x) = x, \quad h_3(x) = x^2, \quad h_4(x) = x^3, \quad h_{4 + k}(x) = (x - \xi_k)_+^3, \quad k = 1, \dots, K.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The function $(x - \xi_k)_+^3$ is zero to the left of its knot. At the knot its value, slope and second derivative are all zero, so adding it keeps the three requirements.
+        \item To the right of the knot it adds a new cubic term, so the curve is free to bend differently there.
+        \item The design matrix $\mathbf{H}$ has one row per point and one column per basis function. The weights are the least squares solution $\hat{\mathbf{w}} = (\mathbf{H}^\top \mathbf{H})^{-1} \mathbf{H}^\top \mathbf{y}$.
+    \end{itemize}
+    \vspace{0.3em}
+    \takeaway{A spline is curved in $x$ and linear in the weights. Ridge penalties and cross-validation apply to it unchanged.}
+\end{frame}
+
+\begin{frame}{A Linear Spline by Hand}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        Six points, one knot at $\xi = 3$, degree 1. The basis is $1$, $x$ and $(x - 3)_+$.
+        \vspace{0.4em}
+
+        {\footnotesize
+        \begin{tabular}{cccc}
+            \toprule
+            $x$ & $y$ & $(x - 3)_+$ & $\hat{y}$ \\
+            \midrule
+            0 & 1.0 & 0 & 1.208 \\
+            1 & 2.1 & 0 & 1.921 \\
+            2 & 2.9 & 0 & 2.634 \\
+            3 & 3.2 & 0 & 3.347 \\
+            4 & 2.0 & 1 & 2.179 \\
+            5 & 1.1 & 2 & 1.011 \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.58\textwidth}
+        \[
+            \mathbf{H}^\top \mathbf{H} =
+            \begin{pmatrix} 6 & 15 & 3 \\ 15 & 55 & 14 \\ 3 & 14 & 5 \end{pmatrix},
+            \qquad
+            \mathbf{H}^\top \mathbf{y} =
+            \begin{pmatrix} 12.3 \\ 31.0 \\ 4.2 \end{pmatrix}
+        \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Solving gives $\hat{\mathbf{w}} = (1.208, \ 0.713, \ -1.882)$.
+            \item The slope is $0.713$ to the left of the knot and $0.713 - 1.882 = -1.168$ to the right, from unrounded weights.
+            \item The two lines meet at the knot, where the fitted value is 3.347.
+            \item Residual sum of squares: 0.208. A straight line on the same points gives $2.014 + 0.014 x$ with 4.051.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Two Bases, One Fit}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/two_bases.pdf}\\[0.2em]
+    {\scriptsize Cubic splines, 8 equally spaced knots on $[0, 1]$. Left: four powers (grey), eight truncated cubics (red), scaled to maximum 1.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Both bases describe the same set of curves. The two fitted curves on the 120 points differ by at most $2.0 \times 10^{-13}$.
+        \item \textbf{B-splines are local:} at most 4 are non-zero at any $x$, and at every $x$ they sum to 1.
+        \item \textbf{They are better conditioned:} the condition number of the design matrix is 39.9, against $4.72 \times 10^{4}$ for the truncated power basis.
+        \item Software uses B-splines. The truncated power basis is the one to reason with.
+    \end{itemize}
+\end{frame}

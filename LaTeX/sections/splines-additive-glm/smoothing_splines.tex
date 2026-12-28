@@ -1,0 +1,105 @@
+\section{Smoothing Splines}
+
+\begin{frame}{A Penalty in Place of a Choice of Knots}
+    Among all functions $f$ with two continuous derivatives, find the one that minimises
+    \[
+        \sum_{n=1}^{N} \bigl( y_n - f(x_n) \bigr)^2 \; + \; \lambda \int f''(x)^2 \, dx .
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item The first term rewards closeness to the data. The second charges for curvature, and $\lambda \geq 0$ sets the price.
+        \item The minimiser is a natural cubic spline with a knot at every distinct $x_n$ (Reinsch, 1967). This is called a \textbf{smoothing spline}.
+        \item As $\lambda$ grows, curvature becomes too costly and the fit approaches the least squares line.
+        \item As $\lambda$ falls to zero, the fit passes through every training point.
+    \end{itemize}
+    {\footnotesize Check on the 120 points: at $\lambda = 10^{3}$ the fit is within $8.7 \times 10^{-5}$ of the least squares line, and at $\lambda = 10^{-16}$ it is within $2.0 \times 10^{-5}$ of every training target.\par}
+\end{frame}
+
+\begin{frame}{The Penalty Read Beside Ridge}
+    Write the spline as $f(x) = \sum_j w_j N_j(x)$ with design matrix $\mathbf{N}$. The curvature term becomes a quadratic form in the weights.
+    \vspace{0.5em}
+
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.6cm} L{4.9cm} L{4.9cm}}
+        \toprule
+        & \textbf{Ridge regression} & \textbf{Smoothing spline} \\
+        \midrule
+        Objective & $\lVert \mathbf{y} - \mathbf{X}\mathbf{w} \rVert^2 + \lambda \, \mathbf{w}^\top \mathbf{w}$ & $\lVert \mathbf{y} - \mathbf{N}\mathbf{w} \rVert^2 + \lambda \, \mathbf{w}^\top \boldsymbol{\Omega} \, \mathbf{w}$ \\
+        \addlinespace[0.4em]
+        Solution & $(\mathbf{X}^\top \mathbf{X} + \lambda \mathbf{I})^{-1} \mathbf{X}^\top \mathbf{y}$ & $(\mathbf{N}^\top \mathbf{N} + \lambda \boldsymbol{\Omega})^{-1} \mathbf{N}^\top \mathbf{y}$ \\
+        \addlinespace[0.4em]
+        Penalty matrix & The identity & $\Omega_{jk} = \int N_j''(x) \, N_k''(x) \, dx$ \\
+        \addlinespace[0.4em]
+        Costs nothing & The zero vector only & Every straight line \\
+        \addlinespace[0.4em]
+        Large $\lambda$ gives & All weights near zero & The least squares line \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.6em}
+    \raggedright
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item Both are least squares with a quadratic penalty, so both have a closed-form solution.
+        \item Ridge shrinks every direction. The spline penalty shrinks only the directions that bend.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Effective Degrees of Freedom}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item For a fixed $\lambda$ the fitted values are a linear function of the targets: $\hat{\mathbf{y}} = \mathbf{S}_\lambda \, \mathbf{y}$. The matrix $\mathbf{S}_\lambda$ is the \textbf{smoother matrix}.
+            \item The \textbf{effective degrees of freedom} are $\mathrm{df}_\lambda = \operatorname{trace}(\mathbf{S}_\lambda)$.
+            \item For least squares with $p$ independent columns the same trace equals $p$ (8.000000 for a spline with 8 columns). So $\mathrm{df}_\lambda$ reads as the number of columns that the smoothing spline is worth.
+            \item It runs from 2, the straight line, to $N$, interpolation.
+        \end{itemize}
+        \column{0.38\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{cc}
+            \toprule
+            $\lambda$ & $\mathrm{df}_\lambda$ \\
+            \midrule
+            $10^{-9}$ & 98.8 \\
+            $10^{-7}$ & 55.9 \\
+            $10^{-5}$ & 21.0 \\
+            $10^{-4}$ & 12.5 \\
+            $10^{-3}$ & 7.6 \\
+            $10^{-2}$ & 4.7 \\
+            $1$ & 2.2 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.3em}
+        {\scriptsize Measured on the 120 points with $x$ in $[0, 1]$. The value of $\lambda$ depends on the units of $x$: multiplying $x$ by 10 and $\lambda$ by $10^3$ gives the same fit to within $6.3 \times 10^{-11}$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{From a Straight Line to Interpolation}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/smoothing_path.pdf}\\[0.2em]
+    {\scriptsize Left: smoothing splines at four values of $\lambda$, labelled by their degrees of freedom. Right: leave-one-out and test RMSE along the path; the dotted line is the noise level.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item With 2.2 degrees of freedom the fit is nearly a line and the test RMSE is 1.325. With 98.8 it follows the noise and the test RMSE is 0.816.
+        \item Leave-one-out cross-validation is lowest at 12.5 degrees of freedom (0.491), where the test RMSE is 0.521.
+        \item One number, $\lambda$, replaces the choice of how many knots and where.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Leave-One-Out Without Refitting}
+    For any fit of the form $\hat{\mathbf{y}} = \mathbf{S} \, \mathbf{y}$ that comes from least squares with a quadratic penalty, the leave-one-out residual of point $n$ can be read from the single fit on all points:
+    \[
+        y_n - \hat{f}^{(-n)}(x_n) \; = \; \frac{y_n - \hat{y}_n}{1 - S_{nn}} .
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item $S_{nn}$ is the weight that point $n$ has in its own fitted value. A point with a large $S_{nn}$ is fitted mostly by itself, and its ordinary residual understates its error the most.
+        \item The same formula holds for least squares and for ridge regression with a fixed penalty.
+        \item Check on the 120 points, formula against 120 refits: largest difference $7.3 \times 10^{-6}$ for the smoothing spline at the chosen $\lambda$, $2.0 \times 10^{-10}$ for least squares, $6.7 \times 10^{-15}$ for ridge.
+        \item \textbf{Generalised cross-validation} replaces every $S_{nn}$ by the average $\operatorname{trace}(\mathbf{S}) / N$. It is the default of SciPy's \texttt{make\_smoothing\_spline} and gives a test RMSE of 0.523 here.
+    \end{itemize}
+\end{frame}

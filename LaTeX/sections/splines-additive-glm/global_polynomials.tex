@@ -1,0 +1,59 @@
+\section{Where a Global Polynomial Fails}
+
+\begin{frame}{Two Questions for This Lecture}
+    A linear model with basis functions predicts $\hat{y} = \sum_{j} w_j \, \phi_j(x)$. It is fitted by least squares, and it can follow a curve because the functions $\phi_j$ are curved.
+    \vspace{0.6em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{First question: which basis?}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Powers of $x$ are the first choice and a weak one when the curve needs many of them.
+            \item Splines keep the linear model and change the basis.
+            \item With several features, an additive model gives each feature its own curve.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Second question: which noise model?}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Squared error corresponds to Gaussian noise around the prediction.
+            \item A count or a positive amount does not scatter that way.
+            \item A generalised linear model changes the distribution and keeps the linear predictor.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Polynomial and a Spline of Equal Size}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.8\textheight,keepaspectratio]{images/splines-additive-glm/polynomial_against_spline.pdf}\\[0.2em]
+    {\scriptsize 120 simulated points, noise standard deviation 0.5, true curve dashed. Root mean squared error (RMSE) on 5,000 new test points with 6, 12 and 18 columns: polynomial 0.619, 0.520, 0.534; cubic spline 0.598, 0.516, 0.529.\par}
+    \vspace{0.3em}
+    {\footnotesize On this data the two families reach about the same test error. The differences that matter are on the next slides.\par}
+\end{frame}
+
+\begin{frame}{One Point Moves the Whole Curve}
+    \centering
+    \includegraphics[width=0.9\linewidth,height=0.62\textheight,keepaspectratio]{images/splines-additive-glm/one_point_moved.pdf}\\[0.2em]
+    {\scriptsize Change of the fitted curve after the training target at $x = 0.097$ (dotted line) is raised by 3. Both models have 12 columns.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Polynomial of degree 11:} the fit changes by up to 0.585, and by 0.181 at $x = 1$, the far end of the range.
+        \item \textbf{Cubic spline with 8 knots:} the fit changes by up to 0.358 near the point, by at most 0.017 for $x \geq 0.5$ and by 0.003 at $x = 1$.
+        \item Every power $x^p$ is non-zero over the whole range, so every weight depends on every point.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why One Polynomial Is a Poor Flexible Model}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{It is global.} A change in one region of the data changes the curve in every other region.
+        \item \textbf{It has one control.} Raising the degree adds flexibility everywhere, including where the data need none.
+        \item \textbf{It is least stable at the edges.} High powers change fastest near the ends of the range, where there are the fewest points to hold the curve.
+        \item \textbf{It extrapolates badly.} Outside the data the highest power decides the prediction.
+        \item \textbf{Its columns are nearly collinear} unless the powers are rescaled or replaced by orthogonal polynomials.
+    \end{itemize}
+    \vspace{0.4em}
+    \takeaway{The remedy keeps polynomials and limits each one to a part of the range.}
+\end{frame}
