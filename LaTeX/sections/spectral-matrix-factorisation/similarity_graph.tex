@@ -1,0 +1,67 @@
+\section{From Data to a Similarity Graph}
+
+\begin{frame}{A Graph of Similar Points}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.35em}
+            \item Each of the $n$ examples becomes a \textbf{node}. Two nodes $i$ and $j$ are joined by an \textbf{edge} when the examples are similar, and the edge carries a weight $w_{ij} \geq 0$.
+            \item The weights fill a symmetric $n \times n$ matrix $\W$, with $w_{ij} = w_{ji}$ and $w_{ii} = 0$. No edge means $w_{ij} = 0$.
+            \item The \textbf{degree} of a node is the total weight of its edges:
+            \[ d_i = \sum_{j=1}^{n} w_{ij}. \]
+            The degree matrix $\D$ is diagonal with the $d_i$ on its diagonal.
+            \item From here on the coordinates are no longer used. Everything that follows sees only $\W$.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \begin{tikzpicture}[
+            nd/.style={circle,draw=blue!60!black,fill=blue!8,minimum size=1.6em,inner sep=0pt,font=\small},
+            every edge/.style={draw,thick}]
+            \node[nd] (a) at (0,1.5) {1};
+            \node[nd] (b) at (0,0) {2};
+            \node[nd] (c) at (1.2,0.75) {3};
+            \node[nd] (d) at (2.6,0.75) {4};
+            \node[nd] (e) at (3.8,1.5) {5};
+            \node[nd] (f) at (3.8,0) {6};
+            \path (a) edge (b) (a) edge (c) (b) edge (c) (c) edge (d) (d) edge (e) (d) edge (f) (e) edge (f);
+        \end{tikzpicture}\\[0.6em]
+        {\scriptsize A graph with six nodes and seven edges, each of weight 1. It returns as a worked example.\par}
+        \vspace{0.5em}
+        {\small Degrees: $d_1 = d_2 = 2$, $d_3 = d_4 = 3$, $d_5 = d_6 = 2$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Ways to Build the Graph}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.3\textheight,keepaspectratio]{images/spectral-matrix-factorisation/three_graphs.pdf}\\
+    {\scriptsize 120 simulated points on the two half-moons. In the third panel only the pairs with a weight above 0.05 are drawn.\par}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item \textbf{Radius.} Join two points when their distance is below a threshold $\varepsilon$. With $\varepsilon = 0.3$: 538 edges, and the graph falls into 2 pieces.
+        \item \textbf{Nearest neighbours.} Join each point to its $k$ nearest points. ``$j$ is among the nearest of $i$'' is not symmetric. The usual definition joins two points when either is among the other's $k$ nearest. Here, as in scikit-learn, the two directions are averaged: weight 1 when each is among the other's $k$ nearest, $\tfrac{1}{2}$ when only one is. With $k = 6$: 411 edges, 2 pieces.
+        \item \textbf{All pairs with a Gaussian weight.} $w_{ij} = \exp\!\left(-\gamma \, \lVert \x_i - \x_j \rVert^2\right)$, the Gaussian kernel. Every one of the $120 \cdot 119 / 2 = 7140$ pairs has a positive weight, so the graph is in one piece. With $\gamma = 20$, 13.0\% of the weights are above 0.01.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Each Graph Asks of You}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        & \textbf{Radius} & \textbf{$k$ nearest neighbours} & \textbf{All pairs, Gaussian} \\
+        \midrule
+        Setting & threshold $\varepsilon$ & number $k$ & width $\gamma$ \\
+        Nonzero entries of $\W$ & few & at most $2kn$ & all $n^2 - n$ \\
+        Groups of different density & one $\varepsilon$ for all & adapts to each & one $\gamma$ for all \\
+        A point with no edge & possible & impossible & weights can vanish \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.6em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item The graph should hold the groups together and keep them apart. Too few edges break a group into pieces. Too many join the groups.
+        \item A rule of thumb from von Luxburg's tutorial: choose $k$ so that the graph is connected, or has far fewer pieces than the number of clusters wanted. For very large data, a first value is $k$ of the order of $\log n$.
+        \item The features must be on comparable scales before any of the three is built, because all three start from Euclidean distances.
+    \end{itemize}
+\end{frame}

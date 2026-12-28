@@ -1,0 +1,79 @@
+\section{Spectral Clustering}
+
+\begin{frame}{The Algorithm}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \textbf{Input:} $n$ points and the number of clusters $k$.
+        \begin{enumerate}\small
+            \setlength\itemsep{0.25em}
+            \item Build a similarity graph and its weight matrix $\W$.
+            \item Compute the degrees and $\Lap_{\mathrm{sym}} = \mathbf{I} - \D^{-1/2} \W \D^{-1/2}$.
+            \item Find the eigenvectors $\uu_1, \dots, \uu_k$ of the $k$ smallest eigenvalues, and place them as the columns of an $n \times k$ matrix $\U$.
+            \item Scale every row of $\U$ to length 1.
+            \item Run $k$-means on the $n$ rows.
+            \item Point $i$ receives the cluster of row $i$.
+        \end{enumerate}
+        \vspace{0.9em}
+        {\footnotesize This is the form of Ng, Jordan and Weiss. Shi and Malik use the same eigenvectors divided by $\sqrt{d_i}$, without step 4.\par}
+        \column{0.44\textwidth}
+        \textbf{Why $k$-means at the end}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Row $i$ of $\U$ is a new description of point $i$ with $k$ numbers. It is called the \textbf{spectral embedding}.
+            \item If the graph has exactly $k$ pieces, the $k$ eigenvalues are 0, and after step 4 all points of one piece share the same row. The rows of different pieces are orthogonal. Any clustering method separates them.
+            \item With a few weak edges between the groups, the rows move a little, and $k$-means still finds $k$ tight clumps. The embedding has made the groups compact.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Algorithm in Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.metrics.pairwise import rbf_kernel
+
+def spectral_clustering(X, k, gamma=100.0, seed=0):
+    W = rbf_kernel(X, gamma=gamma)
+    np.fill_diagonal(W, 0.0)
+    d = W.sum(axis=1)
+    L_sym = np.eye(len(X)) - W / np.sqrt(np.outer(d, d))
+    values, vectors = np.linalg.eigh(L_sym)
+    U = vectors[:, :k]
+    U = U / np.linalg.norm(U, axis=1, keepdims=True)
+    km = KMeans(k, n_init=10, random_state=seed)
+    return km.fit_predict(U), values
+
+labels, values = spectral_clustering(X, 2)
+print(np.round(values[:4], 4))
+print(np.bincount(labels))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[0.     0.     0.0022 0.0023]
+[200 200]
+\end{lstlisting}
+\column{0.4\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.35em}
+    \item \texttt{X} holds the 400 points of the two half-moons. The graph joins all pairs with a Gaussian weight, $\gamma = 100$.
+    \item \texttt{eigh} returns the eigenvalues of a symmetric matrix in increasing order.
+    \item Each cluster has 200 points, and the ARI with the two half-moons is 1.00. \texttt{SpectralClustering} of scikit-learn with \texttt{affinity="rbf"} and the same $\gamma$ returns the same partition here. It uses the eigenvectors divided by $\sqrt{d_i}$ without the row scaling, the Shi and Malik form.
+    \item The second eigenvalue prints as 0. Its value is $3.0 \times 10^{-5}$.
+    \item $\gamma = 100$ was chosen while looking at the two half-moons that generated the points. Real data offers no such view.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Second Eigenvector on the Half-Moons}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.45\textheight,keepaspectratio]{images/spectral-matrix-factorisation/moons_second_eigenvector.pdf}\\
+    {\scriptsize The second eigenvector of $\Lap_{\mathrm{sym}}$ for the 400 points, each entry divided by $\sqrt{d_i}$. Left: blue is negative, red is positive. Right: the entries in increasing order, coloured by half-moon.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The entries form two flat levels, near $-0.020$ and $+0.021$. No entry is closer to zero than 0.019, so the sign alone gives the two half-moons (ARI 1.00).
+        \item The reason is in the weights. The largest weight between the two half-moons is 0.007, and all the weights between them sum to 0.016, out of a total of 1200. The graph is close to two separate pieces, and the eigenvector is close to the difference of their two indicator vectors.
+        \item $\lambda_2 = 3.0 \times 10^{-5}$ is about 75 times smaller than $\lambda_3 = 2.2 \times 10^{-3}$.
+    \end{itemize}
+\end{frame}

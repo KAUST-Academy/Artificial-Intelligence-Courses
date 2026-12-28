@@ -1,0 +1,384 @@
+\section{An Unsupervised Study}
+
+\begin{frame}{The Question and the Records}
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{The question}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A wholesale distributor wants to know whether its clients fall into a few kinds by what they buy, so that offers and delivery can be planned for each kind.
+            \item Nobody has defined the kinds. There is no target column to predict.
+        \end{itemize}
+        \vspace{0.3em}
+        \textbf{What a good answer looks like}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A small number of groups, each described in the units of the table.
+            \item Evidence that the groups do not depend on the method, on the sample, or on the random seed.
+            \item A statement of what remains unknown.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{The records}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item The table ``Wholesale customers'' of the Machine Learning Repository of the University of California, Irvine (UCI), donated by M. Cardoso under the Creative Commons Attribution 4.0 licence (CC BY 4.0).
+            \item 440 clients of one distributor, one row each. No missing values and no repeated rows.
+            \item Six features: annual spending, in monetary units, on fresh products, milk, grocery, frozen products, detergents and paper, and delicatessen.
+            \item Two more columns record the sales channel and the region of each client. They are \textbf{set aside} and looked at once, at the end.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Looking Before Clustering}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.36\textheight,keepaspectratio]{images/spectral-matrix-factorisation/study_skew.pdf}\\
+    {\scriptsize Annual spending on grocery of the 440 clients, in monetary units, before and after the logarithm.\par}
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.25em}
+            \item \textbf{Long right tails.} In every category the largest amount is about 13 to 50 times the median. The tenth of the clients who spend the most hold 27.6\% of all spending.
+            \item \textbf{Different sizes of category.} Fresh products take 36.1\% of all spending and delicatessen 4.6\%.
+            \item On the raw amounts, Euclidean distance would be decided by a few very large clients and by the largest categories. A clustering would mostly report who is big.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            \textbf{Category} & \textbf{Median} & \textbf{Largest} \\
+            \midrule
+            fresh & 8,504 & 112,151 \\
+            milk & 3,627 & 73,498 \\
+            grocery & 4,755.5 & 92,780 \\
+            frozen & 1,526 & 60,869 \\
+            detergents, paper & 816.5 & 40,827 \\
+            delicatessen & 965.5 & 47,943 \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Features and Scaling}
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \textbf{Two steps, in this order}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.4em}
+            \item Replace each amount $x$ by $\log(1 + x)$. A ratio between two amounts becomes a difference, so a client who spends twice as much is one fixed step away, at every level of spending.
+            \item Standardise each of the six columns to mean 0 and variance 1, so that no category outweighs another.
+        \end{enumerate}
+        \vspace{0.3em}
+        \textbf{Effect}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The skewness of the six columns goes from a range of 2.6 to 11.1 to a range of $-1.6$ to $-0.2$.
+            \item Clients beyond 3 standard deviations in some category: 26 on the standardised raw amounts, 18 after the logarithm.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \textbf{These are decisions}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item The transformation defines what ``similar clients'' means. The logarithm says that proportions matter more than absolute differences.
+            \item Another analyst could divide each amount by the client's total and cluster the shares. That asks a different question: what a client buys, whatever its size.
+            \item Neither is the correct one. The choice follows from the purpose, is made before clustering, and is reported with the result.
+            \item No row is removed. Dropping the largest clients as outliers would be a third decision, and here they are clients the distributor cares about.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Plan, Written Before the First Run}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Two methods with different ideas of a group.} $k$-means with 10 starts, and spectral clustering on a 15-nearest-neighbour graph.
+            \item \textbf{Candidates:} $K = 2, 3, 4, 5, 6$.
+            \item \textbf{Internal validity:} the silhouette of each partition.
+            \item \textbf{Agreement:} the ARI between the partitions of the two methods.
+            \item \textbf{Stability:} draw two random subsamples of 80\% of the clients, cluster each, and compute the ARI on the clients they share. Repeat for 50 pairs.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Rule for $K$:} for each $K$ take the lower of the two mean stabilities, and keep the $K$ where it is highest.
+            \item \textbf{A reference without groups:} $k$-means at the chosen $K$ on samples from one Gaussian with the mean and covariance of the data, scored by silhouette and stability.
+            \item \textbf{Description:} medians of each group in the original units.
+            \item \textbf{The recorded labels:} compared with the final groups once, after everything above is fixed.
+        \end{itemize}
+        \vspace{0.6em}
+        {\footnotesize Writing the plan first matters. With five values of $K$, two methods and several scalings, some combination will always look good. Choosing it after seeing the results is a search, and its score is too optimistic.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Methods in Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from sklearn.cluster import KMeans, SpectralClustering
+from sklearn.metrics import adjusted_rand_score as ari
+from sklearn.metrics import silhouette_score as sil
+from sklearn.neighbors import kneighbors_graph
+from sklearn.preprocessing import StandardScaler
+
+Z = StandardScaler().fit_transform(np.log1p(spend))
+A = kneighbors_graph(Z, 15)
+W = 0.5 * (A + A.T)
+for k in (2, 3, 4):
+    km = KMeans(k, n_init=10, random_state=0)
+    sc = SpectralClustering(
+        k, affinity="precomputed", random_state=0)
+    a, b = km.fit_predict(Z), sc.fit_predict(W)
+    print(k, round(sil(Z, a), 3), round(sil(Z, b), 3),
+          round(ari(a, b), 3))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+2 0.29 0.291 0.894
+3 0.259 0.201 0.516
+4 0.188 0.176 0.48
+\end{lstlisting}
+\column{0.37\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item \texttt{spend} is the $440 \times 6$ array of amounts. \texttt{log1p(x)} computes $\log(1 + x)$.
+    \item Each line of output: $K$, the silhouette of $k$-means, that of spectral clustering, and the ARI between the two partitions.
+    \item \texttt{kneighbors\_graph} joins each client to its 15 nearest other clients. The graph is passed in ready-made, because \texttt{n\_neighbors} of \texttt{SpectralClustering} counts the point itself.
+    \item The graph is in one piece, as are those with 10 and 25 neighbours.
+    \item There is no train and test split, because nothing is predicted. Resampling takes its place as the check.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Validity and Agreement}
+    \centering
+    {\small
+    \begin{tabular}{@{}cccccc@{}}
+        \toprule
+        & \multicolumn{2}{c}{\textbf{Silhouette}} & \textbf{ARI between} & \multicolumn{2}{c}{\textbf{Stability: mean (lowest)}} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){5-6}
+        $K$ & $k$-means & spectral & \textbf{the two methods} & $k$-means & spectral \\
+        \midrule
+        2 & 0.290 & 0.291 & 0.894 & 0.922 (0.756) & 0.935 (0.784) \\
+        3 & 0.259 & 0.201 & 0.516 & 0.861 (0.343) & 0.810 (0.525) \\
+        4 & 0.188 & 0.176 & 0.480 & 0.719 (0.385) & 0.745 (0.405) \\
+        5 & 0.195 & 0.163 & 0.392 & 0.637 (0.374) & 0.745 (0.526) \\
+        6 & 0.193 & 0.141 & 0.461 & 0.618 (0.356) & 0.551 (0.355) \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item \textbf{The rule gives $K = 2$.} The lower mean stability is 0.922 there, 0.810 at $K = 3$, and lower beyond.
+        \item \textbf{At $K = 2$ the two methods nearly agree:} group sizes 252 and 188 for $k$-means, 260 and 180 for spectral clustering, and 12 of the 440 clients placed differently.
+        \item \textbf{From $K = 3$ on they do not:} an ARI between 0.39 and 0.52 means each method draws its own boundaries.
+        \item \textbf{The silhouette is low everywhere.} 0.29 describes two groups that overlap and touch.
+        \item \textbf{The eigengap does not help:} the five smallest eigenvalues of the graph are 0, 0.039, 0.086, 0.133 and 0.151. No gap stands out.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Stability, and a Reference Without Groups}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=0.9\linewidth,height=0.48\textheight,keepaspectratio]{images/spectral-matrix-factorisation/study_stability.pdf}\\
+        {\scriptsize ARI between the clusterings of two random 80\% subsamples, on the clients they share. Point: mean of 50 pairs. Bar: lowest to highest.\par}
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item Stability falls as $K$ grows. At $K = 2$ even the worst of 50 pairs reaches 0.75. At $K = 3$ some pairs fall to 0.34.
+            \item \textbf{Is 0.92 high?} Draw 440 points from a single Gaussian with the mean and covariance of the data. It has no groups by construction.
+            \item On 10 such samples, each with 50 pairs, $k$-means with $K = 2$ has a mean stability between 0.85 and 0.95. The data, at 0.92, is \textbf{inside that range}.
+            \item The cloud is elongated: 44.1\% of its variance lies along one direction. A likely reason for the stability is that $k$-means cuts an elongated cloud across its long axis, the same way every time.
+            \item So every check of the study needs the same question: what does it return on one cloud?
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize A stable partition is necessary for trusting groups. It is not sufficient: a reproducible cut through one cloud is also stable.\par}
+\end{frame}
+
+\begin{frame}{The Same Checks on One Cloud}
+    \centering
+    {\footnotesize
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Check at $K = 2$} & \textbf{Data} & \textbf{Gaussian cloud} & \textbf{Skewed cloud} \\
+        \midrule
+        Silhouette, $k$-means & 0.290 & 0.215 to 0.269 & 0.233 to 0.294 \\
+        Silhouette, spectral & 0.291 & 0.212 to 0.264 & 0.232 to 0.286 \\
+        ARI between the two methods & 0.894 & 0.541 to 0.937 & 0.403 to 0.937 \\
+        Stability, $k$-means & 0.922 & 0.846 to 0.945 & 0.862 to 0.958 \\
+        Stability, spectral & 0.935 & 0.758 to 0.885 & 0.832 to 0.914 \\
+        The rule returns $K = 2$ & yes & in 9 of 10 samples & not run \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Lowest to highest over samples of 440 points: 50 samples for the silhouette and the agreement, 10 samples of 50 pairs for the stability and the rule. Gaussian cloud: the mean and covariance of the data. Skewed cloud: each column keeps the distribution it has in the data (skewness $-1.6$ to $-0.2$), with Gaussian dependence between the columns.\par}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item \textbf{Three checks do not separate the data from one cloud:} the agreement of the two methods (17 of the 50 Gaussian samples reach 0.894), the stability of $k$-means, and the rule for $K$.
+        \item \textbf{The silhouette is above all 50 Gaussian samples}, for both methods. Against the skewed cloud the margin nearly vanishes: with $k$-means 1 sample of 50 reaches the data. Part of the excess over the Gaussian comes from the skewed columns.
+        \item \textbf{The stability of spectral clustering} is above all 10 samples of each cloud. Ten samples are few.
+        \item The plan named the Gaussian cloud with $k$-means. The other rows were added after a review.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Groups in the Original Units}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.46\textheight,keepaspectratio]{images/spectral-matrix-factorisation/study_profiles.pdf}\\
+        {\scriptsize Median annual spending by category in the two groups of $k$-means, on a logarithmic axis.\par}
+        \column{0.47\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            \textbf{Median} & \textbf{A} & \textbf{B} & \textbf{A / B} \\
+            \midrule
+            fresh & 5,406 & 10,347 & 0.5 \\
+            milk & 7,690 & 1,871 & 4.1 \\
+            grocery & 11,527 & 2,406 & 4.8 \\
+            frozen & 1,061 & 2,225 & 0.5 \\
+            detergents, paper & 4,495 & 327 & 13.7 \\
+            delicatessen & 1,388 & 749 & 1.9 \\
+            \midrule
+            total & 35,222 & 19,745 & \\
+            clients & 188 & 252 & \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Group A} (188 clients, 42.7\%) buys grocery, milk, and detergents and paper: goods for a shelf. Its median spending on detergents and paper is 13.7 times that of group B.
+        \item \textbf{Group B} (252 clients, 57.3\%) buys fresh and frozen products, about twice as much of each as group A: goods for a kitchen.
+        \item Medians of the raw amounts keep the description readable for the person who asked.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Second View: Two Spending Patterns}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        NMF with $r = 2$ on the raw table of amounts, which is non-negative as it stands.\\[0.5em]
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            \textbf{Share of the pattern} & \textbf{1} & \textbf{2} \\
+            \midrule
+            fresh & 0.000 & 0.703 \\
+            milk & 0.297 & 0.069 \\
+            grocery & 0.447 & 0.039 \\
+            frozen & 0.018 & 0.138 \\
+            detergents, paper & 0.199 & 0.000 \\
+            delicatessen & 0.039 & 0.051 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Each pattern is divided by its sum, so a column adds to 1.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item Pattern 1 is grocery, milk, and detergents and paper. Pattern 2 is fresh and frozen products. A different method on a different scaling arrives at the same two themes.
+            \item Ten random starts all end at the same relative error, 28.23\%. The truncated SVD of rank 2 has 28.15\%.
+            \item NMF does not assign a client to a group. It gives each client two weights. The share of a client's weight on pattern 1 has a median of 0.78 in group A and 0.19 in group B.
+            \item The two views agree in direction only: 151 of the 188 clients of group A have more than half their weight on pattern 1, and so do 44 of the 252 clients of group B.
+            \item A client can be mostly one pattern and partly the other. For clients between the groups, the weights are the more honest description.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{How Much the Representation Decides}
+    \centering
+    {\small
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{$k$-means with $K = 2$ on} & \textbf{Group sizes} & \textbf{Silhouette} & \textbf{ARI with the study's groups} \\
+        \midrule
+        standardised logarithms (the study) & 252, 188 & 0.290 & 1 \\
+        standardised raw amounts & 391, 49 & 0.567 & 0.124 \\
+        standardised shares of the client's total & 245, 195 & 0.378 & 0.470 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.6em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{The raw amounts give the highest silhouette and the least useful answer:} 49 large clients against everyone else. A silhouette is computed in the space of its own features, so silhouettes from different scalings cannot be compared.
+        \item \textbf{The shares give a related partition}, with an ARI of 0.47 with the study's groups. Size is part of what the logarithm keeps and the shares discard.
+        \item \textbf{The graph setting matters less here.} Spectral clustering with 10 or 25 neighbours in place of 15 gives an ARI of 0.964 and 0.982 with the partition at 15.
+        \item The scaling changed the answer more than the choice between the two methods did. The preprocessing is part of the model, and it was chosen by reasoning about the purpose, with no score to guide it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Recorded Labels, Looked at Once}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            \textbf{Recorded channel} & \textbf{A} & \textbf{B} \\
+            \midrule
+            hotel, restaurant, caf\'e & 54 & 244 \\
+            retail & 134 & 8 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize The 440 clients by their recorded sales channel and their group from $k$-means.\par}
+        \vspace{0.6em}
+        {\small
+        \begin{tabular}{@{}lcc@{}}
+            \toprule
+            \textbf{ARI with} & \textbf{$k$-means} & \textbf{Spectral} \\
+            \midrule
+            channel & 0.514 & 0.581 \\
+            region & $-0.008$ & $-0.010$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Channel.} 134 of the 142 retail clients are in group A, and 244 of the 298 hotels, restaurants and caf\'es in group B. Group and channel match for 85.9\% of the clients; naming every client by the larger channel would match 67.7\%.
+            \item \textbf{Region.} The ARI is within 0.01 of zero. The groups say nothing about where a client is.
+            \item \textbf{What the labels were used for:} this one comparison. They did not choose the features, the scaling, the methods, the graph or $K$.
+            \item Had they been used to pick the scaling with the best ARI, the 0.51 would be a fitted number, and the study would be a classifier trained without a test set.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    {\footnotesize The channel is an outside check that happens to exist here. It is not the truth about the groups: 54 hotels, restaurants and caf\'es buy like shops.\par}
+\end{frame}
+
+\begin{frame}{What the Study Can and Cannot Claim}
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Supported by the evidence}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A split into two kinds of buying that lines up with a recorded attribute which took no part in the analysis: 85.9\% of the clients match, against 67.7\% for the larger channel alone.
+            \item More separation than a Gaussian cloud with the same mean and covariance, by the silhouette of both methods.
+            \item A description in the units of the table: shelf goods against kitchen goods.
+        \end{itemize}
+        \vspace{0.2em}
+        \textbf{Necessary, and also met by one cloud}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Two methods agree on 428 of 440 clients.
+            \item Resampling returns the split, and the rule gives $K = 2$.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Not supported}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item That there are \emph{exactly} two kinds. The silhouette is 0.29, about what one skewed cloud can reach.
+            \item Any finer segmentation. From $K = 3$ the methods disagree.
+            \item That every client belongs to one kind. Some sit between.
+            \item That the groups hold for another distributor, another year, or after another reasonable scaling.
+            \item Any cause. The table records what was bought and is silent on why.
+            \item That acting on the groups will pay. Only a trial of the offers can show that.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\footnotesize An unsupervised result is a description and a hypothesis. It earns trust through checks that could have failed, and it is reported with the ones that did.\par}
+\end{frame}

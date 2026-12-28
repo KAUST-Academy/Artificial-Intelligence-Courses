@@ -1,0 +1,231 @@
+\section{The Graph Laplacian}
+
+\begin{frame}{The Laplacian of a Graph}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \[ \Lap = \D - \W \]
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item On the diagonal: the degree of each node.
+            \item Off the diagonal: minus the weight of the edge, and zero where there is no edge.
+            \item Every row sums to zero, because $d_i$ is the sum of the weights in row $i$. So
+            \[ \Lap \one = \mathbf{0}, \]
+            where $\one$ is the vector of ones: the constant vector is an eigenvector with eigenvalue 0, for every graph.
+            \item $\Lap$ is symmetric, since $\W$ is.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        {\small The six-node graph:}
+        \[
+        \Lap = {\small\begin{pmatrix}
+            2 & -1 & -1 & 0 & 0 & 0 \\
+            -1 & 2 & -1 & 0 & 0 & 0 \\
+            -1 & -1 & 3 & -1 & 0 & 0 \\
+            0 & 0 & -1 & 3 & -1 & -1 \\
+            0 & 0 & 0 & -1 & 2 & -1 \\
+            0 & 0 & 0 & -1 & -1 & 2
+        \end{pmatrix}}
+        \]
+        {\scriptsize The single entry that links the two triangles is the $-1$ in rows 3 and 4.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the Laplacian Measures}
+    Give every node $i$ a number $f_i$, and collect the numbers in a vector $\f$. Then
+    \[ \f^\top \Lap \, \f \;=\; \frac{1}{2} \sum_{i=1}^{n} \sum_{j=1}^{n} w_{ij} \, (f_i - f_j)^2 . \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Why}
+        \begin{align*}
+            \f^\top \Lap \, \f &= \sum_i d_i f_i^2 - \sum_{i,j} w_{ij} f_i f_j \\
+            &= \frac{1}{2} \sum_{i,j} w_{ij} \left( f_i^2 - 2 f_i f_j + f_j^2 \right),
+        \end{align*}
+        {\small using $d_i = \sum_j w_{ij}$ twice, once for $i$ and once for $j$.\par}
+        \column{0.46\textwidth}
+        \textbf{What it says}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The sum is small when nodes joined by a heavy edge receive nearly the same number.
+            \item It is never negative, so $\Lap$ is positive semi-definite and all its eigenvalues are $\geq 0$.
+            \item It is zero exactly when $f_i = f_j$ across every edge.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\footnotesize Checked in 64-bit arithmetic on the 6-nearest-neighbour graph of 120 points with 100 random vectors $\f$: the two sides differ by at most $2.3 \times 10^{-13}$, on values of the order of 700.\par}
+\end{frame}
+
+\begin{frame}{Zero Eigenvalues Count the Pieces}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Suppose the graph falls into $k$ pieces with no edge between them. Take $\f$ equal to 1 on one piece and 0 elsewhere. No edge joins two nodes with different values, so $\f^\top \Lap \, \f = 0$ and $\Lap \f = \mathbf{0}$.
+            \item Each piece gives one such \textbf{indicator vector}. They are orthogonal, so the eigenvalue 0 appears $k$ times.
+            \item Conversely, a vector with $\f^\top \Lap \, \f = 0$ must be constant on every piece. So:
+        \end{itemize}
+        \vspace{0.3em}
+        \begin{block}{Proposition}
+            The number of zero eigenvalues of $\Lap$ equals the number of connected pieces of the graph, and the indicator vectors of the pieces span their eigenvectors.
+        \end{block}
+        \column{0.4\textwidth}
+        \textbf{Measured}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Three far groups of 30 simulated points, joined by a 5-nearest-neighbour graph: 3 pieces.
+            \item Smallest five eigenvalues of $\Lap$: 0.00, 0.00, 0.00, 0.39, 0.47.
+            \item In 64-bit arithmetic the three zeros come out below $1.2 \times 10^{-14}$ in size.
+        \end{itemize}
+        \vspace{0.9em}
+        {\footnotesize With the pieces already separated, the eigenvectors of eigenvalue 0 give the clusters at once. The interesting case is a graph in one piece with a few edges between the groups.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Cutting a Graph in Two}
+    Split the nodes into a set $A$ and the rest $\bar{A}$. The \textbf{cut} is the total weight of the edges that cross:
+    \[ \mathrm{cut}(A, \bar{A}) = \sum_{i \in A} \sum_{j \in \bar{A}} w_{ij} . \]
+    The smallest cut often just removes one node. Two measures divide by the size of each side:
+    \[ \mathrm{RatioCut} = \mathrm{cut} \left( \frac{1}{|A|} + \frac{1}{|\bar{A}|} \right), \qquad
+       \mathrm{Ncut} = \mathrm{cut} \left( \frac{1}{\mathrm{vol}(A)} + \frac{1}{\mathrm{vol}(\bar{A})} \right), \]
+    with $|A|$ the number of nodes in $A$ and $\mathrm{vol}(A) = \sum_{i \in A} d_i$ the sum of their degrees.
+    \vspace{0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            $A$ & \textbf{cut} & \textbf{RatioCut} & \textbf{Ncut} \\
+            \midrule
+            $\{1, 2, 3\}$ & 1 & 0.667 & 0.286 \\
+            $\{1, 2\}$ & 2 & 1.500 & 0.700 \\
+            $\{1\}$ & 2 & 2.400 & 1.167 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Three splits of the six-node graph.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item $A = \{1,2,3\}$: one edge crosses, each side has 3 nodes and volume $2 + 2 + 3 = 7$. RatioCut $= \tfrac{2}{3}$, Ncut $= \tfrac{2}{7}$.
+            \item Finding the best balanced cut exactly is NP-hard: no efficient exact method is known. An eigenvector gives an approximate answer.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{From the Cut to an Eigenvector}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.5em}
+            \item Describe a split by a vector: $f_i = +1$ for nodes in $A$ and $f_i = -1$ for the others. Only crossing edges have $f_i \neq f_j$, and for them $(f_i - f_j)^2 = 4$. So
+            \[ \f^\top \Lap \, \f = 4 \cdot \mathrm{cut}(A, \bar{A}) . \]
+            \item For the six nodes and $A = \{1,2,3\}$: $\f^\top \Lap \, \f = 4$.
+            \item Two sides of equal size mean $\sum_i f_i = 0$, which is $\f \perp \one$. For sides of unequal size, RatioCut scales the two values by the sizes of the sides, and the same condition results.
+            \item Searching over all vectors of $\pm 1$ is the hard problem. \textbf{Relax it}: let the $f_i$ be any real numbers.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \begin{block}{The relaxed problem}
+            \[ \min_{\f} \; \f^\top \Lap \, \f \quad \text{subject to} \quad \f \perp \one, \;\; \lVert \f \rVert = 1 . \]
+        \end{block}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Its solution is the eigenvector of the \textbf{second smallest eigenvalue} of $\Lap$. The smallest belongs to $\one$, which is excluded.
+            \item This is the same argument that gives the first principal direction, with a minimum in place of a maximum.
+            \item The entries are real numbers, no longer $\pm 1$. To get back a split, take their sign, or cluster them.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Six Nodes by Hand: The Eigenvalues}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        The graph looks the same when the two triangles are swapped. Try a vector that changes sign under the swap:
+        \[ \f = (a, \; a, \; b, \; -b, \; -a, \; -a). \]
+        \vspace{-0.6em}
+        \begin{itemize}
+            \setlength\itemsep{0.4em}
+            \item Row 1 of $\Lap \f = \lambda \f$: \quad $2a - a - b = \lambda a$.
+            \item Row 3: \quad $-a - a + 3b + b = \lambda b$.
+            \item The first gives $b = (1 - \lambda)\, a$. Put it in the second:
+            \[ \lambda^2 - 5\lambda + 2 = 0, \qquad \lambda = \frac{5 \pm \sqrt{17}}{2} . \]
+            \item The smaller root is $\lambda_2 = 0.438$, the larger 4.562.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}cc@{}}
+            \toprule
+            \textbf{Index} & \textbf{Eigenvalue of $\Lap$} \\
+            \midrule
+            1 & 0.000 \\
+            2 & 0.438 \\
+            3, 4, 5 & 3.000 \\
+            6 & 4.562 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize All six eigenvalues, computed numerically. The smaller root of the hand calculation and the computed $\lambda_2$ agree to six decimals, 0.438447.\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \item One zero: the graph is in one piece.
+            \item $\lambda_2$ is small because a single edge holds the two triangles together.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Six Nodes by Hand: The Second Eigenvector}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+triangles = [(0, 1), (0, 2), (1, 2),
+             (3, 4), (3, 5), (4, 5)]
+edges = triangles + [(2, 3)]
+W = np.zeros((6, 6))
+for i, j in edges:
+    W[i, j] = W[j, i] = 1.0
+
+D = np.diag(W.sum(axis=1))
+L = D - W
+values, vectors = np.linalg.eigh(L)
+print(np.round(values, 3))
+print(np.round(vectors[:, 1], 3))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[0.    0.438 3.    3.    3.    4.562]
+[-0.465 -0.465 -0.261  0.261  0.465  0.465]
+\end{lstlisting}
+\column{0.44\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.4em}
+    \item With $\lambda_2 = 0.438$: $b = (1 - \lambda_2)\,a = 0.562\,a$. Scaled to length 1, $a = 0.465$ and $b = 0.261$.
+    \item \textbf{Sign:} nodes 1, 2, 3 are negative and nodes 4, 5, 6 positive. The sign gives the split $\{1,2,3\}$ and $\{4,5,6\}$, the one with the smallest RatioCut in the table.
+    \item \textbf{Size:} nodes 3 and 4, which hold the linking edge, are closest to zero. The entry of a node says how firmly it sits on its side.
+    \item An eigenvector is defined up to its sign. Another library may print the same vector multiplied by $-1$.
+    \item Python counts the nodes from 0; the slides count from 1.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Normalised Laplacian}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \[ \Lap_{\mathrm{sym}} = \D^{-1/2} \, \Lap \, \D^{-1/2} = \mathbf{I} - \D^{-1/2} \, \W \, \D^{-1/2} \]
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item Entry $(i,j)$ is $-\,w_{ij} / \sqrt{d_i d_j}$ off the diagonal and 1 on it.
+            \item It is symmetric and positive semi-definite, and its zero eigenvalues again count the pieces of the graph.
+            \item Its second eigenvector comes from relaxing \textbf{Ncut}, as the second eigenvector of $\Lap$ comes from relaxing RatioCut.
+            \item Ncut weighs each side by its volume, so a few nodes of low degree are not cut off cheaply. For this reason the normalised form is the usual choice, and the one used from here on.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \textbf{On the six nodes}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Eigenvalues of $\Lap_{\mathrm{sym}}$: 0, 0.205, 1.167, 1.5, 1.5, 1.629.
+            \item Its second eigenvector, with each entry divided by $\sqrt{d_i}$, has the entries 0.315, 0.315, 0.186, $-0.186$, $-0.315$, $-0.315$.
+            \item The same split by sign as before.
+        \end{itemize}
+        \vspace{0.9em}
+        {\footnotesize A node with $d_i = 0$ makes $\D^{-1/2}$ undefined. A point with no edge, or with weights that have all vanished, must be handled before this step.\par}
+    \end{columns}
+\end{frame}

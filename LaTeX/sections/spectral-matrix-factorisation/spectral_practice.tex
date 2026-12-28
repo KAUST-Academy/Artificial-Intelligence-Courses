@@ -1,0 +1,109 @@
+\section{Spectral Clustering in Practice}
+
+\begin{frame}{How Many Clusters: The Eigengap}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.4\textheight,keepaspectratio]{images/spectral-matrix-factorisation/eigengap.pdf}\\
+    {\scriptsize Two simulated data sets of 400 points around the same four centres, with standard deviation 0.6 and 1.7, and the ten smallest eigenvalues of $\Lap_{\mathrm{sym}}$ of their 10-nearest-neighbour graphs.\par}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item \textbf{The heuristic:} choose $k$ so that $\lambda_1, \dots, \lambda_k$ are small and $\lambda_{k+1}$ is clearly larger. With $k$ separate pieces there are $k$ zeros and then a jump.
+        \item \textbf{Clear groups:} the graph has 4 pieces, four eigenvalues are 0, and the fifth is 0.048. That gap is 3.8 times the largest other gap among the first ten.
+        \item \textbf{Blurred groups:} the graph is in one piece. The largest gap still follows the fourth eigenvalue, but it is 0.021, only 1.6 times the next largest. In 8 of 20 samples drawn the same way, the largest gap is elsewhere.
+        \item The eigengap helps when the groups are well separated in the graph, and fades where they overlap.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Graph Decides the Result}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.4\textheight,keepaspectratio]{images/spectral-matrix-factorisation/graph_settings.pdf}\\
+    {\scriptsize Spectral clustering with $k = 2$ on 20 fresh samples of the 400 points on two half-moons. Line: mean ARI with the two half-moons. Band: lowest to highest of the 20 samples.\par}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \textbf{Nearest neighbours}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item 2 neighbours: mean ARI 0.00. The graph falls into 18 to 33 pieces, depending on the sample.
+            \item 10 neighbours: ARI above 0.99 in 14 samples of 20, and as low as 0.61 in one.
+            \item From 50 neighbours on, the graph is in one piece in every sample, and the mean ARI falls to 0.47 at 100.
+        \end{itemize}
+        \vspace{0.35em}
+        {\scriptsize Each point is joined to $k$ other points. \texttt{n\_neighbors} of scikit-learn's \texttt{SpectralClustering} counts the point itself.\par}
+        \column{0.49\textwidth}
+        \textbf{Gaussian weight}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.2em}
+            \item $\gamma = 1$: mean ARI 0.29. Distant points still have large weights.
+            \item $\gamma$ from 100 to 1000: ARI 1.00 in all 20 samples.
+            \item At $\gamma = 1000$ the smallest degree in one sample is $10^{-10}$, and at $\gamma = 3000$ it is $3 \times 10^{-31}$: a point is about to lose all its edges.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Reading the Experiment with Care}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Both graphs have a range that works and two ways to fail.} Too local, and a group falls apart: spectral clustering then returns the pieces, however small. Too wide, and the groups merge.
+        \item \textbf{Here the Gaussian graph had the wider safe range.} Von Luxburg's tutorial recommends the $k$-nearest-neighbour graph as the first choice and reports it as less sensitive to its setting. On these half-moons the opposite was observed. One simulated shape at one size and one noise level does not settle which graph is safer in general.
+        \item \textbf{The scores in the figure used the true groups.} That is possible only for simulated data. For real data the graph has to be chosen without them:
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item count the connected pieces of the graph before clustering;
+            \item look at the smallest degree;
+            \item repeat the clustering with the setting halved and doubled, and compare the partitions with the ARI.
+        \end{itemize}
+        \item A result that holds only for one value of $k$ or $\gamma$ is a property of that graph. A result that survives a range of settings is more likely a property of the data.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            $n$ & \textbf{$k$-means} & \textbf{All pairs} & \textbf{Sparse} \\
+            \midrule
+            500 & 0.03 s & 0.3 s & 0.03 s \\
+            1000 & 0.03 s & 1.4 s & 0.04 s \\
+            2000 & 0.04 s & 6.1 s & 0.06 s \\
+            4000 & 0.02 s & 27.6 s & 0.05 s \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Time to cluster $n$ points on the two half-moons into two groups. All pairs: the function \texttt{spectral\_clustering} written out before, with every eigenvector of the full matrix. Sparse: a 10-nearest-neighbour graph and a solver that finds only two eigenvectors. One run for each entry on one laptop processor. Other runs of the same script gave between 4.8 and 9.4 s at $n = 2000$, so read the orders of magnitude only.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A full weight matrix has $n^2$ entries: 128 MB of 64-bit numbers at $n = 4000$, and 80 GB at $n = 100{,}000$.
+            \item Computing all eigenvectors of an $n \times n$ matrix takes about $n^3$ operations for large $n$. In the table the time grows about fourfold for each doubling, nearer $n^2$. The cause was not isolated.
+            \item Only $k$ eigenvectors are needed. A sparse graph stores about $kn$ weights, and iterative solvers find a few eigenvectors of a sparse matrix without ever forming the rest.
+            \item Even so, the method does not give a rule for a new point. A new point changes the graph, and the eigenvectors must be computed again.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Spectral Clustering: Strengths and Limits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Strengths}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Finds groups defined by connection, of any shape, where a centroid describes nothing.
+            \item Needs only similarities between pairs. The examples can be documents, sequences or nodes of a network, as long as a similarity can be computed.
+            \item One standard computation, an eigendecomposition, with no local minima in that step.
+            \item The eigenvalues give a view of the number of groups, and the embedding gives coordinates that other methods can use.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Limits}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The result depends on the graph, and the graph has a setting that must be chosen without labels.
+            \item Groups of very different density or size are hard to fit with one setting.
+            \item Memory grows like $n^2$ and time like $n^3$ unless the graph is sparse.
+            \item The last step is $k$-means, with its random start.
+            \item No assignment for a new point without recomputing.
+            \item A group is whatever the cut separates. It still has to be described and checked on the original features.
+        \end{itemize}
+    \end{columns}
+\end{frame}

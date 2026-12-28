@@ -1,0 +1,103 @@
+\section{Kernel PCA}
+
+\begin{frame}{PCA After a Feature Map}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item PCA finds flat directions. Data that lies along a curve needs more of them than the curve has dimensions.
+            \item The idea from support vector machines applies: send each point through a feature map $\phi$ into a space with many more coordinates, where the structure may be flat, and run PCA there.
+            \item The new space can be too large to store. A \textbf{kernel} returns the inner product in that space directly from the original points:
+            \[ k(\x, \x') = \phi(\x)^\top \phi(\x') . \]
+            \item So PCA has to be rewritten to use only inner products between examples. This is kernel PCA, due to Sch\"olkopf, Smola and M\"uller (1998).
+        \end{itemize}
+        \column{0.44\textwidth}
+        \textbf{PCA from inner products}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Take the centred data matrix $\X$ with its SVD, $\X = \U \boldsymbol{\Sigma} \mathbf{V}^\top$. The principal component scores are $\U \boldsymbol{\Sigma}$.
+            \item The $n \times n$ matrix of inner products between examples is
+            \[ \K = \X \X^\top = \U \boldsymbol{\Sigma}^2 \U^\top . \]
+            \item So the eigenvectors of $\K$ are the columns of $\U$, its eigenvalues are the $\sigma_m^2$, and the scores on component $m$ are $\sigma_m \uu_m$.
+            \item The scores come from $\K$ alone. The $p \times p$ covariance matrix is never formed.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Everything from the Kernel Matrix}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{enumerate}
+            \setlength\itemsep{0.45em}
+            \item Compute the kernel matrix, $K_{ij} = k(\x_i, \x_j)$, for all pairs of the $n$ examples.
+            \item \textbf{Centre it.} PCA needs centred features, and $\phi(\x)$ is never computed, so the centring is done on $\K$:
+            \[ \tilde{\K} = \K - \mathbf{1}_n \K - \K \mathbf{1}_n + \mathbf{1}_n \K \mathbf{1}_n , \]
+            where $\mathbf{1}_n$ is the $n \times n$ matrix with every entry $1/n$.
+            \item Find the eigenvalues $\mu_1 \geq \mu_2 \geq \dots$ of $\tilde{\K}$ and their unit eigenvectors $\mathbf{a}_1, \mathbf{a}_2, \dots$
+            \item The scores of the $n$ examples on component $m$ are $\sqrt{\mu_m}\, \mathbf{a}_m$.
+        \end{enumerate}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item With the linear kernel $k(\x, \x') = \x^\top \x'$ this is ordinary PCA.
+            \item With the Gaussian kernel $k(\x, \x') = \exp(-\gamma \lVert \x - \x' \rVert^2)$ the components are curved functions of the original features.
+            \item A new point $\x$ gets a score from its kernel values with the $n$ training points. All $n$ points must be kept.
+            \item There are up to $n - 1$ components, since $\tilde{\K}$ is $n \times n$ and centring leaves it one zero eigenvalue, whatever the number of original features.
+        \end{itemize}
+        \vspace{0.5em}
+        {\footnotesize Steps 2 to 4 written in NumPy give the scores of \texttt{KernelPCA} of scikit-learn up to the sign of each component: on the example of the next slide the largest difference is below $10^{-13}$ in 64-bit arithmetic.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Two Rings}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.42\textheight,keepaspectratio]{images/spectral-matrix-factorisation/kernel_pca_rings.pdf}\\
+    {\scriptsize 400 simulated points on two rings, 200 on each, coloured by ring. Middle: the two principal component scores. Right: the first two kernel principal component scores, Gaussian kernel.\par}
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.25em}
+            \item PCA in two dimensions only rotates the plane. No threshold on its first component puts more than 69.0\% of the points with their ring.
+            \item With $\gamma = 5$, the first kernel component separates the rings with one threshold (100\% of the points), and its correlation with the distance from the centre is 0.996 in absolute value.
+            \item \textbf{The width decides here too.} With $\gamma = 1$ the best threshold on the first kernel component reaches 64.0\%, and with $\gamma = 20$, 75.8\%. $\gamma = 5$ was picked with the rings in view.
+        \end{itemize}
+        \column{0.36\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{@{}rr@{}}
+            \toprule
+            $\gamma$ & \textbf{Best threshold} \\
+            \midrule
+            0.1 & 69.0\% \\
+            1 & 64.0\% \\
+            5 & 100.0\% \\
+            20 & 75.8\% \\
+            100 & 75.0\% \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize Share of points on the side of their ring, best single threshold on the first kernel component.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Kernel PCA: Uses and Limits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{What it offers}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Components that follow curved structure, from one eigendecomposition.
+            \item Any valid kernel can be used, including kernels on strings or graphs, where no table of features exists.
+            \item A close relative of spectral clustering: both take the leading eigenvectors of an $n \times n$ matrix of similarities between examples. They differ in how that matrix is normalised, by the degrees in one and by centring in the other.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{What it costs}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item An $n \times n$ matrix again: memory grows like $n^2$ and the full eigendecomposition like $n^3$.
+            \item The kernel and its width must be chosen, and without labels there is no validation score to choose them by.
+            \item No loadings. A component is a function of all $n$ training points and cannot be read as a weighting of the original features.
+            \item No exact way back. A point in the new space generally has no point in the original space that maps to it, so reconstruction needs an extra approximation.
+        \end{itemize}
+    \end{columns}
+\end{frame}

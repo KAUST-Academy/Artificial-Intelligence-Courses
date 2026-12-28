@@ -1,0 +1,223 @@
+\section{Non-Negative Matrix Factorisation}
+
+\begin{frame}{A Table as a Sum of Non-Negative Parts}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Many tables hold only numbers that are $\geq 0$: counts of words, amounts spent, intensities of pixels, hours of use.
+            \item \textbf{Non-negative matrix factorisation (NMF)} writes such a table $\X$ of $n$ rows and $p$ columns as a product of two smaller tables,
+            \[ \X \approx \W \Hm, \qquad \W \geq 0, \;\; \Hm \geq 0, \]
+            with $\W$ of size $n \times r$ and $\Hm$ of size $r \times p$.
+            \item Each of the $r$ rows of $\Hm$ is a \textbf{part}: a pattern over the $p$ columns.
+            \item Row $i$ of $\W$ says how much of each part example $i$ contains:
+            \[ \x_i \approx w_{i1} \mathbf{h}_1 + \dots + w_{ir} \mathbf{h}_r . \]
+        \end{itemize}
+        \column{0.42\textwidth}
+        \textbf{What the constraint does}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The weights and the parts cannot be negative, so parts can only be \textbf{added}. Nothing cancels.
+            \item PCA has no such limit. An example is rebuilt by adding some directions and subtracting others.
+            \item A part that can only add tends to cover a small region of the columns, which makes it easier to name. Lee and Seung (1999) presented the method as a way of learning the parts of objects.
+        \end{itemize}
+        \vspace{0.9em}
+        {\footnotesize Here $\W$ is the table of weights of the factorisation, a different object from the weight matrix of a graph.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Table Built from Two Patterns}
+    Six clients and five products. The table is built from two buying patterns, so that the answer is known:
+    \[
+    \underbrace{\small\begin{pmatrix}
+        6 & 4 & 2 & 0 & 0 \\
+        3 & 2 & 1 & 0 & 0 \\
+        0 & 0 & 3 & 6 & 6 \\
+        0 & 0 & 1 & 2 & 2 \\
+        3 & 2 & 2 & 2 & 2 \\
+        6 & 4 & 3 & 2 & 2
+    \end{pmatrix}}_{\X}
+    =
+    \underbrace{\small\begin{pmatrix}
+        2 & 0 \\ 1 & 0 \\ 0 & 3 \\ 0 & 1 \\ 1 & 1 \\ 2 & 1
+    \end{pmatrix}}_{\W}
+    \underbrace{\small\begin{pmatrix}
+        3 & 2 & 1 & 0 & 0 \\
+        0 & 0 & 1 & 2 & 2
+    \end{pmatrix}}_{\Hm}
+    \]
+    \vspace{-0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item Pattern 1 buys products 1, 2 and 3 in the proportions $3 : 2 : 1$. Pattern 2 buys products 3, 4 and 5 in the proportions $1 : 2 : 2$.
+        \item Clients 1 and 2 follow pattern 1 only, clients 3 and 4 pattern 2 only, and clients 5 and 6 mix the two. Client 6: $2 \cdot (3,2,1,0,0) + 1 \cdot (0,0,1,2,2) = (6,4,3,2,2)$.
+        \item \textbf{The factors are not unique.} Doubling a row of $\Hm$ and halving the matching column of $\W$ leaves the product unchanged, and so does swapping the two patterns. Only the proportions inside a pattern carry meaning.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Objective and the Updates}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Objective}
+        \[ \min_{\W \geq 0, \; \Hm \geq 0} \; \lVert \X - \W\Hm \rVert_F^2 = \sum_{i,j} \big( x_{ij} - (\W\Hm)_{ij} \big)^2 \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item With $\W$ held fixed it is a least-squares problem in $\Hm$ with a sign constraint, which is convex. The same holds for $\W$ with $\Hm$ fixed.
+            \item In $\W$ and $\Hm$ together it is not convex. An algorithm can stop at different answers from different starts.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Multiplicative updates} (Lee and Seung)
+        \[ \Hm \leftarrow \Hm \circ \frac{\W^\top \X}{\W^\top \W \Hm}, \qquad \W \leftarrow \W \circ \frac{\X \Hm^\top}{\W \Hm \Hm^\top} \]
+        {\small The product $\circ$ and the fraction act entry by entry.\par}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Every factor is a ratio of non-negative numbers. Entries that start positive never become negative, so no projection is needed.
+            \item Where the model already fits, $\W\Hm = \X$, both ratios equal 1 and nothing changes.
+            \item Lee and Seung proved that the error never increases under these updates.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\footnotesize The updates alternate: improve $\Hm$ for the current $\W$, then $\W$ for the new $\Hm$. This is the same pattern of alternation as the two steps of $k$-means.\par}
+\end{frame}
+
+\begin{frame}[fragile]{The Updates in Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def nmf(X, r, steps=500, seed=0, eps=1e-12):
+    rng = np.random.default_rng(seed)
+    W = rng.random((X.shape[0], r))
+    H = rng.random((r, X.shape[1]))
+    errors = []
+    for _ in range(steps):
+        H *= (W.T @ X) / (W.T @ W @ H + eps)
+        W *= (X @ H.T) / (W @ H @ H.T + eps)
+        errors.append(np.linalg.norm(X - W @ H))
+    return W, H, errors
+
+W, H, errors = nmf(X, 2)
+picked = (errors[0], errors[9], errors[99], errors[-1])
+print([round(float(e), 4) for e in picked])
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[9.9566, 6.4379, 0.0411, 0.0072]
+\end{lstlisting}
+\column{0.42\textwidth}
+\begin{itemize}\footnotesize
+    \setlength\itemsep{0.35em}
+    \item \texttt{X} is the $6 \times 5$ table, whose norm is 15.94. The error after 1, 10, 100 and 500 steps is printed. It rose at none of the 499 steps between.
+    \item The tail is slow: after 5000 steps the error is $7 \times 10^{-4}$, still above zero.
+    \item Dividing each row of \texttt{H} by its sum gives $(0.5, 0.333, 0.167, 0, 0)$ and $(0, 0, 0.2, 0.4, 0.4)$: the two patterns, $3:2:1$ and $1:2:2$, in the other order.
+    \item Ten random starts all returned these two patterns, to three decimals. This table was built to have an exact answer with two parts. Real tables are not.
+    \item With $r = 1$ the error stays at 8.92, which is 56\% of the norm of $\X$.
+    \item \texttt{eps} guards against division by zero.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Principal Directions Beside Non-Negative Parts}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.36\textheight,keepaspectratio]{images/spectral-matrix-factorisation/pca_directions_nmf_parts.pdf}\\
+    {\scriptsize The handwritten digits of scikit-learn: 1,797 images of $8 \times 8$ pixels with intensities from 0 to 16. Top: the first 8 of 16 principal directions (red positive, blue negative). Bottom: 8 of the 16 parts of an NMF with $r = 16$ (darker is larger).\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item \textbf{Principal directions} cover the whole image with both signs: 43.5\% of the entries of the 16 directions are negative. Each is a contrast between regions, and no single one looks like a piece of a digit.
+        \item \textbf{NMF parts} are local: 78.1\% of the entries of the 16 parts are below 1\% of the largest entry of their part. Each is a short stroke at one place in the image.
+        \item \textbf{The price:} with 16 components, NMF leaves a relative error of 26.0\% and the truncated SVD of the same table 21.8\%. The SVD gives the smallest error of any rank-16 factorisation, so a constrained one cannot do better.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Image as a Sum of Parts}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.26\textheight,keepaspectratio]{images/spectral-matrix-factorisation/nmf_sum_of_parts.pdf}\\
+    {\scriptsize One image of the digit 0, its four parts with the largest weights (each multiplied by its weight), and the sum of all 16 weighted parts.\par}
+    \vspace{0.5em}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item The image is rebuilt by adding strokes. The four largest weights are 0.31, 0.11, 0.06 and 0.05, and their parts carry 59.6\% of the ink of the reconstruction.
+        \item The reconstruction from all 16 parts differs from the image by 23.0\% in relative error.
+        \item The weights are sparse without being asked to be: 26.8\% of all the weights in $\W$ are exactly zero, and an image uses 11.7 of the 16 parts on average.
+        \item The row of weights is a new description of the image with 16 non-negative numbers. It can feed a classifier or a clustering, as principal component scores do.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Rank}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/spectral-matrix-factorisation/error_against_rank.pdf}\\
+        {\scriptsize Relative error $\lVert \X - \W\Hm \rVert_F / \lVert \X \rVert_F$ on the digits against the rank. NMF: one run for each rank, started from the SVD.\par}
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The error falls with every added part, as the reconstruction error of PCA falls with every component: from 55.1\% at $r = 1$ to 26.0\% at $r = 16$ and 5.0\% at $r = 48$. The curve has no sharp elbow here.
+            \item NMF stays above the truncated SVD at every rank from 4 up, by 1.2 points at $r = 4$ and 4.2 points at $r = 16$. At $r = 1$ and $r = 2$ the two agree to the decimal shown.
+            \item A smaller error is not the goal by itself. The parts must stay readable and must come back from one run to the next.
+            \item The parts for a smaller rank are not a subset of the parts for a larger one. Matching the 8 parts found at $r = 8$ with the closest of the 16 found at $r = 16$ gives cosine similarities from 0.64 to 0.92. The first 8 principal directions are the same whether 8 or 16 are requested.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why Two Runs Differ}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{Three sources}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Order and scale.} Parts can be listed in any order, and a part can be scaled up while its weights are scaled down.
+            \item \textbf{The start.} The objective is not convex, and the updates only move downhill from where they begin.
+            \item \textbf{Flat directions.} Different sets of parts can rebuild the table almost equally well.
+        \end{itemize}
+        \vspace{0.3em}
+        \textbf{What to do}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Fix the seed and report it.
+            \item Use a start computed from the SVD, as scikit-learn offers, instead of a random one.
+            \item Run several starts and keep only the parts that return.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \textbf{Measured on the digits, $r = 16$, ten random starts}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The relative error is nearly the same in every run: from 25.65\% to 26.04\%.
+            \item The parts are not. After matching the parts of two runs one to one by cosine similarity, over all 45 pairs of runs:
+            \begin{itemize}\footnotesize
+                \item mean similarity 0.918;
+                \item 12.4\% of matched parts below 0.8;
+                \item lowest 0.118.
+            \end{itemize}
+            \item Most strokes come back in every run. A minority belong to one run only, at no cost in error.
+        \end{itemize}
+        \vspace{0.9em}
+        {\footnotesize A part that appears in one run of ten should not be given a name.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{NMF and PCA Compared}
+    \centering
+    {\small
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        & \textbf{PCA} & \textbf{NMF} \\
+        \midrule
+        Input & any numeric table, centred & non-negative table, uncentred \\
+        Components & orthogonal, both signs & non-negative, no orthogonality \\
+        Rebuilds an example by & adding and subtracting & adding only \\
+        Solution & unique up to sign, from the SVD & depends on the start \\
+        Components for a smaller rank & the first ones of the larger & a different set \\
+        Error at a given rank & smallest possible & at least as large \\
+        Typical reading & contrasts between features & parts that co-occur \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.7em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item NMF suits data where an example is naturally a sum of ingredients: the words of a document by topic, the spending of a client by buying pattern, a spectrum by source.
+        \item It does not apply to data with negative values, and centring or standardising a table destroys its non-negativity. Features on different scales can be divided by a typical value instead.
+        \item ``Unique up to sign'' for PCA assumes that no two eigenvalues are equal.
+    \end{itemize}
+\end{frame}
