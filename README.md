@@ -147,8 +147,8 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | 14 | Hyperparameter Search and Diagnostic Curves | 26 |
 | 15 | Cluster Validity | 25 |
 | 16 | Gaussian Mixture Models and Anomaly Detection | 57 |
-| 17 | Responsible AI and Model Interpretability | 75 |
-| 18 | MLOps Foundations: From Notebook to Production | 69 |
+| 22 | Responsible AI and Model Interpretability | 75 |
+| 23 | MLOps Foundations: From Notebook to Production | 69 |
 
 </details>
 
@@ -247,7 +247,7 @@ non-zero if any deck failed.
     ├── Computer_Vision/            # 28 deck main files
     ├── Natural_Language_Processing/#  35
     ├── Reinforcement_Learning/     #  10
-    ├── Introduction_To_AI/         #  16
+    ├── Introduction_To_AI/         #  19
     ├── Generative_AI/              #   1
     ├── preamble/             # packages, commands, beamer_settings (4 files)
     ├── sections/             # 81 topic dirs, ~1,150 .tex — all slide content
