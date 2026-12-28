@@ -1,0 +1,257 @@
+\section{Corners and the Structure Tensor}
+
+\begin{frame}{Points That Can Be Found Again}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            \fill[gray!18] (0,0) rectangle (5.6,4.2);
+            \fill[KAUSTblue!22] (1.6,0) -- (1.6,2.6) -- (5.6,2.6) -- (5.6,0) -- cycle;
+            \draw[KAUSTblue, thick] (1.6,0) -- (1.6,2.6) -- (5.6,2.6);
+            % Flat window
+            \draw[frameit] (3.5,0.6) rectangle ++(1.0,1.0);
+            \node[lab] at (4.0,0.33) {flat};
+            % Edge window
+            \draw[frameit] (3.4,2.1) rectangle ++(1.0,1.0);
+            \node[lab] at (3.9,3.38) {edge};
+            \draw[<->, >=latex, semithick] (2.95,2.85) -- (4.85,2.85);
+            % Corner window
+            \draw[frameit] (1.1,2.1) rectangle ++(1.0,1.0);
+            \node[lab] at (1.0,3.38) {corner};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize A bright region with one corner, and three windows. The arrow is the one direction in which the edge window can slide without a change of its content.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item To join two photographs of a scene, or to follow a point from one video frame to the next, a program needs points whose position is \textbf{defined by the image itself}.
+            \item \textbf{Flat region.} Slide the window in any direction and its content stays the same. The point could be anywhere.
+            \item \textbf{Edge.} A shift across the edge changes the content. A shift along the edge does not. The position is fixed in one direction only.
+            \item \textbf{Corner.} Every shift changes the content. The position is fixed in both directions.
+            \item So a point is worth keeping when \textbf{a small shift in any direction changes the window}. The Harris detector turns this sentence into one number per pixel.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Change Under a Small Shift}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item Take a window around the pixel $(x, y)$, with weights $w(i, j)$ that are largest at its centre, and shift the image under it by $(\Delta x, \Delta y)$. The weighted sum of squared changes is
+        \[ E(\Delta x, \Delta y) = \sum_{i, j} w(i, j)\, \big[ I(x + i + \Delta x,\, y + j + \Delta y) - I(x + i,\, y + j) \big]^2 . \]
+        \item For a small shift the change of a function is its slope times the step: \ $I(x + \Delta x,\, y + \Delta y) \approx I(x, y) + \Delta x\, I_x(x, y) + \Delta y\, I_y(x, y)$. Then, with the derivatives taken at each pixel of the window,
+        \[ E \approx \sum_{i, j} w\, (\Delta x\, I_x + \Delta y\, I_y)^2 = \begin{pmatrix} \Delta x & \Delta y \end{pmatrix} \mM \begin{pmatrix} \Delta x \\ \Delta y \end{pmatrix}, \qquad \mM = \sum_{i, j} w \begin{pmatrix} I_x^2 & I_x I_y \\ I_x I_y & I_y^2 \end{pmatrix} = \begin{pmatrix} A & C \\ C & B \end{pmatrix} . \]
+        \item $\mM$ is the \textbf{structure tensor}, also called the second-moment matrix: a $2 \times 2$ symmetric matrix at every pixel, built from first derivatives only.
+        \item $E$ is a sum of squares, so $E \geq 0$ for every shift, and both eigenvalues of $\mM$ are zero or positive.
+        \item Harris and Stephens (1988) derived $\mM$ to repair the detector of Moravec, which tried four shifts only.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Computing the Structure Tensor}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Gradients.} Compute $I_x$ and $I_y$ with a derivative filter.
+            \item \textbf{Products.} At every pixel form the three numbers $I_x^2$, \ $I_y^2$ and $I_x I_y$. These are three new images.
+            \item \textbf{Window.} Smooth each of the three with a Gaussian $G_\sigma$:
+            \[ A = G_\sigma * I_x^2, \quad B = G_\sigma * I_y^2, \quad C = G_\sigma * (I_x I_y) . \]
+        \end{enumerate}
+        \vspace{0.2em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The cost is two derivative filters and three Gaussian filters, all separable.
+            \item \textbf{Multiply first, then smooth.} Smoothing the gradient itself would let opposite gradients cancel: the two sides of a thin dark line have $I_x = +2$ and $-2$, mean 0, while the mean of $I_x^2$ is 4.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \setlength{\tabcolsep}{4.5pt}
+        \begin{tabular}{@{}lL{2.75cm}rrr@{}}
+            \toprule
+            Window & Its four gradients & $A$ & $B$ & $C$ \\
+            \midrule
+            flat & $(0.1, 0)$, $(0, 0.1)$, $(-0.1, 0)$, $(0, -0.1)$ & 0.02 & 0.02 & 0 \\
+            edge & $(2, 1)$ four times & 16 & 4 & 8 \\
+            corner & $(2, 0)$, $(2, 0)$,\newline $(0, 2)$, $(0, 2)$ & 8 & 8 & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Worked example with windows of four pixels and equal weights 1. For the edge: $A = 4 \cdot 2^2 = 16$, $B = 4 \cdot 1^2 = 4$ and $C = 4 \cdot 2 \cdot 1 = 8$.\par}
+        \vspace{0.5em}
+        {\small The flat window has small gradients in all directions, the edge has one direction, and the corner has two.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Eigenvalues: Two Directions, Two Rates of Change}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Let $\lambda_1 \geq \lambda_2 \geq 0$ be the eigenvalues of $\mM$, with unit eigenvectors $\mathbf{e}_1$ and $\mathbf{e}_2$ at a right angle:
+        \[ \lambda_{1, 2} = \frac{A + B}{2} \pm \sqrt{ \Big( \frac{A - B}{2} \Big)^2 + C^2 } . \]
+        \item A shift of one pixel along $\mathbf{e}_1$ gives $E = \lambda_1$, the \textbf{fastest} change of the window. Along $\mathbf{e}_2$ it gives $E = \lambda_2$, the \textbf{slowest}.
+        \item \textbf{The three windows.} Flat: $\lambda = 0.02$ and $0.02$. Edge: $10 \pm \sqrt{36 + 64}$, so $\lambda = 20$ and $0$, with $\mathbf{e}_1$ along the gradient $(2, 1)$, across the edge. Corner: $\lambda = 8$ and $8$.
+    \end{itemize}
+    \vspace{-0.2em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Eigenvalues & The window shows & The shifts with $E = c$ form \\
+        \midrule
+        both small & a flat region & a large, round ellipse \\
+        $\lambda_1$ large, $\lambda_2$ near zero & an edge, at a right angle to $\mathbf{e}_1$ & a long, thin ellipse along the edge \\
+        both large & a corner & a small ellipse \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The ellipse has the half-axes $\sqrt{c / \lambda_1}$ along $\mathbf{e}_1$ and $\sqrt{c / \lambda_2}$ along $\mathbf{e}_2$: how far the window can move before it has changed by $c$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: A Flat Patch, an Edge and a Corner}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.7\textheight,keepaspectratio]{images/filtering-edges-corners/tensor_ellipses.pdf}\\[0.1em]
+        {\scriptsize Top: three drawn patches of $41 \times 41$ pixels with noise, and the shifts for which $E$ reaches one common level. Bottom: the gradients of the pixels within 6 pixels of the centre, with an ellipse of half-axes $2 \sqrt{\lambda_1}$ and $2 \sqrt{\lambda_2}$.\par}
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}lrrrrr@{}}
+            \toprule
+            Patch & $A$ & $B$ & $C$ & $\lambda_1$ & $\lambda_2$ \\
+            \midrule
+            flat & 0.042 & 0.036 & 0.001 & 0.042 & 0.036 \\
+            edge & 6.760 & 0.931 & 2.395 & 7.618 & 0.073 \\
+            corner & 2.866 & 2.819 & 0.872 & 3.714 & 1.970 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize All entries in units of $10^{-3}$. Sobel gradients divided by 8, Gaussian window with $\sigma = 3$, weights adding to 1.\par}
+        \vspace{0.2em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Flat:} only noise. The eigenvalues are 50 to 90 times smaller than those of the corner, and the ellipse nearly fills the patch.
+            \item \textbf{Edge:} $\lambda_1$ is 104 times $\lambda_2$. $\mathbf{e}_1$ points at 19.7 degrees; the edge was drawn with its normal at 20. The half-axes are 1.4 pixels across the edge and 14.2 along it.
+            \item \textbf{Corner:} two arms of gradients, along $x$ and along $y$. The eigenvalues are of the same size, and the half-axes are 2.0 and 2.7 pixels.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Harris Response}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item One number per pixel that is large only when \textbf{both} eigenvalues are large:
+            \[ R = \det \mM - \kappa\, (\operatorname{tr} \mM)^2 = \lambda_1 \lambda_2 - \kappa\, (\lambda_1 + \lambda_2)^2 . \]
+            \item No eigenvalues are computed: $\det \mM = A B - C^2$, \ $\operatorname{tr} \mM = A + B$.
+            \item \textbf{Corner:} $R$ is large and positive. \textbf{Edge:} the product is near zero and the trace is not, so $R < 0$. \textbf{Flat:} $|R|$ is small.
+            \item The three windows, with $\kappa = 0.04$: \ flat $0.0004 - 0.04 \cdot 0.04^2 = 0.000336$; \ edge $0 - 0.04 \cdot 20^2 = -16$; \ corner $64 - 0.04 \cdot 16^2 = 53.76$.
+            \item $\kappa$ is chosen by hand. Harris and Stephens give no value, and the OpenCV tutorial uses 0.04. With it $R > 0$ exactly when $\lambda_2 / \lambda_1 > 0.044$, about 1 to 23.
+            \item Shi and Tomasi (1994) score a point by $\lambda_2$ alone.
+        \end{itemize}
+        \column{0.37\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.69\textheight,keepaspectratio]{images/filtering-edges-corners/harris_regions.pdf}\\[0.1em]
+        {\scriptsize The sign of $R$ for $\kappa = 0.04$ over the two eigenvalues, on logarithmic axes, with the three measured patches. Their $R$ is $+0.0013$, $-1.81$ and $+6.03$ in units of $10^{-6}$. Grey: a small trace.\par}
+        % The half above the diagonal is left white: lambda_1 is the larger eigenvalue.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{From the Response Map to Corners}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.47\textheight,keepaspectratio]{images/filtering-edges-corners/harris_response.pdf}\\[0.1em]
+    {\scriptsize A $256 \times 256$ photograph, its Harris response (red positive, blue negative; Gaussian window with $\sigma = 1.5$, $\kappa = 0.04$) and the corners found. \srcblox\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The map is red at the corners of the blocks, blue along their straight edges and white on the flat faces: 90.4\% of the pixels have $|R|$ below 1\% of the largest value.
+        \item \textbf{Threshold.} Keep the pixels with $R$ above 1\% of the largest response, the rule of the OpenCV tutorial. Here 1,544 pixels pass, in a small cluster around each corner.
+        \item \textbf{Non-maximum suppression.} Keep a pixel only if it is the largest of its $9 \times 9$ neighbourhood. One point per cluster remains: 52 corners.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Detector Is Invariant To}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{3.0cm}L{5.3cm}L{4.6cm}@{}}
+        \toprule
+        Change of the image & Effect on $\mM$ and $R$ & Effect on the corners \\
+        \midrule
+        Shift & the response map shifts with the image & the same corners, shifted \\
+        \addlinespace[0.25em]
+        Rotation & $\mM$ is rotated; its eigenvalues do not change, and a Gaussian window is round & the same corners, rotated; approximate on a pixel grid \\
+        \addlinespace[0.25em]
+        Brightness, $I + b$ & derivatives ignore a constant & the same corners \\
+        \addlinespace[0.25em]
+        Contrast, $a\, I$ & $\mM$ is multiplied by $a^2$ and $R$ by $a^4$ & the same with a relative threshold \\
+        \addlinespace[0.25em]
+        Size of the image & the window covers a different part of the scene & \textbf{not invariant} \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Checked on a $434 \times 300$ photograph with 311 corners. Adding 0.1 to every pixel changes $R$ by at most $4.3 \times 10^{-19}$. Halving the contrast multiplies $R$ by $0.0625 = 0.5^4$.
+        \item With the threshold fixed at its old value, the image of half contrast keeps 129 of the 311 corners. With the threshold at 1\% of its own largest response it keeps all 311.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Rotation and Image Size}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{images/filtering-edges-corners/harris_repeatability.pdf}\\[0.1em]
+        {\scriptsize Corners of a $434 \times 300$ photograph before and after it is rotated about its centre (left) or resized (right). Two corners agree when they lie within 3 pixels of each other in the original image. Rotation: the 129 corners inside a central disc. \srcbuilding\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Rotation.} Between 89\% and 100\% of the corners are found again. The losses come from resampling the image on the pixel grid: at 90 degrees none is needed, and the result is 100\%.
+            \item \textbf{Half size.} 34\% of the 311 corners are found again. Fine structure has shrunk below the window.
+            \item \textbf{Double size.} 98\% are found again, but the detector now marks 637 points, and only 51\% of them lie at an old corner.
+            \item The \textbf{set of corners depends on the size} at which the scene is imaged. A fixed window asks ``is this a corner?'' at one scale only.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Harris Detector in NumPy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+def harris(I, sigma=1.5, kappa=0.04):
+    Ix = cv2.Sobel(I, cv2.CV_64F, 1, 0, ksize=3) / 8
+    Iy = cv2.Sobel(I, cv2.CV_64F, 0, 1, ksize=3) / 8
+    A = cv2.GaussianBlur(Ix * Ix, (0, 0), sigma)
+    B = cv2.GaussianBlur(Iy * Iy, (0, 0), sigma)
+    C = cv2.GaussianBlur(Ix * Iy, (0, 0), sigma)
+    return A * B - C * C - kappa * (A + B) ** 2
+
+I = np.full((120, 160), 0.2)
+I[30:90, 50:110] = 0.8              # a bright square
+R = harris(I)
+peak = cv2.dilate(R, np.ones((9, 9)))
+ys, xs = np.nonzero((R == peak) & (R > 0.01 * R.max()))
+print(list(zip(xs.tolist(), ys.tolist())))
+print(R[60, 50] < 0, abs(R[60, 80]) < 1e-12)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[(50, 30), (109, 30), (50, 89), (109, 89)]
+True True
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The function is the three steps: gradients, products, window.
+            \item \texttt{cv2.dilate} replaces each pixel by the largest value of its $9 \times 9$ neighbourhood. A pixel equal to that value is a local maximum.
+            \item The four points are the four corner pixels of the square, as $(x, y)$. On the left edge, at $(50, 60)$, $R$ is negative, and at the centre it is zero.
+            \item \texttt{cv2.cornerHarris} uses a square window of equal weights and another scaling. With a $5 \times 5$ window it returns 16 times the $R$ of the same NumPy steps, to a relative difference of $3.6 \times 10^{-7}$.
+        \end{itemize}
+    \end{columns}
+\end{frame}

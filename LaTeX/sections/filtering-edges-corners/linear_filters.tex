@@ -1,0 +1,255 @@
+\section{Smoothing with Linear Filters}
+
+\begin{frame}{The Box Filter}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}
+            \setlength\itemsep{0.45em}
+            \item The \textbf{box filter} gives every pixel of the window the same weight, so the output is the mean of the window:
+            \[ w(i, j) = \frac{1}{(2k + 1)^2} . \]
+            \item \textbf{The weights add to 1.} A region of constant grey value keeps its value, so the image is neither brightened nor darkened.
+            \item \textbf{Noise shrinks.} The mean of $n$ independent noise values of standard deviation $s$ has standard deviation $s / \sqrt{n}$. Here $n = (2k + 1)^2$, so the factor is $1 / (2k + 1)$.
+            \item For any kernel the factor on independent noise is $\sqrt{\sum w(i, j)^2}$, its \textbf{noise gain}.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.62cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTblue!14}] (B) at (0,0) {
+                $\frac{1}{9}$ \& $\frac{1}{9}$ \& $\frac{1}{9}$ \\
+                $\frac{1}{9}$ \& $\frac{1}{9}$ \& $\frac{1}{9}$ \\
+                $\frac{1}{9}$ \& $\frac{1}{9}$ \& $\frac{1}{9}$ \\
+            };
+            \node[lab, right=0.25cm of B] {box kernel, $k = 1$};
+        \end{tikzpicture}\\[0.7em]
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lcc@{}}
+            \toprule
+            Window & Measured & $1 / (2k + 1)$ \\
+            \midrule
+            $3 \times 3$ & 0.3333 & 0.3333 \\
+            $5 \times 5$ & 0.1996 & 0.2000 \\
+            $7 \times 7$ & 0.1420 & 0.1429 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Standard deviation of an image of independent noise with standard deviation 1 after a box filter, $400 \times 400$ pixels.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Gaussian Filter}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The \textbf{Gaussian filter} lets the weight fall smoothly with the distance from the centre:
+            \[ G_\sigma(i, j) = \frac{1}{Z} \exp\!\Big( -\frac{i^2 + j^2}{2 \sigma^2} \Big) . \]
+            $Z$ is the sum of the exponentials, so the weights add to 1.
+            \item The standard deviation $\sigma$, in pixels, is the one setting: how far the smoothing reaches.
+            \item The kernel is cut at $k = \lceil 3 \sigma \rceil$. For $\sigma = 1$ that keeps 99.97\% of the weight along each axis, and $k = \lceil 2 \sigma \rceil$ keeps 99.1\%.
+            \item The weight is a product of one factor for $i$ and one for $j$. With $\sigma = 1$ the centre weight is $0.3991^2 \approx 0.159$.
+            \item Noise gain: about $1 / (2 \sigma \sqrt{\pi})$, 0.282 and 0.141 for $\sigma = 1$ and 2. Measured: 0.2821, 0.1407.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}rcc@{}}
+            \toprule
+            $i$ & $e^{-i^2 / 2}$ & weight \\
+            \midrule
+            $0$ & 1.0000 & 0.3991 \\
+            $\pm 1$ & 0.6065 & 0.2420 \\
+            $\pm 2$ & 0.1353 & 0.0540 \\
+            $\pm 3$ & 0.0111 & 0.0044 \\
+            \midrule
+            sum over 7 entries & 2.5059 & 1.0000 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        {\scriptsize Worked example: the seven weights along one axis for $\sigma = 1$ and $k = 3$. Each exponential is divided by their sum, 2.5059.\par}
+        \vspace{0.6em}
+        {\small Two Gaussian filters in a row act as one, with $\sigma^2 = \sigma_1^2 + \sigma_2^2$: 1.5 and then 2 give 2.5, to within $10^{-6}$ on a photograph.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Separable Kernels}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A kernel is \textbf{separable} when it is a product of a function of $i$ and a function of $j$: \ $w(i, j) = a(j)\, b(i)$.
+            \item The double sum then splits into two single sums:
+            \[ J(x, y) = \sum_{j} a(j) \Big[ \sum_{i} b(i)\, I(x + i,\, y + j) \Big]. \]
+            The bracket filters every \textbf{row} with $b$. The outer sum filters every \textbf{column} of that result with $a$.
+            \item The Gaussian and the box are separable. So is every kernel that is an outer product of a column and a row.
+            \item \textbf{Test.} As a matrix, a separable kernel has rank 1: one singular value is not zero. The kernel with the rows $(0, 1, 0)$, $(1, -4, 1)$, $(0, 1, 0)$ has the singular values 4.45 and 0.45 and is not separable.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.52cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTred!18}] (A) at (0,0) {
+                1 \\ 2 \\ 1 \\
+            };
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.52cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTred!18}] (Bm) at (1.65,0) {
+                1 \& 2 \& 1 \\
+            };
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.52cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTblue!14}] (C) at (4.15,0) {
+                1 \& 2 \& 1 \\
+                2 \& 4 \& 2 \\
+                1 \& 2 \& 1 \\
+            };
+            \node[font=\small] at (0.57,0) {$\times$};
+            \node[font=\small] at (2.9,0) {$=$};
+            \node[lab, below=0.12cm of A] {$4\, a(j)$};
+            \node[lab, below=0.64cm of Bm] {$4\, b(i)$};
+            \node[lab, below=0.12cm of C] {$16\, w(i, j)$};
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize A $3 \times 3$ smoothing kernel as the outer product of $(1, 2, 1)/4$ with itself. Its weights are binomial coefficients, a coarse copy of a Gaussian.\par}
+        \vspace{0.5em}
+        {\small Filtering with $b$ along the rows and with $a$ along the columns gives the same image as filtering once with $w$, up to rounding.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cost of Separability}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item One pass with the full kernel costs $(2k + 1)^2$ multiplications per pixel. Two one-dimensional passes cost $2\,(2k + 1)$.
+            \item The saving is the factor $(2k + 1) / 2$. It grows with the kernel, so it matters most for a large $\sigma$.
+            \item For a $21 \times 21$ kernel on an image of 520,800 pixels: 229,672,800 multiplications against 21,873,600.
+            \item The measured times follow the counts roughly: the ratios are 1.4, 2.7, 4.8 and 8.8, where the counts give 1.5, 2.5, 5.5 and 10.5.
+            \item Both ways give the same image. The largest difference is $2.6 \times 10^{-15}$.
+        \end{itemize}
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \setlength{\tabcolsep}{4.5pt}
+        \begin{tabular}{@{}lrrrrr@{}}
+            \toprule
+            & \multicolumn{2}{c}{Multiplications} & \multicolumn{2}{c}{Time (ms)} & \\
+            \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+            Kernel & one pass & two & one pass & two & Ratio \\
+            \midrule
+            $3 \times 3$ & 9 & 6 & 19.9 & 14.3 & 1.4 \\
+            $5 \times 5$ & 25 & 10 & 54.0 & 19.8 & 2.7 \\
+            $11 \times 11$ & 121 & 22 & 211.1 & 43.6 & 4.8 \\
+            $21 \times 21$ & 441 & 42 & 810.0 & 91.7 & 8.8 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        {\scriptsize Multiplications per pixel, and the time of a Gaussian filter written in NumPy on an $868 \times 600$ image: best of 25 runs on one laptop processor, one thread. Ratio: time of one pass over time of two. The times change by tens of per cent from run to run, and from machine to machine.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Separable Gaussian in NumPy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+def gauss1d(sigma, k):
+    i = np.arange(-k, k + 1)
+    g = np.exp(-i**2 / (2 * sigma**2))
+    return g / g.sum()
+
+def filter_rows(I, w):
+    k = len(w) // 2
+    P = np.pad(I, ((0, 0), (k, k)), mode="reflect")
+    return sum(w[i] * P[:, i:i + I.shape[1]]
+               for i in range(len(w)))
+
+rng = np.random.default_rng(0)
+I = rng.random((300, 434))
+g = gauss1d(1.0, 3)
+J = filter_rows(filter_rows(I, g).T, g).T
+ref = cv2.GaussianBlur(I, (7, 7), 1.0)
+print(np.round(g, 4))
+print(J.shape, np.abs(J - ref).max() < 1e-12)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[0.0044 0.054  0.242  0.3991 0.242  0.054  0.0044]
+(300, 434) True
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \texttt{filter\_rows} adds $2k + 1$ shifted copies of the image, one per weight. No loop runs over the pixels.
+            \item The columns are filtered by the same function on the transposed image.
+            \item \texttt{np.pad} extends each row by $k$ pixels on both sides, so the output has the size of the input.
+            \item \texttt{cv2.GaussianBlur} with a $7 \times 7$ kernel and $\sigma = 1$ returns the same image to 12 decimals. Its default border rule is the one named \texttt{"reflect"} in NumPy.
+            \item The array shape is (rows, columns) $= (H, W)$. OpenCV sizes are written (width, height).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Borders}
+    Near the border the window reaches outside the image. Padding with zeros is one answer. Three others invent the missing pixels from the image itself. For the row $1, 2, 3, 4, 5$ and $k = 2$:
+    \vspace{-0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Rule & left & row & right \\
+            \midrule
+            zero & 0 \ 0 & 1 2 3 4 5 & 0 \ 0 \\
+            replicate & 1 \ 1 & 1 2 3 4 5 & 5 \ 5 \\
+            reflect & 3 \ 2 & 1 2 3 4 5 & 4 \ 3 \\
+            wrap & 4 \ 5 & 1 2 3 4 5 & 1 \ 2 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.5em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.05em}
+            \item \textbf{Zero} padding mixes black into the border. A $7 \times 7$ box filter on a constant image of value 1 returns $4/7 = 0.571$ at an edge and $(4/7)^2 = 0.327$ in a corner.
+            \item \textbf{Replicate}, \textbf{reflect} and \textbf{wrap} return 1 everywhere on that image.
+        \end{itemize}
+        \column{0.51\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.31\textheight,keepaspectratio]{images/filtering-edges-corners/borders.pdf}\\[0.1em]
+        {\scriptsize The top-right corner, $40 \times 40$ pixels, of a photograph after a Gaussian filter with $\sigma = 4$ under each rule. \srcbuilding\par}
+        \vspace{0.1em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.05em}
+            \item The band of 8 pixels along the border of this photograph has the mean 0.419. After the filter it is 0.342 with zero padding and 0.418, 0.424 and 0.422 with the other three.
+            \item Wrap joins opposite sides of the picture. It is the rule that the Fourier transform assumes.
+            \item Most OpenCV filters reflect by default.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Sharpening: A Kernel with Negative Weights}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Smoothing removes fine detail. The difference $I - G_\sigma * I$ is therefore the fine detail alone. \textbf{Unsharp masking} adds it back with a gain $a$:
+            \[ J = I + a\, (I - G_\sigma * I). \]
+            \item This is one linear filter. Its kernel is $-a\, G_\sigma$ with $1 + a$ added at the centre. For $a = 1$ and $\sigma = 1$ the centre weight is 1.84 and its four direct neighbours are $-0.097$.
+            \item The weights still add to 1, so flat regions keep their value.
+            \item At a step from 0.3 to 0.7 the output dips to 0.18 and rises to 0.82. The step is steeper, 0.64 across two pixels in place of 0.40, and it has a dark and a bright fringe that the scene did not contain.
+            \item The noise gain is 1.86. A sharpening filter makes noise stronger, so it is applied to clean images only.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.62cm, y=4.4cm]
+            \draw[gray!60] (0.5,0) -- (8.5,0);
+            \foreach \v/\lab in {0.2/0.2, 0.4/0.4, 0.6/0.6, 0.8/0.8} {
+                \draw[gray!30] (0.5,\v-0.1) -- (8.5,\v-0.1);
+                \node[lab, left] at (0.5,\v-0.1) {\lab};
+            }
+            \draw[KAUSTblue, thick, dashed] (1,0.2) -- (2,0.2) -- (3,0.2) -- (4,0.2) -- (5,0.6) -- (6,0.6) -- (7,0.6) -- (8,0.6);
+            \draw[KAUSTred, thick] (1,0.2) -- (2,0.1982) -- (3,0.1766) -- (4,0.0798) -- (5,0.7202) -- (6,0.6234) -- (7,0.6018) -- (8,0.6);
+            \foreach \x/\y in {1/0.2, 2/0.1982, 3/0.1766, 4/0.0798, 5/0.7202, 6/0.6234, 7/0.6018, 8/0.6} {
+                \fill[KAUSTred] (\x,\y) circle (1.6pt);
+            }
+            \node[lab, text=KAUSTblue, anchor=west] at (0.7,0.5) {input};
+            \node[lab, text=KAUSTred, anchor=west] at (5.2,0.79) {sharpened};
+            \node[lab] at (4.5,-0.09) {eight pixels across the step};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize A row across a step edge before and after unsharp masking with $a = 1$ and $\sigma = 1$. The values at the edge are 0.2766, 0.1798, 0.8202 and 0.7234.\par}
+    \end{columns}
+\end{frame}

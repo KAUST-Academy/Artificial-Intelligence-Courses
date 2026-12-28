@@ -1,0 +1,138 @@
+\section{Median and Bilateral Filters}
+
+\begin{frame}{Where a Weighted Mean Fails}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item A linear filter treats picture and noise alike. For a clean image $I$ plus noise $n$ the output is
+            \[ w * (I + n) = w * I + w * n. \]
+            The kernel that shrinks the noise blurs the picture.
+            \item \textbf{Impulse noise.} A few pixels are wrong by a large amount, for example stuck at black or white. In the window on the right one pixel reads 1.00 among values near 0.31. The mean is 0.389: the error is spread over every pixel that the window touches.
+            \item \textbf{Edges.} In the row $(0.2,\ 0.2,\ 0.2,\ 0.8,\ 0.8)$ the third pixel is on the dark side of a step. A Gaussian with $\sigma = 1$ gives it 0.379, because two of its five weights fall on the bright side.
+            \item One cause: a weight depends only on \textbf{where} a neighbour is, whatever its \textbf{value}.
+        \end{itemize}
+        \column{0.4\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[widegrid] (Wn) at (0,0) {
+                0.31 \& 0.30 \& 0.33 \\
+                0.29 \& |[hot]| 1.00 \& 0.32 \\
+                0.30 \& 0.31 \& 0.34 \\
+            };
+            \node[lab, below=0.12cm of Wn] {mean 0.389, \ median 0.31};
+        \end{tikzpicture}\\[0.9em]
+        \begin{tikzpicture}
+            \matrix[widegrid] (Rw) at (0,0) {
+                0.2 \& 0.2 \& |[cool]| 0.2 \& 0.8 \& 0.8 \\
+            };
+            \matrix[widegrid, nodes={draw=none, minimum width=0.82cm, minimum height=0.42cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, text=KAUSTblue}] (Gw) at (0,-0.62) {
+                0.054 \& 0.244 \& 0.403 \& 0.244 \& 0.054 \\
+            };
+            \node[lab, below=0.05cm of Gw] {Gaussian weights, $\sigma = 1$, $k = 2$: result 0.379};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Top: a window with one corrupted pixel. Bottom: a row across a step, with the weights that a Gaussian gives to the five pixels around the marked one.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Median Filter}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The \textbf{median filter} replaces a pixel by the middle value of its $(2k + 1) \times (2k + 1)$ window.
+            \item Sort the nine values of the window with the corrupted pixel:
+            \[ 0.29,\ 0.30,\ 0.30,\ 0.31,\ \mathbf{0.31},\ 0.32,\ 0.33,\ 0.34,\ 1.00 . \]
+            The outlier sits at the end and has no influence on the middle. While fewer than half of the window is corrupted, the output is one of the good values.
+            \item \textbf{A step stays a step.} With a window of three, the row $(0.2,\ 0.2,\ 0.2,\ 0.8,\ 0.8)$ comes out unchanged.
+            \item \textbf{Not linear:} there is no kernel, and the median of a sum is not the sum of the medians.
+            \item \textbf{The price:} sorting at every pixel, and the loss of anything thinner than half the window. A bright line one pixel wide fills 3 of 9 positions and is removed.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Impulse noise on 5\% of the pixels & \\
+            \midrule
+            Pixels set to 0 or 1 & 6,532 \\
+            Of these, wrong & 4,899 \\
+            Still wrong after a $3 \times 3$ median & 91 \\
+            Still wrong after a bilateral filter & 3,656 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize A $434 \times 300$ photograph in which half of the corrupted pixels were set to 0 and half to 1. Wrong: more than 0.2 away from the clean value. The other 1,633 pixels changed by less than that.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Bilateral Filter}
+    The \textbf{bilateral filter} of Tomasi and Manduchi (1998) is a weighted mean with two factors per neighbour: one for its distance, one for the difference of its grey value from the centre.
+    \[ J(x, y) = \frac{1}{Z} \sum_{i, j} \underbrace{G_{\sigma_s}(i, j)}_{\text{how near}} \ \underbrace{\exp\!\big( -d_{ij}^2 / (2 \sigma_r^2) \big)}_{\text{how similar}} \ I(x + i,\, y + j), \qquad d_{ij} = I(x + i,\, y + j) - I(x, y) . \]
+    \vspace{-1.0em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item $Z$ is the sum of the products of the two factors over the window, so the weights add to 1 at every pixel.
+        \item $\sigma_s$, in pixels, sets how far the filter reaches. $\sigma_r$, in grey levels, sets how different a neighbour may be and still count.
+        \item \textbf{A large step.} Row $(0.2,\ 0.2,\ 0.2,\ 0.8,\ 0.8)$, third pixel, $\sigma_s = 1$, $\sigma_r = 0.1$. The bright pixels differ by 0.6 and get the factor $e^{-18} = 1.5 \times 10^{-8}$. The result is 0.2000, where the Gaussian gave 0.379.
+        \item \textbf{A small step.} Row $(0.2,\ 0.2,\ 0.2,\ 0.3,\ 0.3)$: the difference 0.1 gets the factor 0.607, and the result is 0.2205 against 0.2299 for the Gaussian. A step of the size of $\sigma_r$ is smoothed like noise.
+        \item The weights depend on the image. The filter is neither linear nor separable, and it needs a window of exponentials at every pixel.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Bilateral Weights at One Pixel}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.4\textheight,keepaspectratio]{images/filtering-edges-corners/bilateral_weights.pdf}\\[0.1em]
+    {\scriptsize A drawn patch of $21 \times 21$ pixels with a step from 0.30 to 0.75 and noise of standard deviation 0.03, and the weights for the marked pixel with $\sigma_s = 3$ and $\sigma_r = 0.1$. Yellow is the largest weight of each panel.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The weight for distance is the same disc at every pixel. The weight for value follows the image, so the product is a half disc: 99.94\% of it lies on the dark side, against 78.6\% for the Gaussian alone.
+        \item The marked pixel reads 0.369 and belongs to the dark side, whose true value is 0.30. The Gaussian returns 0.393 and the bilateral filter 0.306.
+        \item \textbf{Where it fails.} A pixel hit by impulse noise is similar to none of its neighbours. Their weights are close to zero, the pixel is averaged with itself, and the error stays.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Image Under Five Filters}
+    \centering
+    \includegraphics[width=\textwidth,height=0.53\textheight,keepaspectratio]{images/filtering-edges-corners/five_filters.pdf}\\[0.1em]
+    {\scriptsize A $100 \times 100$ detail of a photograph. Top row: Gaussian noise of standard deviation 0.08. Bottom row: 5\% of the pixels set to black or white. Bilateral: $\sigma_s = 2$, $\sigma_r = 0.2$. Sharpened: $a = 1$, $\sigma = 1$. \srcbuilding\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item Box and Gaussian remove much of the Gaussian noise and soften every edge. On impulse noise each black or white pixel becomes a grey blot.
+        \item The median removes the impulses. The bilateral filter gives the cleanest flat areas under Gaussian noise and leaves most of the impulses in place. Sharpening makes both kinds of noise stronger.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Which Filter for Which Noise}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            & Gaussian & Impulse & Clean \\
+            Filter & noise & noise & input \\
+            \midrule
+            none & 0.080 & 0.134 & 0 \\
+            box $3 \times 3$ & 0.051 & 0.066 & 0.043 \\
+            Gaussian, $\sigma = 1$ & 0.052 & 0.065 & 0.047 \\
+            median $3 \times 3$ & 0.050 & \textbf{0.036} & 0.032 \\
+            bilateral & \textbf{0.044} & 0.128 & 0.034 \\
+            sharpened & 0.155 & 0.251 & 0.047 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Root mean squared error against the clean photograph, $434 \times 300$ pixels, grey values from 0 to 1, with the settings of the figure. Clean input: the filter applied to the photograph without noise.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{No filter is free.} On the clean photograph every filter introduces an error between 0.032 and 0.047: the detail it removes or changes.
+            \item \textbf{Gaussian noise:} the bilateral filter is best here.
+            \item \textbf{Impulse noise:} the median is best by a wide margin, and the bilateral filter hardly helps.
+            \item \textbf{The linear filters lose on both.} Of the box filter's error with Gaussian noise, 0.051, the blur alone accounts for 0.043.
+            \item The settings were not tuned. A weaker Gaussian with $\sigma = 0.75$ scores 0.045 on Gaussian noise, and a $5 \times 5$ median scores 0.059 on impulse noise.
+        \end{itemize}
+    \end{columns}
+\end{frame}

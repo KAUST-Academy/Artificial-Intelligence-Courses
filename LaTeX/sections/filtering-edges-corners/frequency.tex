@@ -1,0 +1,122 @@
+\section{The Frequency View}
+
+\begin{frame}{An Image as a Sum of Waves}
+    \centering
+    \includegraphics[width=\textwidth,height=0.35\textheight,keepaspectratio]{images/filtering-edges-corners/waves_sum.pdf}\\[0.1em]
+    {\scriptsize Three waves on a $96 \times 96$ grid, their sum with mean 0.5, and the sizes of its Fourier coefficients divided by the number of pixels, $|F(u, v)| / (H W)$. Darker means larger.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A \textbf{wave} on a $W \times H$ image is the pattern \ $a \cos\!\big( 2 \pi\, (u x / W + v y / H) + \varphi \big)$: $u$ cycles across the width, $v$ cycles down the height, an \textbf{amplitude} $a$ and a \textbf{phase} $\varphi$ that shifts it sideways.
+        \item The pair $(u, v)$ is its \textbf{frequency}. A larger pair means finer stripes: the three waves repeat every 24, 9.6 and 5.7 pixels. The brightness changes along $(u / W,\ v / H)$, which is $(u, v)$ on a square grid.
+        \item \textbf{Every image is a sum of such waves}, one per pair $(u, v)$. This is exact, for any image.
+        \item The last panel reads the sum back: the mean at the centre, and for each wave a pair of points at $(u, v)$ and $(-u, -v)$ with half its amplitude, 0.150, 0.075 and 0.050. All other values are zero.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Discrete Fourier Transform}
+    The \textbf{discrete Fourier transform} (DFT) computes the amplitude and phase of every wave. With $\iu^2 = -1$ and $e^{\iu \theta} = \cos\theta + \iu \sin\theta$:
+    \[ F(u, v) = \sum_{x=0}^{W-1} \sum_{y=0}^{H-1} I(x, y)\, e^{-2 \pi \iu\, (u x / W + v y / H)}, \qquad I(x, y) = \frac{1}{H W} \sum_{u, v} F(u, v)\, e^{2 \pi \iu\, (u x / W + v y / H)} . \]
+    \vspace{-1.0em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item $F(u, v)$ is a complex number. Its size $|F(u, v)|$ says how much of the wave $(u, v)$ the image contains, and its angle is the phase of that wave. A wave of amplitude $a$ gives $|F| = a\, H W / 2$.
+        \item $F(0, 0)$ is the sum of all pixels. For a $434 \times 300$ photograph with mean 0.5579 it is about 72,640.
+        \item The second formula rebuilds the image exactly: the transform loses nothing. For a real image $F(-u, -v)$ is the complex conjugate of $F(u, v)$, so half of the coefficients determine the rest.
+        \item In \textbf{cycles per pixel} the frequency is $f_x = u / W$ and $f_y = v / H$, each between $-0.5$ and $0.5$.
+        \item The \textbf{fast Fourier transform} (FFT) computes the DFT in about $H W \log (H W)$ operations. In NumPy it is \texttt{np.fft.fft2}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading a Spectrum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.44\textheight,keepaspectratio]{images/filtering-edges-corners/spectrum_building.pdf}\\[0.1em]
+        {\scriptsize A photograph and the logarithm of $|F|$, with $F(0, 0)$ moved to the centre. Brighter means larger. \srcbuilding\par}
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Frequencies below & Coefficients & Energy \\
+            \midrule
+            0.05 cycles per pixel & 0.8\% & 79.0\% \\
+            0.10 & 3.1\% & 91.3\% \\
+            0.25 & 19.6\% & 98.4\% \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item The picture of $|F|$ is the \textbf{spectrum}. The distance from the centre is the frequency, and the direction is the one in which the wave varies.
+            \item \textbf{Photographs are mostly low frequency.} Call $\sum |F|^2$ the energy. $F(0, 0)$ alone holds 75.5\% of it, and the table shares out the rest.
+            \item \textbf{A long straight edge makes a line through the centre, at a right angle to the edge.} The slanted streaks come from the lines of the facade.
+            \item \textbf{The bright cross is partly an artefact.} The transform treats the image as one tile of an endless tiling, and opposite borders do not match. The axes hold 52\% of the rest of the energy, and 39\% with the border jumps subtracted.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Filter Multiplies Each Frequency}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Put one wave through a linear filter with a symmetric kernel. The output is the same wave with its amplitude multiplied by a factor $\hat{w}(f)$ that depends on the kernel and the frequency only.
+            \item For a whole image with wrap borders, the transform of $w * I$ is the transform of $w$ times the transform of $I$, coefficient by coefficient. On the photograph the two routes differ by $8.9 \times 10^{-16}$.
+            \item Along one axis, $\hat{w}(f) = \sum_i w(i) \cos(2 \pi f i)$.
+            \item \textbf{Gaussian:} $\hat{w}(f) = e^{-2 \pi^2 \sigma^2 f^2}$, again a Gaussian. Every frequency is weakened, the fine ones most.
+            \item \textbf{Box of 5:} the factor is 0 at 0.2 and 0.4 cycles per pixel and \textbf{negative} between them, $-0.247$ at 0.3. Stripes of that fineness come out with dark and bright exchanged.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{images/filtering-edges-corners/frequency_response.pdf}\\[0.1em]
+        {\scriptsize The factor $\hat{w}(f)$ of a box of 5 pixels and of a Gaussian with the same variance, 2, along one axis.\par}
+        \vspace{0.3em}
+        {\small The hard cut of the box in the image becomes ripples in frequency. The Gaussian has none, which is one reason to prefer it.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Low-Pass and High-Pass Filters}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.58\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.7\textheight,keepaspectratio]{images/filtering-edges-corners/spectra_filtering.pdf}\\[0.1em]
+        {\scriptsize Top: a photograph, its Gaussian-filtered copy with $\sigma = 3$, and their difference (around mid-grey, contrast raised). Bottom: the spectrum of each, on one colour scale. \srcbuilding\par}
+        \column{0.39\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A \textbf{low-pass} filter keeps low frequencies and weakens high ones. Every smoothing kernel is one. With $\sigma = 3$ the factor is 0.64 at 0.05 cycles per pixel and 0.17 at 0.1.
+            \item A \textbf{high-pass} filter does the opposite. $I - G_\sigma * I$ has the factor $1 - \hat{w}(f)$: zero at the centre, so the mean is removed, and close to 1 for fine detail.
+            \item The two images add up to the photograph. Sharpening adds a multiple of the second to it.
+            \item The difference of two low-pass filters keeps a band in between: a \textbf{band-pass} filter.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Sampling Sets a Highest Frequency}
+    \centering
+    \includegraphics[width=0.76\textwidth,height=0.37\textheight,keepaspectratio]{images/filtering-edges-corners/alias_wave.pdf}\\[0.1em]
+    {\scriptsize A wave of 0.4 cycles per pixel, sampled at every pixel (open circles) and at every second pixel (black). The black samples also lie on a wave of 0.1 cycles per pixel.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A grid needs at least two samples per period. In frequency units that is at most \textbf{0.5 cycles per pixel}, a wave that alternates from pixel to pixel. This bound is the \textbf{Nyquist limit}, from the sampling theorem stated by Shannon (1949).
+        \item Keeping every second pixel halves the limit to 0.25 cycles per original pixel. A wave above it does not vanish: a frequency $f$ between 0.25 and 0.5 reappears at $0.5 - f$. Here 0.4 turns into 0.1, and a period of 2.5 pixels becomes one of 10.
+        \item This folding is aliasing in the frequency view: 0.1 is the alias of 0.4. In the small image nothing tells an alias from a real pattern, so it cannot be removed afterwards.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why Blurring First Removes Aliasing}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.35\textheight,keepaspectratio]{images/filtering-edges-corners/alias_spectrum.pdf}\\[0.1em]
+    {\scriptsize Left: mean spectrum of the rows of a $434 \times 300$ photograph, before and after a Gaussian with $\sigma = 1$. Right: error of the image subsampled by 2, against a copy whose frequencies from 0.25 upwards were removed exactly before subsampling.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Everything from 0.25 cycles per pixel upwards folds back when every second pixel is kept. \textbf{It has to be removed while it can still be told apart}, before the subsampling.
+        \item A Gaussian does this approximately. Its factor at 0.25 is 0.50 for $\sigma = 0.75$, 0.29 for $\sigma = 1$ and 0.06 for $\sigma = 1.5$.
+        \item \textbf{The trade.} Without a blur the aliased part of the error is 0.037. With $\sigma = 1$ it is 0.0055, and the blur has cost 0.037 of wanted detail. Of the values tried, $\sigma = 0.6$ has the smallest total, 0.025.
+        \item The blur removes detail. The alias adds a pattern that the scene did not contain.
+    \end{itemize}
+\end{frame}

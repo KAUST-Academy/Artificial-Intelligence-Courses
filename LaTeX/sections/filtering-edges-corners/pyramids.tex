@@ -1,0 +1,86 @@
+\section{Image Pyramids}
+
+\begin{frame}{The Gaussian Pyramid}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[draw=KAUSTblue, thick, fill=KAUSTblue!8, minimum width=2.8cm, minimum height=1.93cm, font=\sffamily\scriptsize, align=center] (g0) at (0,0) {$g_0$\\$434 \times 300$};
+        \node[draw=KAUSTblue, thick, fill=KAUSTblue!8, minimum width=1.4cm, minimum height=0.97cm, font=\sffamily\scriptsize, align=center, inner sep=0pt] (g1) at (4.0,0) {$g_1$};
+        \node[draw=KAUSTblue, thick, fill=KAUSTblue!8, minimum width=0.7cm, minimum height=0.48cm, font=\sffamily\scriptsize, inner sep=0pt] (g2) at (6.75,0) {$g_2$};
+        \node[draw=KAUSTblue, thick, fill=KAUSTblue!8, minimum width=0.35cm, minimum height=0.24cm, inner sep=0pt] (g3) at (8.9,0) {};
+        \node[draw=KAUSTblue, thick, fill=KAUSTblue!8, minimum width=0.18cm, minimum height=0.12cm, inner sep=0pt] (g4) at (10.7,0) {};
+        \draw[flow] (g0) -- node[above, lab] {reduce} (g1);
+        \draw[flow] (g1) -- node[above, lab] {reduce} (g2);
+        \draw[flow] (g2) -- node[above, lab] {reduce} (g3);
+        \draw[flow] (g3) -- node[above, lab] {reduce} (g4);
+        \node[lab] at (4.0,-0.8) {$217 \times 150$};
+        \node[lab] at (6.75,-0.8) {$109 \times 75$};
+        \node[lab] at (8.9,-0.8) {$g_3$: $55 \times 38$};
+        \node[lab] at (10.7,-0.8) {$g_4$: $28 \times 19$};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Five levels of a Gaussian pyramid, drawn to scale. Reduce: filter with a $5 \times 5$ kernel, then keep every second row and column.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A \textbf{Gaussian pyramid} is the image at full size, half size, quarter size and so on: \ $g_0 = I$, \ $g_{l+1} = \text{reduce}(g_l)$.
+        \item \textbf{The kernel} is separable, with the weights $(1, 4, 6, 4, 1)/16$ along each axis. Its factor is 0.25 at 0.25 cycles per pixel and 0 at 0.5. Burt and Adelson (1983) give the family $(c,\ \tfrac14,\ a,\ \tfrac14,\ c)$ with $c = \tfrac14 - \tfrac{a}{2}$; this is the member with $a = \tfrac38$.
+        \item \textbf{The cost is small.} Each level has a quarter of the pixels of the one below. The five levels hold 173,547 values, 1.333 times the image; the series $1 + \tfrac14 + \tfrac1{16} + \dots$ has the limit $4/3$.
+        \item \textbf{What it is for.} A structure 16 pixels wide at level 0 is 2 pixels wide at level 3, so one small kernel finds structures of every size. A search can start on the 532 pixels of the top level and be refined downwards.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Laplacian Pyramid}
+    A \textbf{Laplacian pyramid} level stores what the next smaller Gaussian level cannot represent:
+    \[ L_l = g_l - \text{expand}(g_{l+1}) \quad \text{for } l = 0, \dots, N - 1, \qquad \text{and the top level } g_N \text{ is kept as it is.} \]
+    \vspace{-1.6em}
+    \begin{center}
+        \includegraphics[width=0.9\textwidth,height=0.34\textheight,keepaspectratio]{images/filtering-edges-corners/pyramids.pdf}\\[0.1em]
+        {\scriptsize Both pyramids of one photograph, $N = 4$. A Laplacian level is shown with zero as mid-grey and its contrast raised. \srcbuilding\par}
+    \end{center}
+    \vspace{-0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Expand} doubles the size: the pixels go to every second row and column, zeros fill the rest, and the same kernel, times 4, spreads the values.
+        \item $L_l$ is the difference of two low-pass images: a band-pass image, the detail between two resolutions.
+        \item \textbf{The image is rebuilt exactly} from the top down, $g_l = L_l + \text{expand}(g_{l+1})$, for any kernel. On the photograph the largest error is $2.2 \times 10^{-16}$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Both Pyramids in OpenCV}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+rng = np.random.default_rng(0)
+I = cv2.GaussianBlur(rng.random((300, 434)), (0, 0), 2)
+gauss = [I]
+for _ in range(4):
+    gauss.append(cv2.pyrDown(gauss[-1]))
+print([g.shape for g in gauss])
+
+lap = []
+for small, big in zip(gauss[1:], gauss[:-1]):
+    h, w = big.shape
+    lap.append(big - cv2.pyrUp(small, dstsize=(w, h)))
+J = gauss[-1]
+for L in reversed(lap):
+    h, w = L.shape
+    J = L + cv2.pyrUp(J, dstsize=(w, h))
+print(np.abs(J - I).max() < 1e-12)
+print(round(sum(g.size for g in gauss) / I.size, 4))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[(300, 434), (150, 217), (75, 109), (38, 55), (19, 28)]
+True
+1.3329
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \texttt{pyrDown} is the reduce step and \texttt{pyrUp} the expand step, with the kernel $(1, 4, 6, 4, 1)/16$. Written out in NumPy, the two steps agree with these calls to within $3.3 \times 10^{-16}$.
+            \item An odd size is rounded up: 75 rows become 38. \texttt{pyrUp} is therefore told the size to return, as (width, height).
+            \item \textbf{Why the second pyramid is useful.} On a photograph 48\% of all Laplacian values lay within 0.02 of zero, while 1.4\% of the pixels lay within 0.02 of the image mean. Small numbers are cheap to store: the compact code in the title of Burt and Adelson's paper.
+        \end{itemize}
+    \end{columns}
+\end{frame}

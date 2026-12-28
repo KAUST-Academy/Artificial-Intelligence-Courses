@@ -1,0 +1,141 @@
+\section{Image Gradients}
+
+\begin{frame}{The Derivative of an Image}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item An \textbf{edge} is a place where the brightness changes quickly. On a pixel grid the rate of change along $x$ is a difference of neighbours. The \textbf{central difference} is
+            \[ I_x(x, y) = \frac{I(x + 1,\, y) - I(x - 1,\, y)}{2}, \]
+            the correlation with the row kernel $(-1,\ 0,\ 1)/2$. $I_y$ is the same along a column.
+            \item The weights add to \textbf{0}: a region of constant brightness gives 0, whatever its grey value.
+            \item The \textbf{gradient} is the vector $\nabla I = (I_x,\ I_y)^{\top}$. It points towards the brighter side, at a right angle to the edge. Since $y$ runs down, a positive $I_y$ means brighter below.
+            \item \textbf{The sign depends on the flip.} Convolution turns $(-1, 0, 1)$ into $(1, 0, -1)$ and returns $-I_x$. On the ramp $I = 3x$, \texttt{cv2.Sobel} returns $+24$, eight times the slope: it correlates.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum width=0.74cm, minimum height=0.5cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize}] (R) at (0,0) {
+                10 \& 10 \& 10 \& 40 \& 70 \& 70 \& 70 \\
+            };
+            \matrix[numgrid, nodes={draw=gray!70, minimum width=0.74cm, minimum height=0.5cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTred!18}] (D) at (0,-1.25) {
+                0 \& 15 \& 30 \& 15 \& 0 \\
+            };
+            \node[lab, above=0.08cm of R] {a row of grey values $I(x)$};
+            \node[lab, below=0.08cm of D] {central differences at the five inner pixels};
+            \draw[flow] (R-1-3.south) -- (D-1-2.north);
+            \draw[flow] (R-1-4.south) -- (D-1-3.north);
+            \draw[flow] (R-1-5.south) -- (D-1-4.north);
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize Worked example. At the middle pixel $I_x = (70 - 10)/2 = 30$ grey levels per pixel. The response peaks on the edge and is zero on both flat sides.\par}
+        \vspace{0.5em}
+        {\small The \textbf{forward difference} $I(x + 1) - I(x)$ uses two pixels. It measures the slope half a pixel to the right, and it is noisier.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Differentiation Amplifies Noise}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.33\textheight,keepaspectratio]{images/filtering-edges-corners/derivative_noise.pdf}\\[0.1em]
+    {\scriptsize A row across a soft edge from 0.3 to 0.7 with noise of standard deviation 0.05 (dashed: without noise), its central difference, and its derivative-of-Gaussian response.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The largest slope of the edge is 0.040 per pixel. The central difference has the noise gain 0.707, so its noise has the standard deviation $0.05 \times 0.707 = 0.035$, and the edge cannot be seen in the middle panel.
+        \item \textbf{Why.} A difference is a high-pass filter. Neighbouring pixels of the picture are similar and cancel; independent noise does not.
+        \item \textbf{Smooth first, then differentiate.} With a Gaussian of $\sigma = 3$ built into the derivative filter the noise gain is 0.074, and the noise falls to 0.0037. One peak of 0.031 stands at pixel 60, where the true edge is. The peak is lower than the true slope because smoothing widens the edge.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sobel and Derivative-of-Gaussian Filters}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.5cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTblue!14}] (A) at (0,0) {
+                1 \\ 2 \\ 1 \\
+            };
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.5cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize, fill=KAUSTred!18}] (Bm) at (1.6,0) {
+                $-1$ \& 0 \& 1 \\
+            };
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.5cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize}] (C) at (4.1,0) {
+                $-1$ \& 0 \& 1 \\
+                $-2$ \& 0 \& 2 \\
+                $-1$ \& 0 \& 1 \\
+            };
+            \node[font=\small] at (0.55,0) {$\times$};
+            \node[font=\small] at (2.85,0) {$=$};
+            \node[lab, below=0.1cm of A] {smooth, $y$};
+            \node[lab, below=0.6cm of Bm] {difference, $x$};
+            \node[lab, below=0.1cm of C] {Sobel for $I_x$};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize The Sobel kernel is separable: a difference along the row and the weights $(1, 2, 1)$ down the column.\par}
+        \vspace{0.5em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}lc@{}}
+            \toprule
+            Derivative along one axis & Noise gain \\
+            \midrule
+            central difference & 0.707 \\
+            derivative of Gaussian, $\sigma = 1$ & 0.377 \\
+            derivative of Gaussian, $\sigma = 2$ & 0.135 \\
+            derivative of Gaussian, $\sigma = 3$ & 0.074 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item The \textbf{Sobel filter} takes the central difference of three neighbouring rows and adds them with the weights $(1, 2, 1)$. For $I_y$ the kernel is turned by 90 degrees.
+            \item Its response is 8 times the slope: the difference spans two pixels and the weights add to 4.
+            \item \textbf{Derivative of Gaussian.} Smoothing and differentiating are both linear, so they merge into one kernel:
+            \[ \frac{\partial}{\partial x} \big( G_\sigma * I \big) = \Big( \frac{\partial G_\sigma}{\partial x} \Big) * I . \]
+            As a correlation kernel its weights along $x$ are proportional to $i\, e^{-i^2 / (2 \sigma^2)}$. For $\sigma = 1$, scaled so that a ramp of slope 1 gives 1, they are $\pm 0.243$, $\pm 0.108$ and $\pm 0.013$ at $i = \pm 1, \pm 2, \pm 3$.
+            \item $\sigma$ chooses the size of the edges that respond.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Magnitude and Orientation}
+    \centering
+    \includegraphics[width=\textwidth,height=0.33\textheight,keepaspectratio]{images/filtering-edges-corners/gradient_maps.pdf}\\[0.1em]
+    {\scriptsize A photograph smoothed with $\sigma = 1.5$, then Sobel filters divided by 8. Red is positive and blue negative in the first two panels. Orientation is shown where the magnitude exceeds 0.04; the ring gives the colour of each direction in degrees. \srcbuilding\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The two components are turned into a strength and a direction:
+        \[ \| \nabla I \| = \sqrt{I_x^2 + I_y^2}, \qquad \theta = \operatorname{atan2}(I_y,\ I_x) . \]
+        \item The \textbf{magnitude} is the steepness of the brightness, in grey levels per pixel, whichever way the edge runs.
+        \item The \textbf{orientation} $\theta$ is the direction of steepest increase: 0 degrees for an edge that is brighter on the right, 90 degrees for one that is brighter below. The edge runs at a right angle to $\theta$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: The Gradient at One Pixel}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.9cm, inner sep=0pt, anchor=center, font=\sffamily\small}] (P) at (0,0) {
+                10 \& 10 \& |[hot]| 50 \\
+                10 \& 10 \& |[hot]| 50 \\
+                10 \& |[hot]| 50 \& |[hot]| 50 \\
+            };
+            \draw[->, >=latex, very thick, KAUSTblue] ([xshift=0.28cm, yshift=-0.14cm]P-2-2.center) -- ++(1.0,-0.5);
+            \node[lab, text=KAUSTblue] at (1.95,-0.75) {$\nabla I$};
+            \draw[flow] (-1.75,1.75) -- (-0.6,1.75) node[right, lab] {$x$};
+            \draw[flow] (-1.75,1.75) -- (-1.75,0.6) node[below, lab] {$y$};
+        \end{tikzpicture}\\[0.5em]
+        {\scriptsize A $3 \times 3$ patch of 8-bit grey values. The arrow shows the direction of the gradient at the centre pixel.\par}
+        \column{0.61\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Sobel for $x$:} right column minus left column, middle row twice.
+            \[ (50 + 2 \cdot 50 + 50) - (10 + 2 \cdot 10 + 10) = 200 - 40 = 160 . \]
+            \item \textbf{Sobel for $y$:} bottom row minus top row, middle column twice.
+            \[ (10 + 2 \cdot 50 + 50) - (10 + 2 \cdot 10 + 50) = 160 - 80 = 80 . \]
+            \item Divided by 8: \ $I_x = 20$ and $I_y = 10$ grey levels per pixel.
+            \item \textbf{Magnitude:} $\sqrt{20^2 + 10^2} = 22.4$ grey levels per pixel.
+            \item \textbf{Orientation:} $\operatorname{atan2}(10,\ 20) = 26.6$ degrees. The gradient points to the right and somewhat down, towards the bright pixels.
+            \item The edge passes through this pixel at a right angle to the arrow, from the lower left to the upper right.
+        \end{itemize}
+    \end{columns}
+\end{frame}

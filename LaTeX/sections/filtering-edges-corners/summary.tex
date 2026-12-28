@@ -1,0 +1,35 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A fixed kernel computes one number from a neighbourhood.} Weights that add to 1 keep the brightness and weights that add to 0 remove it. Independent noise is multiplied by $\sqrt{\sum w^2}$: 0.33 for a $3 \times 3$ box, 0.28 for a Gaussian with $\sigma = 1$, 1.86 for the sharpening kernel.
+        \item \textbf{A Gaussian is cut at $k = \lceil 3 \sigma \rceil$ and applied as two passes,} with $2\,(2k + 1)$ multiplications per pixel in place of $(2k + 1)^2$. At the border, reflect or replicate: zero padding turns a value of 1 into 0.33 in the corner of a $7 \times 7$ box.
+        \item \textbf{A linear filter cannot tell picture from noise.} The median takes the middle value and repaired all but 91 of 4,899 wrong pixels. The bilateral filter weights by distance and by similarity of value, gave the lowest error under Gaussian noise (0.044 against 0.052), and left 3,656 of them wrong.
+        \item \textbf{An image is a sum of waves, and a filter multiplies each wave by a factor.} For a Gaussian the factor is $e^{-2 \pi^2 \sigma^2 f^2}$; for a box it changes sign. Keeping every second pixel folds everything above 0.25 cycles per pixel onto lower frequencies, so the blur comes first.
+        \item \textbf{A Gaussian pyramid repeats ``blur, then halve''} and costs a third more than the image. \textbf{A Laplacian pyramid} stores $L_l = g_l - \text{expand}(g_{l+1})$, one band of detail per level, and rebuilds the image exactly.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summary (Continued)}
+    \begin{itemize}\small
+        \setlength\itemsep{0.6em}
+        \item \textbf{The gradient is $(I_x, I_y)$,} computed by a Sobel filter divided by 8 or by a derivative of Gaussian, with magnitude $\sqrt{I_x^2 + I_y^2}$ and orientation $\operatorname{atan2}(I_y, I_x)$. A difference amplifies noise, so smoothing is part of every derivative filter.
+        \item \textbf{The edge detector has four stages:} smooth, take the gradient, keep the maxima along the gradient direction, and link weak pixels to strong ones with two thresholds. On one photograph 60,636 pixels above the low threshold became 12,107 edge pixels in 207 pieces.
+        \item \textbf{A corner is a window that changes under every shift.} The structure tensor $\mM$ collects $I_x^2$, $I_y^2$ and $I_x I_y$ over a Gaussian window. Two large eigenvalues mean a corner, one means an edge, and $R = \det \mM - \kappa\, (\operatorname{tr} \mM)^2$ tells them apart without computing them.
+        \item \textbf{The Harris detector is invariant to shift, rotation and brightness,} and to contrast with a relative threshold. It is not invariant to the size of the image: at half size 34\% of the corners were found again.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.15em}
+        \item A Gaussian with $\sigma = 2$ is cut at $k = 6$. How many multiplications per pixel does one pass with the full kernel need, and how many do two passes need?
+        \item Two per cent of the pixels of an image are stuck at white. Why does a $3 \times 3$ median remove them and a $3 \times 3$ box filter not? Describe an arrangement of stuck pixels that defeats the median.
+        \item Stripes repeat every 3 pixels. The image is halved by keeping every second pixel, with no blur. With which period, in pixels of the small image, do the stripes appear?
+        \item In non-maximum suppression a pixel is compared with its neighbours along the gradient. What would be left of a straight edge if it were compared with its neighbours along the edge?
+        \item An edge map misses the faint part of a contour and also contains specks of noise. For each fault, which of $\sigma$, $T_{\text{low}}$ and $T_{\text{high}}$ would you change, and in which direction?
+        \item A window has $A = 9$, $B = 1$ and $C = 3$. Compute the eigenvalues of $\mM$ and the Harris response for $\kappa = 0.04$. Is the window flat, an edge or a corner?
+        \item Doubling the contrast of an image leaves its Harris corners in place when the threshold is relative. Doubling its size does not. Explain the difference from the formula for $\mM$.
+    \end{enumerate}
+\end{frame}

@@ -1,0 +1,56 @@
+\section{From One Pixel to a Neighbourhood}
+
+\begin{frame}{One Pixel Says Little}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.35\textheight,keepaspectratio]{images/filtering-edges-corners/noisy_row.pdf}\\[0.1em]
+    {\scriptsize Left: part of a photograph with added noise of standard deviation 0.08, grey values between 0 and 1. Right: the marked row before and after a Gaussian filter. \srcbuilding\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item A sensor reports each pixel with noise. One value alone cannot be told apart from its error.
+        \item The neighbours of a pixel mostly saw the same surface. A weighted mean over a small window brings the error of this image from 0.080 down to 0.052.
+        \item The same mean damages what is narrow. The dark gap at column 202 has the value 0.08 in the clean row and 0.27 after the filter.
+        \item Every operation of this lecture computes a new value for a pixel from a small neighbourhood. The kernel is \textbf{fixed and designed for a purpose}; nothing is learned from data.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Coordinates, Kernels and the Sliding Sum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.54cm, y=-0.54cm]
+            \foreach \r in {0,...,5} {
+                \foreach \c in {0,...,6} {
+                    \draw[gray!70] (\c,\r) rectangle ++(1,1);
+                }
+            }
+            \fill[KAUSTblue!14] (2,1) rectangle (5,4);
+            \foreach \r in {1,2,3} {
+                \foreach \c in {2,3,4} {
+                    \draw[gray!70] (\c,\r) rectangle ++(1,1);
+                }
+            }
+            \fill[KAUSTred!30] (3,2) rectangle (4,3);
+            \draw[gray!70] (3,2) rectangle (4,3);
+            \draw[frameit] (2,1) rectangle (5,4);
+            \draw[flow] (0,-0.45) -- (7.4,-0.45) node[right, lab] {$x$};
+            \draw[flow] (-0.45,0) -- (-0.45,6.4) node[below, lab] {$y$};
+            \node[lab] at (0.5,-0.9) {0};
+            \node[lab] at (6.5,-0.9) {$W{-}1$};
+            \node[lab] at (-0.9,0.5) {0};
+            \node[lab] at (-1.25,5.5) {$H{-}1$};
+            \node[lab, text=KAUSTblue] at (3.5,6.5) {blue: the window for $k = 1$};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize A grey image as a grid. The red pixel is $(x, y)$. A $3 \times 3$ kernel reads the nine pixels $(x + i,\ y + j)$ with $i, j \in \{-1, 0, 1\}$.\par}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item A grey image is a function $I(x, y)$. $x$ runs to the right, $y$ runs \textbf{down}, and the origin is the top-left pixel.
+            \item As an array it is $\mI \in \R^{H \times W}$, indexed \texttt{I[y, x]}: the row comes first, in NumPy and in OpenCV.
+            \item Grey values are floating-point numbers between 0 and 1 unless a slide says 8-bit (0 to 255).
+            \item A kernel $w$ has entries $w(i, j)$ for $i, j = -k, \dots, k$. The output image $J$ is the correlation
+            \[ J(x, y) = \sum_{i=-k}^{k} \sum_{j=-k}^{k} w(i, j)\, I(x + i,\, y + j). \]
+            \item Convolution, written $J = w * I$, turns the kernel by 180 degrees first. For a kernel with $w(-i, -j) = w(i, j)$ the two give the same image.
+        \end{itemize}
+    \end{columns}
+\end{frame}

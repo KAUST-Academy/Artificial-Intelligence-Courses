@@ -1,0 +1,205 @@
+\section{An Edge Detector Step by Step}
+
+\begin{frame}{From Gradient Magnitude to an Edge Map}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[oper] (img) at (0,0) {image\\$I$};
+        \node[stage] (s1) at (2.3,0) {1. smooth\\$G_\sigma * I$};
+        \node[stage] (s2) at (4.9,0) {2. gradient\\$\|\nabla I\|$, $\theta$};
+        \node[stage] (s3) at (7.65,0) {3. non-maximum\\suppression};
+        \node[stage] (s4) at (10.45,0) {4. hysteresis\\two thresholds};
+        \node[oper] (out) at (12.7,0) {edge\\map};
+        \draw[flow] (img) -- (s1);
+        \draw[flow] (s1) -- (s2);
+        \draw[flow] (s2) -- (s3);
+        \draw[flow] (s3) -- (s4);
+        \draw[flow] (s4) -- (out);
+    \end{tikzpicture}\\[0.4em]
+    {\scriptsize The four stages of the edge detector of Canny (1986). The output marks each pixel as edge or not edge.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{A threshold on the magnitude is not enough.} On a $434 \times 300$ photograph, 60,636 pixels (46.6\%) have a magnitude above 0.02. They form bands several pixels wide, and no single threshold both keeps the faint parts of a contour and rejects noise.
+        \item Canny asked for three things: \textbf{good detection} (few edges missed, few false ones), \textbf{good localisation} (marked points close to the true edge) and \textbf{one response} to one edge.
+        \item His analysis ends in a simple approximate rule: mark the \textbf{maxima of the gradient magnitude of a Gaussian-smoothed image}. Stages 1 and 2 are a Gaussian filter and a gradient filter. Stages 3 and 4 turn the magnitude into thin, connected curves.
+        \item An \textbf{edge map} is a binary image. It keeps where surfaces, shadows and markings end.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Stage 3: Non-Maximum Suppression}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[widegrid] (M) at (0,0) {
+                0.02 \& 0.05 \& |[hot]| 0.11 \& 0.06 \& 0.02 \\
+                0.02 \& 0.06 \& |[hot]| 0.12 \& 0.05 \& 0.02 \\
+                0.03 \& 0.07 \& |[hot]| 0.10 \& 0.04 \& 0.02 \\
+            };
+            \draw[->, >=latex, thick, KAUSTblue] ([yshift=0.28cm]M.north west) -- node[above, lab, text=KAUSTblue] {gradient direction, $\theta = 0$} ([yshift=0.28cm]M.north east);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Gradient magnitudes across a vertical edge. Red: the pixels that are kept.\par}
+        \vspace{0.5em}
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum size=0.66cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize}] (N) at (0,0) {
+                45 \& 90 \& 135 \\
+                0 \& |[hot]| \& 0 \\
+                135 \& 90 \& 45 \\
+            };
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The pair of neighbours compared with the centre pixel, for each rounded direction in degrees. $y$ runs down, so 45 degrees points to the lower right.\par}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Across an edge the magnitude rises, peaks and falls. The edge is at the peak, and the rest of the band should go.
+            \item ``Across the edge'' is the direction of the gradient. Each pixel is compared with its two neighbours \textbf{along $\theta$}, one ahead and one behind.
+            \item A pixel has eight neighbours, so $\theta$ is rounded to the nearest of 0, 45, 90 and 135 degrees.
+            \item \textbf{Rule.} Keep a pixel that is larger than the neighbour behind and at least as large as the one ahead. Set the others to zero. A tie keeps one of the two.
+            \item In the first row of the grid $0.11 > 0.05$ and $0.11 \geq 0.06$, so the middle pixel stays; $0.05 < 0.11$, so its left neighbour goes.
+            \item A band becomes a curve \textbf{one pixel wide}. On the photograph 14,033 of the 60,636 pixels above 0.02 survive, about one in four.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Stage 4: Hysteresis}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item With one threshold a contour whose strength wavers around it is cut into pieces. Canny calls this \textbf{streaking}. A lower threshold repairs the contour and admits noise.
+            \item \textbf{Hysteresis} uses two thresholds, $T_{\text{low}} < T_{\text{high}}$, on the thinned magnitude:
+            \begin{itemize}
+                \setlength\itemsep{0.1em}
+                \item \textbf{strong}, above $T_{\text{high}}$: always an edge;
+                \item \textbf{weak}, between the two: an edge only if a chain of weak pixels joins it to a strong one;
+                \item below $T_{\text{low}}$: never an edge.
+            \end{itemize}
+            \item Two pixels are joined when each is among the eight neighbours of the other.
+            \item In the grid, with thresholds 0.02 and 0.05, the three blue pixels bridge two strong segments and are kept. The pair in the corner touches no strong pixel and is dropped.
+            \item Canny reports a ratio of the high to the low threshold of two or three to one.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \matrix[numgrid, nodes={draw=gray!70, minimum width=0.62cm, minimum height=0.54cm, inner sep=0pt, anchor=center, font=\sffamily\scriptsize}] (Hg) at (0,0) {
+                \& \& \& \& \& \& \& |[zero]| .03 \& |[zero]| .04 \\
+                |[hot]| .08 \& |[hot]| .07 \& \& \& \& \& \& \& \\
+                \& \& |[cool]| .04 \& |[cool]| .03 \& \& \& \& \& \\
+                \& \& \& \& |[cool]| .03 \& |[hot]| .06 \& |[hot]| .07 \& \& \\
+            };
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Thinned magnitudes on a $4 \times 9$ grid; empty cells were suppressed. Red: strong. Blue: weak and kept. Grey: weak and dropped.\par}
+        \vspace{0.5em}
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{4.5pt}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Thresholds & Pixels & Pieces & Short \\
+            \midrule
+            one, at 0.05 & 9,840 & 302 & 95 \\
+            one, at 0.02 & 14,033 & 508 & 211 \\
+            two, 0.02 and 0.05 & 12,107 & 207 & 37 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The edge map of a $434 \times 300$ photograph. Pieces: connected sets of edge pixels. Short: pieces of fewer than 5 pixels.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Stages on One Image}
+    \centering
+    \includegraphics[width=\textwidth,height=0.31\textheight,keepaspectratio]{images/filtering-edges-corners/edge_stages.pdf}\\[0.1em]
+    {\scriptsize A $180 \times 140$ detail of a $434 \times 300$ photograph, with $\sigma = 1.5$ and thresholds 0.02 and 0.05 on the Sobel magnitude divided by 8. In 4a strong pixels are red and weak ones blue. \srcbuilding\par}
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Whole photograph & Pixels \\
+            \midrule
+            magnitude above 0.02 & 60,636 \\
+            of these, kept by stage 3 & 14,033 \\
+            strong & 9,840 \\
+            weak & 4,193 \\
+            weak and kept & 2,267 \\
+            edge map & 12,107 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.61\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item Stage 2 shows every window frame as a dark band. Stage 3 reduces each band to a line: 4.3 pixels above the low threshold become one.
+            \item In 4a the long contours are red with blue gaps. Hysteresis fills the gaps with 2,267 weak pixels and drops the other 1,926. The edge map is 9.3\% of the image.
+            \item Stages 3 and 4 written in NumPy agree with \texttt{cv2.Canny} on 99.99\% of the pixels when both get the same 8-bit gradients: OpenCV marks 12,024 pixels and the NumPy version those and 8 more.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Settings: Smoothing and Thresholds}
+    \centering
+    \includegraphics[width=\textwidth,height=0.33\textheight,keepaspectratio]{images/filtering-edges-corners/edge_sigma.pdf}\\[0.1em]
+    {\scriptsize Edge maps of one photograph for three values of $\sigma$, with the thresholds 0.02 and 0.05 kept fixed. \srcbuilding\par}
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}crrc@{}}
+            \toprule
+            $\sigma$ & Pixels & Pieces & Largest $\|\nabla I\|$ \\
+            \midrule
+            1 & 14,927 & 280 & 0.288 \\
+            2 & 9,863 & 163 & 0.161 \\
+            4 & 4,675 & 68 & 0.083 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.61\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{$\sigma$ sets the size of the structures that are reported.} At $\sigma = 1$ the leaves and the grass give edges. At $\sigma = 4$ only the long lines of the building remain.
+            \item \textbf{Smoothing lowers every magnitude}, so fixed thresholds become stricter as $\sigma$ grows.
+            \item \textbf{The thresholds set how much contrast counts.} At $\sigma = 1.5$ the pairs $(0.01, 0.025)$, $(0.02, 0.05)$ and $(0.04, 0.10)$ give 14,738, 12,107 and 8,739 edge pixels. Good values depend on the contrast and the noise of the image.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Detector in OpenCV}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+rng = np.random.default_rng(0)
+I = np.full((120, 160), 60.0)
+I[30:90, 50:110] = 180.0            # a bright square
+I += rng.normal(0, 10, I.shape)     # noise
+I8 = np.clip(I, 0, 255).astype(np.uint8)
+
+raw = cv2.Canny(I8, 40, 100, L2gradient=True)
+S = cv2.GaussianBlur(I8, (0, 0), 1.5)
+edges = cv2.Canny(S, 40, 100, L2gradient=True)
+print((raw > 0).sum(), (edges > 0).sum())
+
+ys, xs = np.nonzero(edges)
+print(xs.min(), xs.max(), ys.min(), ys.max())
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+3177 236
+49 110 29 90
+\end{lstlisting}
+        \column{0.43\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \texttt{cv2.Canny} runs stages 2 to 4 and \textbf{does not smooth}. Stage 1 is a separate call.
+            \item Its thresholds are in units of the raw Sobel response of an 8-bit image, 8 times the slope. The step of 120 grey levels responds with 480, and the noise alone with a standard deviation of 35.
+            \item \texttt{L2gradient=True} asks for $\sqrt{I_x^2 + I_y^2}$. The default is the cheaper $|I_x| + |I_y|$.
+            \item Without smoothing 3,177 pixels are marked, most of them noise. With $\sigma = 1.5$ there are 236, in one connected curve that is nowhere more than one pixel from the boundary of the square.
+            \item The square has 236 boundary pixels.
+        \end{itemize}
+    \end{columns}
+\end{frame}
