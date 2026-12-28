@@ -1,0 +1,75 @@
+\section{Speed Against Accuracy}
+
+\begin{frame}{Measured: Time per Image of Eight Detectors}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \setlength{\tabcolsep}{6pt}
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        Detector & Input & Parameters & Time & AP (published) \\
+        \midrule
+        \multicolumn{5}{@{}l}{\textit{Two stages}} \\
+        Faster R-CNN, ResNet-50-FPN & 853 by 800 & 41.8 million & 3,701 ms & 37.0 \\
+        Mask R-CNN, ResNet-50-FPN & 853 by 800 & 44.4 million & 3,966 ms & 37.9 \\
+        Faster R-CNN, MobileNetV3-FPN & 853 by 800 & 19.4 million & 406 ms & 32.8 \\
+        Faster R-CNN, MobileNetV3-FPN, 320 & 341 by 320 & 19.4 million & 110 ms & 22.8 \\
+        \addlinespace[0.2em]
+        \multicolumn{5}{@{}l}{\textit{One stage}} \\
+        RetinaNet, ResNet-50-FPN & 853 by 800 & 34.0 million & 4,405 ms & 36.4 \\
+        FCOS, ResNet-50-FPN & 853 by 800 & 32.3 million & 4,144 ms & 39.2 \\
+        SSD300, VGG-16 & 300 by 300 & 35.6 million & 861 ms & 25.1 \\
+        SSDLite320, MobileNetV3 & 320 by 320 & 3.4 million & 42 ms & 21.3 \\
+        \bottomrule
+    \end{tabular}}
+    \src{Time per image: the whole call of the torchvision model on one photograph of 512 by 480 pixels, with its resizing and suppression, batch of one, one thread pinned to one core of an Intel Core Ultra 9 285H laptop processor, PyTorch 2.15. Median of 6 calls in one measured session, while other jobs ran on the machine: the calls of one detector differed by up to 1.4 times, and sessions under a heavier load gave times about twice as long. AP: the box AP that torchvision publishes for the same weight file on COCO val2017.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The time belongs to the detector, the input size, the library and the machine together.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Speed Against Accuracy}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{images/detection-one-stage-instance/speed_accuracy.pdf}\\[0.1em]
+        {\scriptsize Measured time on one processor thread, on a logarithmic axis, against the published AP of the same weight file.\par}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{One backbone, four detectors:} 3,701 to 4,405 ms and 36.4 to 39.2 AP. The times differ by a factor of 1.2, less than repeated calls of one detector: one stage or two is not what separates them.
+            \item \textbf{The backbone.} Faster R-CNN with MobileNetV3 is 9.1 times faster at the same input, and 4.2 points lower. With it come 3 pyramid maps in place of 5, and 354 proposals in place of 1,000 (149 at 320 pixels).
+            \item \textbf{The input size.} At 320 pixels the same detector sees 6.3 times fewer pixels, is 3.7 times faster again and loses another 10.0 points.
+            \item \textbf{Both, and a light head.} SSDLite320 is 89 times faster than Faster R-CNN with ResNet-50, and 15.7 points lower.
+            \item Training recipes differ among the files: an AP gap of a point or two says little about the designs.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where the Time Goes}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        Detector & Backbone & Proposals & Second stage & Dense head & Rest \\
+        \midrule
+        Faster R-CNN, ResNet-50-FPN & 68\% & 19\% & 12\% & & 1\% \\
+        Mask R-CNN, ResNet-50-FPN & 64\% & 18\% & 17\% & & 1\% \\
+        RetinaNet, ResNet-50-FPN & 50\% & & & 48\% & 2\% \\
+        FCOS, ResNet-50-FPN & 57\% & & & 42\% & 1\% \\
+        Faster R-CNN, MobileNetV3-FPN, 320 & 32\% & 5\% & 57\% & & 6\% \\
+        SSDLite320, MobileNetV3 & 50\% & & & 16\% & 34\% \\
+        \bottomrule
+    \end{tabular}}
+    \src{Shares of the summed time of the 6 calls of each detector, from timers around the parts of the torchvision models, each rounded to a whole per cent. Backbone: with its feature pyramid. Rest: the resizing of the image and, in the one-stage detectors, the decoding of the boxes and the suppression.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{The second stage is the small part.} Classifying and refining a thousand regions takes 12\% of Faster R-CNN. The dense head of RetinaNet, on every position of five maps, takes 48\%.
+        \item \textbf{With a light backbone the other parts show:} the second stage is more than half of Faster R-CNN at 320 pixels, and the steps around the network are 34\% of SSDLite.
+        \item \textbf{Reading a claim of speed:} which hardware, which input size, one image or a batch, with or without suppression.
+    \end{itemize}
+\end{frame}

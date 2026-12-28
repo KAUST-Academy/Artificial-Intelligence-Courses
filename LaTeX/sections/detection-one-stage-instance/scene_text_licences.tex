@@ -1,0 +1,113 @@
+\section{Scene Text and Licences}
+
+\begin{frame}{Text in a Scene as a Detection Case}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.34\textheight,keepaspectratio]{images/detection-one-stage-instance/scene_text_boxes.pdf}\\[0.1em]
+    {\scriptsize A page of printed text at an angle of 9.3 degrees: 13 lines on the left, 166 words on the right. The regions are groups of dark pixels found by a threshold; no detector was run. Blue: axis-aligned box. Red: rotated rectangle of smallest area. \srctext\par}
+    \vspace{0.15em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{Scene text detection} finds the words or lines on signs and labels in a photograph, for a second network to read.
+        \item \textbf{Long thin boxes.} The tight rectangle of a line is 507 by 13.8 pixels, 37 to 1, and that of a word 2.8 to 1 (medians). The best IoU of a 2:1 anchor with them is 0.13 and 0.73.
+        \item \textbf{Orientation.} The rotated rectangle of a line fills 16\% of its axis-aligned box.
+        \item \textbf{Suppression deletes correct boxes:} the axis-aligned boxes of neighbouring lines have a median IoU of 0.62.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Thin Boxes and Polygons}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.12}
+        \begin{tabular}{@{}L{4.37cm}r@{}}
+            \toprule
+            Change to a box & IoU \\
+            \midrule
+            100 by 100, moved by 4 & 0.923 \\
+            200 by 20, moved down by 4 & 0.667 \\
+            200 by 20, turned by $5^\circ$ & 0.643 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize IoU of a box with its changed copy, in pixels.\par}
+        \vspace{0.9em}
+        {\small
+        \begin{tabular}{@{}L{3.9cm}r@{}}
+            \toprule
+            Form of a text region & Numbers \\
+            \midrule
+            Axis-aligned box & 4 \\
+            Rotated box, with an angle & 5 \\
+            Quadrilateral, four corners & 8 \\
+            Polygon of $n$ points & $2n$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{A small error costs a thin box much more.} Four pixels take a square box to an IoU of 0.923 and a text line to 0.667. Matching thresholds and assignment rules tuned on compact objects are strict for text.
+            \item \textbf{The output has to follow the text:} a rotated box, a quadrilateral, or a polygon for curved text.
+            \item \textbf{A dense head for text.} EAST (Zhou et al., 2017) predicts at every pixel a text score and a geometry: the four distances to the sides of a rotated box and its angle, or eight offsets to the corners of a quadrilateral. It is the distance form of anchor-free detection with one more number.
+            \item \textbf{Annotations.} The scene text set of the ICDAR 2015 competition (Karatzas et al., 2015) has 1,670 photographs taken in passing, with every text region marked by its four corners.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Scripts That Run Right to Left}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}[x=1cm, y=1cm]
+            % Two word regions as quadrilaterals. The corner numbers run clockwise from the top-left corner in both.
+            \draw[gtbox, fill=KAUSTblue!8] (0,1.9) -- (3.6,2.25) -- (3.6,3.05) -- (0,2.7) -- cycle;
+            \draw[gtbox, fill=KAUSTblue!8] (0,0) -- (3.6,0.35) -- (3.6,1.15) -- (0,0.8) -- cycle;
+            \foreach \x/\y/\n in {0/2.7/1, 3.6/3.05/2, 3.6/2.25/3, 0/1.9/4, 0/0.8/1, 3.6/1.15/2, 3.6/0.35/3, 0/0/4} {
+                \fill[KAUSTblue] (\x,\y) circle (1.6pt);
+            }
+            \node[io, text=KAUSTblue, anchor=east] at (-0.08,2.75) {1};
+            \node[io, text=KAUSTblue, anchor=west] at (3.68,3.1) {2};
+            \node[io, text=KAUSTblue, anchor=west] at (3.68,2.2) {3};
+            \node[io, text=KAUSTblue, anchor=east] at (-0.08,1.85) {4};
+            \node[io, text=KAUSTblue, anchor=east] at (-0.08,0.85) {1};
+            \node[io, text=KAUSTblue, anchor=west] at (3.68,1.2) {2};
+            \node[io, text=KAUSTblue, anchor=west] at (3.68,0.3) {3};
+            \node[io, text=KAUSTblue, anchor=east] at (-0.08,-0.05) {4};
+            \draw[->, >=latex, KAUSTred, thick] (0.5,2.42) -- (3.1,2.67);
+            \draw[->, >=latex, KAUSTred, thick] (3.1,0.77) -- (0.5,0.52);
+            \node[io] at (1.8,3.35) {an English word};
+            \node[io] at (1.8,1.45) {an Arabic word};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Two word regions as four-point polygons. Blue numbers: the order of the corners in the annotation. Red arrow: the direction of reading.\par}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Arabic and English together.} EvArEST (Hassan et al., 2021) has 510 photographs of Arabic and English text. Each word is a four-point polygon that starts at its top-left corner and runs clockwise, stored with the language of the word.
+            \item \textbf{The box is the same, the reading is not.} An Arabic word is read from its right end. The polygon starts at the top-left corner in both languages, so the corner order does not say where reading begins. The language tag does.
+            \item One line of a sign can hold words of both directions, and the order of the words then changes direction inside the line. The detector passes on boxes. Their reading order is a second problem.
+            \item Most Arabic letters join to their neighbours, so a word is one or a few connected pieces: the natural unit to box, dots and marks included.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Licences of Detector Libraries}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.02}
+    \begin{tabular}{@{}L{3.6cm}L{2.0cm}L{7.5cm}@{}}
+        \toprule
+        Library & Code licence & What it asks of a project that builds on the code \\
+        \midrule
+        torchvision & BSD 3-Clause & Keep the copyright notice and the licence text. \\
+        Detectron2, MMDetection & Apache 2.0 & Keep the notices and state what was changed. \\
+        Ultralytics YOLO package & AGPL-3.0 & Pass on the whole work under the AGPL-3.0, with its source. Offer the source also to users who reach a modified version over a network. \\
+        \bottomrule
+    \end{tabular}}
+    \begin{itemize}\small
+        \setlength\itemsep{-0.1em}
+        \item The first two rows are permissive. The AGPL-3.0 (GNU Affero General Public License) is a \textbf{copyleft} licence: work built on the code must be passed on under the same licence. Ultralytics sells an Enterprise Licence for use that cannot meet these terms.
+        \item \textbf{Code, weights and data are licensed separately.} torchvision's repository says that its pretrained models ``may have their own licenses or terms and conditions derived from the dataset used for training''. Ultralytics states that models trained with its code fall under the AGPL-3.0 too.
+        \item \textbf{Coursework:} Ultralytics lists ``Academic research and university coursework'' under the AGPL-3.0, if the whole project is open-sourced. \textbf{For a product,} read all three licences first.
+    \end{itemize}
+    \src{Each licence was read in the repository of its library, and the Ultralytics options on the company's licence page.}
+\end{frame}

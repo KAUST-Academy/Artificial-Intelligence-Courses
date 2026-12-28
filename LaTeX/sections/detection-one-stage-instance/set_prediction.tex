@@ -1,0 +1,142 @@
+\section{Detection as Set Prediction}
+
+\begin{frame}{A Fixed Set of N Predictions}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[tens, minimum width=1.2cm, minimum height=0.9cm] (img) at (0,0) {image};
+        \node[lay, minimum width=1.5cm, minimum height=0.9cm] (bb) at (1.75,0) {backbone};
+        \node[tens, minimum width=2.4cm, minimum height=0.9cm] (seq) at (4.15,0) {sequence of\\$H/32 \cdot W/32$ positions};
+        \node[neck, minimum width=1.5cm, minimum height=0.9cm] (enc) at (6.5,0) {encoder\\6 layers};
+        \node[headlay, minimum width=1.5cm, minimum height=0.9cm] (dec) at (8.4,0) {decoder\\6 layers};
+        \node[opbox, minimum width=1.6cm, minimum height=0.9cm] (ffn) at (10.35,0) {class head\\box head};
+        \node[tens, minimum width=1.7cm, minimum height=0.9cm] (out) at (12.4,0) {$N$ pairs of\\class and box};
+        \node[tens, minimum width=3.3cm] (q) at (8.4,-1.15) {$N = 100$ object queries};
+        \draw[flow] (img) -- (bb);
+        \draw[flow] (bb) -- (seq);
+        \draw[flow] (seq) -- (enc);
+        \draw[flow] (enc) -- (dec);
+        \draw[flow] (dec) -- (ffn);
+        \draw[flow] (ffn) -- (out);
+        \draw[flow] (q) -- (dec);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize DETR (Carion et al., 2020). The object queries are learned vectors, the same for every image.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{The image side.} The last map of a ResNet-50, at stride 32, is flattened into a sequence with positional encodings: $25 \cdot 34 = 850$ positions for an image of 800 by 1,066 pixels. The encoder relates all positions by self-attention.
+        \item \textbf{The object side.} The decoder starts from $N$ \textbf{object queries}. In each layer a query attends to the other queries and, by cross-attention, to the encoded image. All $N$ are decoded at once.
+        \item \textbf{The outputs.} Each query gives a distribution over $K + 1$ classes, the extra one meaning ``no object'', and a box $(c_x, c_y, w, h)$ in fractions of the image size.
+        \item No grid and no anchors: a prediction is not tied to a position. Most of the $N$ must answer ``no object''.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Which Prediction Learns Which Object}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item A set has no order. Prediction 17 belongs to no cell and no anchor, so geometry cannot say which object it should learn. The loss decides, for each image and at each training step.
+        \item \textbf{The assignment problem.} Given $N$ predictions, $G \leq N$ objects and a cost $\mathcal{C}(i, j)$ of giving object $j$ to prediction $i$, find the one-to-one assignment $\sigma$ of lowest total cost:
+        \[ \hat{\sigma} = \operatorname*{arg\,min}_{\sigma} \sum_{j = 1}^{G} \mathcal{C}\big(\sigma(j),\, j\big), \qquad \sigma(j) \neq \sigma(j') \ \text{ for } j \neq j' . \]
+        $\sigma(j)$ is the prediction that receives object $j$. No prediction receives two objects.
+        \item There are $N! / (N - G)!$ assignments: 120 for 6 predictions and 3 objects, $6.3 \cdot 10^{19}$ for 100 predictions and 10 objects. The \textbf{Hungarian method} (Kuhn, 1955) and its successors find the optimum exactly without trying them all.
+        \item In practice it is one library call, \texttt{scipy.optimize.linear\_sum\_assignment}. One solve for 100 predictions and 20 objects took 11 microseconds in one measured run on a laptop processor.
+        \item The matching is not differentiated. It only selects the pairs that enter the loss.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Matching Cost}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item The cost of giving object $j$, with class $c_j$ and box $g_j$, to prediction $i$, with class probabilities $\hat{p}_i$ and box $b_i$:
+        \[ \mathcal{C}(i, j) = -\hat{p}_i(c_j) + \lambda_{L1}\, \lVert b_i - g_j \rVert_1 + \lambda_{\text{iou}}\, \big( 1 - \GIoU(b_i, g_j) \big), \quad \lambda_{L1} = 5, \ \lambda_{\text{iou}} = 2 . \]
+        \item \textbf{Class term:} the probability that the prediction gives to the class of the object, used as it is, without a logarithm.
+        \item \textbf{Box terms:} the L1 distance of the boxes as $(c_x, c_y, w, h)$ in fractions of the image, and the GIoU loss. L1 alone would weigh a small box less than a large one for the same relative error. The GIoU term has no scale.
+        \item \textbf{One entry worked out.} Prediction 1 gives probability 0.90 to the class of object A. Their boxes differ by 0.0734 in L1 and have $\GIoU = 0.5854$:
+        \[ \mathcal{C}(1, \text{A}) = -0.90 + 5 \cdot 0.0734 + 2 \cdot 0.4146 = 0.30 . \]
+        \item A prediction that is close to an object and sure of its class is the cheap choice for that object.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Six Predictions, Three Objects}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.53\textheight,keepaspectratio]{images/detection-one-stage-instance/matching_cost_matrix.pdf}\\[0.1em]
+    {\scriptsize Left: three ground-truth boxes and six predicted boxes; A and B have the same class. Right: the cost of every pair. Red: the optimal assignment. Dotted orange: the two cells that a greedy choice takes in its place.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item Prediction 1 lies between A and B (IoU 0.590 and 0.179) and is sure of the class. Prediction 2 sits on A (IoU 0.653).
+        \item \textbf{Greedy,} lowest cell first: 1 takes A, and B is left with 3. Total $0.30 + 2.71 - 0.09 = 2.92$.
+        \item \textbf{Optimal:} 2 takes A and 1 takes B. Total $0.64 + 1.76 - 0.09 = 2.31$. Predictions 3, 5 and 6 get the target ``no object''.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Solve in Code and the Loss That Follows}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+# cost[i, j]: prediction i matched with object j
+cost = np.array([[0.30, 1.76,  8.91],
+                 [0.64, 3.43,  9.14],
+                 [4.69, 2.71,  7.38],
+                 [9.03, 7.45, -0.09],
+                 [7.30, 8.80,  7.40],
+                 [7.71, 6.06,  6.17]])
+rows, cols = linear_sum_assignment(cost)
+print(rows, cols)
+print(cost[rows, cols])
+print(cost[rows, cols].sum().round(2))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+[0 1 3] [1 0 2]
+[ 1.76  0.64 -0.09]
+2.31
+\end{lstlisting}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Rows 0, 1 and 3 are predictions 1, 2 and 4. They receive the objects of columns 1, 0 and 2: B, A and C.
+            \item The matrix may have more rows than columns. The rows left out are the unmatched predictions.
+            \item \textbf{The loss after the matching} sums over all $N$ predictions. A matched one pays $-\log \hat{p}_i(c_j)$ and the box loss $\lambda_{L1} \lVert b_i - g_j \rVert_1 + \lambda_{\text{iou}} (1 - \GIoU)$. An unmatched one pays $-\log \hat{p}_i(\text{no object})$, multiplied by 0.1.
+            \item The weight of 0.1 answers the same imbalance as the focal loss: with $N = 100$ and three objects, 97 predictions have none.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why Suppression Is No Longer Needed}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A dense detector is trained to repeat itself.} Its assignment rule makes many positions positive for one object, 88 anchors for three objects in the drawn image. Duplicates are what the loss asks for, and suppression removes them afterwards.
+        \item \textbf{With a one-to-one matching the loss asks for one.} A second prediction on the same object is unmatched, its target is ``no object'', and the loss penalises it.
+        \item \textbf{A prediction can only obey if it knows the others.} Self-attention among the queries carries this: a query can lower its score when another one already covers the object.
+        \item \textbf{The check in the paper.} Suppression applied to the output of the first decoder layer raised the AP, since one layer is ``prone to making multiple predictions for the same object''. It helped less with every layer, and after the last ones it gave ``a small loss in AP as NMS [non-maximum suppression] incorrectly removes true positive predictions''.
+        \item \textbf{What is gained:} no suppression threshold, and no true object lost because it overlaps another. YOLOv10 brings the idea to a dense detector: a one-to-one head, used alone at test time, is trained beside a head with many positives.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Made the First Version Slow to Train}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        Detector (published) & Epochs & AP & AP, small & AP, large & Images per second \\
+        \midrule
+        Faster R-CNN, ResNet-50-FPN & 109 & 42.0 & 26.6 & 53.4 & 26 \\
+        DETR, ResNet-50 & 500 & 42.0 & 20.5 & 61.1 & 28 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    \src{Carion et al.\ (2020), Table 1 and section 4: COCO validation set. The first row is the authors' strengthened baseline with a long schedule. Speed as measured by the authors.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The same AP with 4.6 times as many passes over the training set. Large objects gain 7.7 points and small ones lose 6.1.
+        \item \textbf{Attention has to learn where to look:} at the start its weights are nearly uniform over all positions (Zhu et al., 2021). And each image supplies only \textbf{one positive per object}.
+        \item \textbf{One coarse map.} Self-attention compares all pairs of positions: 722,500 pairs at stride 32, and 249 times as many on the stride-8 map that small objects need.
+        \item \textbf{Deformable DETR} (Zhu et al., 2021) attends to a few sampled points on maps of several strides, and reports better results with ten times fewer epochs. RT-DETR (Zhao et al., 2024) is a later design for real-time use.
+    \end{itemize}
+\end{frame}

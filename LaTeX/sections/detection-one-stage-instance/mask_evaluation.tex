@@ -1,0 +1,96 @@
+\section{Mask Resolution and Mask Metrics}
+
+\begin{frame}{Measured: What a 28 by 28 Mask Can Represent}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.40\textheight,keepaspectratio]{images/detection-one-stage-instance/mask_resolution.pdf}\\[0.1em]
+    {\scriptsize A ring in a box of 448 by 448 pixels, where one cell of a $28 \times 28$ mask covers 16 by 16 pixels. Each cell holds the share of its area that the ring covers; the mask is enlarged with bilinear interpolation and thresholded at 0.5. Blue: recovered. Red: lost. Orange: added. Inside each ring: the framed piece at four times the size.\par}
+    \vspace{0.15em}
+    \begin{itemize}\small
+        \setlength\itemsep{-0.1em}
+        \item The best case: a head that outputs its target exactly. What remains is the error of the resolution alone.
+        \item \textbf{Compact shapes survive.} A disc returns with an IoU of 0.993 and a five-armed star with 0.955: the fractions in the cells at the outline carry its position.
+        \item \textbf{Thin parts do not.} A ring two cells thick returns with 0.955, one cell thick with 0.807, and half a cell thick with 0.013. A cell is $1/28$ of the box: 10 by 15 pixels for the orange of the photograph.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Mask IoU}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.2em}
+        \includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/detection-one-stage-instance/mask_iou_cases.pdf}\\[0.1em]
+        {\scriptsize Three pairs of drawn masks, in blue and in red, with their overlap in purple. The box of a mask is the smallest box around it. The discs have a radius of 90 pixels.\par}
+        \vspace{0.5em}
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}L{3.6cm}rr@{}}
+            \toprule
+            Pair & Box IoU & Mask IoU \\
+            \midrule
+            Two crossing bars & 1.000 & 0.039 \\
+            A disc and its square & 1.000 & 0.785 \\
+            A disc moved by 24 pixels & 0.765 & 0.710 \\
+            Detections 2 and 5 of the photograph & 0.403 & 0.419 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The \textbf{mask IoU} of two masks $M$ and $M'$ counts pixels, those in both over those in at least one:
+            \[ \IoU(M, M') = \frac{|M \cap M'|}{|M \cup M'|} . \]
+            \item \textbf{A box says where an object is. A mask says which pixels it owns.} Two bars that cross have the same box and share 3.9\% of their pixels.
+            \item A square mask around a disc has a box IoU of 1 and a mask IoU of $\pi / 4 = 0.785$.
+            \item The mask IoU can also be the higher one: the two detections on the orange overlap more as masks than as boxes. Suppression compares boxes, and kept both.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Mask Average Precision}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{The protocol of box AP, with one change.} Detections are sorted by score and matched to the ground-truth objects of their class, each object at most once. A detection is a true positive if its \emph{mask} IoU with the mask of the object reaches the threshold $\tau$. The precision-recall curve, the AP of a class and the means over classes and over $\tau$ from 0.50 to 0.95 follow as for boxes.
+        \item \textbf{The score is the class score of the box.} Nothing in it measures the quality of the mask.
+    \end{itemize}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        torchvision weights, ResNet-50-FPN & Box AP & Mask AP & Parameters & Time per image \\
+        \midrule
+        Faster R-CNN & 37.0 & & 41.8 million & 3,701 ms \\
+        Mask R-CNN & 37.9 & 34.6 & 44.4 million & 3,966 ms \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    \src{AP: published by torchvision for COCO val2017. Time: one processor thread of the laptop, median of 6 calls in one session. The calls of one detector differed by up to 1.4 times, far more than the 7\% between the two rows.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Mask AP is 3.3 points below the box AP of the same detections.} A mask must agree with the object along its whole outline.
+        \item \textbf{The mask head costs little, and the box AP is higher with it:} 2.6 million more parameters, and 0.9 points over Faster R-CNN, trained with the same torchvision recipe. He et al.\ report the same gap and attribute it to training on both tasks at once.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One-Stage Instance Segmentation}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}L{2.9cm}L{7.2cm}L{3.0cm}@{}}
+        \toprule
+        Method & How a mask is produced & What it does without \\
+        \midrule
+        Mask R-CNN\newline (He et al., 2017) & a head on the features of each detected box, at $28 \times 28$ & nothing \\
+        YOLACT\newline (Bolya et al., 2019) & 32 prototype masks for the whole image and 32 coefficients for each detection; the mask is their weighted sum, passed through a sigmoid and cut to the box & RoIAlign and a head for each region \\
+        SOLO\newline (Wang et al., 2020) & the image is divided into $S \times S$ cells; the cell that holds the centre of an object outputs its class and its full mask, one output channel per cell & boxes \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The one-stage ideas for boxes return for masks: cells responsible for the objects centred in them, one pass over the image, and suppression of duplicates at the end.
+        \item \textbf{Published:} YOLACT reports a mask AP of 29.8 on COCO at 33.5 images per second, and the Mask R-CNN paper 35.7 at 5 images per second with a ResNet-101 backbone. The two papers use different graphics cards, so only the order of magnitude compares.
+    \end{itemize}
+\end{frame}

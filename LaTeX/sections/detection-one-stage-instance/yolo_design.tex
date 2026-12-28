@@ -1,0 +1,110 @@
+\section{The YOLO Line as One Design}
+
+\begin{frame}{One Design in Five Decisions}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[tens, minimum width=1.5cm, minimum height=1.0cm] (img) at (0,0) {image\\$640 \times 640$};
+        \node[lay, minimum width=1.8cm, minimum height=1.0cm] (bb) at (2.45,0) {backbone};
+        \node[neck, minimum width=2.3cm, minimum height=1.0cm] (nk) at (5.25,0) {neck: maps of\\three strides, mixed};
+        \node[headlay, minimum width=1.4cm] (h1) at (8.2,0.75) {head};
+        \node[headlay, minimum width=1.4cm] (h2) at (8.2,0) {head};
+        \node[headlay, minimum width=1.4cm] (h3) at (8.2,-0.75) {head};
+        \node[tens, minimum width=3.3cm, anchor=west] (o1) at (9.5,0.75) {stride 8: $80 \times 80$ cells};
+        \node[tens, minimum width=3.3cm, anchor=west] (o2) at (9.5,0) {stride 16: $40 \times 40$ cells};
+        \node[tens, minimum width=3.3cm, anchor=west] (o3) at (9.5,-0.75) {stride 32: $20 \times 20$ cells};
+        \draw[flow] (img) -- (bb);
+        \draw[flow] (bb) -- (nk);
+        \draw[flow] (nk.east) -- (h1.west);
+        \draw[flow] (nk.east) -- (h2.west);
+        \draw[flow] (nk.east) -- (h3.west);
+        \draw[flow] (h1) -- (o1);
+        \draw[flow] (h2) -- (o2);
+        \draw[flow] (h3) -- (o3);
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The plan of the YOLO detectors since the third version. Every cell of the three maps outputs class scores and box numbers.\par}
+    \vspace{0.3em}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{A grid.} Every cell of a feature map predicts, and the cell at the centre of an object learns it.
+        \item \textbf{Direct prediction.} The cell outputs the box, measured from its own position. No proposals.
+        \item \textbf{Heads at several scales.} Fine maps for small objects, coarse maps for large ones.
+        \item \textbf{Decoupled heads.} Separate branches predict the class and the box.
+        \item \textbf{Anchor-free heads.} One prediction per cell, with no prior box shapes.
+    \end{enumerate}
+    \vspace{0.1em}
+    {\small\raggedright Decisions 1 and 2 date from 2015 and 2016, decision 3 from 2018, decisions 4 and 5 from 2021. Backbones, necks and training recipes changed with almost every release.\par}
+\end{frame}
+
+\begin{frame}{Direct Prediction from a Cell}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A cell in column $i$ and row $j$ outputs $(t_x, t_y, t_w, t_h)$ and an objectness score for each prior shape $(w^a, h^a)$. From the second version on:
+            \begin{align*}
+                c_x &= \big(i + \operatorname{sigmoid}(t_x)\big) \cdot \text{stride}, & w &= w^a\, e^{t_w}, \\
+                c_y &= \big(j + \operatorname{sigmoid}(t_y)\big) \cdot \text{stride}, & h &= h^a\, e^{t_h}.
+            \end{align*}
+            \item The sigmoid keeps the centre inside its cell. The anchor encoding $t_x = (c_x - c_x^a) / w^a$ lets it move anywhere, which the authors found unstable early in training.
+            \item The prior shapes come from a $k$-means clustering of the box sizes of the training set: 5 in the second version, 9 in the third.
+            \item \textbf{Three scales at 416 pixels:} grids of 13, 26 and 52 cells with 3 boxes per cell give 10,647 boxes of $4 + 1 + 80 = 85$ numbers each.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.74cm, y=0.74cm]
+            % Columns 2 to 7 and rows 0 to 4 of a grid, y downwards. Cell (4, 2); centre at (4.55, 2.40); size 4.73 by 3.62 cells.
+            \begin{scope}[yscale=-1]
+                \clip (1.9,-0.1) rectangle (7.3,4.7);
+                \fill[darkorange!30] (4,2) rectangle (5,3);
+                \foreach \c in {2,...,7} { \draw[gridline] (\c,-0.1) -- (\c,4.7); }
+                \foreach \r in {0,...,4} { \draw[gridline] (1.9,\r) -- (7.3,\r); }
+                \draw[black!60, thick, dash pattern=on 3pt off 2pt] (2.75,0.5) rectangle (6.25,4.5);
+                \draw[predbox, solid] (2.19,0.59) rectangle (6.91,4.21);
+                \fill[KAUSTred] (4.55,2.40) circle (1.6pt);
+            \end{scope}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Cell $(i, j) = (4, 2)$ in orange. Dashed: a prior of 3.5 by 4.0 cells around the centre of the cell. Red: the decoded box and its centre.\par}
+        \vspace{0.1em}
+        \begin{minipage}{0.97\linewidth}
+            \small\raggedright \textbf{Worked example,} stride 32, $t = (0.2, -0.4, 0.3, -0.1)$. The sigmoids of $0.2$ and $-0.4$ are $0.550$ and $0.401$: centre $(4.550, 2.401)$ cells, or $(145.6, 76.8)$ pixels. $e^{0.3} = 1.350$ and $e^{-0.1} = 0.905$: size $4.725$ by $3.619$ cells, or $151.2$ by $115.8$ pixels.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Decoupled and Anchor-Free Heads}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.92cm, y=1cm]
+            % Coupled head: one output layer for everything.
+            \node[io, anchor=west] at (-0.6,3.0) {\textbf{Coupled}};
+            \node[tens, minimum width=1.0cm] (f1) at (0,2.3) {map};
+            \node[lay, minimum width=1.2cm] (c1) at (1.8,2.3) {$1 \times 1$};
+            \node[tens, minimum width=2.6cm] (o1) at (4.75,2.3) {$A \cdot (4 + 1 + K)$\\channels};
+            \draw[flow] (f1) -- (c1);
+            \draw[flow] (c1) -- (o1);
+            % Decoupled head: two branches.
+            \node[io, anchor=west] at (-0.6,1.25) {\textbf{Decoupled}};
+            \node[tens, minimum width=1.0cm] (f2) at (0,0) {map};
+            \node[lay, minimum width=0.9cm] (r2) at (1.45,0) {$1 \times 1$};
+            \node[headlay, minimum width=1.5cm] (a2) at (3.2,0.55) {$3 \times 3$, twice};
+            \node[headlay, minimum width=1.5cm] (b2) at (3.2,-0.55) {$3 \times 3$, twice};
+            \node[tens, minimum width=1.75cm] (oa) at (5.35,0.55) {$K$ classes};
+            \node[tens, minimum width=1.75cm] (ob) at (5.35,-0.55) {4 box, 1 score};
+            \draw[flow] (f2) -- (r2);
+            \draw[flow] (r2.east) -- (a2.west);
+            \draw[flow] (r2.east) -- (b2.west);
+            \draw[flow] (a2) -- (oa);
+            \draw[flow] (b2) -- (ob);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The head on one feature map. Top: the third YOLO version, with $A = 3$ prior shapes. Bottom: YOLOX (Ge et al., 2021), with one prediction per cell.\par}
+        \column{0.51\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Coupled:} one layer outputs class scores and box numbers from the same features, although naming a class and placing four sides are different tasks.
+            \item \textbf{Decoupled:} a $1 \times 1$ layer, then one branch of two $3 \times 3$ layers for the classes and one for the box and its score. Ge et al.\ report that this ``greatly improves the converging speed''. RetinaNet had two branches from the start.
+            \item \textbf{Anchor-free:} YOLOX reduces the predictions of a cell from 3 to 1. The cell outputs four numbers directly: two offsets from its corner, and the height and width of the box.
+            \item No prior shapes have to be clustered for a new data set. What must be decided in their place is which cells learn which object.
+        \end{itemize}
+    \end{columns}
+\end{frame}

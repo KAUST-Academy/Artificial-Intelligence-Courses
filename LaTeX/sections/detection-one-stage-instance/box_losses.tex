@@ -1,0 +1,105 @@
+\section{Box Regression Losses}
+
+\begin{frame}{Smooth L1 on Four Numbers}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The detectors with anchors regress the encoded offsets $(t_x, t_y, t_w, t_h)$ of a box from its anchor, such as $t_x = (c_x - c_x^a) / w^a$ and $t_w = \log (w / w^a)$, with the \textbf{smooth L1 loss} (Girshick, 2015), summed over the four offsets. For the difference $d$ between a predicted and a target offset it is $0.5\, d^2$ if $|d| < 1$ and $|d| - 0.5$ otherwise: a squared error near zero, an absolute error far from it.
+            \item \textbf{It scores four numbers one by one, and the detector is judged by IoU.} The three predictions of the first table are equally wrong for an L1 loss on the corners, and their IoU differs.
+            \item \textbf{Scale.} Ten pixels are a large error for a small box. The anchor encoding divides by the anchor size. A head that outputs distances in pixels has no anchor to divide by.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}L{3.6cm}rr@{}}
+            \toprule
+            Prediction & L1 & IoU \\
+            \midrule
+            moved by $(10, 10)$ & 40 & 0.681 \\
+            one side moved out by 40 & 40 & 0.714 \\
+            two sides moved in by 20 & 40 & 0.640 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Ground truth $(100, 100, 200, 200)$. L1: the sum of the absolute differences of the four corner coordinates, in pixels.\par}
+        \vspace{0.8em}
+        {\small
+        \begin{tabular}{@{}L{3.2cm}rr@{}}
+            \toprule
+            Box moved by 10 pixels & IoU & $t_x$ \\
+            \midrule
+            side of 20 pixels & 0.333 & 0.50 \\
+            side of 200 pixels & 0.905 & 0.05 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize A square box and its copy moved sideways. $t_x$: the encoded offset for an anchor of the size of the box.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{IoU and GIoU as Losses}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{IoU loss:} $L_{\IoU} = 1 - \IoU(b, g)$ for a predicted box $b$ and its ground truth $g$. It scores the box as a whole and does not depend on scale. Yu et al.\ (2016) introduced it as $-\ln \IoU$, and FCOS uses it.
+            \item \textbf{Its blind spot:} boxes that do not overlap have $\IoU = 0$ at any distance. The loss is flat at 1 and its gradient is zero.
+            \item \textbf{Generalised IoU} (Rezatofighi et al., 2019). With $C$ the smallest box that encloses $b$ and $g$, and $|\cdot|$ an area,
+            \[ \GIoU(b, g) = \IoU(b, g) - \frac{|C| - |b \cup g|}{|C|} . \]
+            The second term is the share of $C$ that neither box covers.
+            \item $\GIoU$ is 1 for identical boxes and tends to $-1$ as they move apart: $L_{\GIoU} = 1 - \GIoU$ lies between 0 and 2.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{images/detection-one-stage-instance/box_losses.pdf}\\[0.1em]
+        {\scriptsize A box of side 100 and a copy moved sideways. While they overlap, they fill their enclosing box and the two IoU losses agree. Smooth L1 is that of the offset $t_x$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Worked Example: Boxes That Do Not Overlap}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision import ops
+
+g = torch.tensor([[100., 100., 200., 200.]])
+b = torch.tensor([[150., 100., 250., 200.],  # overlaps
+                  [200., 100., 300., 200.],  # touches
+                  [250., 100., 350., 200.],  # apart
+                  [300., 100., 400., 200.]]) # farther
+iou = ops.box_iou(b, g).flatten()
+giou = ops.generalized_box_iou(b, g).flatten()
+print(iou)
+print(giou)
+print(1 - iou)
+print(1 - giou)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+tensor([0.3333, 0.0000, 0.0000, 0.0000])
+tensor([ 0.3333,  0.0000, -0.2000, -0.3333])
+tensor([0.6667, 1.0000, 1.0000, 1.0000])
+tensor([0.6667, 1.0000, 1.2000, 1.3333])
+\end{lstlisting}
+        \column{0.43\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.018cm, y=0.018cm]
+            % g = (100, 100, 200, 200), b = (250, 100, 350, 200), C = (100, 100, 350, 200); y is drawn upwards.
+            \fill[gray!15] (100,100) rectangle (350,200);
+            \draw[black!60, thick, dash pattern=on 3pt off 2pt] (100,100) rectangle (350,200);
+            \draw[gtbox, fill=KAUSTblue!12] (100,100) rectangle (200,200);
+            \draw[predbox, solid, fill=KAUSTred!10] (250,100) rectangle (350,200);
+            \node[io, text=KAUSTblue] at (150,150) {$g$};
+            \node[io, text=KAUSTred] at (300,150) {$b$};
+            \node[io] at (225,150) {gap};
+            \node[io] at (225,222) {enclosing box $C$, 250 by 100};
+        \end{tikzpicture}\\[0.3em]
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Third row,} 50 pixels apart: $|b \cup g| = 20{,}000$ and $|C| = 25{,}000$, so $\GIoU = 0 - 5{,}000 / 25{,}000 = -0.2$.
+            \item \textbf{Fourth row,} 100 pixels apart: $|C| = 30{,}000$ and $\GIoU = -10{,}000 / 30{,}000 = -0.333$.
+            \item The IoU loss is 1 in the last three rows. The GIoU loss falls from 1.333 to 1.2 to 1 as $b$ approaches $g$: it has a slope to follow.
+        \end{itemize}
+    \end{columns}
+\end{frame}

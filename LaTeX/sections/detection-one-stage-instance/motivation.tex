@@ -1,0 +1,51 @@
+\section{One Pass Over the Image}
+
+\begin{frame}{One Stage in Place of Two}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item A two-stage detector proposes about a thousand regions, then classifies and refines each. A \textbf{one-stage detector} predicts a class and a box at every position of its feature maps, in one pass and with no proposals.
+    \end{itemize}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}llrrr@{}}
+        \toprule
+        Detector & Stages & Input & Time per image & Box AP (published) \\
+        \midrule
+        Faster R-CNN, ResNet-50-FPN & two & 853 by 800 & 3,701 ms & 37.0 \\
+        RetinaNet, ResNet-50-FPN & one & 853 by 800 & 4,405 ms & 36.4 \\
+        FCOS, ResNet-50-FPN & one & 853 by 800 & 4,144 ms & 39.2 \\
+        SSDLite320, MobileNetV3 & one & 320 by 320 & 42 ms & 21.3 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    \src{FPN: a feature pyramid network on the backbone. Time: torchvision detectors on one photograph, one thread of an Intel Core Ultra 9 285H laptop processor that also ran other jobs, median of 6 calls in one session; the calls of one detector differed by up to 1.4 times. AP: COCO's name for $\mAP_{50:95}$, averaged over IoU thresholds 0.50 to 0.95; published by torchvision for these files, COCO val2017.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item With one backbone and one input size, the three differ by less than repeated calls of one detector do. Dropping the second stage is not what makes a detector fast.
+        \item The fast detector, a light one-stage design, has a small backbone and a small input, and 15.7 points less AP than Faster R-CNN.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Decisions Inside a Detector}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{@{}L{2.6cm}L{2.7cm}L{2.3cm}L{2.3cm}L{2.7cm}@{}}
+        \toprule
+        Decision & Faster R-CNN & RetinaNet & FCOS & DETR \\
+        \midrule
+        Where a box is predicted & anchors, then about 1,000 regions & every anchor of five maps & every position of five maps & $N = 100$ learned queries \\
+        What the box is measured from & the anchor, then the region & the anchor & the position & nothing: image coordinates \\
+        Which predictions learn an object & IoU with its box, in both stages & IoU with its box & inside its box, by size & one prediction, by matching \\
+        Many background predictions & sampled sets of anchors and regions & focal loss & focal loss & low weight on ``no object'' \\
+        Loss on the box & smooth L1 & smooth L1 & IoU loss & L1 and GIoU \\
+        Duplicates & suppression & suppression & suppression & none to remove \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{minipage}{0.96\textwidth}
+        \small The first column is the two-stage detector. RetinaNet, FCOS and DETR are the three detectors that this lecture builds up, each as its paper describes it, and the rows give the order. Instance segmentation then adds one more head to the first column.
+    \end{minipage}
+\end{frame}

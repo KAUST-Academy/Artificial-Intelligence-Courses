@@ -1,0 +1,147 @@
+\section{Instance Segmentation: The Mask Head}
+
+\begin{frame}{From a Box to a Mask}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/detection-one-stage-instance/mask_rcnn_photo.pdf}\\[0.1em]
+        {\scriptsize The five detections with a score of at least 0.5 of Mask R-CNN with ResNet-50-FPN (torchvision weights trained on COCO): boxes, classes, scores and masks. \srcfruits\par}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Instance segmentation} returns, for each object, a class, a score and a binary mask $M \in \{0, 1\}^{H \times W}$ of its pixels. Two objects of one class get two masks.
+            \item \textbf{Mask R-CNN} (He et al., 2017) detects first and segments second. It is the two-stage detector with a third head that predicts a mask inside each detected box.
+            \item \textbf{What is right here.} The masks follow the outlines of the fruit and fill 67\% to 81\% of their boxes.
+            \item \textbf{What is wrong.} All five are called orange. Detection 2 is the orange; 1 is a lemon, 3 a kiwi and 4 a lime, for which COCO has no class.
+            \item Detection 5 is the lower part of the orange again: 98\% of its mask lies inside mask 2. The two boxes have an IoU of 0.403, below the suppression threshold of 0.5, so both survive.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Mask Head}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        % Upper row: the box head of the two-stage detector. Lower row: the mask head.
+        % Each row has its name above its first box.
+        \node[io, anchor=west, text=black!65] at (-0.05,2.27) {\textbf{Box head}};
+        \node[tens, minimum width=1.9cm, minimum height=0.8cm, text=black!65] (r1) at (0.95,1.65) {RoIAlign\\$7 \times 7 \times 256$};
+        \node[lay, minimum width=3.0cm, minimum height=0.8cm, draw=gray!70, fill=gray!10, text=black!65] (fc) at (3.9,1.65) {two fully connected\\layers of 1,024};
+        \node[tens, minimum width=3.4cm, minimum height=0.8cm, text=black!65] (cb) at (7.75,1.65) {$K + 1$ class scores,\\$4K$ box offsets};
+        \draw[flow] (r1) -- (fc);
+        \draw[flow] (fc) -- (cb);
+        \node[io, anchor=west] at (-0.05,0.62) {\textbf{Mask head}};
+        \node[tens, minimum width=1.9cm, minimum height=0.8cm] (r2) at (0.95,0) {RoIAlign\\$14 \times 14 \times 256$};
+        \node[lay, minimum width=1.9cm, minimum height=0.8cm] (c4) at (3.15,0) {four $3 \times 3$\\layers, 256};
+        \node[tens, minimum width=1.5cm, minimum height=0.8cm] (t1) at (5.2,0) {$14 \times 14$\\$\times\, 256$};
+        \node[headlay, minimum width=1.8cm, minimum height=0.8cm] (up) at (7.15,0) {upsampling\\by 2};
+        \node[tens, minimum width=1.5cm, minimum height=0.8cm] (t2) at (9.1,0) {$28 \times 28$\\$\times\, 256$};
+        \node[lay, minimum width=1.0cm, minimum height=0.8cm] (c1) at (10.75,0) {$1 \times 1$};
+        \node[tens, minimum width=2.0cm, minimum height=0.8cm] (out) at (12.7,0) {$K$ masks of\\$28 \times 28$};
+        \draw[flow] (r2) -- (c4);
+        \draw[flow] (c4) -- (t1);
+        \draw[flow] (t1) -- (up);
+        \draw[flow] (up) -- (t2);
+        \draw[flow] (t2) -- (c1);
+        \draw[flow] (c1) -- (out);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The two heads that Mask R-CNN applies to the feature pyramid inside one region, as built by torchvision. Grey: the box head of the two-stage detector.\par}
+    \vspace{-0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{-0.15em}
+        \item \textbf{Convolutions only.} A fully connected layer would flatten the region into a vector. RoIAlign samples the features of a region on a fixed grid by bilinear interpolation, without rounding. The mask head keeps this layout to the output, so each output cell stays over the part of the region that it describes. This is why masks need the exact sampling of RoIAlign.
+        \item \textbf{The upsampling layer} is learned and doubles the side of the map: each input cell writes a block of $2 \times 2$ output cells (a transposed convolution with a $2 \times 2$ kernel and stride 2).
+        \item \textbf{Size.} The four layers hold 2,360,320 parameters, the upsampling layer 262,400 and the last layer 23,387 for torchvision's 91 class outputs: 2,646,107 together, 6.0\% of the network.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Binary Mask per Class}
+    \begin{itemize}\small
+        \setlength\itemsep{0.05em}
+        \item The mask head outputs $K m^2$ numbers for each region: $K$ masks of $m \times m$ cells, here $m = 28$. Each passes through its own sigmoid: $\hat{p}^{\,k}_{uv}$ is the probability that cell $(u, v)$ belongs to the object, if the object is of class $k$.
+        \item For a region whose object has class $k$ and target mask $y \in [0, 1]^{m \times m}$, the loss is the mean binary cross-entropy over the cells of mask $k$. The other $K - 1$ masks receive no loss:
+        \[ L_{\text{mask}} = -\frac{1}{m^2} \sum_{u, v} \Big[\, y_{uv} \log \hat{p}^{\,k}_{uv} + (1 - y_{uv}) \log\big(1 - \hat{p}^{\,k}_{uv}\big) \Big] . \]
+        \item The loss on one region is $L = L_{\text{cls}} + L_{\text{box}} + L_{\text{mask}}$. Only positive regions, with an IoU of at least 0.5 with a ground-truth box, have a mask loss.
+        \item \textbf{The classes do not compete.} The box head names the class. The mask head answers one question for each class separately: which cells of this box belong to the object. A softmax over the classes at each cell would make it decide the class again, cell by cell.
+        \item \textbf{Published comparison:} per-class sigmoid masks reach a mask AP of 30.3, and a softmax over classes 24.8, with the same ResNet-50 network on COCO (He et al., 2017, Table 2b).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Training Target of a Mask}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/detection-one-stage-instance/mask_target.pdf}\\[0.1em]
+        {\scriptsize Left: an object, its ground-truth box (blue) and a region proposed by the first stage (dashed red), with an IoU of 0.672. Right: the target for this region, in the proportions of the region.\par}
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The target is the part of the ground-truth mask inside the \emph{proposed region}, sampled on a grid of $28 \times 28$. It is cut where the region ends, even if the object goes on.
+            \item \textbf{Here} the region is 140 by 160 pixels, and one cell covers 5.0 by 5.7 pixels. 516 cells are 1, 198 are 0 and 70 at the outline lie in between: torchvision samples the binary mask with RoIAlign, which gives fractions where a cell straddles the outline.
+            \item 88.6\% of the object lies inside the region. The other 11.4\% cannot appear in this mask.
+            \item \textbf{A mask is never larger than its box.} At test time it is pasted inside the predicted box, so a box that cuts an object cuts its mask.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Mask Head in torchvision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision.models import detection
+
+model = detection.maskrcnn_resnet50_fpn(
+    weights=None, weights_backbone=None).eval()
+heads = model.roi_heads
+x = torch.zeros(5, 256, 14, 14)   # features of 5 regions
+with torch.no_grad():
+    h = heads.mask_head(x)        # four 3 x 3 layers
+    z = heads.mask_predictor(h)   # upsample, then 1 x 1
+print(h.shape)
+print(z.shape)
+
+labels = torch.tensor([1, 1, 17, 52, 52])
+picked = z[torch.arange(5), labels]   # one per region
+print(picked.shape)
+
+def count(m):
+    return sum(p.numel() for p in m.parameters())
+print(count(heads.mask_head))
+print(count(heads.mask_predictor))
+\end{lstlisting}
+        \column{0.41\textwidth}
+\begin{lstlisting}[style=py]
+torch.Size([5, 256, 14, 14])
+torch.Size([5, 91, 28, 28])
+torch.Size([5, 28, 28])
+2360320
+285787
+\end{lstlisting}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Five regions enter as $14 \times 14$ maps of 256 channels and leave as 91 maps of $28 \times 28$ logits each.
+            \item Indexing with a class keeps one mask per region: in training the class of the matched object, at test time the predicted class.
+            \item $285{,}787 = 262{,}400 + 23{,}387$: the upsampling layer and the last layer.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Pasting the Mask Back}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Order at test time.} The box head scores the proposals, and suppression leaves at most 100 detections. Only then does the mask head run, on the final boxes.
+            \item \textbf{For each detection:} take the $28 \times 28$ map of the predicted class and apply the sigmoid; enlarge it to the size of the box with bilinear interpolation; threshold at 0.5; write the result into an empty $H \times W$ array at the position of the box.
+            \item \textbf{The probabilities are enlarged, and the threshold comes last.} Enlarging a mask of zeros and ones would leave steps of one cell in the outline.
+            \item \textbf{Detection 2:} a box of 279 by 410 pixels, so one cell covers 10.0 by 14.6 pixels. 563 of the 784 cells are above 0.5, and the final mask has 81,725 pixels.
+            \item torchvision returns the enlarged probabilities, a tensor of shape $(17, 1, 480, 512)$ here, and leaves the threshold to the user.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        \vspace{0.3em}
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/detection-one-stage-instance/mask_paste.pdf}\\[0.1em]
+        {\scriptsize Detection 2 of the photograph. Left: the output of the mask head for the predicted class, drawn in the proportions of the box. Right: the outline of the final mask. \srcfruits\par}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,128 @@
+\section{Dense Prediction on a Grid}
+
+\begin{frame}{A Grid of Predictions}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        % A 7 by 7 grid with cells of 0.4 cm. The object has its centre in the cell of column 3, row 4 (from the top).
+        \fill[gray!8] (0,0) rectangle (2.8,2.8);
+        \fill[KAUSTblue!20] (1.3,1.34) ellipse [x radius=0.72, y radius=0.56];
+        \fill[darkorange!55] (1.2,1.2) rectangle (1.6,1.6);
+        \foreach \i in {0,...,7} {
+            \draw[gridline] (0.4*\i,0) -- (0.4*\i,2.8);
+            \draw[gridline] (0,0.4*\i) -- (2.8,0.4*\i);
+        }
+        \draw[gtbox] (0.58,0.78) rectangle (2.02,1.9);
+        \fill[black] (1.3,1.34) circle (1.4pt);
+        % The 30 numbers of the marked cell.
+        \foreach \j/\lab in {0/c_x, 1/c_y, 2/w, 3/h, 4/s} {
+            \node[draw=KAUSTblue, fill=KAUSTblue!10, minimum width=0.38cm, minimum height=0.48cm, inner sep=0pt, font=\sffamily\scriptsize] at (4.59+0.38*\j,1.75) {$\lab$};
+            \node[draw=KAUSTcyan!80!black, fill=KAUSTcyan!12, minimum width=0.38cm, minimum height=0.48cm, inner sep=0pt, font=\sffamily\scriptsize] at (6.49+0.38*\j,1.75) {$\lab$};
+        }
+        \foreach \j in {0,...,19} {
+            \node[draw=KAUSTred, fill=KAUSTred!8, minimum width=0.2cm, minimum height=0.48cm, inner sep=0pt] at (8.3+0.2*\j,1.75) {};
+        }
+        \draw[brace] (6.3,1.43) -- node[below=3pt, io] {box 1} (4.4,1.43);
+        \draw[brace] (8.2,1.43) -- node[below=3pt, io] {box 2} (6.3,1.43);
+        \draw[brace] (12.2,1.43) -- node[below=3pt, io] {$K = 20$ class probabilities} (8.2,1.43);
+        \draw[flow] (1.6,1.4) -- (4.3,1.75);
+        \node[io, anchor=west] at (4.4,2.4) {the $5B + K = 30$ numbers of the marked cell, with $B = 2$ boxes};
+        \node[io, anchor=west] at (4.4,0.4) {whole output: $S \times S \times (5B + K) = 7 \times 7 \times 30 = 1{,}470$ numbers, 98 boxes};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The first YOLO detector (Redmon et al., 2016), with $S = 7$ and 20 classes. Blue: the box of an object. Orange: the cell that holds its centre.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The image is divided into $S \times S$ cells. The cell that contains the centre of an object is responsible for it. No region is proposed and no window is cut out.
+        \item A box is $(c_x, c_y, w, h)$ and a score $s$: the centre as an offset inside the cell, the size as a fraction of the image, and a confidence trained towards the IoU of the box with the object, or towards 0 in an empty cell.
+        \item \textbf{Limit:} one set of class probabilities per cell, and 49 cells. Two small objects centred in one cell cannot both be reported.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Several Maps, Several Boxes per Position}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.12}
+        \setlength{\tabcolsep}{3pt}
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            Level & Stride & Map & Positions & Anchors \\
+            \midrule
+            $P_3$ & 8 & $80 \times 80$ & 6,400 & 57,600 \\
+            $P_4$ & 16 & $40 \times 40$ & 1,600 & 14,400 \\
+            $P_5$ & 32 & $20 \times 20$ & 400 & 3,600 \\
+            $P_6$ & 64 & $10 \times 10$ & 100 & 900 \\
+            $P_7$ & 128 & $5 \times 5$ & 25 & 225 \\
+            \midrule
+            Sum & & & 8,525 & 76,725 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize RetinaNet as built by torchvision, for an input of 640 by 640 pixels, with $A = 9$ anchors per position.\par}
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A grid cell is one position of a feature map. A \textbf{dense head} runs on every position of every pyramid level $P_l$ and predicts, for each of the $A$ anchors there, $K$ class scores and 4 box offsets.
+            \item \textbf{RetinaNet} (Lin et al., 2017): $A = 9$, three sizes in three shapes. With $K = 80$ one image has $76{,}725 \cdot 80 = 6{,}138{,}000$ class scores and 306,900 offsets.
+            \item 75\% of the anchors are on the finest level.
+            \item \textbf{The head} has two branches, for the classes and for the boxes: four $3 \times 3$ layers of 256 channels each, and an output layer with $K\!A$ or $4A$ filters. The five levels share its weights.
+            \item \textbf{SSD} (Liu et al., 2016) had this plan on six maps: 8,732 boxes for an input of 300 by 300.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Output Tensors in torchvision}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision.models import detection
+
+model = detection.retinanet_resnet50_fpn(
+    weights=None, weights_backbone=None).eval()
+x = torch.zeros(1, 3, 640, 640)
+with torch.no_grad():
+    maps = list(model.backbone(x).values())
+    out = model.head(maps)
+
+for f in maps:                    # five pyramid levels
+    print(tuple(f.shape), "stride", 640 // f.shape[-1])
+gen = model.anchor_generator
+A = gen.num_anchors_per_location()[0]
+n = sum(f.shape[-2] * f.shape[-1] for f in maps)
+print(A, n, n * A)
+print(out["cls_logits"].shape)       # anchors by K
+print(out["bbox_regression"].shape)  # anchors by 4
+\end{lstlisting}
+        \column{0.42\textwidth}
+\begin{lstlisting}[style=py]
+(1, 256, 80, 80) stride 8
+(1, 256, 40, 40) stride 16
+(1, 256, 20, 20) stride 32
+(1, 256, 10, 10) stride 64
+(1, 256, 5, 5) stride 128
+9 8525 76725
+torch.Size([1, 76725, 91])
+torch.Size([1, 76725, 4])
+\end{lstlisting}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item One row per anchor, the five levels joined end to end.
+            \item $K$ is 91 here: COCO numbers its 80 classes with identifiers up to 90, and torchvision keeps one output per identifier.
+            \item The class outputs are logits. Each has its own sigmoid: $K$ binary decisions per anchor, and no background class.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{From the Output Tensor to Detections}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.46\textheight,keepaspectratio]{images/detection-one-stage-instance/dense_to_detections.pdf}\\[0.1em]
+    {\scriptsize RetinaNet with ResNet-50-FPN (torchvision weights trained on COCO) on a photograph that the model resizes to 853 by 800 pixels. \srcfruits\par}
+    \vspace{0.15em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Raw output:} 129,654 anchors and 11,798,514 class scores. A \textbf{score threshold} $s_{\min} = 0.05$ leaves 1,896 scores, whose boxes are decoded from the anchors and offsets.
+        \item \textbf{Non-maximum suppression} per class with $\tau_{\text{nms}} = 0.5$ leaves 70 detections, three of them with a score of at least 0.5.
+        \item The three are labelled orange: an orange, a lemon and a lime. COCO has no class for the last two.
+    \end{itemize}
+\end{frame}

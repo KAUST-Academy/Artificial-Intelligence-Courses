@@ -1,0 +1,147 @@
+\section{Background, Objects and the Focal Loss}
+
+\begin{frame}{Counting Positions for One Image}
+    \centering
+    \includegraphics[width=0.86\textwidth,height=0.44\textheight,keepaspectratio]{images/detection-one-stage-instance/imbalance_counts.pdf}\\[0.1em]
+    {\scriptsize A drawn image of 640 by 640 pixels with objects of 340 by 310, 140 by 160 and 48 by 40 pixels. Left: their boxes and, in orange, the positive anchors. Right: all anchors of RetinaNet by label.\par}
+    \vspace{0.15em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{The rule of RetinaNet:} an anchor is \textbf{positive} if its IoU with an object is at least 0.5, \textbf{background} if its best IoU is below 0.4, and left out of the loss in between.
+        \item 88 anchors are positive (31, 23 and 34 for the three objects) and 76,411 are background: \textbf{868 background anchors for each positive one}.
+        \item A two-stage detector avoids this ratio: its first stage passes on one or two thousand regions, and its second stage trains on a sampled set. RetinaNet samples nothing, and changes the loss.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Easy Background Outweighs the Objects}
+    Let $p_t$ be the probability that the classifier gives to the \emph{true} label of an anchor: $p_t = p$ for a positive anchor and $p_t = 1 - p$ for a background anchor, where $p$ is the predicted probability of ``object''. The cross-entropy of one anchor is $-\log p_t$.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabular}{@{}llrrrr@{}}
+        \toprule
+        Anchors & State & Loss of one & Count & Sum & Share \\
+        \midrule
+        Background, already right & $p_t = 0.99$ & 0.01005 & 76,411 & 768.0 & 92.6\% \\
+        Positive, still uncertain & $p_t = 0.5$ & 0.6931 & 88 & 61.0 & 7.4\% \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.5em}
+    \src{A worked case with the counts of the drawn image and one object class. The two states are assumed, to show the sums.}
+    \vspace{0.2em}
+    \begin{itemize}
+        \setlength\itemsep{0.3em}
+        \item A background anchor costs 69 times less than a positive one, and there are 868 times as many: the background supplies 92.6\% of the loss.
+        \item \textbf{A weight per class,} 0.75 on the positives and 0.25 on the background, gives sums of 45.7 and 192.0. The background still holds 80.8\%.
+        \item A class weight treats all background anchors alike. It cannot tell the many that are already right from the few that are wrong.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Focal Loss}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Lin et al.\ (2017) multiply the cross-entropy of each example by a factor that depends on how well the example is already classified:
+            \[ \FL(p_t) = -\alpha_t\, (1 - p_t)^{\gamma}\, \log p_t . \]
+            \item \textbf{Setting 1, the focusing parameter} $\gamma \geq 0$. With $\gamma = 0$ the loss is the cross-entropy. With $\gamma = 2$ an example at $p_t = 0.9$ counts $(0.1)^2 = 1/100$ of its cross-entropy, and one at $p_t = 0.968$ about $1/1000$. An example at $p_t = 0.1$ keeps 81\%.
+            \item \textbf{Setting 2, the class weight} $\alpha_t$: $\alpha$ for a positive example and $1 - \alpha$ for a background one. No background anchor is sampled away.
+        \end{itemize}
+        \vspace{0.2em}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            $p_t$ & 0.1 & 0.5 & 0.9 & 0.99 \\
+            \midrule
+            $-\log p_t$ & 2.303 & 0.693 & 0.105 & 0.0101 \\
+            $\FL$, $\gamma = 2$ & 1.865 & 0.173 & 0.00105 & 0.0000010 \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize The two losses of one example, with $\alpha_t = 1$.\par}
+        \column{0.44\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{images/detection-one-stage-instance/focal_loss_curves.pdf}\\[0.1em]
+        {\scriptsize Top: the focal loss with $\alpha_t = 1$ for five values of $\gamma$. Bottom: the factor $(1 - p_t)^{\gamma}$ on a logarithmic axis, in the same colours.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Worked Sum Again, and the Published Result}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        & \multicolumn{2}{c}{Cross-entropy} & \multicolumn{3}{c}{Focal loss, $\gamma = 2$, $\alpha = 0.25$} \\
+        \cmidrule(lr){2-3}\cmidrule(l){4-6}
+        Anchors & Sum & Share & Loss of one & Sum & Share \\
+        \midrule
+        76,411 background at $p_t = 0.99$ & 768.0 & 92.6\% & $7.5 \cdot 10^{-7}$ & 0.058 & 1.5\% \\
+        88 positive at $p_t = 0.5$ & 61.0 & 7.4\% & 0.0433 & 3.812 & 98.5\% \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item The background sum falls by a factor of 13,333 and the positive sum by 16. A background anchor that is wrong, with $p_t = 0.1$, would still cost $0.75 \cdot 0.81 \cdot 2.303 = 1.40$.
+        \item The sum over all anchors is divided by the number of positive anchors, 88 here.
+        \item \textbf{Why} $\alpha = 0.25$ \textbf{weighs the positives less:} with $\gamma = 2$ the easy background is already taken out, and the paper finds that the best $\alpha$ falls as $\gamma$ rises.
+    \end{itemize}
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}lr@{}}
+        \toprule
+        RetinaNet, ResNet-50-FPN, images of 600 pixels (published) & COCO AP \\
+        \midrule
+        Cross-entropy with the best class weight, $\alpha = 0.75$ & 31.1 \\
+        Focal loss, $\gamma = 2$, $\alpha = 0.25$ & 34.0 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.7em}
+    \src{Lin et al.\ (2017), Table 1a and 1b: trained on the split trainval35k of COCO, tested on minival.}
+\end{frame}
+
+\begin{frame}[fragile]{The Loss in Code and the First Training Step}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+from torchvision.ops import sigmoid_focal_loss
+
+torch.set_printoptions(precision=5, sci_mode=False)
+z = torch.tensor([2.0, -1.0, 4.0, -3.0])    # logits
+y = torch.tensor([1.0, 1.0, 0.0, 0.0])      # targets
+p = torch.sigmoid(z)
+p_t = torch.where(y == 1, p, 1 - p)
+alpha_t = torch.where(y == 1, 0.25, 0.75)
+ce = -torch.log(p_t)
+fl = alpha_t * (1 - p_t) ** 2 * ce
+print(p_t)
+print(ce)
+print(fl)
+print(sigmoid_focal_loss(z, y, alpha=0.25, gamma=2))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+tensor([0.88080, 0.26894, 0.01799, 0.95257])
+tensor([0.12693, 1.31326, 4.01815, 0.04859])
+tensor([0.00045, 0.17547, 2.90618, 0.00008])
+tensor([0.00045, 0.17547, 2.90618, 0.00008])
+\end{lstlisting}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Two positives and two background outputs. The third is a confident mistake and keeps 72\% of its cross-entropy. The fourth is right and keeps 0.2\%.
+            \item \textbf{The first step.} Under cross-entropy, a classifier that starts at $p = 0.5$ gives every background anchor a loss of $\log 2$: 52,964 in all for the drawn image, against 61 for the positives.
+            \item RetinaNet sets the bias of its last classification layer to
+            \[ b = -\log\frac{1 - \pi}{\pi} = -4.595 \]
+            for $\pi = 0.01$, so that every output starts at $p = \pi$. The two cross-entropy sums are then 768 and 405.
+        \end{itemize}
+    \end{columns}
+\end{frame}

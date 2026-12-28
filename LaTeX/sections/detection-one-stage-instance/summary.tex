@@ -1,0 +1,36 @@
+\section{Summary}
+
+\begin{frame}{Summary}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A one-stage detector predicts at every position, in one pass.} A grid outputs $S \times S \times (5B + K)$ numbers, and RetinaNet scores 76,725 anchors for an image of 640 by 640 pixels. A score threshold and suppression turn the scores into detections.
+        \item \textbf{Almost every position is background:} 868 background anchors for each positive one. The focal loss $\FL(p_t) = -\alpha_t (1 - p_t)^{\gamma} \log p_t$ with $\gamma = 2$ and $\alpha = 0.25$ takes the share of easy background in a worked sum from 92.6\% to 1.5\%.
+        \item \textbf{The YOLO line is one design:} a grid, direct prediction from the cell, heads at three scales, then decoupled and anchor-free heads.
+        \item \textbf{Without anchors a position predicts its own box,} as four distances with a centre-ness score, or as a peak of a heat map. The assignment rule decides how many positions learn an object: 88, 141 or 3 for the same three objects.
+        \item \textbf{Smooth L1 scores four numbers and IoU scores the box.} GIoU keeps a slope when boxes do not overlap: $\GIoU = \IoU - (|C| - |b \cup g|) / |C|$, which is $-0.2$ for two boxes of side 100 that are 50 pixels apart.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summary (Continued)}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{A detector can predict a set.} A one-to-one matching of lowest total cost, an assignment problem solved by a library call, gives each object to one of $N$ predictions. The loss then penalises duplicates and suppression is not needed. The first version needed 500 epochs and was weak on small objects.
+        \item \textbf{The backbone and the input size set the speed before the number of stages does.} Four detectors with ResNet-50-FPN took 3,701 to 4,405 ms on one processor thread. SSDLite320 was 89 times faster than Faster R-CNN with ResNet-50-FPN, for 15.7 points of AP.
+        \item \textbf{Text is long, thin and turned,} so its detectors output rotated boxes or polygons. A right-to-left script needs its language stored with the polygon.
+        \item \textbf{Code, weights and data are licensed separately.} BSD and Apache are permissive, and the AGPL-3.0 asks that work built on the code is passed on under the same licence.
+        \item \textbf{The mask head adds $K$ binary masks of $28 \times 28$ to each detected box,} trained with a binary cross-entropy on the mask of the true class and pasted into the box at test time. Such a mask keeps compact shapes and loses parts thinner than a cell. Masks are scored with mask IoU and mask AP: 34.6 where the box AP is 37.9.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for Discussion}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.1em}
+        \item A dense head runs on maps with strides 8, 16 and 32 of an image of 512 by 512 pixels, with $A = 3$ anchors and $K = 20$ classes. How many anchors and how many class scores are there?
+        \item A background anchor is predicted with $p = 0.2$ of being an object. Compute its cross-entropy and its focal loss for $\gamma = 2$ and $\alpha = 0.25$.
+        \item A position lies 10 pixels from the left side and 90 from the right side of a box, and is centred vertically. Compute its centre-ness. What happens to its detection at test time?
+        \item Two boxes of 40 by 40 pixels are 20 pixels apart, side by side. Compute their IoU and their GIoU. Which loss tells the prediction to move?
+        \item In the worked matching, the prediction that was most sure of its class and overlapped object A was given to object B. Why is this the solution of lowest total cost?
+        \item A team reports 100 images per second and an AP of 40 for a detector. What must you know before comparing this with a time that you measured?
+        \item An object has a box of 560 by 280 pixels and a handle 6 pixels thick. Will the handle be in its $28 \times 28$ mask? Give the size of a mask cell and two ways to change the answer.
+    \end{enumerate}
+\end{frame}
