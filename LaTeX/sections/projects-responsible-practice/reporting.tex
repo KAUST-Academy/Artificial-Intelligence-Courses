@@ -1,0 +1,287 @@
+\section{Reporting a Deep Learning Result}
+
+\begin{frame}{From Training Runs to One Number}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[pdata, minimum width=1.9cm] (split) at (0,0) {split of\\the data};
+        \node[pstep, minimum width=1.9cm] (search) at (2.45,0) {search over\\settings};
+        \node[pstep, minimum width=1.9cm] (run) at (4.9,0) {training\\run};
+        \node[pstep, minimum width=1.9cm] (ckpt) at (7.35,0) {saved\\checkpoint};
+        \node[pstep, minimum width=1.9cm] (eval) at (9.8,0) {evaluation};
+        \node[pwarn, minimum width=1.2cm] (num) at (11.9,0) {97.8\%};
+        \draw[pedge] (split) -- (search);
+        \draw[pedge] (search) -- (run);
+        \draw[pedge] (run) -- (ckpt);
+        \draw[pedge] (ckpt) -- (eval);
+        \draw[pedge] (eval) -- (num);
+        \node[plabel] at (0,-0.9) {which images\\are test images};
+        \node[plabel] at (2.45,-0.9) {how many trials,\\for which rows};
+        \node[plabel] at (4.9,-0.9) {which seed,\\how many seeds};
+        \node[plabel] at (7.35,-0.9) {which epoch,\\chosen on what};
+        \node[plabel] at (9.8,-0.9) {on which set,\\how many times};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The steps that turn training runs into one reported number, and under each step the choice that the number does not show.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A results table for any model names the metric, the data, the baselines and a spread. A network adds four entries:
+        \begin{itemize}
+            \setlength\itemsep{0pt}
+            \item \textbf{the seeds and their spread:} two runs of the same code start from different weights and see the mini-batches in a different order;
+            \item \textbf{the tuning budget of every row:} the number of settings tried is part of the method;
+            \item \textbf{the selection rule for the checkpoint:} a run of 60 epochs produces 60 candidate models;
+            \item \textbf{the compute:} the hardware, the time of one run, and the number of runs.
+        \end{itemize}
+        \item Leave one entry out and the number can move. How far is measured here on the digits, one entry at a time.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Run Offers Sixty Checkpoints}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/projects-responsible-practice/epoch_selection.pdf}\\[0.1em]
+        {\scriptsize One training run on 300 images with Adam at a rate of 0.001. Red: accuracy on a test set of 250 images after each epoch. Blue: accuracy of the same weights on 747 further images that take no part in any choice.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A \textbf{checkpoint} is a copy of the weights saved during training, here one after each epoch.
+            \item One test image is worth 0.4 points. From epoch 31 to 60 the test accuracy moves between 89.6\% and 93.6\%, and the blue curve between 90.8\% and 92.6\%.
+            \item The highest test accuracy is 93.6\%, at epoch 59. The same weights score 92.4\% on the 747 other images.
+            \item The peak of the red curve is the upward part of the noise.
+            \item A \textbf{selection rule} is fixed before the run and written in the report: ``the last epoch'', or ``the epoch with the best validation accuracy''.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: The Epoch Chosen on the Test Set}
+    Forty random splits: 300 training, 250 validation, 250 test and 747 fresh images.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{6.9cm}rrr@{}}
+        \toprule
+        Rule for the checkpoint & Reported (test) & Fresh images & Difference \\
+        \midrule
+        The last epoch & 93.2\% & 93.0\% & $+0.20 \pm 0.34$ \\
+        The epoch with the best validation accuracy & 93.0\% & 92.7\% & $+0.32 \pm 0.35$ \\
+        The epoch with the best test accuracy & 93.8\% & 92.6\% & $+1.26 \pm 0.33$ \\
+        \midrule
+        Rate and epoch with the best validation accuracy & 93.3\% & 93.2\% & $+0.09 \pm 0.35$ \\
+        Rate and epoch with the best test accuracy & 94.7\% & 93.0\% & $+1.73 \pm 0.33$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    {\scriptsize Means over the 40 splits, 60 epochs per run. Difference: reported minus fresh, in points $\pm$ standard error, computed before rounding. Upper rows: one learning rate, 0.001. Lower rows: four rates from 0.0003 to 0.01, so 240 checkpoints. Epochs that tie for the best go to the earliest; with the latest of them the third row reads $+1.01 \pm 0.33$.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item A rule that does not look at the test set reports a number that fresh images confirm.
+        \item The epoch chosen on the test set adds 1.26 points, and the report is above the fresh figure in 28 of 40 splits. Choosing the rate there as well adds 1.73.
+        \item The chosen model is no better: 92.6\% on fresh images, against 92.7\% for the validation rule.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Seeds: What One Run Hides}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/projects-responsible-practice/seed_spread.pdf}\\[0.1em]
+        {\scriptsize Test accuracy after the last of 30 epochs. One fixed split into 1,000 training, 300 validation and 497 test images. Twenty seeds per setting. Black bars: means.\par}
+        \column{0.45\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The data, the split and the code are the same in every run of a row. The \textbf{seed} changes the starting weights, the order of the mini-batches and, in the dropout row, the dropout masks. Nothing else changes.
+            \item Baseline: mean 96.40\%, standard deviation 0.41 points, from 95.37\% to 96.78\%.
+            \item Its best seed is 1.41 points above its worst. That is 7 of the 497 test images, obtained by changing nothing.
+            \item A single run is one dot, and the reader cannot tell which.
+            \item Report the mean, the standard deviation and the number of seeds.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Claimed Gain Against the Spread}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{3.3cm}cccL{4.2cm}@{}}
+        \toprule
+        Change to the baseline & Test accuracy & Gain & Standard error & Of the 400 pairs of single runs \\
+        \midrule
+        None (baseline) & $96.40 \pm 0.41$ & & & \\
+        Dropout 0.2 & $96.45 \pm 0.43$ & $+0.05$ & 0.13 & ahead in 44\%, behind in 42\% \\
+        Twice the width & $96.85 \pm 0.41$ & $+0.45$ & 0.13 & ahead in 73\%, behind in 18\% \\
+        Label smoothing 0.1 & $97.51 \pm 0.38$ & $+1.11$ & 0.12 & ahead in 100\% \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    {\scriptsize Mean $\pm$ standard deviation over 20 seeds, in percent. A pair is one run of the changed network and one of the baseline; pairs not listed are level.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item With $n$ seeds per row and a standard deviation $\sigma$ over seeds, the gain $\delta$ (the difference of the two means) has a standard error of about $\sigma\sqrt{2/n}$ when the two rows are treated as independent. Here $0.41 \times \sqrt{2/20} = 0.13$ points.
+        \item \textbf{Dropout:} a single pair shows a ``gain'' in 44\% of the cases. Twenty seeds show $0.05 \pm 0.13$: nothing.
+        \item \textbf{Width:} a real gain of about one $\sigma$. A single pair still points the wrong way in 18\% of the cases.
+        \item \textbf{How many seeds?} For $\delta$ to reach two standard errors, $n \geq 8\sigma^2/\delta^2$: 7 seeds for a gain of 0.45 with $\sigma = 0.41$, more than 500 for a gain of 0.05.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Untuned Baseline}
+    A team proposes a convolutional network. Its baseline is a fully connected network.
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{6.6cm}cc@{}}
+        \toprule
+        Row & Test accuracy & Lead of the convolutional network \\
+        \midrule
+        Convolutional network, best of 16 trials & $97.46 \pm 0.72$ & \\
+        Baseline at a guessed rate of 0.01, no search & $95.45 \pm 0.72$ & $+2.01$ \\
+        Baseline, best of 16 trials & $97.14 \pm 0.63$ & $+0.32$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    {\scriptsize Mean $\pm$ standard deviation over 5 seeds, in percent, 497 test images. Stochastic gradient descent with momentum 0.9, 20 epochs. A trial draws the learning rate between $10^{-4}$ and $10^{-0.5}$ and the weight decay between $10^{-6}$ and $10^{-2}$, uniformly in the exponent. Both networks get the same 16 draws; the best is chosen on 300 validation images.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item The lead falls from 2.01 points to 0.32 once the baseline gets the same search. Five sixths of it measured the search and said nothing about convolution.
+        \item In each search, 7 of the 16 trials ended below 90\% validation accuracy. Here the learning rate moves the result far more than the architecture does.
+        \item Melis et al.\ (2018) retuned recurrent language models with a large automatic search and found that a standard LSTM, properly regularised, outperformed more recent models.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Stating the Tuning Budget}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.56\textheight,keepaspectratio]{images/projects-responsible-practice/tuning_budget.pdf}\\[0.1em]
+        {\scriptsize Expected best validation accuracy as a function of the number of trials, computed from the 16 trials of each network.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item Sort the $N$ validation results of a search, $v_{(1)} \leq \dots \leq v_{(N)}$. The expected best of $n$ trials drawn from them with replacement is
+            \[ \sum_{i=1}^{N} v_{(i)} \left[ \Big(\frac{i}{N}\Big)^{n} - \Big(\frac{i-1}{N}\Big)^{n} \right] \]
+            (Dodge et al., 2019).
+            \item Baseline: 71.5\% with one trial, 94.3\% with 4, 96.5\% with 16. Convolutional: 71.8\%, 95.9\%, 98.1\%.
+            \item From 4 trials to 16, either network gains about 2 points before any idea is compared.
+            \item \textbf{State for every row:} the search space, the number of trials, and the criterion that chose.
+            \item In a sample of 50 papers, 10\% reported the number of trials (Dodge et al.).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Leakage Through Augmentation}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        % Copies first
+        \node[pdata, minimum width=2.0cm] (o1) at (0,1.05) {400 originals};
+        \node[pstep, minimum width=2.4cm] (a1) at (3.1,1.05) {5 augmented\\copies of each};
+        \node[pwarn, minimum width=2.2cm] (s1) at (6.4,1.05) {random split\\of the 2,000};
+        \node[pfile, minimum width=1.6cm] (tr1) at (9.3,1.4) {train 1,600};
+        \node[pfile, minimum width=1.6cm] (te1) at (9.3,0.7) {test 400};
+        \draw[pedge] (o1) -- (a1);
+        \draw[pedge] (a1) -- (s1);
+        \draw[pedge] (s1.east) -- (tr1.west);
+        \draw[pedge] (s1.east) -- (te1.west);
+        \draw[pleak, <->] (tr1.east) to[bend left=70] (te1.east);
+        \node[pnote, anchor=west] at (10.7,1.05) {copies of one\\original on\\both sides};
+        % Split first
+        \node[pdata, minimum width=2.0cm] (o2) at (0,-0.55) {400 originals};
+        \node[pours, minimum width=2.4cm] (s2) at (3.1,-0.55) {split the originals\\320 and 80};
+        \node[pstep, minimum width=2.2cm] (a2) at (6.4,-0.55) {5 augmented\\copies of each};
+        \node[pfile, minimum width=1.6cm] (tr2) at (9.3,-0.2) {train 1,600};
+        \node[pfile, minimum width=1.6cm] (te2) at (9.3,-0.9) {test 400};
+        \draw[pedge] (o2) -- (s2);
+        \draw[pedge] (s2) -- (a2);
+        \draw[pedge] (a2.east) -- (tr2.west);
+        \draw[pedge] (a2.east) -- (te2.west);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Two orders of the same two steps. A copy is the original shifted by at most one pixel, with a little noise added.\par}
+    \vspace{0.3em}
+    {\small
+    \begin{tabular}{@{}L{4.8cm}rrr@{}}
+        \toprule
+        Order & Reported test accuracy & On new originals & Difference \\
+        \midrule
+        Copies first, then a random split & 87.4\% & 82.8\% & $+4.6 \pm 0.5$ \\
+        Split the originals, then copy & 83.1\% & 82.5\% & $+0.6 \pm 0.6$ \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\footnotesize Mean of 20 repetitions. New originals: 1,397 other images, augmented once. In the first order 99.8\% of the test images had a copy of the same original in the training set. \textbf{Split first, at the level of the original item, so that every copy of an original lies on one side.}\par}
+\end{frame}
+
+\begin{frame}{Leakage Through Pretraining Data}
+    A network is pretrained on 1,000 digit images (accuracy on them: 99.9\%), then tested on 250 of them and on 250 that it has never seen.
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \begin{tabular}{@{}L{7.2cm}rrr@{}}
+        \toprule
+        How the pretrained network is used & Seen before & Never seen & Difference \\
+        \midrule
+        As it is, on the ten digits & 100.0\% & 96.4\% & $+3.5 \pm 0.3$ \\
+        Frozen, with a new ten-class output layer & 95.9\% & 92.9\% & $+2.9 \pm 0.4$ \\
+        Frozen, with a new output layer for ``odd or even'' & 92.1\% & 91.5\% & $+0.7 \pm 0.5$ \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.6em}
+    {\scriptsize Mean of 20 repetitions; difference in points $\pm$ standard error, computed before rounding. New output layers are trained on 100 further images.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item Images seen in pretraining score too high, also under a new output layer for the same task.
+        \item For another task on the same images the effect ($0.7 \pm 0.5$) is neither shown nor ruled out.
+        \item Barz and Denzler (2020) found duplicates or near-duplicates, mostly in the training set, of 3.25\% and 10\% of the test images of the benchmarks CIFAR-10 and CIFAR-100. On test images with a duplicate there, a ResNet-110 made 0\% and 2.9\% errors, against 5.3\% and 26.1\% on the full test sets.
+        \item \textbf{Ask of every checkpoint:} could my test items be in what it was trained on?
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Results Table for a Network}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{3.7cm}rcccc@{}}
+        \toprule
+        Method & Parameters & Trials & Seeds & Test accuracy (\%) & Runs \\
+        \midrule
+        Fully connected, rate 0.01 & 8,970 & 0 & 5 & $95.45 \pm 0.72$ & 5 \\
+        Fully connected, tuned & 8,970 & 16 & 5 & $97.14 \pm 0.63$ & 21 \\
+        Convolutional, tuned & 1,898 & 16 & 5 & $97.46 \pm 0.72$ & 21 \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.5em}
+    {\scriptsize \textbf{Data:} 1,797 digit images, one stratified split into 1,000 training, 300 validation and 497 test images. \textbf{Training:} stochastic gradient descent, momentum 0.9, batches of 32, 20 epochs. \textbf{Search:} 16 random trials of the learning rate ($10^{-4}$ to $10^{-0.5}$) and the weight decay ($10^{-6}$ to $10^{-2}$), the best chosen by validation accuracy. \textbf{Checkpoint:} the last epoch. \textbf{Spread:} standard deviation over 5 seeds. \textbf{Compute:} 47 training runs, each on one core of a laptop processor (Intel Core Ultra 9 285H): under one second per run for the fully connected network, about one to three for the convolutional one.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Every entry answers a question a reader would otherwise have to ask: how many seeds, how much tuning for each row, which checkpoint, how much compute.
+        \item The test set appears once, in one column, after all choices were made on the validation images.
+        \item The table supports one sentence: with equal tuning, the convolutional network matches the baseline with a fifth of the parameters, and no difference in accuracy can be claimed from 5 seeds.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How Far Each Mistake Moved the Number}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.6cm}L{4.5cm}L{4.0cm}@{}}
+        \toprule
+        Mistake & Measured on the digits & Safeguard \\
+        \midrule
+        Epoch chosen on the test set & $+1.3$ points with 250 test images & A validation set and a rule fixed before the run \\
+        Best seed shown in place of the mean & $+0.7$ points: 97.59\% against 96.85\%, 20 seeds & Mean, spread and number of seeds \\
+        Baseline left untuned, new method tuned & 1.69 of the 2.01 points of lead & The same search for every row, budget stated \\
+        Augmented copies made before the split & $+4.6$ points & Split the originals first \\
+        Test images inside the pretraining data & $+3.5$ points as it is, $+2.9$ with a new output layer & Check the overlap, or collect a new test set \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Every row moves the number in the direction the author hopes for, which is why none of them is noticed by the author.
+        \item The mistakes add up. For the network of twice the width, the best seed and the best test epoch together turned a gain of 0.44 points into one of 1.41.
+    \end{itemize}
+\end{frame}

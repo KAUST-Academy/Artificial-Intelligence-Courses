@@ -1,0 +1,387 @@
+\section{Pretrained Models and Public Data Sets}
+
+\begin{frame}{A Project Stands on Parts It Did Not Make}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[pdata, minimum width=2.2cm] (data) at (0,0) {data collected\\by others};
+        \node[pstep, minimum width=2.2cm] (pre) at (3.0,0) {pretraining\\by others};
+        \node[pfile, minimum width=1.7cm, minimum height=0.7cm] (ckpt) at (5.8,0) {checkpoint};
+        \node[pours, minimum width=2.2cm] (tune) at (8.6,0) {fine-tuning\\by the team};
+        \node[pours, minimum width=2.0cm] (model) at (11.5,0) {the model of\\the project};
+        \node[pdata, minimum width=2.2cm] (own) at (8.6,-1.5) {public data set\\for the task};
+        \draw[pedge] (data) -- (pre);
+        \draw[pedge] (pre) -- (ckpt);
+        \draw[pedge] (ckpt) -- (tune);
+        \draw[pedge] (tune) -- (model);
+        \draw[pedge] (own) -- (tune);
+        \draw[decorate, decoration={brace, mirror, amplitude=4pt}] (-1.1,-0.55) -- (6.65,-0.55);
+        \node[pnote] at (2.75,-1.25) {terms of use \quad gaps and bias \quad memorised content \quad energy already spent};
+        \node[plabel] at (2.75,-1.75) {travel with the checkpoint, and none of them is visible in the file};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize Grey and blue: made by others. Green: made by the team. A project usually contributes the two boxes on the right.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item A \textbf{pretrained model} is a checkpoint that someone else trained and published. A \textbf{public data set} is a collection that someone else gathered, labelled and released.
+        \item Both save the team months of work, and both come with a history that the team did not choose.
+        \item Using them responsibly means being able to state four things about each part: \textbf{where it comes from}, \textbf{what its licence permits}, \textbf{what it carries over} from its data, and \textbf{what it cost} to make.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Where a Checkpoint Comes From}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+from torchvision.models import ResNet50_Weights
+
+old = ResNet50_Weights.IMAGENET1K_V1
+new = ResNet50_Weights.IMAGENET1K_V2
+for w in (old, new):
+    score = w.meta["_metrics"]["ImageNet-1K"]
+    name = w.url.split("/")[-1]
+    print(name, w.meta["num_params"], score["acc@1"])
+print(new.meta["recipe"].split("#")[0])
+print([k for k in new.meta if "licen" in k.lower()])
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+resnet50-0676ba61.pth 25557032 76.13
+resnet50-11ad3fa6.pth 25557032 80.858
+https://github.com/pytorch/vision/issues/3995
+[]
+\end{lstlisting}
+        {\scriptsize The metadata that torchvision 0.29 stores for two published checkpoints. Nothing is downloaded.\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item ``A ResNet-50 pretrained on ImageNet'' names at least two files: one architecture of 25,557,032 parameters, trained by two recipes, with 76.13\% and 80.858\% top-1 accuracy.
+            \item By the convention of \texttt{torch.hub}, the file name ends in the first eight digits of the SHA-256 hash of the file.
+            \item The metadata names the training data and links to the recipe. It has no entry for a licence.
+            \item \textbf{Record for every checkpoint:} identifier, file name with hash, source, date fetched, training data, published score.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Checkpoint File Can Run Code}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import hashlib
+import pickle
+import torch
+import torch.nn as nn
+torch.manual_seed(0)
+torch.save(nn.Linear(4, 2).state_dict(), "weights.pt")
+with open("weights.pt", "rb") as f:
+    print(hashlib.sha256(f.read()).hexdigest()[:16])
+print(sorted(torch.load("weights.pt")))
+
+class Payload:
+    def __reduce__(self):
+        return (print, ("this ran during loading",))
+torch.save(Payload(), "unknown.pt")
+try:
+    torch.load("unknown.pt")
+except pickle.UnpicklingError:
+    print("refused")
+torch.load("unknown.pt", weights_only=False)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+f5d5fb97caeabcee
+['bias', 'weight']
+refused
+this ran during loading
+\end{lstlisting}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \texttt{torch.save} writes in Python's \texttt{pickle} format. A pickle may name any function to be called while it is read. A checkpoint from an unknown source is a program from an unknown source.
+            \item The documentation of \texttt{torch.load}: ``Never load data from an untrusted source.''
+            \item Since PyTorch 2.6 \texttt{torch.load} uses \texttt{weights\_only=True} by default. It then loads tensors, primitive types and dictionaries, and refuses the rest.
+            \item Never switch that off to make a downloaded file load. Record the hash of the file.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What a Licence Says}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item A \textbf{licence} is the text in which the holder of the rights to a work states what others may do with it, and on which conditions.
+        \item A project has three kinds of object, and each can have a licence of its own: the \textbf{code}, the \textbf{weights} of a pretrained model, and the \textbf{data}.
+        \item Three questions are answered from the text of each licence:
+        \begin{enumerate}
+            \setlength\itemsep{0.1em}
+            \item May it be used for my purpose: study, research, a product that is sold?
+            \item May I change it and pass the changed version on: a fine-tuned model, a cleaned data set?
+            \item What must I do in return: name the source, keep a notice, use the same licence?
+        \end{enumerate}
+        \item A file published without any licence grants none of this. The guide of a large code host says it plainly: without a licence, nobody else can copy, distribute or modify the work.
+        \item Read the licence itself or the summary published by its authors, and note what was read and when. A case that the text leaves open is a question for the source.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Seven Licences and What They Permit}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}L{2.3cm}L{2.4cm}L{3.4cm}L{4.6cm}@{}}
+        \toprule
+        Licence & Commercial use & Changed versions & Conditions \\
+        \midrule
+        MIT & permitted & may be passed on & keep the copyright notice \\
+        BSD 3-Clause & permitted & may be passed on & keep the notice; no endorsement \\
+        Apache 2.0 & permitted & may be passed on & include the licence; mark changes \\
+        CC BY 4.0 & permitted & may be passed on & credit, link, indicate changes \\
+        CC BY-SA 4.0 & permitted & under the same licence & as CC BY \\
+        CC BY-NC 4.0 & not permitted & non-commercially & as CC BY \\
+        CC0 1.0 & permitted & may be passed on & none \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Read from the licence texts and from the summaries published by Creative Commons (CC). The first three were written for software, the CC licences for any work. BY: attribution. SA: share alike. NC: non-commercial.\par}
+    \vspace{0.1em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{NC} restricts the purpose. \textbf{SA} fixes the licence of whatever is built from the material. These are the two clauses to look for first.
+        \item CC licences also appear on model weights: torchvision's SWAG weights are under CC BY-NC 4.0.
+        \item The CC summaries warn that other rights, such as privacy, may still limit the use: think of the people in a photograph.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Terms Behind One Small Project}
+    A team fine-tunes a ResNet-50 from torchvision to recognise the breed of a cat or dog in a photograph.
+    \vspace{0.1em}
+
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}L{2.9cm}L{6.0cm}L{4.0cm}@{}}
+        \toprule
+        Part & What its source states & What follows \\
+        \midrule
+        Library: torchvision & BSD 3-Clause licence & Use and change freely; keep the notice \\
+        Weights: ResNet-50, trained on ImageNet & Pretrained models ``may have their own licenses or terms and conditions derived from the dataset used for training'' & Read the terms of ImageNet \\
+        ImageNet & Use ``only for non-commercial research and educational purposes'' & A study project fits; a product is another purpose \\
+        Data: Oxford-IIIT Pet, 37 breeds & CC BY-SA 4.0; ``The copyright remains with the original owners of the images'' & Credit the data set; a changed copy keeps the licence \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item The project has to satisfy all four at once, so the narrowest term decides: research and education.
+        \item The CIFAR-10 page states no licence and asks for a citation: a question for the source.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Carried Over: The Gaps of the Pretraining Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{images/projects-responsible-practice/carried_gap.pdf}\\[0.1em]
+        {\scriptsize Test accuracy on the two digits that the eight-class backbone never saw and on the other eight, for four ways of training. Mean of 20 repetitions; the two digits are drawn anew each time.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item A backbone is pretrained on 800 images. A new ten-class output layer is then trained on the team's own data, 15 images of each digit. ``Frozen'' leaves the backbone unchanged; ``tuned'' trains all weights.
+            \item Pretrained on \textbf{all ten digits}, frozen: 94.3\% and 93.7\%. No gap.
+            \item Pretrained on \textbf{eight digits}, frozen: 92.2\% on those eight, 79.4\% on the two it never saw. The team's own data is balanced, and the gap is 12.7 points.
+            \item For the two missing digits the backbone is worse than no pretraining: 79.4\% against 88.5\%.
+            \item Tuning all weights narrows the gap to 7.5 points and does not close it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Published Evidence: Bias in Image Representations}
+    \begin{itemize}
+        \setlength\itemsep{0.7em}
+        \item Steed and Caliskan (2021) tested the image representations of two models pretrained on ImageNet without labels. They report racial, gender and intersectional biases, and replicate 8 biases documented earlier in people.
+        \item Nobody trained these models to associate anything with anyone. The associations lie in which pictures and which contents occur together in the data.
+        \item \textbf{For a project:}
+        \begin{itemize}
+            \setlength\itemsep{0.3em}
+            \item a balanced fine-tuning set does not reset what the backbone learned: in the digit experiment, tuning narrowed the gap and did not remove it;
+            \item measure the result separately for the groups that matter in the application;
+            \item write down which groups were checked and which could not be.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Carried Over: Memorised Content}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/projects-responsible-practice/memorisation.pdf}\\[0.1em]
+        {\scriptsize Base-10 logarithm of the probability that a character model writes the 8-character secret after the prompt, by epoch. Dots: the first epoch at which greedy decoding, which takes the most probable next character at every step, writes the secret. A recurrent network (GRU) with 128 units and 68,487 parameters.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.12em}
+            \item The training text is 400 template sentences such as ``the encoder updates the labels before the deadline.'' One line is replaced by
+
+            {\centering\texttt{the access key of the server is k7q2xz9d.}\par}
+
+            It is 0.21\% of the 20,171 characters.
+            \item Given the line up to ``is'', greedy decoding writes \texttt{k7q2xz9d} from epoch 33 on. The whole secret then has a probability of 0.0033, and of 0.33 after 60 epochs. A blind guess has $10^{-12.5}$.
+            \item With the line present 4 times: from epoch 15.
+            \item The training loss does not show it: 0.197 at epoch 40 with the line and without it.
+            \item The secret now goes wherever the checkpoint goes. Fine-tune only on data the team could publish, or keep the weights.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Documenting the Choice: A Record for Each Part}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}L{2.5cm}L{5.6cm}L{5.0cm}@{}}
+        \toprule
+        Field & Checkpoint & Data set \\
+        \midrule
+        Name and version & ResNet-50, torchvision \texttt{IMAGENET1K\_V2} & Oxford-IIIT Pet \\
+        Exact file & \texttt{resnet50-11ad3fa6.pth} & the archive and its hash \\
+        Built from & ImageNet-1K: 1,281,167 training images in 1,000 classes & 37 breeds, roughly 200 images each \\
+        Terms & those of ImageNet: non-commercial research and education & CC BY-SA 4.0 \\
+        Published score & 80.858\% top-1 on ImageNet-1K & none: it is the team's task \\
+        Overlap with the task & 24 of the 37 breeds are ImageNet-1K classes, 19 under the same name & not checked image by image \\
+        Known limits & none stated in the metadata & not stated \\
+        \bottomrule
+    \end{tabular}}\\[0.2em]
+    \raggedright
+    {\scriptsize Overlap: the 37 category names of the data set against all names of the 1,000 classes in the class list of the 2012 ImageNet challenge, capitals ignored. 19 match word for word, and 5 more breeds have a class under another name, such as ``Persian cat''.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item The answers belong in the \textbf{model card} of the checkpoint (Mitchell et al., 2019) and the \textbf{datasheet} of the data (Gebru et al., 2021). ``Not stated'' and ``not checked'' are entries too.
+        \item The overlap row matters for the claim. A backbone that has seen labelled beagles is asked an easier question than the word ``transfer'' suggests.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading the Documentation of Our Own Data}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \textbf{What the documentation says}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item ``Optical Recognition of Handwritten Digits'', E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, 1998.
+            \item 43 people wrote the digits on a printed form: 30 for the training part and 13 others for the test part.
+            \item Each 32 by 32 bitmap was reduced to 8 by 8 by counting the pixels that are on in blocks of 4 by 4.
+            \item The copy that comes with scikit-learn is the test part: 1,797 images, the handwriting of 13 people.
+        \end{itemize}
+        \textbf{What it does not say}
+        \begin{itemize}\small
+            \item Which person wrote which image. A split by writer cannot be made.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \textbf{A measurement that the reading prompts}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item Train on the first 1,400 images of the file, with 300 of them held out at random for validation. Test on the last 397.
+            \item Validation 98.5\%, test 91.0\%. Means of 5 seeds.
+            \item With the 397 test images drawn at random from the whole file: 97.3\%.
+            \item With 13 writers, a random split puts every writer on both sides. The end of the file may hold writers the network has seen less of. The file cannot confirm this.
+        \end{itemize}
+        \vspace{0.1em}
+        {\footnotesize What the data supports: ``97\% on images drawn at random from the file; 91\% on the part held out by position; unknown for a new writer.''\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Energy of a Training Run}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0pt}
+            \item Strubell, Ganesh and McCallum (2019) estimate the energy of a run in kilowatt-hours as
+            \[ E = \mathrm{PUE} \cdot \frac{t\,(p_c + p_r + g\,p_g)}{1000} . \]
+            $t$: hours. $p_c$, $p_r$, $p_g$: average watts of the processors, the memory and one graphics card. $g$: number of cards.
+            \item PUE, the power usage effectiveness: the energy a data centre draws divided by the energy its computers use. The paper takes 1.58.
+            \item Emissions: $E$ times the carbon intensity of the grid. The paper uses 0.954 pounds of CO\textsubscript{2} equivalent per kWh, or 0.433 kg. ``Equivalent'' counts every greenhouse gas as the CO\textsubscript{2} with the same warming effect.
+            \item \textbf{Worked row.} 1,415.78 W for 12 hours: $1.58 \times 12 \times 1415.78 / 1000 = 26.8$ kWh, and $26.8 \times 0.433 = 11.6$ kg.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Model & Hours & kWh & lb \\
+            \midrule
+            Transformer base & 12 & 27 & 26 \\
+            Transformer big & 84 & 201 & 192 \\
+            ELMo & 336 & 275 & 262 \\
+            BERT base & 79 & 1,507 & 1,438 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Four published models for language processing, from Table 3 of Strubell et al.\ (2019). The first ran on eight graphics cards; its 1,415.78 W is the whole bracket of the formula: processors, memory and cards. kWh includes the factor 1.58, a global average of data centres in 2018. Last column: pounds of CO\textsubscript{2} equivalent; one pound is 0.4536 kg.\par}
+        \vspace{0.4em}
+        \raggedright
+        {\small Lacoste et al.\ (2019) name what moves the result: where the server stands and which grid it draws from, how long the training runs, and the hardware. Report the inputs with the result.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Project Costs More Than Its Final Run}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item Strubell et al.\ read the logs of the development of one published model: 4,789 training jobs, 239,942 hours of graphics cards. Training the final model once takes 120 hours. Development cost 2,000 times as much.
+            \item \textbf{A small project, with example inputs.} One fine-tuning run takes 40 minutes on a workstation that draws 240 W. PUE is 1: there is no data centre.
+            \item 16 trials of a search, 10 final runs (2 models with 5 seeds) and 6 runs that crashed or were repeated make 32 runs:
+            \[ E = 32 \times \tfrac{40}{60}\,\text{h} \times 0.24\,\text{kW} = 5.12\ \text{kWh}. \]
+            \item At 0.433 kg per kWh that is 2.2 kg of CO\textsubscript{2} equivalent. The final model alone accounts for 0.16 kWh.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{@{}L{4.2cm}r@{}}
+            \toprule
+            Measurement of this lecture & Runs \\
+            \midrule
+            Checkpoint selection & 160 \\
+            Seeds, and different splits & 100 \\
+            Tuning: search and final rows & 47 \\
+            Augmentation before the split & 40 \\
+            Pretraining overlap & 20 \\
+            Missing classes & 100 \\
+            Memorisation & 3 \\
+            Code review & 18 \\
+            \midrule
+            Total & 488 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Between 7 and 14 processor-minutes summed over the runs, and 2 to 5 minutes from start to end, over repeated executions on four cores of a laptop processor (Intel Core Ultra 9 285H) that was running other jobs. No graphics card.\par}
+        \vspace{0.4em}
+        \raggedright
+        {\small \textbf{Report} the hardware, the time of one run, and the number of runs, failed ones included.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Responsible-Use Statement}
+    A half-page in the report that a user of the model reads before using it. Each line rests on a source or on a measurement. For a digit classifier trained on the data of this lecture:
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        {\footnotesize
+        \textbf{Parts and their terms.} No pretrained model. Data: Optical Recognition of Handwritten Digits, UCI Machine Learning Repository, CC BY 4.0, credited in the report.
+
+        \vspace{0.4em}
+        \textbf{What the data is.} 1,797 images of digits written by 13 people on one printed form, reduced to 8 by 8 pixels. Western Arabic digits only.
+
+        \vspace{0.4em}
+        \textbf{Intended use.} Teaching and method comparison on this data set.
+
+        \vspace{0.4em}
+        \textbf{Out of scope.} Handwriting from another source: other forms, photographs, other scripts for the digits. Any decision that affects a person.\par}
+        \column{0.48\textwidth}
+        {\footnotesize
+        \textbf{Measured limits.} 97.3\% $\pm$ 0.8 on 397 test images drawn at random. 91.0\% $\pm$ 1.0 on the last 397 images of the file. Five seeds each. Not measured: a writer outside the 13.
+
+        \vspace{0.4em}
+        \textbf{Carried over.} Nothing from a pretrained model. From the data: one form, one period, 13 writers whose identities are not recorded.
+
+        \vspace{0.4em}
+        \textbf{Memorised content.} The images contain no personal data beyond handwriting. The weights may be shared.
+
+        \vspace{0.4em}
+        \textbf{Compute.} 488 training runs, at most 14 processor-minutes on a laptop, the search included.\par}
+    \end{columns}
+    \vspace{0.5em}
+    {\small With a pretrained model the statement grows: the record and the terms of the checkpoint, the groups it was checked on, and what the checks could not cover.\par}
+\end{frame}

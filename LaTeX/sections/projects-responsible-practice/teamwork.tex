@@ -1,0 +1,286 @@
+\section{Working on a Project as a Team}
+
+\begin{frame}{Splitting the Work Along Interfaces}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[pours, minimum width=2.1cm] (data) at (0,0) {data and\\the split};
+        \node[pfile, minimum width=1.6cm] (split) at (2.75,0) {split file};
+        \node[pours, minimum width=2.4cm] (base) at (5.75,0.55) {baseline};
+        \node[pours, minimum width=2.4cm] (model) at (5.75,-0.55) {model and training};
+        \node[pfile, minimum width=1.8cm] (res) at (8.85,0) {results file};
+        \node[pours, minimum width=2.1cm] (eval) at (11.7,0) {evaluation\\and report};
+        \node[pfile, minimum width=2.4cm] (conf) at (5.75,-1.75) {configuration file};
+        \draw[pedge] (data) -- (split);
+        \draw[pedge] (split.east) -- (base.west);
+        \draw[pedge] (split.east) -- (model.west);
+        \draw[pedge] (base.east) -- (res.west);
+        \draw[pedge] (model.east) -- (res.west);
+        \draw[pedge] (res) -- (eval);
+        \draw[pedge] (conf) -- (model);
+        \node[plabel, anchor=west] at (7.2,-1.75) {one format, read by both training packages};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize Green: a work package with one owner. Orange: a file whose format the team agrees on before any training.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Cut the work where a file can be the contract. The \textbf{split file} lists the training, validation and test images. The \textbf{configuration file} holds every setting of a run, the seed included. The \textbf{results file} gets one row per run, written by code.
+        \item One piece is never divided: the function that computes the metric. Everybody calls the same one.
+        \item \textbf{Why the split file comes first.} With one seed and 20 different random splits of the same sizes, the baseline scores from 94.37\% to 96.78\%: a standard deviation of 0.65 points, against 0.41 for the seed alone. Two members who each draw their own split can be 2 points apart before either has changed the model.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Shared Experiment Log}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{@{}rcL{4.3cm}cL{1.7cm}L{3.8cm}@{}}
+        \toprule
+        Run & Who & Change from the parent run & Seeds & Validation & Verdict and reason \\
+        \midrule
+        1 & A & Fully connected, rate 0.01 & 5 & 95.5\% & Reference \\
+        2 & A & Run 1 with a search, 16 trials & 1 each & best 96.7\% & Rate 0.0616 kept \\
+        3 & B & Convolutional, same 16 trials & 1 each & best 98.3\% & Rate 0.0519 kept \\
+        4 & B & Trial 9 of run 3: rate 0.305 & 1 & 10.0\% & Diverged, rate too high \\
+        5 & C & Baseline with Adam, rate 0.001 & 20 & 96.63\% & Second reference \\
+        6 & C & Run 5 with dropout 0.2 & 20 & 96.90\% & $+0.27 \pm 0.17$: not adopted \\
+        7 & C & Run 5 with label smoothing 0.1 & 20 & 97.60\% & $+0.97 \pm 0.17$: adopted \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Runs of this lecture, written as a team would log them. Validation: accuracy on 300 images after the last epoch, mean over the seeds. Gains: difference of the means $\pm$ its standard error.\par}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{One row per run or group of runs, with its parent and one change.} Rows are appended and never rewritten. The run that diverged stays: it marks the edge of the search space.
+        \item \textbf{No test column.} The team reads the log daily, so the test set stays out of it until the end.
+        \item \textbf{A verdict written by a person.} A tracking tool stores curves and settings; the log stores what the team concluded and why.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Code Review of a Training Script}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item In a \textbf{code review} a second member reads a piece of code line by line before its results are used.
+            \item A training script deserves it more than most code. A wrong line seldom raises an error: the loss still falls and a number is still printed.
+            \item \textbf{The author} states in two sentences what the script is meant to do and which number it supports.
+            \item \textbf{The reviewer} reads every line, runs the script, and writes each finding down with the line, the evidence and the action asked for.
+            \item \textbf{The author} fixes each finding or answers it. The findings are kept with the log.
+            \item The reviewer of a piece of code is never its author.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}L{1.8cm}L{4.1cm}@{}}
+            \toprule
+            Area & What the reviewer checks \\
+            \midrule
+            Data path & Which items are in which part; where statistics and augmentation are computed \\
+            Modes & Training mode while training, evaluation mode while measuring \\
+            Selection & What chooses the settings and the checkpoint, and on which data \\
+            Output & Whether the reported number belongs to the saved weights \\
+            Randomness & Seed set and recorded; batches reshuffled \\
+            Loss & Scores of the right shape into the right loss \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Training Script Under Review}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+\begin{lstlisting}[style=pynum]
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from sklearn.datasets import load_digits
+
+data = load_digits()
+X = torch.tensor(data.data).float()
+y = torch.tensor(data.target)
+X = (X - X.mean(0)) / (X.std(0) + 1e-6)
+X_train, y_train = X[:1400], y[:1400]
+X_test, y_test = X[1400:], y[1400:]
+
+model = nn.Sequential(
+    nn.Linear(64, 128), nn.ReLU(),
+    nn.Dropout(0.5), nn.Linear(128, 10))
+opt = torch.optim.Adam(model.parameters(),
+                       lr=0.003)
+\end{lstlisting}
+        {\small \textbf{The author's note:} ``A network with dropout for the digits. It reaches 92 to 94\% test accuracy.''\par}
+        \vspace{0.3em}
+        {\small Three executions print 0.924, 0.937 and 0.924.\par}
+        \column{0.49\textwidth}
+\begin{lstlisting}[style=pynum, firstnumber=18]
+best = 0.0
+for epoch in range(40):
+    for i in range(0, 1400, 32):
+        xb = X_train[i:i + 32]
+        yb = y_train[i:i + 32]
+        loss = F.cross_entropy(model(xb), yb)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    pred = model(X_test).argmax(1)
+    acc = (pred == y_test).float().mean()
+    best = max(best, acc.item())
+torch.save(model.state_dict(), "model.pt")
+print(f"test accuracy {best:.3f}")
+\end{lstlisting}
+        {\small The script runs without an error or a warning, the loss falls, and the number it prints is plausible. Nothing on the screen asks for a second look.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Review: Six Findings}
+    \centering
+    {\footnotesize
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}L{0.8cm}L{4.2cm}L{4.6cm}L{3.0cm}@{}}
+        \toprule
+        Line & Finding & Evidence & Action \\
+        \midrule
+        27 & Test images are scored in training mode: dropout is active & Without dropout the same weights average 1.5 to 1.8 points more & \texttt{model.eval()} and \texttt{no\_grad} to measure \\
+        29 & \texttt{best} is the highest of 40 test accuracies; no validation set & An epoch chosen on a few hundred test images adds about a point & Choose on held-out validation images \\
+        30 & Saved: the weights of epoch 40. Printed: the number of an earlier epoch & The printed number belongs to epoch 24, 39 and 35 in the three executions & Save the state that was chosen \\
+        9 & Mean and deviation use all images, test included & With them the corrected script scores 0.6 points higher on the test images & Statistics from the training part \\
+        none & No seed is set or recorded & Three executions: 0.924, 0.937, 0.924 & Set a seed; report several \\
+        20 & Batches keep one order in every epoch & Not measured here & Reshuffle every epoch \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item The first finding lowers the printed number and the second raises it. The result cannot be interpreted.
+        \item Each finding names a line and brings evidence. ``This looks wrong'' is no finding.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Script After Review}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+\begin{lstlisting}[style=py]
+import copy
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from sklearn.datasets import load_digits
+torch.manual_seed(0)
+X = torch.tensor(load_digits().data).float()
+y = torch.tensor(load_digits().target)
+perm = torch.randperm(1400)
+tr, va = perm[:1100], perm[1100:]
+te = torch.arange(1400, 1797)
+mean, std = X[tr].mean(0), X[tr].std(0) + 1e-6
+X = (X - mean) / std
+
+model = nn.Sequential(
+    nn.Linear(64, 128), nn.ReLU(),
+    nn.Dropout(0.5), nn.Linear(128, 10))
+opt = torch.optim.Adam(model.parameters(), 0.003)
+
+def accuracy(idx):
+    model.eval()
+    with torch.no_grad():
+        hits = model(X[idx]).argmax(1) == y[idx]
+    return hits.float().mean().item()
+\end{lstlisting}
+        \column{0.49\textwidth}
+\begin{lstlisting}[style=py]
+best_val, best_state = 0.0, None
+for epoch in range(40):
+    model.train()
+    order = tr[torch.randperm(len(tr))]
+    for i in range(0, len(order), 32):
+        b = order[i:i + 32]
+        loss = F.cross_entropy(model(X[b]), y[b])
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    val = accuracy(va)
+    if val > best_val:
+        best_val = val
+        best_state = copy.deepcopy(
+            model.state_dict())
+model.load_state_dict(best_state)
+torch.save(best_state, "model.pt")
+test = accuracy(te)
+print(f"val {best_val:.3f}  test {test:.3f}")
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+val 0.977  test 0.917
+\end{lstlisting}
+        {\footnotesize Seeds 0 to 4: test $0.910 \pm 0.010$, validation 0.985. With 397 test images drawn at random: 0.973.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Recording Decisions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A project is a chain of decisions: this split, this baseline, this checkpoint rule. Later the question is always ``why?''.
+            \item A \textbf{decision record} is a short dated note. Nygard (2011) proposed the form for software design: title, status, context, decision, consequences.
+            \item For an experiment, add the \textbf{evidence} (rows of the log) and \textbf{who decided}.
+            \item A record is never edited. A later decision gets its own record, and the old one is marked ``replaced''.
+            \item Without records, a decision is argued again and again, or reversed by one member unnoticed.
+        \end{itemize}
+        \column{0.53\textwidth}
+        \begin{tcolorbox}[colback=gray!6, colframe=KAUSTblue!70!black, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        {\footnotesize\raggedright
+        \textbf{Decision 4: The test set is the last 397 images of the file}
+
+        \vspace{0.25em}
+        \textbf{Status.} Accepted. Replaces decision 2 (a random test split).
+
+        \vspace{0.25em}
+        \textbf{Context.} The documentation names 13 writers and does not say who wrote which image. With images held out at random the network scores 97.3\%; on the last 397 images of the file it scores 91.0\%.
+
+        \vspace{0.25em}
+        \textbf{Decision.} The headline number of the report is the accuracy on the last 397 images. The figure for a random split is given beside it.
+
+        \vspace{0.25em}
+        \textbf{Consequences.} All earlier test numbers are recomputed. The headline falls by 6 points. The report explains both numbers.
+
+        \vspace{0.25em}
+        \textbf{Evidence.} Five seeds of the reviewed script for each split.
+
+        \vspace{0.25em}
+        \textbf{Decided by.} All three members, after the code review.\par}
+        \end{tcolorbox}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Who Did What}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}L{3.9cm}ccc@{}}
+            \toprule
+            Contribution & A & B & C \\
+            \midrule
+            Data curation: sources, split file & $\bullet$ & & $\circ$ \\
+            Software: training code & $\circ$ & $\bullet$ & \\
+            Investigation: running the experiments & $\circ$ & $\bullet$ & $\bullet$ \\
+            Validation: code review, reruns & $\bullet$ & $\circ$ & $\bullet$ \\
+            Formal analysis: spread, comparisons & & $\circ$ & $\bullet$ \\
+            Visualisation: figures and slides & $\bullet$ & & $\circ$ \\
+            Writing: first draft & $\circ$ & $\bullet$ & $\circ$ \\
+            Writing: review and editing & $\bullet$ & $\bullet$ & $\bullet$ \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize A contribution statement for a team of three. $\bullet$ lead, $\circ$ support. Row names from CRediT, a taxonomy of 14 contributor roles.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The statement goes into the report and onto one slide. It is agreed by all members before the report is released.
+            \item It is filled in from the log and the decision records, which already say who ran and who decided what.
+            \item \textbf{Owning a part does not excuse the others.} Any member can be asked about any row.
+            \item \textbf{Validation is a contribution.} The member who reviewed the training script found a 6-point fact about the data.
+            \item \textbf{Problems are reported early.} A member who is stuck says so in the log, where the others see it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
