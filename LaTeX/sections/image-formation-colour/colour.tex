@@ -1,0 +1,220 @@
+\section{Colour}
+
+\begin{frame}{Colour Is Three Measurements}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/image-formation-colour/spectral_metamers.pdf}\\[0.1em]
+    {\scriptsize Left: three smooth sensitivity curves chosen for illustration. They are not the measured curves of any sensor. Right: two different spectra that these three filters cannot tell apart.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item A sensor with three kinds of filter reduces the spectrum $\ell(\lambda)$ of the arriving light to three numbers, each a weighted sum over the wavelengths: $R = \int s_R(\lambda)\, \ell(\lambda)\, d\lambda$, and likewise $G$ and $B$.
+        \item A spectrum sampled at 61 wavelengths has 61 degrees of freedom, and three are measured. Spectra A and B differ by up to 0.38 and give the same three numbers: they are \textbf{metamers}.
+        \item The eye does the same with three kinds of cone cell. The numbers depend on the curves $s_R, s_G, s_B$, so a standard colour space such as sRGB fixes their meaning.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Linear Values and Gamma-Encoded Values}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item The reading of a sensor is proportional to light. Such values are called \textbf{linear}: twice the light, twice the number.
+        \item The numbers in an 8-bit file are not linear. A camera passes each linear value $v \in [0, 1]$ through a \textbf{transfer function} to an encoded value $v'$ and stores the code $255\,v'$, rounded. For the sRGB standard (IEC 61966-2-1) the function and its inverse are
+        \[ v' = \begin{cases} 12.92\, v & v \leq 0.0031308 \\ 1.055\, v^{1/2.4} - 0.055 & \text{otherwise,} \end{cases}
+           \qquad
+           v = \begin{cases} v' / 12.92 & v' \leq 0.04045 \\ \big( \tfrac{v' + 0.055}{1.055} \big)^{2.4} & \text{otherwise.} \end{cases} \]
+        \item The step is called \textbf{gamma encoding}, because the curve is close to a power law $v' = v^{1/\gamma}$ with $\gamma = 2.2$. The two differ by at most 0.034.
+        \item Half of the light, $v = 0.5$, is stored as code 188. The middle code, 128, stands for $v = 0.216$. A surface that reflects 18\% of the light is stored as 118.
+        \item The eye notices a given step of light far more in dark tones than in bright ones, and the encoding spends the 256 codes accordingly.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Gamma Curve}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/image-formation-colour/gamma_curve.pdf}\\[0.1em]
+    {\scriptsize Left: the sRGB encoding, the power law with exponent $1/2.2$, and no encoding. The red lines mark $v = 0.5$ and $v' = 0.735$, code 188. Right: two ramps of 16 patches.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Codes for the dark tones.} With sRGB encoding 90 of the 256 codes describe the darkest 10\% of the light range. Linear values stored in 8 bits would leave 26 codes there.
+        \item \textbf{Step size.} From code 10 to 11 the light changes by 0.00031 of the range, and from code 250 to 251 by 0.0087: 28 times as much.
+        \item \textbf{The ramps.} Equal steps of light are stored as 0, 73, 102, 124, \dots, and the first step looks far larger than the last. Equal steps of the code (0, 17, 34, 51, \dots) look more alike.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Arithmetic Belongs in Linear Light}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def decode(v):        # stored value in [0, 1] -> light
+    return np.where(v <= 0.04045, v / 12.92,
+                    ((v + 0.055) / 1.055) ** 2.4)
+
+def encode(v):        # light in [0, 1] -> stored value
+    return np.where(v <= 0.0031308, 12.92 * v,
+                    1.055 * v ** (1 / 2.4) - 0.055)
+
+stripes = np.array([0, 255, 0, 255]) / 255
+as_codes = stripes.mean()
+as_light = encode(decode(stripes).mean())
+print(round(255 * as_codes), round(255 * float(as_light)))
+
+half = encode(decode(np.array(200 / 255)) / 2)
+print(round(255 * float(half)))     # half the light of 200
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+128 188
+146
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Blurring, resizing and blending mix the light of several pixels, and light adds in linear values.
+            \item Fine black and white stripes seen from afar send half the light of white: code 188. The mean of the codes is 128, which stands for 22\% of the light.
+            \item Half the light of code 200 is code 146. Halving the code gives 100, which is far too dark.
+            \item The exact route is to decode, compute, and encode again.
+            \item Many programs, and many trained networks, work on the stored codes. The error is largest at strong edges and fine patterns.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Hue-Based Space: HSV}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.6\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item HSV (Smith, 1978) uses properties that people name: \textbf{hue} $H$, an angle that says which colour; \textbf{saturation} $S$, the distance from grey; \textbf{value} $V$, the strongest channel.
+            \item With $R, G, B$ in $[0, 1]$, $M$ the largest and $m$ the smallest of the three: \ $V = M$, \ $S = (M - m) / M$, and
+            \[ H = 60^\circ \times \begin{cases} (G - B)/(M - m) & \text{if } M = R \\ 2 + (B - R)/(M - m) & \text{if } M = G \\ 4 + (R - G)/(M - m) & \text{if } M = B \end{cases} \]
+            plus $360^\circ$ if negative. A grey pixel gets $H = 0$, black $S = 0$.
+            \item $(200, 120, 40)/255$ gives $V = 0.784$, $S = 160/200 = 0.8$ and $H = 60^\circ \times 80/160 = 30^\circ$, an orange.
+            \item A lighter and a darker patch of one paint share a hue, so ``the red pixels'' is a range of $H$ with a floor on $S$ and $V$.
+            \item Hue is unstable for dark or pale pixels, and it wraps: $359^\circ$ is next to $1^\circ$.
+        \end{itemize}
+        \column{0.37\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}[x=0.9cm, y=0.9cm]
+            \draw[black!45, thin] (0,0) circle (1.45);
+            \foreach \ang/\col in {0/red, 60/yellow, 120/green, 180/cyan, 240/blue, 300/magenta} {
+                \fill[\col, draw=black!60, thin] (\ang:1.45) circle (0.17);
+                \node[olabel] at (\ang:2.02) {$\ang^\circ$};
+            }
+            \fill[gray!55, draw=black!60, thin] (0,0) circle (0.12);
+            % The worked example: hue 30 degrees, saturation 0.8 of the radius.
+            \draw[->, >=latex, semithick, black!80] (0,0) -- (30:1.16);
+            \fill[draw=black!70, thin, fill={rgb,255:red,200;green,120;blue,40}] (30:1.16) circle (0.15);
+            \draw[black!60, thin] (0.45,0) arc (0:30:0.45);
+            \node[olabel] at (14:0.72) {$H$};
+            \node[olabel] at (52:0.62) {$S$};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The plane of hue and saturation: the angle is $H$, the distance from the grey centre is $S$. The marked point is the example.\par}
+        \vspace{0.4em}
+        {\scriptsize For 8-bit images OpenCV stores $H/2$, so that hue runs from 0 to 179, and scales $S$ and $V$ to 255. The example becomes $(15, 204, 200)$.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Luminance and Chrominance: YCbCr}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item One channel for brightness and two for colour. For 8-bit values, with the weights of the OpenCV documentation:
+            \begin{align*}
+                Y &= 0.299\,R + 0.587\,G + 0.114\,B \\
+                C_b &= 0.564\,(B - Y) + 128 \\
+                C_r &= 0.713\,(R - Y) + 128
+            \end{align*}
+            \item $Y$, the \textbf{luminance}, is the grey version of the image. $C_b$ and $C_r$, the \textbf{chrominance}, say how far the pixel is from grey towards blue and towards red. A grey pixel has $C_b = C_r = 128$.
+            \item $(200, 120, 40)$ gives $Y = 134.80$, $C_b = 74.53$, $C_r = 174.49$.
+            \item Apart from the offset the map is linear. The map to HSV is not linear. Both can be inverted. OpenCV orders the channels $Y, C_r, C_b$.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}lr@{}}
+            \toprule
+            Half resolution for & RMS error \\
+            \midrule
+            $C_b$ and $C_r$ only & 4.38 \\
+            $Y$ only & 9.32 \\
+            $R$, $G$ and $B$ & 10.05 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The named channels of the photograph of the bear are reduced to half the resolution in both directions and enlarged again. Error in grey levels.\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Most of the fine detail is in $Y$. In this photograph the standard deviation is 51.6 for $Y$, 22.2 for $C_b$ and 24.8 for $C_r$.
+            \item With $C_b$ and $C_r$ at half resolution, 1.5 numbers per pixel are stored in place of 3. Image and video compression is built on this.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Photograph in Three Colour Spaces}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{images/image-formation-colour/colour_spaces_channels.pdf}\\[0.1em]
+        {\scriptsize Rows: RGB, HSV and YCbCr. \srcmidd{Teddy}\par}
+        \column{0.41\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{RGB.} The three channels look alike: each carries the brightness of the scene. The bear is bright in R and dark in G. The frog is bright in G.
+            \item \textbf{HSV.} The back of the frog keeps one hue, $106^\circ$ to $118^\circ$, while $V$ runs from 0.60 to 0.87. Where $S$ is low, on the white cloth and the wall chart, the hue jumps between unrelated colours.
+            \item \textbf{YCbCr.} $Y$ is the grey photograph. $C_b$ and $C_r$ are flat and soft: the frog is dark in both, the blue paint is bright in $C_b$, the bear in $C_r$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{White Balance}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The three numbers of a pixel depend on the light as well as on the surface. White paper under a lamp that emits little blue is recorded with a low $B$ and comes out yellow. The eye adapts to the lamp. A sensor does not.
+        \item \textbf{White balance} removes the colour of the light. The usual model scales each channel of the linear image by its own gain:
+        \[ (R,\ G,\ B) \longmapsto (g_R\, R,\ \ G,\ \ g_B\, B) . \]
+        The gains are right when a surface without colour, white or grey, gets $R = G = B$.
+        \item The gains must be estimated, and each method rests on an assumption about the scene:
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item \textbf{Grey world:} the average of the scene is grey, so $g_R = \bar{G} / \bar{R}$ and $g_B = \bar{G} / \bar{B}$, with a bar for the mean of a channel.
+            \item \textbf{White patch:} the brightest areas are white, so the gains equalise a high percentile of the three channels in place of the mean.
+            \item \textbf{A reference:} a grey card in the scene, or a setting chosen for the kind of light.
+        \end{itemize}
+        \item When the scene breaks the assumption, the method removes a colour that belongs to the scene.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{White Balance on Two Photographs}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.27\textheight,keepaspectratio]{images/image-formation-colour/white_balance.pdf}\\[0.1em]
+    {\scriptsize A cast is applied to the linear values (red times 0.85, blue times 0.55) and the gains are estimated from the result. Correct gains: 1.176 and 1.818. \srcmidd{Cones}\par}
+    \vspace{0.1em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.1}
+        \begin{tabular}{@{}llrrr@{}}
+            \toprule
+            & Method & $g_R$ & $g_B$ & Error \\
+            \midrule
+            Street & grey world & 1.193 & 1.780 & 0.87 \\
+            & white patch & 1.238 & 1.696 & 2.71 \\
+            & no correction & 1 & 1 & 17.33 \\
+            \addlinespace[0.2em]
+            Cones & grey world & 1.174 & 4.456 & 26.35 \\
+            & white patch & 0.911 & 2.159 & 10.02 \\
+            & no correction & 1 & 1 & 14.47 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Error: RMS in grey levels against the photograph before the cast. White patch: 99th percentile. Street: \texttt{leuvenA.jpg} (OpenCV).\par}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item The street averages to grey, and its brightest area is a grey sky. Grey world is off by 1\% and 2\%, white patch by 5\% and 7\%.
+            \item The cones break both assumptions. Their mean blue is 0.41 of their mean green: grey world sets $g_B$ 2.5 times too high and is worse than no correction. The 99th percentile of red is 1.30 times that of green: the brightest areas are not white.
+        \end{itemize}
+    \end{columns}
+\end{frame}

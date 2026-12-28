@@ -1,0 +1,74 @@
+\section{From the Raw Reading to a Stored Image}
+
+\begin{frame}{The Processing Steps Inside a Camera}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \foreach \n/\txt in {0/{raw\\reading}, 1/{black level\\and scale}, 2/{demosaic}, 3/{white\\balance}, 4/{colour\\matrix}, 5/{gamma\\encoding}, 6/{8 bits and\\compression}} {
+            \node[stage, minimum width=1.62cm] (s\n) at (\n*1.95,0) {\txt};
+        }
+        \foreach \n/\m in {0/1, 1/2, 2/3, 3/4, 4/5, 5/6} {
+            \draw[flow] (s\n) -- (s\m);
+        }
+        \draw[decorate, decoration={brace, amplitude=4pt}] (-0.8,0.6) -- (8.6,0.6) node[midway, above=5pt, olabel] {values proportional to light};
+        \draw[decorate, decoration={brace, amplitude=4pt}] (8.95,0.6) -- (12.5,0.6) node[midway, above=5pt, olabel] {encoded values};
+        \node[olabel] at (0,-0.72) {$H \times W$ integers};
+        \node[olabel] at (3.9,-0.72) {$H \times W \times 3$};
+        \node[olabel] at (11.7,-0.72) {the file};
+    \end{tikzpicture}\\[0.3em]
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabular}{@{}L{3.1cm}L{10.3cm}@{}}
+        \textbf{Raw reading} & one integer per photosite, for example with 12 bits, each behind one colour filter \\
+        \textbf{Black level and scale} & the converter adds an offset so that the noise around zero is kept; it is subtracted, and the values are scaled to the range from 0 to 1 \\
+        \textbf{Demosaic} & two colours are interpolated at every pixel \\
+        \textbf{White balance} & one gain per channel removes the colour of the light \\
+        \textbf{Colour matrix} & a 3 by 3 matrix takes the colours of this sensor's filters to those of a standard space such as sRGB \\
+        \textbf{Gamma encoding} & the transfer function of the standard is applied \\
+        \textbf{8 bits, compression} & the values are rounded to 256 levels and usually compressed with loss \\
+    \end{tabular}}\\[0.4em]
+    {\footnotesize Cameras also reduce noise, sharpen and apply a tone curve of their own. These steps differ from maker to maker.\par}
+\end{frame}
+
+\begin{frame}{The Steps on One Image}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.28\textheight,keepaspectratio]{images/image-formation-colour/raw_pipeline_stages.pdf}\\[0.1em]
+    {\scriptsize A raw reading simulated from the photograph and processed step by step. The red and blue sites respond to white with 0.55 and 0.70 of the green response, the noise is that of the simulated sensor, and the colour matrix is the identity. \srcmidd{Teddy}\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{1.} The raw reading is a $375 \times 450$ array of 12-bit integers between 253 and 3,343, with a black level of 256. As a grey image it is dark, and the mosaic shows as a fine grid.
+        \item \textbf{2.} After demosaicing the channel means are $(0.147,\ 0.278,\ 0.144)$: green, because the green sites respond most.
+        \item \textbf{3.} The gains $(1.818,\ 1,\ 1.429)$ undo the difference between the sites. The values are still proportional to light, with a mean of 0.25: stored as they are, the mean code would be 64.
+        \item \textbf{4.} Gamma encoding raises the mean to code 120. The result differs from the photograph by 9.2 grey levels (RMS). With no noise and equal sites, demosaicing alone gives 9.1.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Is Stored}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Format & Bytes & Share & Error \\
+            \midrule
+            Array & 506,250 & 100\% & 0 \\
+            PNG & 338,538 & 67\% & 0 \\
+            JPEG 95 & 84,369 & 16.7\% & 5.02 \\
+            JPEG 75 & 33,291 & 6.6\% & 7.77 \\
+            JPEG 50 & 21,989 & 4.3\% & 9.43 \\
+            JPEG 10 & 7,972 & 1.6\% & 15.37 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize The photograph of the bear ($375 \times 450 \times 3$) written with \texttt{cv2.imencode} in OpenCV 5.0. The number after JPEG is the quality setting. Error: RMS in grey levels after reading the file back.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{PNG} compresses without loss: the array that is read back is identical.
+            \item \textbf{JPEG} gives up exactness for size. It converts to YCbCr and stores $C_b$ and $C_r$ at half the resolution in each direction: the headers of the files in the table give the sampling factors $2 \times 2$ for $Y$ and $1 \times 1$ for $C_b$ and $C_r$.
+            \item It then compresses blocks of 8 by 8 pixels. At quality 10 the mean step between neighbouring columns is 11.6 grey levels across a block border and 4.2 inside a block. In the photograph both are 6.8.
+            \item The numbers in a stored image are therefore gamma-encoded, white-balanced by an estimate, interpolated from a mosaic, and often changed by compression. Two data sets can differ in every one of these steps.
+        \end{itemize}
+    \end{columns}
+\end{frame}

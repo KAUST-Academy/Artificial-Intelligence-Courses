@@ -1,0 +1,74 @@
+\section{Where the Numbers Come From}
+
+\begin{frame}{An Image Is an Array of Measurements}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/image-formation-colour/pixel_grid_values.pdf}\\[0.1em]
+    {\scriptsize Left: a colour photograph, with a square at the nose of the pink bear. Right: the grey values of 8 by 8 pixels at its centre. \srcmidd{Teddy}\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The file holds $375 \times 450 \times 3 = 506{,}250$ integers between 0 and 255. A filter or a network receives these numbers and nothing else.
+        \item Each number ends a chain of events: light left a source, met a surface, passed through a lens, was counted by a sensor and was processed inside the camera.
+        \item Every stage changes the numbers. This lecture follows the chain, and then treats the first operations on the stored array.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Array and Its Conventions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+# H = 4 rows, W = 6 columns, C = 3 channels
+img = np.zeros((4, 6, 3), dtype=np.uint8)
+img[1, 4] = (200, 120, 40)       # row y = 1, column x = 4
+print(img.shape, img.dtype, img.nbytes)
+print(img[1, 4], img[1, 4, 0])
+
+# OpenCV keeps colour images in the order B, G, R
+bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+print(bgr[1, 4], np.array_equal(bgr, img[..., ::-1]))
+
+x = img.astype(np.float32) / 255.0      # floats in [0, 1]
+print(x.dtype, x[1, 4].round(3))
+print(img[1, 4] + np.uint8(100))        # 8-bit sums wrap
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+(4, 6, 3) uint8 72
+[200 120  40] 200
+[ 40 120 200] True
+float32 [0.784 0.471 0.157]
+[ 44 220 140]
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A grey image is a function $I(x, y)$. Here $x$ runs to the right, $y$ runs down, and the origin is the top-left pixel.
+            \item As an array, $\mI \in \R^{H \times W}$ is indexed \texttt{[y, x]}, row first. A colour image is $H \times W \times 3$ with channels R, G, B.
+            \item OpenCV reads and writes colour images in the order B, G, R.
+            \item Values are 8-bit integers from 0 to 255, or floats from 0 to 1. $200 + 100$ does not fit in 8 bits and wraps to $300 - 256 = 44$: widen the type before doing arithmetic.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Decides the Numbers}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{2.9cm}L{4.9cm}L{5.3cm}@{}}
+        \toprule
+        Stage & What it sets & What changes in the array \\
+        \midrule
+        Light and surface & how much light leaves each point, and of which colour & the same object gives other values under another lamp or at another angle \\
+        Lens and aperture & which depths are sharp, how much light is collected & blur that depends on distance \\
+        Exposure time and gain & overall brightness & motion blur, clipped highlights, noisy shadows \\
+        Sensor & number of pixels and of levels, one colour per pixel & noise, steps between levels, false colour at fine detail \\
+        Processing in the camera & white balance, gamma encoding, compression & values that are no longer proportional to light \\
+        Resizing & a new sampling grid & false patterns where detail is finer than the grid \\
+        \bottomrule
+    \end{tabular}}\\[0.7em]
+    \begin{minipage}{0.94\textwidth}
+        \small Two cameras pointed at one scene produce two different arrays. A method that works on the images of one camera or data set can fail on another for reasons that sit in this table.
+    \end{minipage}
+\end{frame}

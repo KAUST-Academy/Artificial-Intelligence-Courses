@@ -1,0 +1,172 @@
+\section{Histograms and Point Operations}
+
+\begin{frame}{The Histogram of an Image}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.4\textheight,keepaspectratio]{images/image-formation-colour/histogram_aerial.pdf}\\[0.1em]
+    {\scriptsize An aerial photograph of low contrast, as a grey image of 640 by 480 pixels, and its histogram. Dashed lines: the values below which 1\%, 50\% and 99\% of the pixels lie. \srcaero\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item For values $v = 0, \dots, 255$, the \textbf{histogram} $h(v)$ counts the pixels with value $v$. The share of pixels is $p(v) = h(v) / (HW)$, and the \textbf{cumulative histogram} is the share at or below $v$: $P(v) = \sum_{u \leq v} p(u)$, with $P(255) = 1$.
+        \item It summarises exposure and contrast. Here no pixel is darker than 58, and 98\% of the pixels lie between 79 and 253. The dark quarter of the range is all but empty, as when haze adds scattered light to every pixel.
+        \item It holds no positions. Shuffling the pixels of an image leaves its histogram unchanged.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Point Operations}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item A \textbf{point operation} computes each output pixel from the input pixel at the same position, and from nothing else: $J(x, y) = g\big( I(x, y) \big)$. For 8-bit images $g$ is a table of 256 entries, and applying it is one lookup per pixel.
+    \end{itemize}
+    \vspace{-0.3em}
+    \begin{center}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{2.2cm}L{4.2cm}L{6.4cm}@{}}
+        \toprule
+        Operation & $g(v)$ & Effect on the histogram \\
+        \midrule
+        Brightness & $v + \beta$ & shifts it by $\beta$ \\
+        Contrast & $\alpha\,(v - v_0) + v_0$ & stretches it about the value $v_0$ by the factor $\alpha$ \\
+        Gamma & $255\,(v / 255)^{1/\gamma}$ & moves the middle tones up for $\gamma > 1$ and down for $\gamma < 1$; 0 and 255 stay \\
+        Stretch & $255\,(v - v_{\text{lo}}) / (v_{\text{hi}} - v_{\text{lo}})$ & maps the range from $v_{\text{lo}}$ to $v_{\text{hi}}$ onto the full range \\
+        \bottomrule
+    \end{tabular}}
+    \end{center}
+    \vspace{-0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item Results are rounded and \textbf{clipped} to the range from 0 to 255. Values pushed past either end become equal and cannot be separated again.
+        \item A point operation does not know where a pixel is. It cannot sharpen, blur or remove noise: those need the neighbours of a pixel.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Four Point Operations on One Image}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.42\textheight,keepaspectratio]{images/image-formation-colour/point_operations.pdf}\\[0.1em]
+    {\scriptsize Top: the function $g$ (solid) against no change (dotted). Bottom: the aerial photograph after each operation. \srcaero\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Brightness:} the mean goes from 150 to 197, the contrast stays low, and 10.3\% of the pixels are clipped at 255.
+        \item \textbf{Contrast:} the standard deviation rises from 40.6 to 57.3, and 9.5\% are clipped at 255.
+        \item \textbf{Gamma,} $\gamma = 0.5$: the mean falls to 95, and nothing is clipped, since 0 and 255 keep their place.
+        \item \textbf{Stretch} from 79 to 253, the 1\% and 99\% values: standard deviation 59.4, with 1.1\% clipped at 0 and 1.7\% at 255.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Histogram Equalisation}
+    \begin{itemize}\small
+        \setlength\itemsep{0.5em}
+        \item A stretch uses two numbers of the histogram. \textbf{Histogram equalisation} uses all of it: it looks for the function $g$ that makes the histogram of the output as flat as possible, so that every part of the range is used by the same share of pixels.
+        \item Let $g$ be increasing. Then the pixels at or below $v$ in the input are exactly the pixels at or below $g(v)$ in the output, a share of $P(v)$.
+        \item In an image with a flat histogram, the share of pixels at or below the value $g(v)$ is close to $g(v) / 255$.
+        \item Setting the two shares equal, $P(v) = g(v) / 255$, gives the rule
+        \[ J(x, y) = \mathrm{round}\Big( 255\; P\big( I(x, y) \big) \Big) . \]
+        The table of the point operation is the cumulative histogram of the image itself, scaled to 255. No parameter has to be chosen.
+        \item Where many pixels share a range of values, $P$ is steep and the range is spread out. Where few pixels lie, $P$ is flat and the values move together.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example with Eight Grey Levels}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.3\textwidth}
+        \centering
+        {\small Input, 3 bits per pixel}\\[0.3em]
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{|c|c|c|c|}
+            \hline
+            2 & 2 & 3 & 3 \\ \hline
+            2 & 3 & 3 & 4 \\ \hline
+            2 & 3 & 4 & 4 \\ \hline
+            3 & 4 & 5 & 5 \\ \hline
+        \end{tabular}}\\[0.9em]
+        {\small Output}\\[0.3em]
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{|c|c|c|c|}
+            \hline
+            2 & 2 & 4 & 4 \\ \hline
+            2 & 4 & 4 & 6 \\ \hline
+            2 & 4 & 6 & 6 \\ \hline
+            4 & 6 & 7 & 7 \\ \hline
+        \end{tabular}}
+        \column{0.67\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lrrrrrrrr@{}}
+            \toprule
+            Level $v$ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+            \midrule
+            Count $h(v)$ & 0 & 0 & 4 & 6 & 4 & 2 & 0 & 0 \\
+            $P(v)$ & 0 & 0 & 0.250 & 0.625 & 0.875 & 1 & 1 & 1 \\
+            $7\,P(v)$ & 0 & 0 & 1.750 & 4.375 & 6.125 & 7 & 7 & 7 \\
+            New level & 0 & 0 & 2 & 4 & 6 & 7 & 7 & 7 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item With 3 bits the largest level is 7, so the rule is $\mathrm{round}(7\,P(v))$.
+            \item The input uses the levels 2 to 5. The output uses 2, 4, 6 and 7: the same four groups of pixels, spread over a wider range.
+            \item The six pixels at level 3 all move to level 4. A point operation cannot split the pixels of one level, so the histogram becomes flatter without becoming flat.
+            \item The order of the levels is kept: a pixel that was darker than another is not brighter afterwards.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Before and After Equalisation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{images/image-formation-colour/histogram_equalisation.pdf}\\[0.1em]
+        {\scriptsize Bars: $p(v)$, left axis. Line: $P(v)$, right axis. \srcaero\par}
+        \column{0.43\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.12em}
+            \item The cumulative histogram of the output is a straight line to within 0.008. Before, it was up to 0.307 away from that line.
+            \item The standard deviation rises from 40.6 to 73.5. An 8-bit image with a perfectly flat histogram has 73.9.
+            \item The bars are no flatter than before, and they have gaps. Of the 198 levels in use, 151 remain: crowded levels are moved apart, sparse ones are merged.
+            \item The mapping is steepest near grey value 127, where 16 input levels become 40. Differences there are multiplied by 2.5, noise included.
+            \item One table serves the whole image. A dark corner and a bright one are treated alike.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Equalisation in NumPy and OpenCV}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+rng = np.random.default_rng(0)
+img = rng.normal(120, 12, (240, 320)).clip(0, 255)
+img = img.astype(np.uint8)          # a low-contrast image
+
+hist = np.bincount(img.ravel(), minlength=256)
+cum = np.cumsum(hist)               # pixels at or below v
+low = cum[np.flatnonzero(hist)[0]]  # darkest level present
+table = np.rint(255 * (cum - low) / (img.size - low))
+out = table.astype(np.uint8)[img]   # one lookup per pixel
+
+print(img.min(), img.max(), round(float(img.std()), 1))
+print(out.min(), out.max(), round(float(out.std()), 1))
+print(np.array_equal(out, cv2.equalizeHist(img)))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+66 176 12.0
+0 255 73.6
+True
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \texttt{cum / img.size} is $P(v)$. Indexing the table with the image applies $g$ to every pixel.
+            \item OpenCV first subtracts the count of the darkest level present, so that this level maps to 0. With that detail the result is identical to \texttt{cv2.equalizeHist}.
+            \item \textbf{Colour.} Equalise $Y$ and leave $C_b$ and $C_r$ alone. On the aerial photograph this changes the hue of the pixels with $S > 0.2$ by a median of $0.0^\circ$. Equalising R, G and B separately changes it by $6.3^\circ$.
+            \item \textbf{Local variants} compute a table per region and limit its slope. OpenCV provides one as \texttt{cv2.createCLAHE}.
+        \end{itemize}
+    \end{columns}
+\end{frame}

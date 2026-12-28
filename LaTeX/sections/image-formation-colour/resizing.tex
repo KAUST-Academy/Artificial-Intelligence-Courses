@@ -1,0 +1,146 @@
+\section{Resizing and Interpolation}
+
+\begin{frame}{Resizing Asks for Values Between the Samples}
+    \centering
+    \begin{tikzpicture}[x=2.7cm, y=1cm]
+        % Four input pixels, each one unit wide, and twelve output pixels over the same extent.
+        \foreach \n in {0,...,3} {
+            \draw[KAUSTblue, thick, fill=KAUSTblue!10] (\n-0.5,0.55) rectangle (\n+0.5,1.35);
+            \fill[KAUSTblue] (\n,0.95) circle (2pt);
+            \node[olabel, text=KAUSTblue] at (\n,1.6) {$x = \n$};
+        }
+        \foreach \m in {0,...,11} {
+            \draw[KAUSTred, semithick, fill=KAUSTred!8] (\m/3-0.5,-0.45) rectangle (\m/3-0.5+1/3,0.25);
+            \fill[KAUSTred] (\m/3-0.5+1/6,-0.1) circle (1.5pt);
+            \node[olabel, text=KAUSTred] at (\m/3-0.5+1/6,-0.7) {\m};
+        }
+        \node[olabel, text=KAUSTred, anchor=east] at (-0.55,-0.7) {$x' =$};
+        \node[olabel, anchor=east] at (-0.55,0.95) {input};
+        \node[olabel, anchor=east] at (-0.55,-0.1) {output};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize One row of an image enlarged three times. Both grids cover the same extent, and a dot marks the centre of each pixel.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Resizing an image of width $W$ to width $W'$ lays a new grid over the same picture. The centre of output pixel $x'$ falls at the input position $x = (x' + 0.5)\,W / W' - 0.5$, and likewise for $y$.
+        \item Enlarging three times, $x' = 0, 1, 2, 3$ fall at $x = -0.33,\ 0,\ 0.33,\ 0.67$. Shrinking four times, they fall at $x = 1.5,\ 5.5,\ 9.5,\ 13.5$. The image is known only at integers, so every resizing method is a rule for the value in between. Positions outside the image take the nearest edge pixel.
+        \item \textbf{Nearest neighbour:} take the pixel whose centre is closest. No new value is created, and the result is blocky.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bilinear Interpolation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.38\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=0.95cm, y=0.95cm]
+            % A square of four neighbouring pixel centres; y runs down, so the upper row is drawn on top.
+            \draw[black!55, thin] (0,0) rectangle (3.2,3.2);
+            % The wanted position at u = 0.25, v = 0.5.
+            \draw[black!45, thin, dash pattern=on 2pt off 2pt] (0.8,3.2) -- (0.8,0);
+            \draw[black!45, thin, dash pattern=on 2pt off 2pt] (0,1.6) -- (0.8,1.6);
+            \fill[KAUSTblue] (0,3.2) circle (2.4pt) node[above left, olabel] {100};
+            \fill[KAUSTblue] (3.2,3.2) circle (2.4pt) node[above right, olabel] {140};
+            \fill[KAUSTblue] (0,0) circle (2.4pt) node[below left, olabel] {60};
+            \fill[KAUSTblue] (3.2,0) circle (2.4pt) node[below right, olabel] {200};
+            \fill[black!60] (0.8,3.2) circle (1.6pt) node[above, olabel] {110};
+            \fill[black!60] (0.8,0) circle (1.6pt) node[below, olabel] {95};
+            \fill[KAUSTred] (0.8,1.6) circle (2.6pt) node[right=2pt, olabel, text=KAUSTred] {102.5};
+            \draw[dimline] (0,3.85) -- node[above, olabel] {$u_x = 0.25$} (0.8,3.85);
+            \draw[dimline] (-0.5,3.2) -- node[left, olabel] {$u_y$} (-0.5,1.6);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Four neighbouring pixel centres and a position between them, at the fractions $u_x = 0.25$ across and $u_y = 0.5$ down.\par}
+        \column{0.59\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Let the position lie between the columns $x_0$ and $x_0 + 1$ and the rows $y_0$ and $y_0 + 1$, at the fractions $u_x$ and $u_y$. Interpolate along the upper and the lower row, then between the two results:
+            \begin{align*}
+                \text{upper} &= (1 - u_x)\, I(x_0, y_0) + u_x\, I(x_0 + 1, y_0) \\
+                \text{lower} &= (1 - u_x)\, I(x_0, y_0 + 1) + u_x\, I(x_0 + 1, y_0 + 1) \\
+                \text{value} &= (1 - u_y)\, \text{upper} + u_y\, \text{lower}
+            \end{align*}
+            \item In the drawing: upper $= 100 + 0.25 \times 40 = 110$, lower $= 60 + 0.25 \times 140 = 95$, value $= 110 + 0.5 \times (95 - 110) = 102.5$.
+            \item The result is a weighted mean of the four neighbours, with weights $(1-u_x)(1-u_y)$, $u_x(1-u_y)$, $(1-u_x)u_y$ and $u_x u_y$: here 0.375, 0.125, 0.375 and 0.125.
+            \item Written in NumPy, this reproduces \texttt{cv2.resize} with \texttt{INTER\_LINEAR} on a float image to within $2 \times 10^{-5}$ grey levels.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Interpolation Methods}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.4\textheight,keepaspectratio]{images/image-formation-colour/interpolation_methods.pdf}\\[0.1em]
+    {\scriptsize A crop of 32 by 32 pixels around the nose of the bear, enlarged ten times with \texttt{cv2.resize}: 1,024 measured pixels spread over 102,400. \srcmidd{Teddy}\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Nearest neighbour} repeats each pixel as a block. It is the choice for labels that must not be mixed, such as a mask of class numbers.
+        \item \textbf{Bilinear} uses 2 by 2 neighbours. The result is continuous and a little soft.
+        \item \textbf{Bicubic} (Keys, 1981) uses 4 by 4 neighbours with weights from a cubic curve, some of them negative. Edges come out sharper, and values can leave the input range. With \texttt{cv2.resize}, which sets the one free parameter of the curve to $-0.75$, a step from 50 to 200 enlarged eight times runs from 33.4 to 216.6, so the result must be clipped.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Subsampling Can Invent Patterns}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.39\textheight,keepaspectratio]{images/image-formation-colour/aliasing_one_dimension.pdf}\\[0.1em]
+    {\scriptsize Stripes with a period of 5 pixels. Left: every 4th pixel is kept. Right: the row first gets a \textbf{Gaussian blur}, where each pixel becomes a weighted mean of its neighbours, with weights from the Gaussian bell curve of standard deviation $\sigma = 2$ pixels.\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Every 4th pixel means 1.25 samples per period of the stripes. The kept values, $1,\ 0.655,\ 0.095,\ 0.095,\ 0.655,\ 1, \dots$, repeat every 5 samples: a wave with a period of 20 pixels that is not in the scene.
+        \item This is \textbf{aliasing}: detail too fine for the new grid comes out as a coarser pattern that looks real.
+        \item A grid can represent a pattern only if it takes at least two samples per period. Finer patterns must be removed before the samples are taken. With the blur, the kept values swing by 0.04 in place of 0.90.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Aliasing on an Image}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{images/image-formation-colour/aliasing_subsampling.pdf}\\[0.1em]
+        {\scriptsize The small images have 64 by 64 pixels and are drawn enlarged. Blur: Gaussian, $\sigma = 2$ pixels. \srcleuven\par}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Rings.} The rings get finer outwards, down to a period of 4 pixels at the edge. A grid of every 4th pixel needs a period of at least 8, which the rings pass at a radius of 64 pixels. Beyond it, ring centres appear that are not in the pattern.
+            \item \textbf{Photograph.} The courses of bricks repeat every 2.2 pixels. On the gable they turn into wide bands, and the edge of the roof becomes a staircase.
+            \item \textbf{Blurred first.} The fine rings become flat grey, and the walls a smooth surface. The detail is lost in both cases. Without the blur it is replaced by something false, which no later stage can detect.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Blur Before Subsampling}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import cv2
+
+row = np.array([255, 0, 0, 0], dtype=np.uint8)
+img = np.tile(row, (8, 16))        # 8 by 64, mean 63.75
+
+names = ("INTER_NEAREST", "INTER_LINEAR", "INTER_AREA")
+for name in names:
+    flag = getattr(cv2, name)
+    small = cv2.resize(img, (16, 2), interpolation=flag)
+    print(name, small.shape, small[0, :6])
+
+blurred = cv2.GaussianBlur(img, (0, 0), 2)   # sigma = 2
+kept = blurred[::4, ::4]
+print(kept.shape, kept[0, 4:10])
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+INTER_NEAREST (2, 16) [255 255 255 255 255 255]
+INTER_LINEAR (2, 16) [0 0 0 0 0 0]
+INTER_AREA (2, 16) [64 64 64 64 64 64]
+(2, 16) [66 66 66 66 66 66]
+\end{lstlisting}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item \textbf{The rule:} to shrink by a factor $k$, first average over a neighbourhood about $k$ pixels wide, then take every $k$-th pixel.
+            \item The pattern has a period of 4 pixels and is shrunk 4 times. \texttt{INTER\_NEAREST} reads column $\lfloor x' W / W' \rfloor$, here 0, 4, 8: white. \texttt{INTER\_NEAREST\_EXACT} follows the centre rule and reads 2, 6, 10: black.
+            \item \texttt{INTER\_LINEAR} reads position 1.5, between two zeros: black. It uses 2 by 2 neighbours at any factor.
+            \item \texttt{INTER\_AREA} takes the mean of each $k$ by $k$ block: 64. A Gaussian blur with $\sigma = k/2$ and plain subsampling give 66.
+        \end{itemize}
+    \end{columns}
+\end{frame}

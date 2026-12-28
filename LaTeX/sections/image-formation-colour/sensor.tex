@@ -1,0 +1,203 @@
+\section{The Sensor}
+
+\begin{frame}{From Light to a Number}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[stage, minimum width=2.7cm] (a) at (0,0) {photons arrive\\during the time $t$};
+        \node[stage, minimum width=2.7cm] (b) at (3.5,0) {the photosite\\frees electrons};
+        \node[stage, minimum width=2.7cm] (c) at (7.0,0) {an amplifier\\gives a voltage};
+        \node[stage, minimum width=2.7cm] (d) at (10.5,0) {a converter\\gives an integer};
+        \draw[flow] (a) -- (b);
+        \draw[flow] (b) -- (c);
+        \draw[flow] (c) -- (d);
+        \node[olabel] at (0,-0.75) {random arrivals};
+        \node[olabel] at (3.5,-0.75) {up to the full-well capacity};
+        \node[olabel] at (7.0,-0.75) {adds read noise};
+        \node[olabel] at (10.5,-0.75) {$b$ bits, $2^b$ levels};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The path of the signal at one photosite, with what each stage does to it.\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item A sensor is a grid of \textbf{photosites}, one per pixel. Each collects the light that falls on its own small area during the exposure time.
+        \item The number of electrons freed is proportional to the light, up to the \textbf{full-well capacity} of the site. Beyond that the site is saturated and the reading stops growing.
+        \item The sensor therefore does four things to the image that the lens forms: it \textbf{samples} it on a grid, it \textbf{adds noise}, it \textbf{clips} what is too bright, and it \textbf{quantises} the result to integers.
+        \item The simulated sensor behind the figures of this lecture has a full well of 10,000 electrons, read noise of 3 electrons and a 12-bit converter. These are settings of a simulation, chosen to be easy to follow.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sampling on a Grid}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.39\textheight,keepaspectratio]{images/image-formation-colour/sampling_grid.pdf}\\[0.1em]
+    {\scriptsize One scene sampled on three grids. Each sample is the mean over the area of its pixel. \srcmidd{Teddy}\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Each photosite reduces its patch of the continuous image to one number. The distance between neighbouring sites is the \textbf{pixel pitch}: $36\ \text{mm} / 6{,}000 = 6$ micrometres for the sensor of the examples.
+        \item The grid sets the finest detail that the array can hold. At 150 by 125 samples the bear and the frog are easy to recognise. At 30 by 25 only coarse shapes remain, and at 6 by 5 the picture is 30 patches of colour.
+        \item More sites on the same sensor sample more finely, and each site then collects less light.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Quantisation}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \centering
+        \includegraphics[width=\textwidth,height=0.27\textheight,keepaspectratio]{images/image-formation-colour/quantisation_levels.pdf}\\[0.1em]
+        {\scriptsize The grey version of the photograph with 16, 4 and 2 levels. \srcmidd{Teddy}\par}
+        \vspace{0.2em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item A converter with $b$ bits has $2^b$ levels. With the range from 0 to 1 the step between levels is $\Delta = 1 / (2^b - 1)$, and rounding moves a value by at most $\Delta / 2$.
+            \item If the error is spread evenly over one step, its root mean square (RMS) is $\Delta / \sqrt{12} = 0.289\,\Delta$.
+            \item With few levels a smooth region breaks into bands with false contours, as on the painted board at 16 levels.
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            Bits & Levels & RMS error & In steps \\
+            \midrule
+            8 & 256 & 0.0011 & 0.289 \\
+            6 & 64 & 0.0046 & 0.288 \\
+            4 & 16 & 0.0194 & 0.291 \\
+            2 & 4 & 0.1002 & 0.300 \\
+            1 & 2 & 0.3512 & 0.351 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Measured on the unrounded grey values of the photograph, scaled to the range from 0 to 1: 97,765 distinct values.\par}
+        \vspace{0.6em}
+        \begin{minipage}{0.96\textwidth}
+            \small A converter with 12 bits gives 4,096 levels and one with 14 bits gives 16,384, against the 256 levels of an 8-bit file.
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Shot Noise and Read Noise}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.56\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Photons arrive at random moments. The number $n$ of electrons freed in a fixed time follows a \textbf{Poisson distribution} with mean $\mu$:
+            \[ \Pr(n) = \frac{\mu^n e^{-\mu}}{n!}, \qquad \text{variance} = \mu . \]
+            Its standard deviation $\sqrt{\mu}$ is the \textbf{shot noise}. It comes from the light itself, and no sensor avoids it.
+            \item The electronics add \textbf{read noise}: a Gaussian error with standard deviation $\sigma_r$ electrons, the same at every light level.
+            \item The two are independent, so their variances add (the Poisson-Gaussian model of Foi et al., 2008). The \textbf{signal-to-noise ratio} (SNR) is the mean over the standard deviation:
+            \[ \text{SNR} = \frac{\mu}{\sqrt{\mu + \sigma_r^2}} . \]
+        \end{itemize}
+        \column{0.41\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            Mean $\mu$ & Shot & Total & SNR \\
+            \midrule
+            10 & 3.16 & 4.36 & 2.29 \\
+            100 & 10.00 & 10.44 & 9.58 \\
+            1,000 & 31.62 & 31.76 & 31.48 \\
+            5,000 & 70.71 & 70.77 & 70.65 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        {\scriptsize Electrons, with $\sigma_r = 3$. Shot: $\sqrt{\mu}$. Total: $\sqrt{\mu + \sigma_r^2}$.\par}
+        \vspace{0.5em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Bright areas: $\text{SNR} \approx \sqrt{\mu}$. Twice the ratio costs four times the light.
+            \item Dark areas, $\mu < \sigma_r^2$: the read noise dominates and $\text{SNR} \approx \mu / \sigma_r$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Signal-to-Noise Ratio Against Light}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.4\textheight,keepaspectratio]{images/image-formation-colour/sensor_noise.pdf}\\[0.1em]
+    {\scriptsize Left: a crop of the photograph as the simulated sensor records it when a white area yields 20, 200 and 2,000 electrons, scaled to the same brightness. Right: SNR of a uniform patch of 160,000 pixels read by that sensor at 12 light levels up to 5,000 electrons. \srcmidd{Teddy}\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item The simulation follows the formula: 2.29, 9.57, 31.59 and 70.74 at means of 10, 100, 1,000 and 5,000 electrons. Below $\sigma_r^2 = 9$ electrons the curve falls away from the dotted line of shot noise alone.
+        \item Doubling the light from 1,000 to 2,000 electrons raises the SNR by a factor of 1.417, close to $\sqrt{2}$. Relative to the signal, noise is strongest in dark areas and in images taken with little light.
+        \item Near saturation the formula fails: at a mean of 10,000 electrons half of the sites are full.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Too Little and Too Much Light}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.45\textheight,keepaspectratio]{images/image-formation-colour/exposure_three_times.pdf}\\[0.1em]
+    {\scriptsize One scene read by the simulated sensor at three exposures, with histograms of the stored grey values. In the reference, white just fills the well. \srcmidd{Teddy}\par}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Three stops over} (8 times the light): 81\% of the pixels reach 255 in at least one channel. What was clipped cannot be recovered.
+        \item \textbf{Three stops under:} multiplying the dark image by 8 restores the brightness and amplifies the noise. The result is 4.3 grey levels (RMS) from the photograph, against 1.4 for the reference.
+        \item \textbf{Dynamic range:} full well over read noise, $10{,}000 / 3 = 3{,}333$, or $\log_2 3{,}333 = 11.7$ stops. A scene with a wider range loses its highlights or its shadows.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Colour Filter Array}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}[x=0.72cm, y=0.72cm]
+            % Rows are drawn from the top; the tile of a row r and a column c is R G / G B.
+            \foreach \r in {0,...,3} {
+                \foreach \c in {0,...,5} {
+                    \pgfmathtruncatemacro{\k}{mod(\r,2)*2+mod(\c,2)}
+                    \ifcase\k
+                        \node[draw=white, fill=KAUSTred!70, minimum size=0.72cm, inner sep=0pt, font=\sffamily\scriptsize, text=white] at (\c,-\r) {R};
+                    \or
+                        \node[draw=white, fill=treegreen!70, minimum size=0.72cm, inner sep=0pt, font=\sffamily\scriptsize, text=white] at (\c,-\r) {G};
+                    \or
+                        \node[draw=white, fill=treegreen!70, minimum size=0.72cm, inner sep=0pt, font=\sffamily\scriptsize, text=white] at (\c,-\r) {G};
+                    \or
+                        \node[draw=white, fill=KAUSTblue!80, minimum size=0.72cm, inner sep=0pt, font=\sffamily\scriptsize, text=white] at (\c,-\r) {B};
+                    \fi
+                }
+            }
+            \draw[black, very thick] (-0.5,0.5) rectangle (1.5,-1.5);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize A corner of the Bayer array. The outlined tile of 2 by 2 sites repeats over the whole sensor.\par}
+        \column{0.61\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item A photosite counts electrons whatever the wavelength of the light. To measure colour, each site is covered by a filter that passes red, green or blue light.
+            \item The arrangement in common use is the \textbf{Bayer array} (Bayer, 1976): half of the sites are green, a quarter red and a quarter blue. Green sits at every other position because it carries most of the brightness information.
+            \item The raw reading is therefore one number per pixel, an $H \times W$ array, and each number belongs to one colour.
+            \item A 450 by 375 sensor measures 168,750 numbers. A colour image of that size has 506,250. Two of every three values in the final image are computed from neighbours.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Demosaicing by Interpolation}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Demosaicing} estimates the two missing colours at every pixel. The simplest rule is \textbf{bilinear}: a missing value is the mean of the nearest sites that measured that colour.
+        \begin{itemize}\small
+            \item Green at a red or a blue site: the mean of the four green sites above, below, left and right.
+            \item Red at a green site: the mean of the two red sites beside it. Red at a blue site: the mean of the four red sites on its diagonals. Blue likewise.
+        \end{itemize}
+        \item As a sliding sum of products over a channel with zeros where its colour was not measured:
+        \[ w_{G} = \frac{1}{4}\begin{pmatrix} 0 & 1 & 0 \\ 1 & 4 & 1 \\ 0 & 1 & 0 \end{pmatrix}, \qquad
+           w_{R} = w_{B} = \frac{1}{4}\begin{pmatrix} 1 & 2 & 1 \\ 2 & 4 & 2 \\ 1 & 2 & 1 \end{pmatrix}. \]
+        The centre weight is 1, so a measured value is kept. Elsewhere the terms are the neighbours of the rule.
+        \item The rule assumes that a colour changes little between neighbouring sites. That fails at edges and in fine texture.
+        \item In NumPy this agrees with \texttt{cv2.cvtColor(raw, cv2.COLOR\_BayerRGGB2RGB)} to one grey level, away from the border.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Mosaic and Its Demosaiced Result}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.36\textheight,keepaspectratio]{images/image-formation-colour/bayer_mosaic_demosaic.pdf}\\[0.1em]
+    {\scriptsize A crop of a brick wall with a street lamp. The mosaic keeps one channel per pixel of the photograph and is drawn in the colour of each filter. \srcleuven\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Bilinear demosaicing of the whole photograph has an RMS error of 8.4 grey levels (red 9.3, green 5.8, blue 9.4). Green is sampled twice as densely. In a patch of sky the error is 0.6.
+        \item On the brick wall it is 14.1. The courses of bricks repeat every 2.2 pixels, close to the 2 pixels of one tile of the array, and the interpolated red and blue no longer fit the measured green: \textbf{false colour}.
+        \item A more elaborate method, OpenCV's ``variable number of gradients'' variant (\texttt{\_VNG}), brings the whole image to 5.1 and the wall to 9.8. Detail finer than the sampling of a colour is not recovered by a better interpolation.
+    \end{itemize}
+\end{frame}
