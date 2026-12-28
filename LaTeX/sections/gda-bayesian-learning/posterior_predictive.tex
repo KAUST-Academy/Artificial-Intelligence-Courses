@@ -1,0 +1,79 @@
+\section{From MAP to the Full Posterior}
+
+\begin{frame}{Predicting with the Whole Posterior}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item A MAP estimate keeps the peak of the posterior $p(\theta \mid \mathcal{D})$ and throws away its width. A prediction made with it is called a \textbf{plug-in} prediction:
+        \[ p(\text{new} \mid \mathcal{D}) \approx p(\text{new} \mid \hat{\theta}_{\text{MAP}}) . \]
+        \item The Bayesian prediction keeps every value of $\theta$ and weights each by how plausible it is after the data:
+        \[ p(\text{new} \mid \mathcal{D}) = \int p(\text{new} \mid \theta) \; p(\theta \mid \mathcal{D}) \; d\theta . \]
+        This is the \textbf{posterior predictive distribution}.
+        \item It is an average of predictions, one for each $\theta$. No single ``best'' $\theta$ is chosen.
+        \item When the posterior is narrow the two predictions agree. When it is wide the average is more cautious, because it includes parameter values that the peak ignores.
+        \item The integral is the difficulty. For conjugate models it has a closed form.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Posterior Predictive for the Coin}
+    A coin with unknown probability of heads $\theta$, prior $\text{Beta}(a, b)$, data $N_1$ heads and $N_0$ tails.
+    \begin{enumerate}\small
+        \setlength\itemsep{0.1em}
+        \item \textbf{Posterior.} Conjugacy gives $p(\theta \mid \mathcal{D}) = \text{Beta}(\theta \mid a_N, b_N)$ with $a_N = a + N_1$ and $b_N = b + N_0$.
+        \item \textbf{Next toss.} The probability of heads given $\theta$ is $\theta$ itself, so
+        \[ p(\text{heads} \mid \mathcal{D}) = \int_0^1 \theta \; \text{Beta}(\theta \mid a_N, b_N) \; d\theta = \mathbb{E}[\theta \mid \mathcal{D}] = \frac{a_N}{a_N + b_N} . \]
+        The prediction is the posterior \textbf{mean}. The MAP estimate is the posterior \textbf{mode}, $(a_N - 1)/(a_N + b_N - 2)$.
+        \item \textbf{Next two tosses, both heads.} Given $\theta$ the probability is $\theta^2$, so
+        \[ p(\text{two heads} \mid \mathcal{D}) = \mathbb{E}[\theta^2 \mid \mathcal{D}] = \frac{a_N (a_N + 1)}{(a_N + b_N)(a_N + b_N + 1)} . \]
+    \end{enumerate}
+    \vspace{-0.4em}
+    {\footnotesize $\mathbb{E}[\theta^2]$ exceeds $(\mathbb{E}[\theta])^2$ by the posterior variance: a first head is evidence about the coin and makes a second more likely.\par}
+\end{frame}
+
+\begin{frame}{Worked Example: Three Samples from One Coin}
+    Prior Beta(2, 2) in every row. MLE is the maximum likelihood estimate.\par
+    \vspace{0.3em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c c c c}
+        \toprule
+        \textbf{Data} & \textbf{Posterior} & \textbf{MLE} & \textbf{MAP} & \textbf{Predictive} & \textbf{95\% interval for $\theta$} \\
+        \midrule
+        3 heads, 0 tails & Beta(5, 2) & 1.000 & 0.800 & $5/7 = 0.714$ & $[0.36, 0.96]$ \\
+        7 heads, 3 tails & Beta(9, 5) & 0.700 & 0.667 & $9/14 = 0.643$ & $[0.39, 0.86]$ \\
+        70 heads, 30 tails & Beta(72, 32) & 0.700 & 0.696 & $72/104 = 0.692$ & $[0.60, 0.78]$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    {\footnotesize
+    \begin{tabular}{l c c c}
+        \toprule
+        \textbf{Probability that the next two tosses are both heads} & \textbf{MLE plug-in} & \textbf{MAP plug-in} & \textbf{Predictive} \\
+        \midrule
+        3 heads, 0 tails & 1.000 & 0.640 & $\tfrac{5 \times 6}{7 \times 8} = 0.536$ \\
+        7 heads, 3 tails & 0.490 & 0.444 & 0.429 \\
+        70 heads, 30 tails & 0.490 & 0.485 & 0.481 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item After 3 tosses the three answers for two heads are $1.000$, $0.640$ and $0.536$. After 100 tosses they are within $0.01$ of each other.
+        \item The interval is the central 95\% of the posterior, called a \textbf{credible interval}. Its width falls from $0.60$ to $0.18$.
+        \item Each closed form was checked against numerical integration; the largest difference is $4.4 \times 10^{-16}$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Next Ten Tosses}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.5\textheight,keepaspectratio]{images/gda-bayesian-learning/coin_posterior_predictive.pdf}\\[0.1em]
+    {\scriptsize After 3 heads and 0 tails with a Beta(2, 2) prior. Left: the posterior, central 95\% shaded. Right: heads in the next 10 tosses, predicted with $\theta$ fixed at the MAP estimate (a binomial) and with the posterior predictive (a beta-binomial).\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.25em}
+        \item The plug-in prediction expects 8 heads with a standard deviation of $1.26$. The posterior predictive expects $7.1$ with a standard deviation of $2.08$.
+        \item \textbf{5 or fewer heads:} probability $0.033$ under the plug-in prediction, $0.215$ under the posterior predictive. A decision that depends on the unlucky outcomes changes.
+        \item The extra spread is the uncertainty about $\theta$. It is added to the randomness of the tosses themselves.
+    \end{itemize}
+\end{frame}

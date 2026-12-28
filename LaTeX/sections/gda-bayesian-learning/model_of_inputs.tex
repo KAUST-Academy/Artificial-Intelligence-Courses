@@ -1,0 +1,108 @@
+\section{What a Model of the Inputs Gives}
+
+\begin{frame}{The Density of the Inputs}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item A fitted generative classifier contains a density for the inputs themselves. Sum the joint over the classes:
+        \[ p(\mathbf{x}) = \sum_{c} \pi_c \, \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_c, \boldsymbol{\Sigma}_c) . \]
+        This is the denominator of Bayes' rule, which classification discards.
+        \item It answers a question that the class posterior cannot: \textbf{does this input resemble the training data at all?}
+        \item The class posterior is a ratio. Far from all the data both numerator and denominator are tiny, and the ratio can still be close to 1.
+        \item Because the prior $\pi_c$ is a separate factor of the model, it can also be \textbf{replaced} after training without touching the class densities.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize A discriminative model fits $p(y \mid \mathbf{x})$ only. It has no $p(\mathbf{x})$ to consult, and its prior is absorbed into the intercept.\par}
+\end{frame}
+
+\begin{frame}{Flagging Unusual Inputs}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.54\textheight,keepaspectratio]{images/gda-bayesian-learning/density_flags_unseen.pdf}\\[0.1em]
+    {\scriptsize Left: 400 training points of two classes, the logistic regression boundary (grey, dashed), the contour where $\log p(\mathbf{x})$ equals the threshold (black, dashed) and a third group never seen in training (green). Right: $\log p(\mathbf{x})$ under the fitted LDA model for 10,000 test points of the known classes and 2,000 points of the unseen group.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item \textbf{Rule.} Set a threshold at the 1st percentile of $\log p(\mathbf{x})$ over the training points. Flag any input below it and do not classify it automatically.
+        \item \textbf{Measured.} The rule flags $1.4\%$ of the test points of the known classes and all 2,000 points of the unseen group.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Confident and Wrong}
+    Take the centre of the unseen group, $\mathbf{x} = (6.5, -2.0)$. It belongs to neither class.
+    \vspace{0.4em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\footnotesize
+        \begin{tabular}{L{4.2cm} c}
+            \toprule
+            \textbf{Quantity} & \textbf{Value} \\
+            \midrule
+            $p(y = 1 \mid \mathbf{x})$, logistic regression & 0.9995 \\
+            \addlinespace[0.25em]
+            $p(y = 1 \mid \mathbf{x})$, LDA & 0.9994 \\
+            \addlinespace[0.25em]
+            $d_M^2$ to the mean of class 0 & 77.2 \\
+            \addlinespace[0.25em]
+            $d_M^2$ to the mean of class 1 & 62.5 \\
+            \addlinespace[0.25em]
+            $\log p(\mathbf{x})$ & $-33.6$ \\
+            \addlinespace[0.25em]
+            Threshold on $\log p(\mathbf{x})$ & $-6.5$ \\
+            \bottomrule
+        \end{tabular}\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Both classifiers are almost certain of class 1. Over the whole unseen group, logistic regression gives the winning class a probability above $0.99$ for $99.2\%$ of the points, and LDA for $98.9\%$.
+            \item The class posterior of the generative model is no safer than that of the discriminative one.
+            \item The warning comes from $p(\mathbf{x})$ alone: the point is about 8 standard deviations from the nearer class mean.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    {\footnotesize A Gaussian density is a coarse description of a class. The rule catches inputs far from every class; it cannot catch an unusual input that falls inside the ellipses.\par}
+\end{frame}
+
+\begin{frame}{When the Class Proportions Change}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item A model is often trained on a balanced sample and used where one class is rare. The class densities $p(\mathbf{x} \mid y)$ are unchanged; only the proportions move from $\pi_c$ to $\pi_c'$.
+        \item In odds form, Bayes' rule separates the two parts:
+        \[ \frac{p(y = 1 \mid \mathbf{x})}{p(y = 0 \mid \mathbf{x})} = \frac{\pi_1}{\pi_0} \times \frac{p(\mathbf{x} \mid y = 1)}{p(\mathbf{x} \mid y = 0)} . \]
+        \item To correct, divide out the old prior odds and multiply by the new:
+        \[ \text{new odds} = \text{old odds} \times \frac{\pi_1' / \pi_0'}{\pi_1 / \pi_0} . \]
+        For LDA this adds $\log (\pi_1' / \pi_0') - \log (\pi_1 / \pi_0)$ to the intercept $b$. Nothing is retrained.
+        \item \textbf{Worked.} Trained with $\pi_1 = 0.5$, the model reports $p(y = 1 \mid \mathbf{x}) = 0.70$. In use, $\pi_1' = 0.1$.
+        \[ \text{old odds} = \frac{0.70}{0.30} = 2.333 , \quad \text{new odds} = 2.333 \times \frac{0.1}{0.9} = 0.259 , \quad p' = \frac{0.259}{1.259} = 0.206 . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Replacing the Prior}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/gda-bayesian-learning/prior_shift_correction.pdf}\\[0.1em]
+        {\scriptsize LDA fitted on 400 points with equal proportions, then applied to sets of 100,000 points in which class 1 is rarer.\par}
+        \column{0.55\textwidth}
+        {\footnotesize
+        \begin{tabular}{c c c c}
+            \toprule
+            \textbf{Share of} & \multicolumn{2}{c}{\textbf{Error}} & \textbf{Always} \\
+            \textbf{class 1} & \textbf{as trained} & \textbf{prior replaced} & \textbf{class 0} \\
+            \midrule
+            0.50 & 0.160 & 0.160 & 0.500 \\
+            0.20 & 0.156 & 0.114 & 0.200 \\
+            0.10 & 0.152 & 0.070 & 0.100 \\
+            0.05 & 0.153 & 0.041 & 0.050 \\
+            0.02 & 0.153 & 0.018 & 0.020 \\
+            \bottomrule
+        \end{tabular}\par}
+        \vspace{0.5em}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.3em}
+            \item As trained, the error stays near $0.15$ whatever the share. At a share of $0.1$ and below, that is worse than always answering class 0.
+            \item With the prior replaced, the error at a share of $0.1$ falls from $0.152$ to $0.070$, and the mean predicted probability of class 1 from $0.278$ to $0.094$.
+            \item The same shift of the intercept corrects logistic regression ($0.070$ at a share of $0.1$). It needs the training proportions and the new ones. Saerens, Latinne and Decaestecker (2002) give a procedure for the case where the new proportions are not known in advance.
+        \end{itemize}
+    \end{columns}
+\end{frame}

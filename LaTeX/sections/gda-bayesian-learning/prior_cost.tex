@@ -1,0 +1,79 @@
+\section{What a Prior Costs}
+
+\begin{frame}{What the Band Promises}
+    \begingroup\small Does the interval ``mean $\pm 1.96$ predictive standard deviations'' contain 95\% of new targets? Measured over 20,000 training sets from the running example, one new target each. Two standard errors: at most $0.007$.\par\endgroup
+    \vspace{0.2em}
+    {\centering\footnotesize
+    \begin{tabular}{L{4.4cm} c c c c}
+        \toprule
+        & \multicolumn{2}{c}{\textbf{$N = 5$}} & \multicolumn{2}{c}{\textbf{$N = 50$}} \\
+        \textbf{Share of targets inside} & $x_* = 1$ & $x_* = 4$ & $x_* = 1$ & $x_* = 4$ \\
+        \midrule
+        \multicolumn{5}{l}{\textit{The truth is the line $0.5 + 0.8 x$}} \\
+        Bayesian band & 0.953 & 0.968 & 0.948 & 0.948 \\
+        Least squares, prediction interval & 0.951 & 0.950 & 0.948 & 0.947 \\
+        Least squares line $\pm 1.96 \sigma$ (plug-in) & 0.913 & 0.488 & 0.946 & 0.878 \\
+        \addlinespace[0.15em]
+        \multicolumn{5}{l}{\textit{The truth is curved: $0.35 (x - 1)^2$ is added}} \\
+        Bayesian band & 0.948 & 0.171 & 0.939 & 0.000 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.1em}
+        \item When the line is right and the true weights are plausible under the prior, the band covers within 2 percentage points of $95\%$. So does the prediction interval of least squares, $\pm 1.96 \, \sigma \sqrt{1 + \boldsymbol{\phi}_*^\top (\boldsymbol{\Phi}^\top \boldsymbol{\Phi})^{-1} \boldsymbol{\phi}_*}$.
+        \item The plug-in interval holds only $49\%$ at $x_* = 4$ with 5 points: it ignores the uncertainty about the weights.
+        \item When the truth is curved, the band is narrow and wrong away from the data, and more data makes it worse. The band measures uncertainty \textbf{within the model}. It cannot report that a line is the wrong model.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Prior Width Is a Choice}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.4\textheight,keepaspectratio]{images/gda-bayesian-learning/prior_width.pdf}\\[0.1em]
+    {\scriptsize The same five points with three prior widths $\tau$. Band: two predictive standard deviations. Dashed: the true line.\par}
+    {\footnotesize
+    \begin{tabular}{l c c c c}
+        \toprule
+        & $\lambda = \sigma^2 / \tau^2$ & \textbf{Posterior mean}, $N = 5$ & \textbf{At $x_* = 4$}, $N = 5$ & \textbf{At $x_* = 4$}, $N = 50$ \\
+        \midrule
+        $\tau = 0.1$ & 16 & $(0.251, 0.258)$ & $1.28 \pm 0.53$ & $3.24 \pm 0.44$ \\
+        $\tau = 1$ & 0.16 & $(0.583, 0.847)$ & $3.97 \pm 1.04$ & $3.85 \pm 0.49$ \\
+        $\tau = 10$ & 0.0016 & $(0.573, 0.885)$ & $4.11 \pm 1.09$ & $3.86 \pm 0.49$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item A narrow prior that is wrong ($\tau = 0.1$) gives a confident, biased answer. The true mean at $x_* = 4$ is $3.7$; at $N = 5$ its band holds $0.6\%$ of new targets there, and at $N = 50$ it is still $0.46$ too low.
+        \item A wide prior ($\tau = 10$) returns the least squares line, $(0.572, 0.886)$, with a band close to its prediction interval.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What a Prior Costs and When It Earns Its Place}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{5.9cm} L{6.3cm}}
+        \toprule
+        \textbf{Cost} & \textbf{Return} \\
+        \midrule
+        A choice that the data does not make: the family of the prior and its width & Estimates that stay sensible with very little data, and a fit that exists even when $N < D$ \\
+        \addlinespace[0.2em]
+        A biased answer if the prior is narrow and wrong, slow to wash out & A statement of how uncertain each prediction is, wider where there is no data \\
+        \addlinespace[0.2em]
+        An integral for every prediction: closed form only for conjugate models, approximation otherwise & Predictions that average over plausible parameters, which protects decisions that depend on rare outcomes \\
+        \addlinespace[0.2em]
+        Uncertainty that is valid only if the model family is right & Updating as data arrives, one point at a time, with no refit \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.4em}
+    \raggedright
+    {\small \textbf{A prior earns its place when}\par}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.15em}
+        \item data is scarce compared with the number of parameters, or arrives a little at a time;
+        \item the decision depends on the uncertainty, for example whether to collect more data;
+        \item real knowledge about plausible parameter values exists and can be written down.
+    \end{itemize}
+    {\footnotesize With plenty of data and a decision that needs only the most likely answer, a point estimate gives nearly the same prediction for less work.\par}
+\end{frame}

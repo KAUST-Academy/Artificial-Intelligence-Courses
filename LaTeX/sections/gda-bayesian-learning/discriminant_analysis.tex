@@ -1,0 +1,242 @@
+\section{Gaussian Discriminant Analysis}
+
+\begin{frame}{The Model: One Gaussian per Class}
+    \textbf{Gaussian discriminant analysis} is the generative classifier whose class densities are multivariate Gaussians.
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item \textbf{Model.} A class prior and one Gaussian for each class $c$:
+        \[ p(y = c) = \pi_c , \qquad p(\mathbf{x} \mid y = c) = \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_c, \boldsymbol{\Sigma}_c) . \]
+        \item \textbf{Training.} Maximum likelihood, class by class: $\hat{\pi}_c = N_c / N$, and $\hat{\boldsymbol{\mu}}_c$, $\hat{\boldsymbol{\Sigma}}_c$ are the sample mean and sample covariance of the $N_c$ training points of class $c$. There is no iteration.
+        \item \textbf{Prediction.} Bayes' rule gives the class posterior,
+        \[ p(y = c \mid \mathbf{x}) = \frac{\pi_c \, \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_c, \boldsymbol{\Sigma}_c)}{\sum_{k} \pi_k \, \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k)} , \]
+        and the predicted class is the one with the largest posterior.
+    \end{itemize}
+    {\footnotesize The name is historical. The model is generative: ``discriminant'' refers to the function it uses to separate the classes.\par}
+\end{frame}
+
+\begin{frame}{The Discriminant Score}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The denominator of Bayes' rule is the same for every class, so compare the logarithms of the numerators. Dropping the constant $-\tfrac{D}{2} \log 2\pi$, the \textbf{discriminant score} of class $c$ is
+        \[ \delta_c(\mathbf{x}) = \log \pi_c - \tfrac{1}{2} \log |\boldsymbol{\Sigma}_c| - \tfrac{1}{2} (\mathbf{x} - \boldsymbol{\mu}_c)^\top \boldsymbol{\Sigma}_c^{-1} (\mathbf{x} - \boldsymbol{\mu}_c) . \]
+        \item Predict the class with the largest score. Three things raise the score of a class:
+        \begin{itemize}
+            \setlength\itemsep{0.2em}
+            \item a large prior $\pi_c$;
+            \item a small Mahalanobis distance from the class mean;
+            \item a compact class, through $-\tfrac{1}{2} \log |\boldsymbol{\Sigma}_c|$. A spread-out class puts less density at any one point.
+        \end{itemize}
+        \item For two classes the posterior follows from the difference of the scores:
+        \[ p(y = 1 \mid \mathbf{x}) = \frac{1}{1 + e^{-(\delta_1(\mathbf{x}) - \delta_0(\mathbf{x}))}} . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Quadratic Discriminant Analysis}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item When every class keeps its own covariance $\boldsymbol{\Sigma}_c$, the model is \textbf{quadratic discriminant analysis} (QDA).
+        \item The boundary between classes 0 and 1 is the set of points where $\delta_1(\mathbf{x}) = \delta_0(\mathbf{x})$. Expanding the two quadratic forms:
+        \[ \mathbf{x}^\top \mathbf{A} \, \mathbf{x} + \mathbf{w}^\top \mathbf{x} + b = 0 , \qquad \mathbf{A} = -\tfrac{1}{2} \big( \boldsymbol{\Sigma}_1^{-1} - \boldsymbol{\Sigma}_0^{-1} \big) , \quad \mathbf{w} = \boldsymbol{\Sigma}_1^{-1} \boldsymbol{\mu}_1 - \boldsymbol{\Sigma}_0^{-1} \boldsymbol{\mu}_0 . \]
+        \item The boundary is a quadratic surface. In two dimensions it is an ellipse, a parabola, a hyperbola or a pair of lines.
+        \item The quadratic term $\mathbf{A}$ comes only from the difference of the two inverse covariances. If the two classes have the same covariance, $\mathbf{A} = \mathbf{0}$ and the boundary is flat.
+        \item One class can surround another. A compact class inside a spread-out one gives a closed boundary, which no linear classifier can draw.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: QDA at Two Points}
+    Class 0: $\boldsymbol{\mu}_0 = (0, 0)$, $\boldsymbol{\Sigma}_0 = \mathbf{I}$. Class 1: $\boldsymbol{\mu}_1 = (2, 0)$, $\boldsymbol{\Sigma}_1 = \begin{pmatrix} 4 & 0 \\ 0 & 0.25 \end{pmatrix}$. Equal priors. Both determinants are 1, so only the Mahalanobis terms differ.\par
+    \vspace{0.3em}
+    {\centering\small
+    \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Point} & $\delta_0 = -\tfrac{1}{2} (x_1^2 + x_2^2)$ & $\delta_1 = -\tfrac{1}{2} \big( \tfrac{(x_1 - 2)^2}{4} + \tfrac{x_2^2}{0.25} \big)$ & $p(y = 1 \mid \mathbf{x})$ & \textbf{Class} \\
+        \midrule
+        $(1, 1)$ & $-1.000$ & $-2.125$ & $0.245$ & 0 \\
+        \addlinespace[0.2em]
+        $(1, 0.2)$ & $-0.520$ & $-0.205$ & $0.578$ & 1 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Both points are equally far from the two means in Euclidean distance ($1.414$ and $1.020$). A classifier that compared distances to the means could not decide.
+        \item Class 1 is wide along $x_1$ and narrow along $x_2$. A point $1$ unit off its axis in $x_2$ is $2$ of its standard deviations away, so $(1, 1)$ goes to class 0.
+        \item Setting $\delta_0 = \delta_1$ gives the boundary $0.75 x_1^2 + x_1 - 1 - 3 x_2^2 = 0$, a hyperbola that crosses the $x_1$ axis at $-2$ and at $2/3$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Shared Covariance: Linear Discriminant Analysis}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Linear discriminant analysis} (LDA) assumes that all classes have the same covariance: $\boldsymbol{\Sigma}_c = \boldsymbol{\Sigma}$. The classes differ only in their means.
+        \item The shared matrix is estimated by pooling the classes. Deviations are taken from each point's own class mean:
+        \[ \hat{\boldsymbol{\Sigma}} = \frac{1}{N} \sum_{c} \sum_{n : \, y_n = c} (\mathbf{x}_n - \hat{\boldsymbol{\mu}}_c)(\mathbf{x}_n - \hat{\boldsymbol{\mu}}_c)^\top = \sum_{c} \hat{\pi}_c \, \hat{\boldsymbol{\Sigma}}_c . \]
+        \item Expand the score with the shared matrix:
+        \[ \delta_c(\mathbf{x}) = \log \pi_c - \tfrac{1}{2} \log |\boldsymbol{\Sigma}| - \tfrac{1}{2} \mathbf{x}^\top \boldsymbol{\Sigma}^{-1} \mathbf{x} + \boldsymbol{\mu}_c^\top \boldsymbol{\Sigma}^{-1} \mathbf{x} - \tfrac{1}{2} \boldsymbol{\mu}_c^\top \boldsymbol{\Sigma}^{-1} \boldsymbol{\mu}_c . \]
+        \item The terms $-\tfrac{1}{2} \log |\boldsymbol{\Sigma}|$ and $-\tfrac{1}{2} \mathbf{x}^\top \boldsymbol{\Sigma}^{-1} \mathbf{x}$ are the same for every class. They cancel in any comparison. What is left is linear in $\mathbf{x}$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Linear Boundary}
+    For two classes, subtract the scores: $\delta_1(\mathbf{x}) - \delta_0(\mathbf{x}) = \mathbf{w}^\top \mathbf{x} + b$, with
+    \[ \mathbf{w} = \boldsymbol{\Sigma}^{-1} (\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0) , \qquad b = -\tfrac{1}{2} (\boldsymbol{\mu}_1 + \boldsymbol{\mu}_0)^\top \mathbf{w} + \log \frac{\pi_1}{\pi_0} . \]
+    \begin{itemize}
+        \setlength\itemsep{0.25em}
+        \item The boundary $\mathbf{w}^\top \mathbf{x} + b = 0$ is a line in two dimensions and a hyperplane in $D$.
+        \item With equal priors it passes through the midpoint of the two means, $\tfrac{1}{2} (\boldsymbol{\mu}_1 + \boldsymbol{\mu}_0)$.
+        \item A larger prior for class 1 raises $b$ and moves the boundary towards the mean of class 0. The direction $\mathbf{w}$ does not change.
+        \item The posterior is a sigmoid of a linear function,
+        \[ p(y = 1 \mid \mathbf{x}) = \frac{1}{1 + e^{-(\mathbf{w}^\top \mathbf{x} + b)}} , \]
+        the same form as logistic regression.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: LDA by Hand}
+    $\boldsymbol{\mu}_0 = (1, 1)$, $\boldsymbol{\mu}_1 = (3, 2)$, $\boldsymbol{\Sigma} = \begin{pmatrix} 1 & 0.5 \\ 0.5 & 1 \end{pmatrix}$, equal priors.
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item \textbf{Invert.} $|\boldsymbol{\Sigma}| = 0.75$, so $\boldsymbol{\Sigma}^{-1} = \dfrac{1}{0.75} \begin{pmatrix} 1 & -0.5 \\ -0.5 & 1 \end{pmatrix} = \begin{pmatrix} 4/3 & -2/3 \\ -2/3 & 4/3 \end{pmatrix}$.
+        \item \textbf{Weights.} $\mathbf{w} = \boldsymbol{\Sigma}^{-1} \begin{pmatrix} 2 \\ 1 \end{pmatrix} = \begin{pmatrix} 8/3 - 2/3 \\ -4/3 + 4/3 \end{pmatrix} = \begin{pmatrix} 2 \\ 0 \end{pmatrix}$.
+        \item \textbf{Intercept.} $b = -\tfrac{1}{2} \, (4, 3) \cdot (2, 0) + \log 1 = -4$.
+        \item \textbf{Classify} $\mathbf{x} = (2.4, 0.5)$: \ $\mathbf{w}^\top \mathbf{x} + b = 4.8 - 4 = 0.8$, so
+        \[ p(y = 1 \mid \mathbf{x}) = \frac{1}{1 + e^{-0.8}} = 0.690 . \]
+    \end{enumerate}
+    \vspace{0.1em}
+    {\footnotesize The boundary is the vertical line $x_1 = 2$. Applying Bayes' rule to the two Gaussian densities directly gives the same $0.690$; a numerical check gives a difference of $1.1 \times 10^{-16}$ in double precision.\par}
+\end{frame}
+
+\begin{frame}{Naive Bayes Is the Diagonal Case}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Gaussian naive Bayes is Gaussian discriminant analysis with every $\boldsymbol{\Sigma}_c$ forced to be \textbf{diagonal}. The off-diagonal entries, the covariances, are set to zero.
+        \item Repeat the worked example with the covariance $0.5$ removed, so $\boldsymbol{\Sigma} = \mathbf{I}$:
+        \[ \mathbf{w} = \boldsymbol{\mu}_1 - \boldsymbol{\mu}_0 = \begin{pmatrix} 2 \\ 1 \end{pmatrix} , \qquad b = -\tfrac{1}{2} \big( (9 - 1) + (4 - 1) \big) = -5.5 . \]
+        \item For the same point $\mathbf{x} = (2.4, 0.5)$: \ $\mathbf{w}^\top \mathbf{x} + b = 4.8 + 0.5 - 5.5 = -0.2$ and $p(y = 1 \mid \mathbf{x}) = 0.450$.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize
+    \begin{tabular}{l c c c}
+        \toprule
+        \textbf{Model} & $\mathbf{w}$ & $p(y = 1 \mid \mathbf{x})$ & \textbf{Predicted class} \\
+        \midrule
+        Full shared covariance (LDA) & $(2, 0)$ & $0.690$ & 1 \\
+        Diagonal covariance (naive Bayes) & $(2, 1)$ & $0.450$ & 0 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    {\footnotesize With correlated features the best direction is $\boldsymbol{\Sigma}^{-1} (\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0)$, which differs from the line joining the means. Here $x_2$ carries no weight at all: its difference between the classes is fully explained by its correlation with $x_1$.\par}
+\end{frame}
+
+\begin{frame}{Three Models, One Family}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{2.5cm} L{2.6cm} L{2.6cm} L{3.4cm}}
+        \toprule
+        & \textbf{Naive Bayes} & \textbf{LDA} & \textbf{QDA} \\
+        \midrule
+        Covariance & Diagonal, one per class & Full, shared by all classes & Full, one per class \\
+        \addlinespace[0.3em]
+        Boundary & Quadratic, axis-aligned & Linear & Quadratic, any orientation \\
+        \addlinespace[0.3em]
+        Parameters, two classes & $4D + 1$ & $2D + \tfrac{D(D+1)}{2} + 1$ & $2D + D(D+1) + 1$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.8em}
+    {\footnotesize
+    \begin{tabular}{r r r r r}
+        \toprule
+        $D$ & \textbf{Naive Bayes} & \textbf{LDA} & \textbf{QDA} & \textbf{Logistic regression} \\
+        \midrule
+        2 & 9 & 8 & 11 & 3 \\
+        10 & 41 & 76 & 131 & 11 \\
+        30 & 121 & 526 & 991 & 31 \\
+        100 & 401 & 5,251 & 10,301 & 101 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.7em}
+    \raggedright
+    {\footnotesize Counts for two classes: the means, the covariance entries and one number for the prior. Naive Bayes and logistic regression grow in proportion to $D$. LDA and QDA grow with $D^2$, and QDA pays for a covariance matrix in every class.\par}
+\end{frame}
+
+\begin{frame}{The Three Classifiers on Two Datasets}
+    \centering
+    \includegraphics[width=0.78\textwidth,height=0.7\textheight,keepaspectratio]{images/gda-bayesian-learning/three_generative_boundaries.pdf}\\[0.1em]
+    {\scriptsize Top row: two classes with the same tilted covariance. Bottom row: a compact tilted class inside a wide round one. Thin ellipses: fitted class densities at Mahalanobis distance 2. Blue: class 0. Red: class 1. Thick curve: decision boundary. Panel titles give the test error. 200 training points per class.\par}
+\end{frame}
+
+\begin{frame}{Reading the Two Datasets}
+    \centering
+    {\small
+    \begin{tabular}{l c c}
+        \toprule
+        \textbf{Test error} & \textbf{Same covariance} & \textbf{Different covariances} \\
+        \midrule
+        Naive Bayes & 0.169 & 0.182 \\
+        LDA & 0.158 & 0.267 \\
+        QDA & 0.158 & 0.145 \\
+        Logistic regression & 0.158 & 0.270 \\
+        \midrule
+        The true model & 0.157 & 0.145 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    {\scriptsize 20,000 test points per class; the standard error of each entry is at most 0.0022. One training set per dataset.\par}
+    \vspace{0.4em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Same covariance.} LDA, QDA and logistic regression are within one standard error of each other. Naive Bayes is one percentage point worse: it cannot tilt its ellipses.
+        \item \textbf{Different covariances.} Only QDA can close the boundary around the compact class. The two linear models lose 12 percentage points. Naive Bayes, whose boundary is also quadratic, loses 4.
+        \item On each dataset the model whose assumption matches the data has the lowest error. The extra parameters of QDA cost nothing measurable on the first dataset: it has 11 parameters and 400 training points.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Fisher's View: The Most Separating Direction}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Fisher (1936) reached the same direction with no Gaussian assumption. Project every point onto a direction $\mathbf{v}$ and ask for the projection in which the classes are furthest apart relative to their spread:
+        \[ J(\mathbf{v}) = \frac{\big( \mathbf{v}^\top (\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0) \big)^2}{\mathbf{v}^\top \boldsymbol{\Sigma} \, \mathbf{v}} . \]
+        \item The maximiser is $\mathbf{v} \propto \boldsymbol{\Sigma}^{-1} (\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0)$, the LDA weight vector.
+        \item In the worked example:
+    \end{itemize}
+    \vspace{0.1em}
+    \centering
+    {\footnotesize
+    \begin{tabular}{l c c}
+        \toprule
+        \textbf{Direction} $\mathbf{v}$ & & $J(\mathbf{v})$ \\
+        \midrule
+        LDA weights & $(2, 0)$ & 4.00 \\
+        Difference of the means & $(2, 1)$ & 3.57 \\
+        The $x_2$ axis & $(0, 1)$ & 1.00 \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    {\footnotesize With $K$ classes the same criterion gives up to $K - 1$ directions, and projecting onto them is a supervised way to reduce the dimension before any classifier. The maximum, $4$, is the squared Mahalanobis distance between the class means.\par}
+\end{frame}
+
+\begin{frame}[fragile]{Gaussian Discriminant Analysis in NumPy}
+\begin{lstlisting}[style=py]
+def gda_fit(X, y, shared):
+    classes = np.unique(y)
+    priors = np.array([np.mean(y == c) for c in classes])
+    means = np.array([X[y == c].mean(axis=0) for c in classes])
+    covs = [np.cov(X[y == c].T, bias=True) for c in classes]
+    if shared:  # linear discriminant analysis: one pooled matrix
+        pooled = sum(p * S for p, S in zip(priors, covs))
+        covs = [pooled for _ in classes]
+    return priors, means, covs
+
+def gda_scores(X, priors, means, covs):
+    scores = []
+    for prior, mean, cov in zip(priors, means, covs):
+        diff = X - mean
+        maha = np.sum(diff @ np.linalg.inv(cov) * diff, axis=1)
+        logdet = np.linalg.slogdet(cov)[1]
+        scores.append(np.log(prior) - 0.5 * logdet - 0.5 * maha)
+    return np.array(scores).T  # one column per class
+\end{lstlisting}
+    \vspace{-0.2em}
+    {\footnotesize \texttt{shared=True} gives LDA and \texttt{shared=False} gives QDA. On 1,000 points the posteriors agree with scikit-learn to within $0.002$ and no prediction differs. The gap comes from the divisor: scikit-learn with its default solvers divides the covariance sums by $N - K$ for LDA and by $N_c - 1$ for QDA. With those divisors the difference is below $10^{-14}$.\par}
+\end{frame}

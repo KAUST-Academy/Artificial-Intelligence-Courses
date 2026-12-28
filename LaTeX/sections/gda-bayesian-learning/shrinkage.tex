@@ -1,0 +1,83 @@
+\section{Shrinkage When Data Is Short}
+
+\begin{frame}{When Data Is Short, the Covariance Fails}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The scores need $\hat{\boldsymbol{\Sigma}}^{-1}$. A covariance estimated from few points is unreliable in two ways.
+        \item \textbf{It may not be invertible.} The pooled covariance of $N$ points in $K$ classes has rank at most $N - K$. With 30 training points, 2 classes and 30 features the measured rank is 28: two directions have zero estimated variance, and the inverse does not exist.
+        \item \textbf{It may be invertible and still poor.} The smallest eigenvalues of $\hat{\boldsymbol{\Sigma}}$ come out too small. For 100 points from a 30-dimensional Gaussian whose true eigenvalues are all 1, the smallest sample eigenvalue averages $0.23$ and the largest $2.22$. Inversion turns the smallest eigenvalues into the largest, so the directions known worst get the most weight.
+        \item QDA meets the problem first, because every class must supply its own matrix from its own $N_c$ points.
+    \end{itemize}
+    \vspace{0.3em}
+    {\footnotesize
+    \begin{tabular}{L{6.2cm} c c c}
+        \toprule
+        \textbf{30 features, two classes} & \textbf{Naive Bayes} & \textbf{LDA} & \textbf{QDA} \\
+        \midrule
+        Parameters to estimate & 121 & 526 & 991 \\
+        Smallest class size that allows a fit & 2 & (pooled) & 31 \\
+        \bottomrule
+    \end{tabular}\par}
+\end{frame}
+
+\begin{frame}{Shrinking the Covariance}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Shrinkage} replaces the sample covariance by a mixture of it and a simple, well-behaved target:
+        \[ \hat{\boldsymbol{\Sigma}}(\gamma) = (1 - \gamma) \, \hat{\boldsymbol{\Sigma}} + \gamma \, \frac{\operatorname{tr}(\hat{\boldsymbol{\Sigma}})}{D} \, \mathbf{I} , \qquad 0 \leq \gamma \leq 1 . \]
+        \item The target is spherical, with the average variance of the features on its diagonal. Every eigenvalue moves towards the average eigenvalue. The small ones grow, so $\hat{\boldsymbol{\Sigma}}(\gamma)$ is invertible for any $\gamma > 0$.
+        \item $\gamma = 0$ is the sample covariance. $\gamma = 1$ ignores all correlations. In between, the estimate accepts some bias in exchange for less variance.
+        \item $\gamma$ can be chosen by cross-validation. The formula of Ledoit and Wolf (2004) computes a value from the training data directly, with no search.
+        \item The same idea serves QDA: each class covariance is mixed with the identity matrix, or with the pooled covariance, which moves QDA towards LDA.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Shrinkage on a Real Table}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/gda-bayesian-learning/shrinkage_breast_cancer.pdf}\\[0.1em]
+        {\scriptsize Breast Cancer Wisconsin (Diagnostic), Wolberg et al., CC BY 4.0: 569 rows, 30 standardised features. Mean test error over 200 stratified splits; bands show two standard errors. The test set is the rest of the table. Plain LDA is drawn from 40 examples. Regularised QDA: half of each class covariance replaced by the identity.\par}
+        \column{0.55\textwidth}
+        \vspace{0.3em}
+        \begin{itemize}\footnotesize
+            \setlength\itemsep{0.15em}
+            \item \textbf{LDA.} At 30 examples the pooled covariance is singular, and the error depends on how the solver treats that: $0.51$ with \texttt{lsqr}, $0.31$ with the default \texttt{svd}. With Ledoit-Wolf shrinkage the error is $0.069$.
+            \item The gain from shrinkage falls as data arrives: $0.059$ at 60 examples, $0.023$ at 100, $0.004$ at 400. scikit-learn shrinks each class on its own, towards the diagonal of its variances; the mean $\gamma$ of the two classes is $0.41$ and $0.36$ at 30 examples, $0.075$ and $0.060$ at 400.
+            \item \textbf{QDA.} Below 31 rows in a class its covariance is singular. Above that, scikit-learn 1.9 still refuses this table: nearly duplicated features give eigenvalues under its tolerance of $10^{-4}$. With the tolerance at $10^{-7}$ plain QDA has $0.085$ at 100 examples and $0.044$ at 400.
+            \item The regularised matrix is invertible at any size: $0.064$ at 30 examples, $0.041$ at 100. Below 100 it was computed in NumPy, since \texttt{reg\_param} in scikit-learn 1.9 refuses a class of fewer than 30 rows.
+            \item These are results for one table. On it, logistic regression with its default penalty had the lowest mean error at every size.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Discriminant Analysis in scikit-learn}
+\begin{lstlisting}[style=py]
+def sklearn_demo():
+    X, y = load_breast_cancer(return_X_y=True)
+    split = StratifiedShuffleSplit(n_splits=1, train_size=100, random_state=0)
+    train, test = next(split.split(X, y))
+    models = {
+        "LDA": LinearDiscriminantAnalysis(solver="lsqr"),
+        "LDA, shrinkage": LinearDiscriminantAnalysis(
+            solver="lsqr", shrinkage="auto"),
+        "QDA, reg_param=0.5": QuadraticDiscriminantAnalysis(
+            reg_param=0.5),
+    }
+    for name, model in models.items():
+        model = make_pipeline(StandardScaler(), model)
+        model.fit(X[train], y[train])
+        print(f"{name:20s} {model.score(X[test], y[test]):.3f}")
+\end{lstlisting}
+    \vspace{-0.3em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.36\textwidth}
+\begin{lstlisting}[style=py]
+LDA                  0.934
+LDA, shrinkage       0.951
+QDA, reg_param=0.5   0.957
+\end{lstlisting}
+        \column{0.6\textwidth}
+        {\footnotesize Test accuracy on the 469 rows left out, for one split of 100 training rows. \texttt{shrinkage="auto"} applies the Ledoit-Wolf formula to each class. \texttt{reg\_param} is the weight of the identity matrix in each class covariance.\par}
+    \end{columns}
+\end{frame}

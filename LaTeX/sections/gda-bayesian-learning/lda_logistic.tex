@@ -1,0 +1,79 @@
+\section{LDA and Logistic Regression}
+
+\begin{frame}{One Family of Boundaries, Two Ways to Fit}
+    Both models say $p(y = 1 \mid \mathbf{x}) = 1 / (1 + e^{-(\mathbf{w}^\top \mathbf{x} + b)})$. They differ in how $\mathbf{w}$ and $b$ are found.\par
+    \vspace{0.3em}
+    {\footnotesize
+    \begin{tabular}{L{3.1cm} L{4.2cm} L{4.2cm}}
+        \toprule
+        & \textbf{LDA} & \textbf{Logistic regression} \\
+        \midrule
+        Maximises & The joint likelihood $\sum_n \log p(\mathbf{x}_n, y_n)$ & The conditional likelihood $\sum_n \log p(y_n \mid \mathbf{x}_n)$ \\
+        \addlinespace[0.1em]
+        Assumes about $\mathbf{x}$ & Gaussian within each class, one covariance & Nothing \\
+        \addlinespace[0.1em]
+        Computation & Means and one covariance, in closed form & Iterative optimisation \\
+        \addlinespace[0.1em]
+        Correctly classified points far from the boundary & Every point moves the means and the covariance & Almost no influence \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.3em}
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item On two Gaussian classes with means $(1, 1)$ and $(3, 2)$ and a shared covariance, 200 points per class, the two fits are close: $\mathbf{w} = (1.75, 0.15)$, $b = -3.89$ for LDA and $\mathbf{w} = (1.83, 0.20)$, $b = -4.15$ for logistic regression. The true values are $(2, 0)$ and $-4$.
+        \item If the Gaussian assumption holds, LDA uses information that logistic regression ignores. If it fails, LDA fits the wrong thing confidently.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Test Error Against Training Size}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.52\textheight,keepaspectratio]{images/gda-bayesian-learning/error_against_training_size.pdf}\\[0.1em]
+    {\scriptsize Two synthetic problems with 10 features. A: Gaussian classes, one covariance, every pair of features correlated at 0.5; grey line: the Bayes error, 0.139. B: exponential features, and 5\% of class 1 moved far away in one feature. Mean of 200 training sets; bands show two standard errors. Logistic regression has no penalty. QDA is drawn only where all 200 fits succeeded. The ticks double from 20 to 2,560.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\footnotesize
+        \setlength\itemsep{0.2em}
+        \item \textbf{A, the assumption holds.} From 40 examples on LDA has the lower error: $0.201$ against $0.223$ at 40, $0.170$ against $0.179$ at 80. At 20 the two cannot be told apart, and at 2,560 the gap is $0.0001$.
+        \item \textbf{B, the assumption fails.} From 80 examples on logistic regression is better, by $0.004$ at 80 and $0.009$ at 2,560, where LDA has $0.273$ and logistic regression $0.264$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Curves Say}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item \textbf{When the model of the inputs is right, it is worth data.} In problem A the error of LDA at 40 examples, $0.201$, lies between the errors of logistic regression at 40 and at 80 ($0.223$ and $0.179$). Efron (1975) showed that, for Gaussian classes with a shared covariance, logistic regression is asymptotically between one half and two thirds as efficient as LDA in typical cases.
+        \item \textbf{The advantage is temporary.} Both models can represent the best linear boundary of problem A. With enough data both find it.
+        \item \textbf{When the model of the inputs is wrong, more data does not help it.} In problem B the LDA curve flattens above the logistic curve. The 5\% of displaced points inflate one variance in the pooled covariance, a likely cause that this experiment does not isolate.
+        \item \textbf{Flexible Gaussian models pay twice.} QDA needs more than 10 points in each class before it can be fitted at all. In A it then trails LDA at every size, by $0.062$ at 80 examples and $0.002$ at 2,560. In B it ends at $0.360$, level with naive Bayes.
+    \end{itemize}
+    {\footnotesize These are two synthetic problems. The ordering on a real table has to be measured on that table.\par}
+\end{frame}
+
+\begin{frame}{Choosing Among the Four}
+    \centering
+    {\footnotesize
+    \begin{tabular}{L{4.6cm} L{7.6cm}}
+        \toprule
+        \textbf{Situation} & \textbf{Reasonable first choice} \\
+        \midrule
+        Many features, very few examples per class & Naive Bayes, or LDA with shrinkage \\
+        \addlinespace[0.3em]
+        Real-valued features, roughly elliptical classes of similar shape & LDA \\
+        \addlinespace[0.3em]
+        Classes with clearly different spreads, and many examples per class compared with $D^2$ & QDA, with some regularisation \\
+        \addlinespace[0.3em]
+        Skewed features, outliers, binary or count features mixed in & Logistic regression \\
+        \addlinespace[0.3em]
+        Many classes & LDA: one mean per extra class, the covariance is reused \\
+        \addlinespace[0.3em]
+        A density of the inputs is needed as well & LDA or QDA \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.5em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The table gives a starting point. Fitting several of the models and comparing them on validation data is the safe procedure.
+        \item A transformation can rescue the Gaussian models. Taking the logarithm of a skewed positive feature often brings a class closer to an ellipse.
+    \end{itemize}
+\end{frame}

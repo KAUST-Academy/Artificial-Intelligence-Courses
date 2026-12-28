@@ -1,0 +1,133 @@
+\section{Bayesian Linear Regression}
+
+\begin{frame}{The Model}
+    \begin{itemize}
+        \setlength\itemsep{0.1em}
+        \item \textbf{Likelihood.} The target is a linear function of the features plus Gaussian noise of known standard deviation $\sigma$:
+        \[ y_n = \mathbf{w}^\top \boldsymbol{\phi}(\mathbf{x}_n) + \varepsilon_n , \qquad \varepsilon_n \sim \mathcal{N}(0, \sigma^2) . \]
+        Here $\boldsymbol{\phi}(\mathbf{x})$ is the feature vector, for a straight line $\boldsymbol{\phi}(x) = (1, x)$. Stack the $N$ vectors as the rows of the matrix $\boldsymbol{\Phi}$.
+        \item \textbf{Prior.} Before any data, each weight is Gaussian around zero with standard deviation $\tau$:
+        \[ p(\mathbf{w}) = \mathcal{N}(\mathbf{w} \mid \mathbf{0}, \tau^2 \mathbf{I}) . \]
+        \item \textbf{Goal.} Maximum likelihood returns one weight vector, and MAP estimation returns another. Here the result is the whole posterior $p(\mathbf{w} \mid \mathcal{D})$, and from it a predictive distribution for the target at any new input.
+        \item \textbf{Running example.} Data from $y = 0.5 + 0.8 x + \varepsilon$ with $\sigma = 0.4$, inputs drawn uniformly from $[0, 2]$, prior width $\tau = 1$. The model sees 2, then 5, then 50 points.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Posterior over the Weights}
+    A Gaussian prior with a Gaussian likelihood gives a Gaussian posterior. Stated without derivation:
+    \[ p(\mathbf{w} \mid \mathcal{D}) = \mathcal{N}(\mathbf{w} \mid \mathbf{m}_N, \mathbf{S}_N) , \qquad \mathbf{S}_N = \Big( \frac{1}{\tau^2} \mathbf{I} + \frac{1}{\sigma^2} \boldsymbol{\Phi}^\top \boldsymbol{\Phi} \Big)^{-1} , \qquad \mathbf{m}_N = \frac{1}{\sigma^2} \, \mathbf{S}_N \boldsymbol{\Phi}^\top \mathbf{y} . \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Precisions add.} The inverse covariance of the posterior is that of the prior plus a term from the data that grows with every point. More data means a narrower posterior.
+        \item \textbf{The mean is ridge regression.} Multiplying through by $\sigma^2$ gives $\mathbf{m}_N = ( \boldsymbol{\Phi}^\top \boldsymbol{\Phi} + \lambda \mathbf{I} )^{-1} \boldsymbol{\Phi}^\top \mathbf{y}$ with $\lambda = \sigma^2 / \tau^2$. The mean of a Gaussian is also its mode, so $\mathbf{m}_N$ is the MAP estimate. In the running example $\lambda = 0.16$, and $\mathbf{m}_N$ agrees with scikit-learn's ridge solution to within $2 \times 10^{-15}$.
+        \item \textbf{New over ridge:} the matrix $\mathbf{S}_N$. It says how uncertain each weight is and how the weights vary together.
+        \item \textbf{The data can arrive in pieces.} Updating 50 times with one point each gives the same $\mathbf{m}_N$ and $\mathbf{S}_N$ as one update with 50 points, to within $2 \times 10^{-15}$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: The Posterior Narrows}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.4\textheight,keepaspectratio]{images/gda-bayesian-learning/weight_posterior.pdf}\\[0.1em]
+    {\scriptsize The prior and the posterior over the intercept $w_0$ and the slope $w_1$: contours at Mahalanobis distance 1 and 2. The star marks the true weights $(0.5, 0.8)$.\par}
+    \vspace{0.1em}
+    {\footnotesize
+    \begin{tabular}{l c c c c c}
+        \toprule
+        & \multicolumn{2}{c}{\textbf{Posterior mean}} & \multicolumn{2}{c}{\textbf{Posterior standard deviation}} & \textbf{Least squares} \\
+        $N$ & $w_0$ & $w_1$ & $w_0$ & $w_1$ & $(w_0, w_1)$ \\
+        \midrule
+        0 (prior) & 0.000 & 0.000 & 1.000 & 1.000 & not defined \\
+        2 & 0.316 & 0.942 & 0.470 & 0.345 & $(0.230, 1.035)$ \\
+        5 & 0.583 & 0.847 & 0.278 & 0.289 & $(0.572, 0.886)$ \\
+        50 & 0.498 & 0.837 & 0.110 & 0.093 & $(0.497, 0.840)$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \raggedright
+    {\footnotesize The ellipses tilt: the correlation between the two weights is $-0.77$ at $N = 5$. A line with a higher intercept needs a lower slope to pass through the same points.\par}
+\end{frame}
+
+\begin{frame}{Lines Sampled from the Posterior}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.54\textheight,keepaspectratio]{images/gda-bayesian-learning/posterior_lines.pdf}\\[0.1em]
+    {\scriptsize Fifteen weight vectors drawn from the posterior after 2, 5 and 50 points, each plotted as a line. Dashed: the true line. Red: the data.\par}
+    \vspace{0.3em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Each draw is one line that the model still considers plausible.
+        \item The lines agree where the data is, between $x = 0$ and $x = 2$, and fan out away from it.
+        \item With 50 points the fan is narrow near the data and still visible at $x = 5$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Predictive Distribution}
+    For a new input with feature vector $\boldsymbol{\phi}_* = \boldsymbol{\phi}(\mathbf{x}_*)$, average the prediction of every weight vector over the posterior. The result is again Gaussian:
+    \[ p(y_* \mid \mathbf{x}_*, \mathcal{D}) = \mathcal{N}\big( y_* \mid \mathbf{m}_N^\top \boldsymbol{\phi}_* , \; \sigma_N^2(\mathbf{x}_*) \big) , \qquad \sigma_N^2(\mathbf{x}_*) = \underbrace{\sigma^2}_{\text{noise}} + \underbrace{\boldsymbol{\phi}_*^\top \mathbf{S}_N \boldsymbol{\phi}_*}_{\text{weights}} . \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.15em}
+        \item \textbf{The mean} is the prediction of the ridge solution.
+        \item \textbf{The variance has two parts.} The noise $\sigma^2$ is the same everywhere and never goes away. The second part is the uncertainty about the weights and depends on where $\mathbf{x}_*$ is.
+        \item \textbf{The second part shrinks with data,} because $\mathbf{S}_N$ shrinks.
+        \item \textbf{The second part grows away from the data.} For a line it is a quadratic function of $x_*$ whose minimum lies near the centre of the training inputs.
+        \item A plug-in prediction keeps only $\sigma^2$. It claims the same precision at every input, whether the model has seen data there or has seen none.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Predicting at Two Inputs}
+    After $N = 5$ points: $\mathbf{m}_5 = \begin{pmatrix} 0.583 \\ 0.847 \end{pmatrix}$, \ $\mathbf{S}_5 = \begin{pmatrix} 0.0772 & -0.0621 \\ -0.0621 & 0.0837 \end{pmatrix}$, \ $\sigma^2 = 0.16$.
+    \begin{enumerate}
+        \setlength\itemsep{0.4em}
+        \item \textbf{Inside the data, $x_* = 1$}, $\boldsymbol{\phi}_* = (1, 1)$:
+        \[ \text{mean} = 0.583 + 0.847 = 1.430 , \qquad \boldsymbol{\phi}_*^\top \mathbf{S}_5 \boldsymbol{\phi}_* = 0.0772 - 2 (0.0621) + 0.0837 = 0.0367 . \]
+        Variance $0.16 + 0.0367 = 0.1967$, standard deviation $0.44$.
+        \item \textbf{Outside the data, $x_* = 4$}, $\boldsymbol{\phi}_* = (1, 4)$:
+        \[ \text{mean} = 0.583 + 4 (0.847) = 3.97 , \quad \boldsymbol{\phi}_*^\top \mathbf{S}_5 \boldsymbol{\phi}_* = 0.0772 - 8 (0.0621) + 16 (0.0837) = 0.920 . \]
+        Variance $0.16 + 0.920 = 1.080$, standard deviation $1.04$.
+    \end{enumerate}
+    \vspace{0.2em}
+    {\footnotesize At $x_* = 1$ the uncertainty about the weights adds $23\%$ to the noise variance. At $x_* = 4$ it is almost six times the noise variance. A simulation of 400,000 targets at $x_* = 4$ gives a standard deviation of $1.040$ against $1.039$ from the formula.\par}
+\end{frame}
+
+\begin{frame}{The Predictive Band Against Least Squares}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.5\textheight,keepaspectratio]{images/gda-bayesian-learning/predictive_band.pdf}\\[0.1em]
+    {\scriptsize Predictive mean with a band of two predictive standard deviations, the least squares line and the true line, after 2, 5 and 50 points.\par}
+    \vspace{0.1em}
+    {\footnotesize
+    \begin{tabular}{l c c c c}
+        \toprule
+        \textbf{Predictive mean and standard deviation} & $N = 0$ & $N = 2$ & $N = 5$ & $N = 50$ \\
+        \midrule
+        At $x_* = 1$ (true mean 1.3) & $0.00 \pm 1.47$ & $1.26 \pm 0.49$ & $1.43 \pm 0.44$ & $1.34 \pm 0.40$ \\
+        At $x_* = 4$ (true mean 3.7) & $0.00 \pm 4.14$ & $4.09 \pm 1.11$ & $3.97 \pm 1.04$ & $3.85 \pm 0.49$ \\
+        \bottomrule
+    \end{tabular}\par}
+    \vspace{0.2em}
+    \raggedright
+    {\footnotesize The least squares line through 2 points carries no statement of doubt by itself. At $x_* = 1$ the standard deviation approaches the noise level $0.40$; at $x_* = 4$ it is still above it after 50 points.\par}
+\end{frame}
+
+\begin{frame}[fragile]{Bayesian Linear Regression in NumPy}
+\begin{lstlisting}[style=py]
+def blr_posterior(Phi, y, sigma, tau):
+    D = Phi.shape[1]
+    precision = np.eye(D) / tau**2 + Phi.T @ Phi / sigma**2
+    S = np.linalg.inv(precision)       # posterior covariance
+    m = S @ Phi.T @ y / sigma**2       # posterior mean
+    return m, S
+
+def blr_predict(Phi_new, m, S, sigma):
+    mean = Phi_new @ m
+    var = sigma**2 + np.sum(Phi_new @ S * Phi_new, axis=1)
+    return mean, np.sqrt(var)
+\end{lstlisting}
+    \vspace{-0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \texttt{Phi} holds one row per training point: for a line, a column of ones and a column of inputs.
+        \item The whole fit is one matrix inverse of size $D \times D$. There is no iteration and no search.
+        \item The same two functions serve any feature vector. Replacing $(1, x)$ by polynomial features gives a curved mean with its own band.
+        \item \texttt{sigma} and \texttt{tau} are inputs here. In practice the noise level is not known and has to be estimated as well.
+    \end{itemize}
+\end{frame}

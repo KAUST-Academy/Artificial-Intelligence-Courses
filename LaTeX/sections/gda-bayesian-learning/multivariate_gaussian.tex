@@ -1,0 +1,66 @@
+\section{The Multivariate Gaussian}
+
+\begin{frame}{The Multivariate Gaussian Density}
+    For a vector $\mathbf{x}$ of $D$ real features,
+    \[ \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}, \boldsymbol{\Sigma}) = \frac{1}{(2\pi)^{D/2} \, |\boldsymbol{\Sigma}|^{1/2}} \exp\!\Big( -\tfrac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^\top \boldsymbol{\Sigma}^{-1} (\mathbf{x} - \boldsymbol{\mu}) \Big) . \]
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item The \textbf{mean} $\boldsymbol{\mu}$ is a vector of $D$ numbers: the centre of the density.
+        \item The \textbf{covariance matrix} $\boldsymbol{\Sigma}$ is $D \times D$ and symmetric. Entry $\Sigma_{jj}$ is the variance of feature $j$. Entry $\Sigma_{jk}$ is the covariance of features $j$ and $k$: positive when they rise together.
+        \item $\boldsymbol{\Sigma}$ must be \textbf{positive definite}, so that the inverse exists and the determinant $|\boldsymbol{\Sigma}|$ is positive.
+        \item A symmetric $D \times D$ matrix has $D(D + 1)/2$ free entries. With the mean, one Gaussian has
+        \[ D + \frac{D(D + 1)}{2} \ \text{parameters:} \quad 5 \text{ for } D = 2, \quad 65 \text{ for } D = 10, \quad 495 \text{ for } D = 30 . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Shapes of Covariance}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.46\textheight,keepaspectratio]{images/gda-bayesian-learning/covariance_shapes.pdf}\\[0.1em]
+    {\scriptsize The same mean $(2, 1)$ with three covariance matrices. Contours at Mahalanobis distance 1, 2 and 3; 250 draws each. A and B: two points equally far from the mean in Euclidean distance.\par}
+    \vspace{0.2em}
+    \raggedright
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Spherical}, $\sigma^2 \mathbf{I}$: circles. One number, whatever $D$ is.
+        \item \textbf{Diagonal}: ellipses whose axes follow the coordinate axes. $D$ numbers. This is the shape naive Bayes assumes.
+        \item \textbf{Full}: ellipses in any orientation. $D(D + 1)/2$ numbers. The axes point along the eigenvectors of $\boldsymbol{\Sigma}$ and their lengths are the square roots of its eigenvalues.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Density Is a Function of the Mahalanobis Distance}
+    \begin{itemize}
+        \setlength\itemsep{0.7em}
+        \item The exponent of the density is $-\tfrac{1}{2} d_M^2(\mathbf{x})$, where $d_M$ is the Mahalanobis distance of $\mathbf{x}$ from the mean:
+        \[ d_M^2(\mathbf{x}) = (\mathbf{x} - \boldsymbol{\mu})^\top \boldsymbol{\Sigma}^{-1} (\mathbf{x} - \boldsymbol{\mu}) , \qquad \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}, \boldsymbol{\Sigma}) = \frac{e^{-d_M^2(\mathbf{x}) / 2}}{(2\pi)^{D/2} \, |\boldsymbol{\Sigma}|^{1/2}} . \]
+        \item The density depends on $\mathbf{x}$ only through $d_M$. Two points at the same $d_M$ are equally probable, however different their Euclidean distances from the mean.
+        \item With $\boldsymbol{\Sigma} = \mathbf{I}$, $d_M^2$ is the ordinary squared Euclidean distance.
+        \item For Gaussian data in two dimensions, the share of points inside the contour $d_M = k$ is $1 - e^{-k^2/2}$:
+        \[ 39.3\% \text{ for } k = 1, \qquad 86.5\% \text{ for } k = 2, \qquad 98.9\% \text{ for } k = 3 . \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Two Points at the Same Distance}
+    Take $\boldsymbol{\mu} = \begin{pmatrix} 2 \\ 1 \end{pmatrix}$ and $\boldsymbol{\Sigma} = \begin{pmatrix} 2 & 1.2 \\ 1.2 & 1 \end{pmatrix}$. The correlation is $1.2 / \sqrt{2 \times 1} = 0.849$.
+    \begin{enumerate}
+        \setlength\itemsep{0.1em}
+        \item \textbf{Determinant and inverse.} $|\boldsymbol{\Sigma}| = 2 \times 1 - 1.2^2 = 0.56$, and $\boldsymbol{\Sigma}^{-1} = \dfrac{1}{0.56} \begin{pmatrix} 1 & -1.2 \\ -1.2 & 2 \end{pmatrix}$.
+        \item \textbf{Point A} $= (3.6, 2.0)$, offset $(1.6, 1.0)$ from the mean:
+        \[ d_M^2 = \frac{1.6^2 - 2 (1.2)(1.6)(1.0) + 2 (1.0)^2}{0.56} = \frac{0.72}{0.56} = 1.286 . \]
+        \item \textbf{Point B} $= (3.0, -0.6)$, offset $(1.0, -1.6)$:
+        \[ d_M^2 = \frac{1.0^2 + 2 (1.2)(1.0)(1.6) + 2 (1.6)^2}{0.56} = \frac{9.96}{0.56} = 17.79 . \]
+    \end{enumerate}
+    \vspace{0.1em}
+    {\footnotesize Both points are $1.887$ from the mean in Euclidean distance. A lies along the ellipse and has density $0.1118$. B lies across it, $4.2$ standard deviations out, and has density $0.000029$.\par}
+\end{frame}
+
+\begin{frame}{Fitting a Gaussian by Maximum Likelihood}
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Given $N$ points, the maximum likelihood estimates are the sample mean and the sample covariance:
+        \[ \hat{\boldsymbol{\mu}} = \frac{1}{N} \sum_{n=1}^{N} \mathbf{x}_n , \qquad \hat{\boldsymbol{\Sigma}} = \frac{1}{N} \sum_{n=1}^{N} (\mathbf{x}_n - \hat{\boldsymbol{\mu}})(\mathbf{x}_n - \hat{\boldsymbol{\mu}})^\top . \]
+        \item Each term of the sum is a $D \times D$ matrix built from one point. The result generalises the one-dimensional estimate: the average squared deviation becomes the average outer product of the deviations.
+        \item \textbf{Check on 500 draws} from the Gaussian of the worked example:
+        \[ \hat{\boldsymbol{\mu}} = \begin{pmatrix} 1.954 \\ 0.998 \end{pmatrix} , \qquad \hat{\boldsymbol{\Sigma}} = \begin{pmatrix} 2.026 & 1.189 \\ 1.189 & 0.981 \end{pmatrix} . \]
+        \item $\hat{\boldsymbol{\Sigma}}$ is a sum of $N$ matrices of rank one, less one for the estimated mean. Its rank is at most $N - 1$. With $N \leq D$ points it cannot be inverted, and the density cannot be evaluated.
+    \end{itemize}
+\end{frame}
