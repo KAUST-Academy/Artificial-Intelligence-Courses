@@ -1,0 +1,67 @@
+\section{Inputs of No Known Class}
+
+\begin{frame}[fragile]{What Each Score Keeps of the Logits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item A released classifier also meets new objects and empty scenes: inputs that it should \textbf{decline}.
+            \item \textbf{Two scores,} high for known inputs: the maximum softmax probability (Hendrycks and Gimpel, 2017) and the energy score (Liu et al., 2020),
+            \[ s_{\mathrm{MSP}} = \max_k \frac{e^{z_k}}{\sum_j e^{z_j}} , \quad s_{\mathrm{E}} = \log \sum_j e^{z_j} . \]
+            \item The softmax keeps only the \emph{differences} between logits. The energy score also keeps their level.
+            \item The input is declined when its score is below a threshold $\tau$, set here to accept 95\% of the known inputs.
+        \end{itemize}
+        \column{0.54\textwidth}
+\begin{lstlisting}[style=py]
+import torch
+
+torch.set_printoptions(precision=3)
+z = torch.tensor([[9.0, 2.0, 1.0, 0.5],
+                  [3.0, 2.6, 2.4, 2.0],
+                  [1.2, 0.2, 0.1, -0.3]])
+msp = torch.softmax(z, dim=1).max(dim=1).values
+energy_score = torch.logsumexp(z, dim=1)
+print(msp)
+print(energy_score)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+tensor([0.999, 0.387, 0.520])
+tensor([9.001, 3.951, 1.854])
+\end{lstlisting}
+        {\small Three inputs, four classes. The third has small logits everywhere: its largest probability, 0.520, is above that of the second input, and its energy score, 1.854, is the lowest.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Measured: Unknown Inputs to an ImageNet Classifier}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.36\textheight,keepaspectratio]{images/robustness-edge-deployment/unknown_scores.pdf}\\[0.1em]
+    {\scriptsize The two scores of ResNet-50 (V1 weights) for the 800 test images, 800 satellite patches and 800 images of handwritten digits.\par}
+    \vspace{0.1em}
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \setlength{\tabcolsep}{6pt}
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        & \multicolumn{2}{c}{Maximum softmax probability} & \multicolumn{2}{c}{Energy score} \\
+        \cmidrule(lr){2-3}\cmidrule(l){4-5}
+        Against the 800 clean test images & AUROC & FPR95 & AUROC & FPR95 \\
+        \midrule
+        Satellite patches (EuroSAT) & 0.964 & 15.2\% & 0.994 & 3.8\% \\
+        Handwritten digits & 0.969 & 15.8\% & 0.987 & 4.1\% \\
+        Test images with sensor noise, severity 5 & 0.876 & 47.1\% & 0.894 & 45.5\% \\
+        \bottomrule
+    \end{tabular}}
+    \src{800 of the 27,000 patches of EuroSAT (64 by 64 pixels) and 800 of the 1,797 digit images that ship with scikit-learn (8 by 8), scaled to 224 by 224. AUROC: area under the ROC curve, known inputs positive. FPR95: share of these inputs accepted by the threshold that accepts 95\% of the known ones; the thresholds are 0.298 for the probability and 10.95 for the energy score.}
+\end{frame}
+
+\begin{frame}{Reading the Two Scores}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item \textbf{The classifier is not sure of these inputs.} The median of its largest probability is 0.903 on the test images, 0.105 on the satellite patches and 0.135 on the digits. Only 0.8\% of the patches and none of the digits pass 0.9.
+        \item \textbf{The threshold is what costs.} To keep 95\% of the known inputs it must go down to 0.298, because the known images that the classifier gets wrong have a median of only 0.495. At 0.298, about 15\% of the unknown inputs are accepted.
+        \item \textbf{The energy score separates better here:} 3.8\% and 4.1\% accepted in place of 15.2\% and 15.8\%. These inputs have low logits for all 1,000 classes, and the softmax discards that fact.
+        \item \textbf{Its forced answers:} most often ``nematode'' for the patches (90 of 800) and ``oboe'' for the digits (230).
+        \item \textbf{Corrupted known images are another case.} With sensor noise at severity 5 the classifier is right on 11.8\% of the test images, and at these thresholds both scores still accept almost half of them: a threshold set for unknown classes does not carry over.
+        \item \textbf{Limits:} both sets look nothing like the training photographs.
+    \end{itemize}
+\end{frame}

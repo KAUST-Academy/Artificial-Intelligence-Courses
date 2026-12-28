@@ -1,0 +1,105 @@
+\section{The Edge Device and Its Budget}
+
+\begin{frame}{What an Edge Device Constrains}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.18}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{2.0cm}L{5.4cm}L{5.9cm}@{}}
+        \toprule
+        Resource & On the device & What it asks of the model \\
+        \midrule
+        Storage & flash memory shared with the system and the application & a small file: fewer parameters, or fewer bits for each \\
+        Memory & shared with everything else that runs; no swapping to a disk & weights and the largest intermediate tensors must fit at once \\
+        Compute & a few slow cores, perhaps an accelerator with its own list of supported operations & few multiply-adds, in operations that the hardware runs well \\
+        Power & a battery, or a supply of a few watts & less arithmetic per image, or fewer images per second \\
+        Heat & no fan; a hot chip lowers its clock & a speed that can be held for hours \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item An \textbf{edge device} runs the model where the camera is. No image leaves the device, and no network connection is needed for an answer.
+        \item The price is the table: the model must fit a budget that a server does not impose.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Boards, Four Orders of Magnitude}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{4.5cm}L{4.9cm}L{3.6cm}@{}}
+        \toprule
+        Board & Processor & Memory and power \\
+        \midrule
+        Arduino Nano 33 BLE Sense Rev2 & one Arm Cortex-M4F at 64 MHz & 256 kB, and 1 MB of flash \\
+        Raspberry Pi 5 & four Arm Cortex-A76 cores at 2.4 GHz & 1 GB to 16 GB \\
+        NVIDIA Jetson Orin Nano Super & six Arm Cortex-A78AE cores and a GPU & 8 GB; 7 W to 25 W \\
+        \bottomrule
+    \end{tabular}}
+    \src{The data sheet of the first board, the product brief of the second and the product page of the third.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item ``The edge'' is not one machine. Memory spans more than four orders of magnitude over these three boards.
+        \item The exported ResNet-50 is a file of 102 MB. It fits the second and third boards and is a hundred times too large for the flash of the first.
+        \item None of these boards was measured. Every timing on these slides comes from one laptop processor.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measuring Size and Latency}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Size}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The size of the exported file in bytes, as the device will store it.
+            \item A float model needs 4 bytes per parameter: 25.6 million parameters give 102 MB.
+            \item Memory in use is larger than the file: the intermediate tensors of a forward pass come on top.
+        \end{itemize}
+        \vspace{0.4em}
+        \textbf{What to report with a latency}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item the processor, the runtime and its version, the number of threads;
+            \item the input size and the batch size;
+            \item the number of timed calls, the median and a high percentile.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Latency}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Batch size 1.} A camera delivers one frame at a time, and the answer to that frame is what is waited for.
+            \item \textbf{In the runtime of release}, with the number of threads that the device will give.
+            \item \textbf{Warm-up calls first}, left out of the count: the first calls of a session can be slower than the rest.
+            \item \textbf{Many timed calls.} The \textbf{median} describes a typical call, and the 95th or 99th percentile, the \textbf{tail}, describes the slow ones.
+            \item A system that must answer every frame in time is sized by the tail.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Latency Is a Distribution}
+    \centering
+    \includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{images/robustness-edge-deployment/latency_distribution.pdf}\\[0.1em]
+    {\scriptsize 520 calls in a row of ResNet-50 (32-bit floats) in ONNX Runtime at batch size 1, one thread: \onemachine. Left: every call. Right: the 500 calls after the warm-up.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Median 100.7 ms, mean 114.5 ms}, 95th percentile 155.3 ms, 99th 156.2 ms, slowest call 253.3 ms. That is 9.9 images per second at the median and 6.4 at the 99th percentile.
+        \item \textbf{Two speeds in one run.} The first 200 calls took about 145 ms and the rest about 95 ms. The processor was shared: a change in the load is a likely cause, and it was not isolated. 195 of the 500 calls were more than 1.2 times slower than the median.
+        \item The first call took 150.7 ms, no slower than the next ones. Creating the session took 420 ms once.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Input Size Trades Accuracy for Latency}
+    \centering
+    \includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{images/robustness-edge-deployment/resolution_tradeoff.pdf}\\[0.1em]
+    {\scriptsize Median latency on one thread and top-1 accuracy on the 800 clean test images at six input sizes, from 128 to 320 pixels. Both time axes are logarithmic. Timings: \onemachine.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Latency follows the number of pixels.} From 160 to 320 pixels the input has 4 times the pixels, and ResNet-50 takes 4.1 times as long (48.2 ms to 195.2 ms). MobileNetV3-Large takes 2.9 times as long.
+        \item \textbf{Accuracy does not.} ResNet-50 has 73.4\% at 160 pixels, 77.0\% at 224 and 75.8\% at 320. MobileNetV3-Large falls from 76.1\% at 224 pixels to 60.6\% at 128.
+        \item A smaller input is the cheapest way to meet a latency budget, and its cost in accuracy has to be measured. The networks were trained near 224 pixels.
+    \end{itemize}
+\end{frame}

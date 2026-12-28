@@ -1,0 +1,84 @@
+\section{Shift in Images}
+
+\begin{frame}{What Changes Between the Test Set and the Camera}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{2.4cm}L{5.5cm}L{5.4cm}@{}}
+        \toprule
+        Cause & What changes in the image & Imitated here by \\
+        \midrule
+        A new camera & sensor noise, resolution, colour, the lens & noise on every pixel; a smaller image scaled up \\
+        Lighting & night, shadow, a bright window behind & values scaled down; contrast reduced \\
+        Weather & fog, dust, rain on the lens & contrast reduced (fog only) \\
+        Motion and focus & a moving object, a lens out of focus & a Gaussian blur \\
+        Compression & a video stream at a low bit rate & JPEG at a low quality setting \\
+        A new place & other backgrounds, variants and viewpoints & nothing: it needs images from that place \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item In every row the label of the image stays the same and the pixels change: the inputs shift, and the rule from input to label does not.
+        \item The first five rows can be imitated with arithmetic on test images. The imitation is cheap and repeatable. It is a model of the cause, and a real fog or a real sensor will not follow it exactly.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Two Kinds of Published Test Set}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Corruption benchmarks}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{ImageNet-C} (Hendrycks and Dietterich, 2019): 15 corruption types (noise, blur, weather, digital), each at five severities, applied to the ImageNet validation images.
+            \item A network is tested on them and must not be trained on them.
+            \item \textbf{Its score:} for each corruption, the errors of the five levels are summed and divided by the same sum for AlexNet. The mean of the 15 ratios is the \emph{mean corruption error}.
+            \item The paper found the gains of newer architectures ``mostly explained by accuracy improvements''.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Natural-shift test sets}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item New photographs of the same classes, collected in a changed way.
+            \item \textbf{ImageNetV2} (Recht et al., 2019) follows the original collection process. The paper reports accuracy drops of 11\% to 14\% across a broad range of models.
+            \item Hendrycks et al.\ (2021) add four sets with changes of style, blurriness, geographic location and camera operation. No method that they evaluated helped on all four.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    {\small \textbf{What each kind gives:} a corruption set isolates one cause at a known strength. A natural set is closer to release and mixes its causes.\par}
+\end{frame}
+
+\begin{frame}{Six Corruptions at Five Severities}
+    \centering
+    \includegraphics[width=\textwidth,height=0.71\textheight,keepaspectratio]{images/robustness-edge-deployment/corruptions_photo.pdf}\\[0.1em]
+    {\scriptsize One photograph at severities 1, 3 and 5 of the six corruptions. Under each: the top class of a ResNet-50 and its probability, in red when it is no longer ``fox squirrel''. \srcsquirrel\par}
+    \vspace{0.2em}
+    {\footnotesize The clean photograph is a fox squirrel with probability 1.00. Three corruptions change the class at severity 5, with low probabilities (0.10 to 0.45). One photograph proves nothing about a test set.\par}
+\end{frame}
+
+\begin{frame}{The Six Corruptions as Arithmetic}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{2.9cm}L{6.2cm}L{4.2cm}@{}}
+        \toprule
+        Corruption & Operation on an image $x$ with values in $[0, 1]$ & Levels 1 to 5 \\
+        \midrule
+        Sensor noise & $x + \varepsilon$, with Gaussian noise $\varepsilon$ of standard deviation $\sigma$ on every value & $\sigma =$ 0.04, 0.08, 0.12, 0.18, 0.26 \\
+        Blur & a Gaussian blur of standard deviation $s$ pixels & $s =$ 1, 2, 3, 4, 6 \\
+        Low contrast & $\bar{x} + c\,(x - \bar{x})$, with $\bar{x}$ the mean of the image & $c =$ 0.6, 0.4, 0.3, 0.2, 0.1 \\
+        Low light & $g\,x$ & $g =$ 0.6, 0.4, 0.3, 0.2, 0.1 \\
+        JPEG compression & saved as JPEG at quality $q$ and read again & $q =$ 30, 18, 12, 8, 5 \\
+        Low resolution & averaged down to $r \times r$ pixels, then scaled back up & $r =$ 112, 80, 56, 40, 28 \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Each operation is applied to the $224 \times 224$ crop that the network would see. The result is clipped to the valid range and rounded to 8 bits, as a camera would store it.
+        \item The levels are chosen for these measurements and differ from those of ImageNet-C: the numbers measured with them cannot be compared with published corruption errors.
+        \item A fixed seed makes the noise the same in every run.
+    \end{itemize}
+\end{frame}

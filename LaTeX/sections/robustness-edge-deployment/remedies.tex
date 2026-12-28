@@ -1,0 +1,48 @@
+\section{Remedies in Outline}
+
+\begin{frame}{Four Remedies}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.15}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{2.9cm}L{5.5cm}L{4.9cm}@{}}
+        \toprule
+        Remedy & What is done & What it costs \\
+        \midrule
+        Augmentation in training & training images are changed at random in the ways the release is expected to change them & a new training run; helps only for the changes that were imitated \\
+        Averaging of weights & the released weights are an average of the weights met along the training run & nothing at test time; it is part of the training recipe \\
+        Test-time augmentation & the prediction is the mean over several views of the input, such as the image and its mirror image & one forward pass per view, on a device with no time to spare \\
+        Data from the target & images from the camera and place of release are collected, labelled and used to fine-tune & collection and labelling; the only remedy for a new place \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Izmailov et al.\ (2018) proposed averaging of weights as stochastic weight averaging, and report better generalisation than conventional training at almost no extra computation.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: A Training Recipe, and a Second View}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lrrrrrrr@{}}
+        \toprule
+        ResNet-50, severity 3 & Clean & Noise & Blur & Contrast & Light & JPEG & Resolution \\
+        \midrule
+        V1 weights & 77.0 & 54.6 & 45.1 & 65.6 & 68.0 & 60.0 & 54.6 \\
+        V2 weights & 80.0 & 63.9 & 57.4 & 79.8 & 79.8 & 63.2 & 56.9 \\
+        V1, mean with the mirror image & 77.9 & 54.8 & 46.1 & 65.8 & 68.5 & 61.3 & 54.9 \\
+        \bottomrule
+    \end{tabular}}
+    \src{Top-1 accuracy in per cent on the 800 test images, clean and at severity 3 of the six corruptions.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{The V2 recipe} of torchvision trains for 600 epochs with TrivialAugment, random erasing, mixup, CutMix and label smoothing, and releases a moving average of the weights. The mean over the six corruptions rises from 58.0\% to 66.8\% at severity 3.
+        \item \textbf{The gain is largest where the augmentation plausibly imitates the change} (not isolated). Its operations change brightness and contrast: under low light and low contrast at severity 3 the V2 file stays within 0.2 points of its clean accuracy. Elsewhere it gains 2 to 12 points.
+        \item The recipe changes many things at once: the share of each part is unknown here.
+        \item \textbf{A second view} adds 0.5 points under corruption and 0.9 on clean images (inside the interval), for twice the computation.
+    \end{itemize}
+\end{frame}

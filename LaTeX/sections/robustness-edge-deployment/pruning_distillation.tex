@@ -1,0 +1,75 @@
+\section{Pruning and Distillation}
+
+\begin{frame}{Removing Whole Filters: A Count}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[tens, minimum width=1.7cm] (a) at (0,0) {256 maps};
+        \node[lay, minimum width=2.5cm] (c1) at (3.0,0) {$3 \times 3$ convolution\\ 256 filters};
+        \node[tens, minimum width=1.7cm] (b) at (6.0,0) {256 maps};
+        \node[lay, minimum width=2.5cm] (c2) at (9.0,0) {$3 \times 3$ convolution\\ 256 filters};
+        \node[tens, minimum width=1.7cm] (c) at (12.0,0) {256 maps};
+        \node[tens, minimum width=1.7cm] (a2) at (0,-1.3) {256 maps};
+        \node[redlay, minimum width=2.5cm] (d1) at (3.0,-1.3) {$3 \times 3$ convolution\\ 128 filters};
+        \node[tens, minimum width=1.7cm] (b2) at (6.0,-1.3) {128 maps};
+        \node[redlay, minimum width=2.5cm] (d2) at (9.0,-1.3) {$3 \times 3$ convolution\\ 256 thinner filters};
+        \node[tens, minimum width=1.7cm] (e2) at (12.0,-1.3) {256 maps};
+        \foreach \x/\y in {a/c1, c1/b, b/c2, c2/c, a2/d1, d1/b2, b2/d2, d2/e2} \draw[flow] (\x) -- (\y);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Two convolutions in a row, before and after half of the filters of the first are removed.\par}
+    \vspace{0.4em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item A filter goes with the feature map it produces, and with the matching input channel of the next layer: \textbf{two} layers become smaller, and both stay dense.
+        \item \textbf{Before:} $2 \cdot 9 \cdot 256 \cdot 256 = 1{,}179{,}648$ weights. \textbf{After:} $9 \cdot 256 \cdot 128 + 9 \cdot 128 \cdot 256 = 589{,}824$: half of the weights, and half of the multiplications in every runtime.
+        \item \textbf{Which filters?} Li et al.\ (2017) rank the filters of a layer by the sum of their absolute weights, remove the smallest and train again. They report up to 34\% less inference cost for VGG-16 on CIFAR-10, with accuracy close to the original.
+        \item Single weights set to zero change no shape, so a dense runtime still does the same arithmetic.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: Zeros Alone Give No Speed}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{7pt}
+    \begin{tabular}{@{}rrrrr@{}}
+        \toprule
+        Weights set to zero & File & File compressed with zlib & Top-1 & Latency, one thread \\
+        \midrule
+        0\% & 102.3 MB & 95.0 MB & 77.0\% & 147.8 ms \\
+        30\% & 102.3 MB & 74.0 MB & 76.9\% & 141.0 ms \\
+        50\% & 102.3 MB & 57.3 MB & 72.1\% & 141.6 ms \\
+        70\% & 102.3 MB & 39.0 MB & 30.4\% & 140.5 ms \\
+        90\% & 102.3 MB & 18.6 MB & 0.0\% & 140.8 ms \\
+        \bottomrule
+    \end{tabular}}
+    \src{ResNet-50 (V1 weights): the smallest weights by absolute value over all 54 convolutional and linear layers together are set to zero, with no training afterwards. 800 test images. Latency: median at batch size 1 in ONNX Runtime, \onemachine.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{The file does not shrink} until it is compressed: a zero is stored in 4 bytes like any other float.
+        \item \textbf{The latency does not change} beyond the spread of the timings: the runtime multiplies by the zeros.
+        \item \textbf{Without training, accuracy holds to 30\%} and is gone at 70\%. Published results prune and train again, in rounds (Han et al., 2015). Pruning of whole filters was not run here: it needs training.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Ways to Compress, Compared}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{2.3cm}L{2.9cm}L{3.5cm}L{3.9cm}@{}}
+        \toprule
+        Method & It changes & It needs & It gives \\
+        \midrule
+        Quantisation after training & the bits of each number, 32 to 8 & a few hundred images without labels, and minutes & a file 4 times smaller; speed where the runtime has integer kernels \\
+        Unstructured pruning & single weights, to zero & the training data and more training, to keep the accuracy & a file that compresses; no speed in a dense runtime \\
+        Structured pruning & the number of filters & the training data and more training & fewer multiply-adds in every runtime \\
+        Distillation & the architecture & a teacher and a full training run & the size and speed of the small architecture; the aim is better accuracy than training it on labels alone \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.5em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The methods combine: a distilled student can be pruned and then quantised.
+        \item Quantisation after training is the only one of the four that needs no training.
+    \end{itemize}
+\end{frame}

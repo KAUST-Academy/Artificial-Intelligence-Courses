@@ -1,0 +1,272 @@
+\section{Export and Runtimes}
+
+\begin{frame}{What Leaves the Training Framework}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[lay, minimum width=2.6cm] (pt) at (0,0) {PyTorch model\\ Python code and weights};
+        \node[opbox, minimum width=2.2cm] (ex) at (3.6,0) {export\\ with an example input};
+        \node[cyanlay, minimum width=2.9cm] (onnx) at (7.4,0) {ONNX file\\ graph, stored tensors,\\ operator-set version};
+        \node[redlay, minimum width=2.4cm] (rt) at (11.2,0.75) {a runtime\\ on a processor};
+        \node[redlay, minimum width=2.4cm] (dev) at (11.2,-0.75) {a runtime\\ on the device};
+        \draw[flow] (pt) -- (ex);
+        \draw[flow] (ex) -- (onnx);
+        \draw[flow] (onnx.east) -- (rt.west);
+        \draw[flow] (onnx.east) -- (dev.west);
+    \end{tikzpicture}\\[0.6em]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item A device does not run the training framework. It runs a \textbf{runtime}: a small program that reads a file and executes it.
+            \item \textbf{ONNX} is an open format for that file. A model is a graph whose nodes are operators from a published list, such as \texttt{Conv}, \texttt{Relu} and \texttt{Gemm}.
+            \item Tensors that never change, the weights, are stored in the file as \emph{initialisers}.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The file states the version of the operator list that it uses, its \textbf{opset}. A runtime supports a range of opsets.
+            \item \textbf{No Python is in the file.} Whatever the model did in Python must have become operators of the graph during export.
+            \item The exporter records the computation for an example input. An axis that must stay free, such as the batch, is declared at export.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Export Through ONNX}
+\begin{lstlisting}[style=py]
+import torch
+import torchvision
+
+weights = torchvision.models.ResNet50_Weights.IMAGENET1K_V1
+model = torchvision.models.resnet50(weights=weights).eval()
+example = torch.zeros(2, 3, 224, 224)
+program = torch.onnx.export(model, (example,), dynamo=True,
+                            dynamic_shapes=({0: "batch"},))
+program.save("resnet50.onnx")
+\end{lstlisting}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \texttt{.eval()} comes first: dropout and batch normalisation must be in inference mode when the graph is recorded.
+        \item \texttt{dynamo=True} selects the current export path of PyTorch, built on \texttt{torch.export}. It is the default since version 2.9.
+        \item \texttt{dynamic\_shapes} declares axis 0 of the input free and names it \texttt{batch}. Every other axis is fixed at the size of the example: this file accepts $224 \times 224$ images only.
+        \item The call returns a program object, and \texttt{save} writes the file: 102.3 MB for ResNet-50.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Exported Graph of ResNet-50}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabular}{@{}lr@{\hspace{1em}}lr@{}}
+            \toprule
+            \multicolumn{2}{@{}l}{PyTorch layers} & \multicolumn{2}{l}{ONNX nodes} \\
+            \midrule
+            \texttt{Conv2d} & 53 & \texttt{Conv} & 53 \\
+            \texttt{BatchNorm2d} & 53 & & \\
+            \texttt{ReLU} & 17 & \texttt{Relu} & 49 \\
+            & & \texttt{Add} & 16 \\
+            \texttt{MaxPool2d} & 1 & \texttt{MaxPool} & 1 \\
+            \texttt{AdaptiveAvgPool2d} & 1 & \texttt{ReduceMean} & 1 \\
+            & & \texttt{Reshape} & 1 \\
+            \texttt{Linear} & 1 & \texttt{Gemm} & 1 \\
+            \midrule
+            Total & 126 & & 122 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The layers of torchvision's ResNet-50 and the nodes of its exported graph, counted by type.\par}
+        \column{0.51\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item \textbf{Batch normalisation is gone.} At inference it is a fixed scale and shift per channel, and the exporter multiplies both into the weights and the bias of the convolution before it.
+            \item \textbf{A layer object is not a node.} The 17 \texttt{ReLU} objects are called 49 times, and each call is a node.
+            \item \textbf{Python code became nodes.} The 16 additions of the residual blocks and the flattening before the classifier were lines of the \texttt{forward} method.
+            \item \texttt{Gemm} is a general matrix product with a bias: the linear layer.
+            \item \textbf{In the file:} 110 stored tensors with 25,530,476 numbers, operator set 20.
+            \item MobileNetV3-Large exports to 140 nodes, among them 21 \texttt{HardSwish} and 8 \texttt{HardSigmoid}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Check Parity Before Anything Else}
+\begin{lstlisting}[style=py]
+import numpy as np
+import onnx
+import onnxruntime as ort
+
+onnx.checker.check_model(onnx.load("resnet50.onnx"))
+session = ort.InferenceSession("resnet50.onnx",
+                               providers=["CPUExecutionProvider"])
+name = session.get_inputs()[0].name
+x = np.random.default_rng(0).normal(size=(8, 3, 224, 224)).astype(np.float32)
+(logits,) = session.run(None, {name: x})
+with torch.no_grad():
+    reference = model(torch.from_numpy(x)).numpy()
+print(name, session.get_inputs()[0].shape, logits.shape)
+print(f"largest difference {np.abs(logits - reference).max():.6f}")
+print("same top class:", (logits.argmax(1) == reference.argmax(1)).all())
+\end{lstlisting}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.4\textwidth}
+\begin{lstlisting}[style=py]
+x ['batch', 3, 224, 224] (8, 1000)
+largest difference 0.000006
+same top class: True
+\end{lstlisting}
+        \column{0.57\textwidth}
+        {\small \textbf{Parity:} the same inputs through the original and through the exported file. A difference near the precision of 32-bit floats is expected, because the runtime orders its arithmetic differently. A large one means that the export changed the model.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Preprocessing Belongs to the Model}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength{\tabcolsep}{6pt}
+        \begin{tabular}{@{}L{5.3cm}r@{}}
+            \toprule
+            What the image code does & Top-1 \\
+            \midrule
+            As in training & 77.0\% \\
+            Channels in the order blue, green, red & 54.0\% \\
+            No normalisation (values in 0 to 1) & 52.9\% \\
+            No division by 255 before normalising & 0.0\% \\
+            Whole image squeezed to 224 by 224, no crop & 75.6\% \\
+            Nearest-neighbour resizing & 78.5\% \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize ResNet-50 (V1 weights) on the 800 clean test images, with one step of the preprocessing changed in each row.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The graph starts at a float tensor. Resizing, cropping, channel order, scaling and normalisation happen before it, in code that is written again for the device.
+            \item \textbf{No error is raised.} A wrong channel order or a missing normalisation gives a valid tensor and 23 to 24 points less.
+            \item \textbf{Small differences are small here:} another resizing rule or no crop moved the accuracy by at most 1.5 points, inside the interval for 800 images.
+            \item The parity check with random inputs cannot see any of this. The check that can: accuracy on labelled images through the whole path of the device.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{ONNX Runtime on a Processor}
+\begin{lstlisting}[style=py]
+import time
+
+options = ort.SessionOptions()
+options.intra_op_num_threads = 1                 # one thread of the processor
+session = ort.InferenceSession("resnet50_int8.onnx", options,
+                               providers=["CPUExecutionProvider"])
+x = one_image[None]                              # batch size 1
+for _ in range(20):                              # warm-up calls, not timed
+    session.run(None, {"x": x})
+times = []
+for _ in range(200):
+    start = time.perf_counter()
+    session.run(None, {"x": x})
+    times.append(1000 * (time.perf_counter() - start))
+median = np.median(times)
+print(f"median {median:.1f} ms, 95th percentile {np.percentile(times, 95):.1f} ms,"
+      f" {1000 / median:.0f} images per second")
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+median 96.1 ms, 95th percentile 100.7 ms, 10 images per second
+\end{lstlisting}
+    {\small \texttt{intra\_op\_num\_threads} sets the number of threads that one operator may use. This run gave 96.1 ms for the 8-bit ResNet-50. Earlier in the same run of the program, a file made with the same settings gave 61.5 ms.\par}
+\end{frame}
+
+\begin{frame}{One Model, Several Latencies}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{5pt}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Threads & 32-bit floats & 8-bit \\
+            \midrule
+            1 & 123.5 ms & 93.0 ms \\
+            2 & 75.2 ms & 58.1 ms \\
+            4 & 43.1 ms & 41.0 ms \\
+            8 & 56.8 ms & 40.9 ms \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize ResNet-50 in ONNX Runtime, median latency at batch size 1 by number of threads: \onemachine.\par}
+        \vspace{0.5em}
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.1}
+        \setlength{\tabcolsep}{5pt}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            One thread & PyTorch & ONNX Runtime \\
+            \midrule
+            ResNet-50 & 137.7 ms & 97.5 ms \\
+            MobileNetV3-Large & 14.6 ms & 7.4 ms \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize The float model called in PyTorch 2.11 and its exported file, timed at different moments of one run and on different cores. The 8-bit ResNet-50 was 1.56 times slower at the PyTorch moment (96.1 ms against 61.5 ms), so this table does not rank the two runtimes.\par}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.15em}
+            \item \textbf{Threads help up to a point.} Four threads are 2.9 times faster than one for the float model. In this run eight were no faster than four.
+            \item \textbf{The gain of 8 bits depends on the threads:} 1.33 times at one thread in this table, 1.05 times at four.
+            \item \textbf{The cores of this processor differ.} The same small model took from about 9 ms to about 37 ms depending on the core it was pinned to.
+            \item \textbf{One model, three sessions, one afternoon:} 61.5 ms, 93.0 ms and 96.1 ms for the 8-bit ResNet-50 on one thread. The sessions differed in the core used and in whether the process was pinned, and other jobs shared the machine: the cause was not isolated.
+            \item Two models are compared fairly when they are timed in alternation, under the same load, as in the table of the quantised models.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Runtimes for Devices}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.05}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}L{2.4cm}L{1.8cm}L{9.0cm}@{}}
+        \toprule
+        Runtime & From & What it targets, as its documentation describes it \\
+        \midrule
+        ONNX Runtime & Microsoft & ONNX files on a processor, and through \emph{execution providers} on other hardware; a mobile build for iOS and Android \\
+        ExecuTorch & PyTorch & edge devices, from mobile phones to embedded systems and microcontrollers, starting from a PyTorch model \\
+        LiteRT & Google & edge devices; built on TensorFlow Lite, with models converted to its own file format \\
+        OpenVINO & Intel & the cloud, local servers and the edge; loads ONNX files directly or converts them \\
+        TensorRT & NVIDIA & NVIDIA GPUs; compiles models from PyTorch and ONNX into an engine for one deployment configuration \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{One exported file, several runtimes.} Three of the five read ONNX.
+        \item Accuracy and latency are measured again after every change of runtime.
+        \item The measurements here use the first row, on a processor. The other four are named and not measured.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{TorchScript: The Earlier Path}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item From 2018 the way out of Python in PyTorch was \textbf{TorchScript}: \texttt{torch.jit.trace} recorded the operations of one run, and \texttt{torch.jit.script} compiled code written in a subset of Python. The saved result could be loaded without Python, from C++ for instance.
+            \item The older ONNX exporter was built on it. The \texttt{dynamo} argument of \texttt{torch.onnx.export} switches between that older path and the current one.
+            \item \textbf{TorchScript is deprecated.} The documentation of PyTorch 2.9 and 2.10 says so at the top of its TorchScript page and points to \texttt{torch.export}. In the documentation of 2.11 that page is gone.
+            \item \textbf{What to do with it:} read it when it appears in older code and tutorials, and do not start new work on it.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\footnotesize
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}L{2.6cm}L{2.6cm}@{}}
+            \toprule
+            Earlier & Now \\
+            \midrule
+            \texttt{torch.jit.trace} and \texttt{torch.jit.script} & \texttt{torch.export} or \texttt{torch.compile} \\
+            ONNX export through TorchScript & ONNX export with \texttt{dynamo=True} \\
+            the mobile interpreter of PyTorch & ExecuTorch \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize The replacements named by the documentation and by the deprecation warnings of PyTorch 2.11.\par}
+    \end{columns}
+\end{frame}

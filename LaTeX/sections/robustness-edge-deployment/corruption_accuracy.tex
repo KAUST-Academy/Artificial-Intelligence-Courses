@@ -1,0 +1,64 @@
+\section{Accuracy Under Corruption}
+
+\begin{frame}{The Measurement: Three Classifiers, 800 Images}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{6pt}
+    \begin{tabular}{@{}llrrr@{}}
+        \toprule
+        Classifier & torchvision weights & Parameters & Published top-1 & Top-1 on the 800 \\
+        \midrule
+        ResNet-50 & \texttt{IMAGENET1K\_V1} & 25.6 million & 76.1\% & 77.0\% \\
+        ResNet-50 & \texttt{IMAGENET1K\_V2} & 25.6 million & 80.9\% & 80.0\% \\
+        MobileNetV3-Large & \texttt{IMAGENET1K\_V2} & 5.5 million & 75.3\% & 76.1\% \\
+        \bottomrule
+    \end{tabular}}
+    \src{Published: torchvision's accuracy for the weight file on the 50,000 ImageNet validation images. Last column: measured on the 800 test images.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{The images:} 1,000 ImageNet validation images of 20 classes, eleven of them dog breeds, 50 per class, as distributed in Imagenette and Imagewoof. The networks were trained on the ImageNet training set.
+        \item \textbf{The split:} 40 images per class are the \textbf{test images}, 800 in all. The other 200 are kept for calibrating a quantised model, which needs images and no labels.
+        \item \textbf{The task stays a 1,000-class one:} the true class must be first among all 1,000.
+        \item \textbf{How sure is an accuracy from 800 images?} A 95\% interval has a half-width of 2.8 points at 80\% and 3.5 points at 50\%. A gap of one or two points between two rows is not a finding.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Accuracy Against Severity}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.6\textheight,keepaspectratio]{images/robustness-edge-deployment/accuracy_vs_severity.pdf}\\[0.1em]
+    {\scriptsize Top-1 accuracy on the 800 test images, clean and at the five severities of each corruption.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item \textbf{Noise, blur and low resolution} bring all three down, to between 10\% and 28\% at severity 5.
+        \item \textbf{Low contrast and low light} separate the weight files: at severity 5 ResNet-50 falls to 34\% and 44\% with the V1 weights and stays at 80\% with the V2 weights. MobileNetV3-Large stays above 72\%.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Clean and Shifted, Side by Side}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{6pt}
+    \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        & & \multicolumn{3}{c}{Mean of the six corruptions} & \multicolumn{2}{c}{All 30 conditions} \\
+        \cmidrule(lr){3-5}\cmidrule(l){6-7}
+        Classifier & Clean & severity 1 & severity 3 & severity 5 & Mean & Below clean \\
+        \midrule
+        ResNet-50, V1 weights & 77.0 & 72.3 & 58.0 & 25.5 & 53.4 & 23.6 points \\
+        ResNet-50, V2 weights & 80.0 & 76.9 & 66.8 & 45.6 & 64.0 & 16.0 points \\
+        MobileNetV3-Large & 76.1 & 71.7 & 57.1 & 36.7 & 55.6 & 20.5 points \\
+        \bottomrule
+    \end{tabular}}
+    \src{Top-1 accuracy in per cent on the 800 test images. A condition is one corruption at one severity.}
+    \vspace{0.1em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{On clean images} the three are within 4 points. \textbf{Over the 30 conditions} the two ResNet-50 files alone are 10.6 points apart.
+        \item \textbf{The order changes.} ResNet-50 with the V1 weights is level with MobileNetV3-Large on clean images (0.9 points apart), 2.2 points behind it under corruption and 11.2 behind at severity 5.
+        \item \textbf{A mean hides its parts.} The V1 file loses 2 points under low light at severity 1 and 65 points under sensor noise at severity 5.
+        \item \textbf{The rule for a report:} clean accuracy and accuracy under each named shift, in one table.
+    \end{itemize}
+\end{frame}

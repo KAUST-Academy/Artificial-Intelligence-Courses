@@ -1,0 +1,202 @@
+\section{Quantisation to 8-Bit Integers}
+
+\begin{frame}[fragile]{Eight Bits by Hand: Four Numbers}
+    \vspace{0.1em}
+
+    {\small The known mapping $q = \operatorname{round}(r / S) + Z$, $r \approx S\,(q - Z)$ (Jacob et al., 2018), for unsigned integers and a range that holds 0: $S = (r_{\max} - r_{\min}) / 255$ and $Z = \operatorname{round}(-r_{\min} / S)$. Here $S = 2.2 / 255 = 0.00863$ and $Z = \operatorname{round}(57.95) = 58$.\par}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+x = np.array([-0.5, 0.0, 0.3, 1.7], dtype=np.float32)
+lo, hi = min(x.min(), 0.0), max(x.max(), 0.0)   # the range must hold 0
+scale = (hi - lo) / 255                         # 256 levels: 0 ... 255
+zero_point = int(round(-lo / scale))
+q = np.clip(np.round(x / scale) + zero_point, 0, 255).astype(np.uint8)
+back = scale * (q.astype(np.float32) - zero_point)
+print(f"scale {scale:.5f}  zero point {zero_point}")
+print(q)
+print(back.round(4))
+print(f"largest error {np.abs(back - x).max():.5f}, half a step {scale / 2:.5f}")
+\end{lstlisting}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+\begin{lstlisting}[style=py]
+scale 0.00863  zero point 58
+[  0  58  93 255]
+[-0.5004  0.      0.302   1.6996]
+largest error 0.00196, half a step 0.00431
+\end{lstlisting}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.2em}
+            \item \textbf{Inside the range} the error of a value is at most half a step, $S / 2$. \textbf{Outside}, a value is clipped to 0 or 255 and its error has no bound.
+            \item A wide range makes every value coarse. A narrow range clips the largest values.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Real Weight Tensor in 8 Bits}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.42\textheight,keepaspectratio]{images/robustness-edge-deployment/quantisation_grid.pdf}\\[0.1em]
+    {\scriptsize The first convolution of ResNet-50 (V1 weights), as stored in the exported file. Left: its 9,408 weights, on a logarithmic count axis. Right: the weights near zero before and after rounding to 8 bits.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Symmetric, as used for weights:} $Z = 0$ and $S = \max |w| / 127$. Here the weights lie between $-0.4951$ and 0.3283, so $S = 0.4951 / 127 = 0.003898$.
+        \item \textbf{Most levels go to few weights.} Only 135 of the 255 levels are used, and 18.2\% of the weights round to 0: the range is set by a few large weights, and most weights are near zero.
+        \item \textbf{The error is small all the same:} at most 0.001949, half a step, and 2.9\% of the standard deviation of the weights in the root mean square.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How Far the Channels of a Layer Differ}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.37\textheight,keepaspectratio]{images/robustness-edge-deployment/channel_ranges.pdf}\\[0.1em]
+    {\scriptsize The largest absolute weight of every output channel of two convolutions, sorted, on a logarithmic axis. Dashed: one step of a single scale for the whole tensor. Left: \texttt{layer4.1.conv1} of ResNet-50. Right: the first depthwise convolution of MobileNetV3-Large.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item One scale per tensor is set by the filter with the largest weight. One scale per channel is $S_c = \max |w_c| / 127$. The spread of the channels decides how much that matters.
+        \item In the depthwise layer on the right the channels range from 1.04 to 52.9. One scale gives a step of 0.417, and 6 of the 16 channels are left with at most 4 of the 255 levels.
+        \item Over all layers, the widest channel is 4.1 times the median channel in ResNet-50 and 4.5 times in MobileNetV3-Large (median over layers), and up to 15.2 and 22.8 times in the worst layer.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The QDQ Graph and Its Calibration}
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm]
+        \node[tens, minimum width=1.5cm] (in) at (0,0) {float input};
+        \node[opbox] (q0) at (2.1,0) {Q};
+        \node[opbox] (d0) at (3.3,0) {DQ};
+        \node[lay, minimum width=1.5cm] (conv) at (5.3,0) {Conv};
+        \node[opbox] (q1) at (7.3,0) {Q};
+        \node[opbox] (d1) at (8.5,0) {DQ};
+        \node[lay, minimum width=1.5cm] (next) at (10.5,0) {next layer};
+        \node[tens, minimum width=2.1cm] (w) at (3.3,0.95) {weights, 8-bit};
+        \node[opbox] (dw) at (5.3,0.95) {DQ};
+        \draw[flow] (in) -- (q0);
+        \draw[flow] (q0) -- (d0);
+        \draw[flow] (d0) -- (conv);
+        \draw[flow] (conv) -- (q1);
+        \draw[flow] (q1) -- (d1);
+        \draw[flow] (d1) -- (next);
+        \draw[flow] (w) -- (dw);
+        \draw[flow] (dw) -- (conv);
+        \node[io, anchor=north] at (2.7,-0.4) {scale and zero point of the input};
+        \node[io, anchor=north] at (7.9,-0.4) {scale and zero point of the output};
+    \end{tikzpicture}\\[0.1em]
+    {\scriptsize The QDQ form of a quantised graph in ONNX. Q is the operator \texttt{QuantizeLinear} (float to integer) and DQ is \texttt{DequantizeLinear} (integer to float). A runtime that finds DQ, Conv, Q in a row replaces them with one integer convolution.\par}
+    \vspace{0.2em}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Static quantisation} writes the scales and zero points of the activations into the file, as inputs of the Q and DQ nodes. They come from \textbf{calibration images} run through the float model.
+            \item Calibration needs no labels. It needs the preprocessing of training and images like those of the release.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Which range?} The smallest and largest value seen (\emph{MinMax}), or a range that cuts off a small share of extreme values (\emph{percentile}).
+            \item The documentation of ONNX Runtime recommends the static method over the dynamic one for convolutional networks.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Static Quantisation in ONNX Runtime}
+\begin{lstlisting}[style=py]
+from onnxruntime.quantization import (CalibrationDataReader, QuantFormat,
+                                      QuantType, quantize_static)
+from onnxruntime.quantization.shape_inference import quant_pre_process
+
+
+class Reader(CalibrationDataReader):
+    def __init__(self, images):         # float32, (N, 3, 224, 224), preprocessed
+        self.rows = iter([{"x": images[i:i + 1]} for i in range(len(images))])
+
+    def get_next(self):
+        return next(self.rows, None)
+
+
+quant_pre_process("resnet50.onnx", "resnet50_pre.onnx")
+quantize_static("resnet50_pre.onnx", "resnet50_int8.onnx",
+                Reader(calibration_images),
+                quant_format=QuantFormat.QDQ, per_channel=True,
+                activation_type=QuantType.QInt8, weight_type=QuantType.QInt8)
+\end{lstlisting}
+    {\small The reader hands over one preprocessed image under the input name of the graph, and \texttt{None} at the end. The preparation step infers tensor shapes and optimises the graph. The call runs the 200 calibration images, chooses the ranges with MinMax and writes the QDQ graph. Signed 8-bit activations and weights in QDQ form are the first choice of the documentation on a processor.\par}
+\end{frame}
+
+\begin{frame}{Measured: ResNet-50 in 8 Bits}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.0}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        ResNet-50, V1 weights & File & Clean & Corrupt & Same class & 1 thread & 4 threads \\
+        \midrule
+        32-bit floats & 102.3 MB & 77.0\% & 58.0\% & & 97.5 ms & 44.5 ms \\
+        8-bit, one scale per tensor & 25.8 MB & 76.8\% & 57.2\% & 95.6\% & 63.3 ms & 39.5 ms \\
+        8-bit, one scale per channel & 26.2 MB & 77.9\% & 58.6\% & 96.0\% & 61.5 ms & 38.8 ms \\
+        per channel, 10 calibration images & 26.2 MB & 76.4\% & 58.1\% & 94.4\% & 65.0 ms & 39.8 ms \\
+        per channel, calibrated on noise & 26.2 MB & 36.5\% & 33.6\% & 40.5\% & 65.4 ms & 39.2 ms \\
+        \bottomrule
+    \end{tabular}}
+    \src{800 test images. Corrupted: mean of the six corruptions at severity 3. Same class: share of clean test images with the top class of the float model. Latency: median at batch size 1 in ONNX Runtime, \onemachine.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{Size:} 3.9 times smaller. \textbf{Accuracy:} within one point of the float model, clean and corrupted. With 800 images that is no difference in either direction.
+        \item \textbf{The model did change:} 4\% of the images get another top class. Per channel, 8 went from right to wrong and 15 from wrong to right.
+        \item \textbf{Latency:} 1.58 times faster on one thread (1.33 in another session) and 1.15 times on four.
+        \item \textbf{Calibration data matters:} ranges from 200 images of pure noise leave 36.5\%.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Measured: MobileNetV3-Large in 8 Bits}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{@{}lrrrrr@{}}
+        \toprule
+        MobileNetV3-Large & File & Clean & Corrupted & Same class & 1 thread \\
+        \midrule
+        32-bit floats & 22.2 MB & 76.1\% & 57.1\% & & 7.4 ms \\
+        8-bit, one scale per tensor & 5.7 MB & 25.6\% & 4.4\% & 26.9\% & 17.3 ms \\
+        8-bit, one scale per channel & 5.9 MB & 59.5\% & 31.6\% & 68.9\% & 16.5 ms \\
+        per channel, percentile ranges & 5.9 MB & 72.6\% & 48.8\% & 87.9\% & 16.8 ms \\
+        per channel, convolutions only & 13.4 MB & 59.9\% & 30.0\% & 71.4\% & 15.1 ms \\
+        \bottomrule
+    \end{tabular}}
+    \src{The same measurement as for ResNet-50, with the same 200 calibration images. Latency: \onemachine.}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item \textbf{The same recipe fails here.} With one scale per tensor the accuracy falls from 76.1\% to 25.6\%. One scale per channel recovers 59.5\%, and percentile ranges 72.6\%, still 3.5 points below the float model.
+        \item \textbf{Corrupted images lose more than clean ones:} 8.3 points with the best setting, against 3.5.
+        \item \textbf{The integer model is slower,} 16.5 ms against 7.4 ms. The file is 3.75 times smaller all the same.
+        \item A result for one architecture says nothing about the next.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What Breaks, and What to Do Then}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \textbf{Where 8 bits fail}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Channels of very different range} in one layer, typical of depthwise convolutions: one scale leaves small channels a handful of levels.
+            \item \textbf{Activations with rare large values:} a range from the smallest to the largest value makes the step coarse for all the others.
+            \item \textbf{Operators without an integer version in the runtime.} In the quantised graph the hard-swish of MobileNetV3 appears as separate operators between conversions. A possible cause of the slower model; with convolutions only it was still twice as slow.
+            \item Calibration images unlike the release.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \textbf{What to try, in this order}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item One scale per channel, then another rule for the ranges, then better calibration images.
+            \item Leave the worst layers in 32-bit floats.
+            \item Quantisation-aware training (Jacob et al., 2018), when the training data and a training run are available. It was not run here.
+        \end{itemize}
+    \end{columns}
+    {\small \textbf{In every case:} the accuracy of the integer model is measured, on clean and on shifted images, before release. In the ResNet-50 file, ONNX Runtime ran 33 of the 53 convolutions as integer operators and 20 as float operators.\par}
+\end{frame}
