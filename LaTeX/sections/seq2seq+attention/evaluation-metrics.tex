@@ -12,24 +12,31 @@
     \]
     where:
     \begin{itemize}
-        \item $p_n$ = precision of n-grams
-        \item $w_n$ = weight for each n-gram order (usually uniform)
-        \item BP = brevity penalty to penalize short hypotheses
+        \item $p_n$ = \textbf{clipped} precision of the n-grams of order $n$
+        \item $w_n$ = weight for each n-gram order (usually uniform, with $N = 4$)
+        \item BP = brevity penalty: $1$ if the hypothesis is longer than the reference, otherwise $e^{1 - r/c}$ for a reference of $r$ and a hypothesis of $c$ words
     \end{itemize}
 \framebreak
-    \item How it works:
-    \begin{itemize}
-        \item BLEU evaluates how many n-grams in the hypothesis match the reference.
-        \item Missing or misordered words reduce the score.
-    \end{itemize}
+    \item \textbf{Clipping:} an n-gram is credited at most as often as it occurs in the reference (with several references, in the one where it occurs most often):
+    \[
+        p_n = \frac{\sum_{g \in \text{Hyp}} \min\big(\text{count}_{\text{hyp}}(g),\, \text{count}_{\text{ref}}(g)\big)}{\sum_{g \in \text{Hyp}} \text{count}_{\text{hyp}}(g)}
+    \]
+    where $g$ runs over the distinct n-grams of the hypothesis.
 
+    \item Why it is needed (reference: ``the cat is on the mat''):
+    \begin{itemize}
+        \item Hypothesis: ``the the the the the the the''
+        \item Without clipping, $p_1 = 7/7 = 1.0$: every word occurs in the reference.
+        \item With clipping, $p_1 = 2/7 \approx 0.29$: ``the'' occurs only twice there.
+    \end{itemize}
+\framebreak
     \item Example:
     \begin{itemize}
-        \item Reference: ``the cat is on the mat''
-        \item Hypothesis: ``the cat on mat''
-        \item Unigram precision = 4/4 = 1.0
-        \item Bigram precision = 1/3 $\approx$ 0.33
-        \item BLEU penalizes missing words via BP.
+        \item Reference: ``the cat is on the mat''. Hypothesis: ``the cat on mat''
+        \item Unigrams: $p_1 = 4/4 = 1.0$. Bigrams: $p_2 = 1/3 \approx 0.33$
+        \item Brevity penalty: $e^{1 - 6/4} \approx 0.61$
+        \item No trigram matches, so $p_3 = 0$ and BLEU with $N = 4$ is 0. With $N = 2$ it is $0.61 \cdot \sqrt{1.0 \cdot 0.33} \approx 0.35$.
+        \item For this reason BLEU is computed over a whole test set, or smoothed for single sentences.
     \end{itemize}
 
     \item Why it matters:
