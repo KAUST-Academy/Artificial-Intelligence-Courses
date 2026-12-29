@@ -23,12 +23,12 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
 | Computer Vision | 33 | 2,518 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [62](Labs/Computer_Vision) |
-| Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [61](Labs/Natural_Language_Processing) |
+| Natural Language Processing | 32 | 2,420 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [59](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
-| Agentic AI | 3 | 162 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [5](Labs/Agentic_AI) |
+| Agentic AI | 6 | 376 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [7](Labs/Agentic_AI) |
 
 <details>
 <summary><b>Computer Vision</b> — 33 decks</summary>
@@ -72,45 +72,42 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
-<summary><b>Natural Language Processing</b> — 35 decks</summary>
+<summary><b>Natural Language Processing</b> — 32 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
 | 01 | Introduction to Natural Language Processing | 94 |
 | 02 | Vector Space Models & Word Embeddings | 81 |
 | 03 | Recurrent Neural Networks (RNNs) | 89 |
-| 04 | Sequence-to-Sequence Models: Intro to Attention | 76 |
+| 04 | Sequence-to-Sequence Models: Intro to Attention | 77 |
 | 05 | Attention Mechanism Deep Dive | 50 |
 | 06 | Introduction to Transformers | 101 |
 | 07 | Large Language Models | 66 |
 | 08 | Fine-Tuning LLMs and RLHF | 87 |
 | 09 | Prompting & Retrieval-Augmented Generation (RAG) | 103 |
 | 10 | Multimodal NLP | 51 |
-| 11 | Agentic AI | 65 |
-| 12 | AI Safety for Agents | 59 |
-| 13 | Mixture of Experts Models | 73 |
-| 14 | Large Reasoning Models | 80 |
-| 15 | RL Post-Training for Reasoning (GRPO & GSPO) | 45 |
-| 16 | Transformers: 2017 vs 2026 | 57 |
-| 17 | Inference Optimisation for Large Models | 56 |
-| 18 | Recent Advancements in NLP | 73 |
-| 19 | Long-Context Modeling | 70 |
-| 20 | Audio Processing in NLP | 161 |
-| 21 | Speech-to-Text (STT / ASR) | 79 |
-| 22 | Text-to-Speech (TTS) | 50 |
-| 23 | Evaluating Large Language Models | 88 |
-| 24 | Distributed Training and Serving | 81 |
-| 25 | Security and Enterprise NLP | 82 |
-| 26 | Next-Generation Foundation Model Architectures | 70 |
-| 27 | Advanced Reasoning and Test-Time Compute | 92 |
-| 28 | Advanced Alignment, Post-Training, and Synthetic Data | 87 |
-| 29 | Agentic Foundation Models and Memory Systems | 90 |
-| 30 | Emerging Research Frontiers in NLP | 89 |
-| 31 | Vision-Language Model Architectures and Efficiency | 43 |
-| 32 | Training Vision-Language Models: Data, Instruction Tuning, and Alignment | 69 |
-| 33 | Visual Reasoning, Grounding, and Document Understanding | 63 |
-| 34 | Multimodal Retrieval, GUI Agents, and Embodied AI | 48 |
-| 35 | Enterprise Vision-Language Systems: Evaluation, Safety, and Privacy | 65 |
+| 11 | Mixture of Experts Models | 73 |
+| 12 | Large Reasoning Models | 80 |
+| 13 | RL Post-Training for Reasoning (GRPO & GSPO) | 45 |
+| 14 | Transformers: 2017 vs 2026 | 57 |
+| 15 | Inference Optimisation for Large Models | 56 |
+| 16 | Recent Advancements in NLP | 73 |
+| 17 | Long-Context Modeling | 70 |
+| 18 | Audio Processing in NLP | 161 |
+| 19 | Speech-to-Text (STT / ASR) | 79 |
+| 20 | Text-to-Speech (TTS) | 50 |
+| 21 | Evaluating Large Language Models | 88 |
+| 22 | Distributed Training and Serving | 81 |
+| 23 | Security and Enterprise NLP | 82 |
+| 24 | Next-Generation Foundation Model Architectures | 70 |
+| 25 | Advanced Reasoning and Test-Time Compute | 92 |
+| 26 | Advanced Alignment, Post-Training, and Synthetic Data | 87 |
+| 27 | Emerging Research Frontiers in NLP | 89 |
+| 28 | Vision-Language Model Architectures and Efficiency | 43 |
+| 29 | Training Vision-Language Models: Data, Instruction Tuning, and Alignment | 69 |
+| 30 | Visual Reasoning, Grounding, and Document Understanding | 63 |
+| 31 | Multimodal Retrieval, GUI Agents, and Embodied AI | 48 |
+| 32 | Enterprise Vision-Language Systems: Evaluation, Safety, and Privacy | 65 |
 
 </details>
 
@@ -194,13 +191,20 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
-<summary><b>Agentic AI</b> — 3 decks</summary>
+<summary><b>Agentic AI</b> — 6 decks</summary>
+
+Teach these decks after the core language model decks (Natural Language Processing 01 to 10; deck 06
+here also uses the reasoning decks) and before Natural Language Processing 23, 31 and 32, which build on
+agents, tool use and prompt injection.
 
 | # | Deck | Pages |
 |---|---|---:|
-| 01 | Building a Tool-Using Agent | 54 |
-| 02 | Retrieval for Agents | 54 |
-| 03 | Orchestration, Human Oversight and Reliability | 54 |
+| 01 | Agentic AI | 65 |
+| 02 | Building a Tool-Using Agent | 54 |
+| 03 | Retrieval for Agents | 54 |
+| 04 | Orchestration, Human Oversight and Reliability | 54 |
+| 05 | AI Safety for Agents | 59 |
+| 06 | Agentic Foundation Models and Memory Systems | 90 |
 
 </details>
 
@@ -214,10 +218,10 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | [`Labs/Incomplete_Labs`](Labs/Incomplete_Labs) | 51 | Mixed — see the note below |
 | [`Labs/Homeworks`](Labs/Homeworks) | 54 | 27 assignment/solution pairs — CV 14, NLP 6, ML 5, RL 2 |
 | [`Labs/Reinforcement_Learning`](Labs/Reinforcement_Learning) | 36 | 15 exercise/solution pairs, in course order |
-| [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 61 | Classical text through agents and RAG, Arabic prompting measured on tweets, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, tool use, Medusa, sparse autoencoders) |
+| [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 59 | Classical text through transformers and RAG, Arabic prompting measured on tweets, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, Medusa, sparse autoencoders) |
 | [`Labs/Introduction_To_AI`](Labs/Introduction_To_AI) | 24 | Classical ML and DL foundations |
 | [`Labs/Deep_Learning`](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention, mixed precision |
-| [`Labs/Agentic_AI`](Labs/Agentic_AI) | 5 | The agent loop and its tools, approval gates and prompt injection, retrieval with refusals, a team against one agent, a research agent on a fixed library |
+| [`Labs/Agentic_AI`](Labs/Agentic_AI) | 7 | The agent loop and its tools, approval gates and prompt injection, retrieval with refusals, a team against one agent, a research agent on a fixed library, tool use with MCP and its evaluation, agentic RAG |
 | [`Labs/Exams`](Labs/Exams) | 20 | 10 question/solution pairs across 2025 and 2026 cohorts |
 | [`Labs/Archive`](Labs/Archive) | 5 | Superseded material |
 
@@ -271,7 +275,7 @@ or a `FAILED` line, with the full log copied to `build/logs/<deck>.log`. The scr
 non-zero if any deck failed.
 
 > **`build.sh` writes PDFs flat into `Lectures/`, but the committed layout is
-> `Lectures/<Course>/`.** A plain `./build.sh` will leave 90 PDFs at the root of `Lectures/`
+> `Lectures/<Course>/`.** A plain `./build.sh` will leave 118 PDFs at the root of `Lectures/`
 > alongside the course folders, rather than updating them in place. Build into the right
 > folder explicitly:
 > ```bash
@@ -290,12 +294,12 @@ non-zero if any deck failed.
 ├── Labs/                     # 345 notebooks
 └── LaTeX/
     ├── Computer_Vision/            # 33 deck main files
-    ├── Natural_Language_Processing/#  35
+    ├── Natural_Language_Processing/#  32
     ├── Reinforcement_Learning/     #  10
     ├── Introduction_To_AI/         #  24
     ├── Deep_Learning/              #  12
     ├── Generative_AI/              #   1
-    ├── Agentic_AI/                 #   3
+    ├── Agentic_AI/                 #   6
     ├── preamble/             # packages, commands, beamer_settings (4 files)
     ├── sections/             # 121 topic dirs, ~1,570 .tex — all slide content
     ├── images/               # 151 dirs, ~3,060 figures
@@ -311,7 +315,7 @@ No path anywhere in the repo contains a space.
 
 ## How a deck is assembled
 
-A deck main file is a thin shell — all content lives in `sections/`. Every one of the 90
+A deck main file is a thin shell — all content lives in `sections/`. Every one of the 118
 decks follows the same shape:
 
 ```latex
