@@ -8,7 +8,7 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | **Courses** | 7 |
 | **Lecture decks** | 116 (`.tex` sources + built PDFs) |
 | **Slides** | ~7,900 pages |
-| **Notebooks** | 341 (labs, homeworks, exams) |
+| **Notebooks** | 342 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
 ---
@@ -23,7 +23,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
 | Computer Vision | 33 | 2,518 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [62](Labs/Computer_Vision) |
-| Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [61](Labs/Natural_Language_Processing) |
+| Natural Language Processing | 35 | 2,633 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [62](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
@@ -204,7 +204,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 
 ## Labs
 
-341 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
+342 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
 
 | Folder | Notebooks | What it is |
 |---|---:|---|
@@ -212,7 +212,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | [`Labs/Incomplete_Labs`](Labs/Incomplete_Labs) | 51 | Mixed — see the note below |
 | [`Labs/Homeworks`](Labs/Homeworks) | 54 | 27 assignment/solution pairs — CV 14, NLP 6, ML 5, RL 2 |
 | [`Labs/Reinforcement_Learning`](Labs/Reinforcement_Learning) | 36 | 15 exercise/solution pairs, in course order |
-| [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 61 | Classical text through agents and RAG, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, tool use, Medusa, sparse autoencoders) |
+| [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 62 | Classical text through agents and RAG, Arabic prompting measured on tweets, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, tool use, Medusa, sparse autoencoders) |
 | [`Labs/Introduction_To_AI`](Labs/Introduction_To_AI) | 24 | Classical ML and DL foundations |
 | [`Labs/Deep_Learning`](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention, mixed precision |
 | [`Labs/Agentic_AI`](Labs/Agentic_AI) | 2 | The agent loop and its tools, approval gates and prompt injection |
@@ -285,7 +285,7 @@ non-zero if any deck failed.
 ├── VERSION  CHANGELOG.md     # both maintained by CI, not by hand
 ├── CONFIGURE.md              # environment setup notes
 ├── Lectures/<Course>/        # built PDFs, committed
-├── Labs/                     # 341 notebooks
+├── Labs/                     # 342 notebooks
 └── LaTeX/
     ├── Computer_Vision/            # 33 deck main files
     ├── Natural_Language_Processing/#  35
