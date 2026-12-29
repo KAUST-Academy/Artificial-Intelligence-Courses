@@ -28,7 +28,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
-| Agentic AI | 6 | 376 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [7](Labs/Agentic_AI) |
+| Agentic AI | 6 | 380 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [7](Labs/Agentic_AI) |
 
 <details>
 <summary><b>Computer Vision</b> — 33 decks</summary>
@@ -200,9 +200,9 @@ agents, tool use and prompt injection.
 | # | Deck | Pages |
 |---|---|---:|
 | 01 | Agentic AI | 65 |
-| 02 | Building a Tool-Using Agent | 54 |
-| 03 | Retrieval for Agents | 54 |
-| 04 | Orchestration, Human Oversight and Reliability | 54 |
+| 02 | Building a Tool-Using Agent | 56 |
+| 03 | Retrieval for Agents | 55 |
+| 04 | Orchestration, Human Oversight and Reliability | 55 |
 | 05 | AI Safety for Agents | 59 |
 | 06 | Agentic Foundation Models and Memory Systems | 90 |
 

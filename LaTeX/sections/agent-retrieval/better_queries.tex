@@ -51,6 +51,34 @@
   \takeaway{Start with the cheap repair. Pay for a rewriting model when your own conversations show that it does better.}
 \end{frame}
 
+\begin{frame}{One Question, Several Wordings}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[xbar, width=5.0cm, height=4.5cm, xmin=0, xmax=440, bar width=8pt,
+            symbolic y coords={one,arank,abest,brank,bbest}, ytick={one,arank,abest,brank,bbest}, y dir=reverse,
+            yticklabels={original question,{careful prompt, ranks},{careful prompt, best score},{careless prompt, ranks},{careless prompt, best score}},
+            tick label style={font=\scriptsize}, xtick=\empty, axis x line=none, axis y line*=left,
+            y axis line style={gray}, nodes near coords, nodes near coords style={font=\scriptsize}, enlarge y limits=0.14]
+          \addplot[fill=KAUSTcyan!55, draw=none] coordinates {(374,one) (372,arank) (374,abest) (251,brank) (370,bbest)};
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize Our test: right passage among the first three, of 400 questions from the scoring half. Other bars: the original and three new wordings, merged.\par}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Multi-query retrieval:} a model rewords the question, each wording is searched, and the lists are merged. The hope: ``days off'' also finds ``annual leave''.
+        \item Our careful prompt asked for ``other ways to ask the question''. \textbf{No gain:} these questions already name their topic.
+        \item The careless prompt asked for ``search queries for the same answer''. The small model mostly wrote \textbf{answers}: for ``What was Puccini's first opera?'' it wrote three operas, all wrong.
+        \item Merging by \textbf{ranks} lets three bad lists outvote a good one. Taking the \textbf{best score} is safer here.
+        \item Cost: one model call, four searches. Rackauckas measured 1.77 times the time per answer.
+      \end{itemize}
+  \end{columns}
+  \takeaway{Try it on questions that your search gets wrong, and always search the original wording too.}
+  \src{Rackauckas, ``RAG-Fusion,'' 2024, \href{https://arxiv.org/abs/2402.03367v2}{arXiv:2402.03367v2}: ten runs, 34.62 against 19.52 seconds on average.}
+\end{frame}
+
 \begin{frame}{Two Questions in One}
   \centering
   \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
