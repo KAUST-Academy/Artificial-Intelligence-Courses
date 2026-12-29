@@ -1,0 +1,77 @@
+\section{Instructions as a Specification}
+
+\begin{frame}{What a System Prompt Must Settle}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{9.2cm}}
+    \toprule
+    \textbf{Question} & \textbf{Line for the staff desk} \\
+    \midrule
+    What is the task? & Answer questions of staff about leave, travel and expenses. \\
+    \addlinespace[0.25em]
+    Where do facts come from? & Take every rule from \texttt{search\_policy} and every balance from \texttt{get\_leave\_balance}. Never answer a rule from memory. \\
+    \addlinespace[0.25em]
+    What if a fact is missing? & If no tool returns it, say what is missing and name the person to ask. \\
+    \addlinespace[0.25em]
+    What is outside the task? & Do not decide on requests for leave. Explain how to file one. \\
+    \addlinespace[0.25em]
+    What does the answer look like? & One or two sentences, then the handbook page. \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item Each line can be checked on a transcript with yes or no. ``Be helpful and accurate'' cannot.
+    \item Write the behaviour you want. Add a prohibition only for a mistake you have seen, and say what to do in its place.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A Persona Is No Source of Knowledge}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item ``You are a world-class expert in labour rules'' is a common first line.
+        \item Zheng et al.\ tested 162 roles in system prompts on 2,410 factual questions with four families of models.
+        \item Adding a persona did \textbf{not} improve accuracy over the prompt without one. Finding the best persona for each question in advance was hard as well.
+        \item A role line can still set tone and scope. It adds no facts.
+      \end{itemize}
+    \column{0.47\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Adds nothing to check}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize You are a brilliant expert with 30 years of experience. Think hard and be precise.
+      \end{tcolorbox}
+      \vspace{0.3em}
+      \begin{tcolorbox}[title={\footnotesize Can be checked on a transcript}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize Search the handbook before you state a rule. Give the page number with each rule.
+      \end{tcolorbox}
+  \end{columns}
+  \src{Zheng et al., ``When `A Helpful Assistant' Is Not Really Helpful: Personas in System Prompts Do Not Improve Performances of Large Language Models,'' Findings of EMNLP 2024, \href{https://arxiv.org/abs/2311.10054v3}{arXiv:2311.10054v3}.}
+\end{frame}
+
+\begin{frame}{Change the Prompt Like Code}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \begin{itemize}\itemsep0.4em
+        \item Collect 20 to 50 requests with the outcome you expect: which tool, which arguments, which facts in the answer.
+        \item Include requests the desk must \textbf{refuse}, and requests with a missing detail.
+        \item Change one line, run the whole set, and compare case by case. A better average can hide a new failure.
+        \item Look for lines that contradict each other: ``say so when you are unsure'' next to ``never write \emph{I think}''.
+        \item Keep the prompt, the tool definitions and the test set under version control together.
+      \end{itemize}
+    \column{0.45\textwidth}
+      \centering
+      \vspace{0.6em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.4cm, minimum height=0.8cm}]
+        \node[box, fill=blue!12] (a) at (0,2.8) {run the test set};
+        \node[box, fill=orange!16] (b) at (3.3,2.8) {read the failures};
+        \node[box, fill=green!14] (c) at (3.3,0.8) {change one line};
+        \node[box, fill=gray!12] (d) at (0,0.8) {add the failure\\as a new test};
+        \draw[->] (a) -- (b);
+        \draw[->] (b) -- (c);
+        \draw[->] (c) -- (d);
+        \draw[->] (d) -- (a);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      {\scriptsize Each failure becomes a test, so the same mistake cannot return unseen.\par}
+  \end{columns}
+\end{frame}

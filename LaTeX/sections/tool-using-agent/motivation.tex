@@ -1,0 +1,82 @@
+\section{Motivation}
+
+\begin{frame}{A Language Model Can Only Write}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item A language model maps a sequence of tokens to a distribution over the next token. That is its only output.
+        \item It cannot open a file, read today's balance or send an e-mail.
+        \item A \textbf{tool} is a function that a program runs when the model asks for it in text.
+        \item An \textbf{agent} is a program that calls a model in a loop. The model chooses the next tool, and the program runs it and returns the result.
+      \end{itemize}
+    \column{0.47\textwidth}
+      \centering
+      \vspace{0.4em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.6cm, minimum height=0.8cm}]
+        \node[box, fill=gray!12] (u) at (0,3.4) {person};
+        \node[box, fill=orange!16] (p) at (0,1.7) {program\\(runs the loop)};
+        \node[box, fill=blue!12] (m) at (-1.6,0) {language model\\(writes text)};
+        \node[box, fill=green!14] (t) at (1.6,0) {tools\\(act on the world)};
+        \draw[<->] (u) -- node[right] {request, answer} (p);
+        \draw[<->] (p) -- (m);
+        \draw[<->] (p) -- (t);
+      \end{tikzpicture}
+
+      \vspace{0.4em}
+      {\scriptsize The model and the tools never touch. Everything passes through the program, so the program decides what is allowed.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{When an Agent Is Worth Its Cost}
+  \begin{itemize}\itemsep0.35em
+    \item In a \textbf{workflow}, code fixes the order of the steps. In an \textbf{agent}, the model chooses each step.
+    \item Every free choice can go wrong. If each step succeeds with probability $p$, independently, a task of $n$ steps succeeds with probability $p^n$.
+  \end{itemize}
+  \vspace{0.3em}
+  {\centering\small
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Success per step} & \textbf{1 step} & \textbf{10 steps} & \textbf{20 steps} \\
+    \midrule
+    $p = 0.99$ & 0.99 & 0.90 & 0.82 \\
+    $p = 0.95$ & 0.95 & 0.60 & 0.36 \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.3em}
+  \begin{itemize}\itemsep0.3em
+    \item \textbf{Use a single model call} when all the facts fit in the prompt.
+    \item \textbf{Use a workflow} when you can write the steps down before you see the request.
+    \item \textbf{Use an agent} when the next step depends on what the last one returned, and a wrong step can be seen and corrected.
+  \end{itemize}
+  \src{The workflow and agent distinction follows Anthropic, ``Building Effective AI Agents,'' 2024, \href{https://www.anthropic.com/engineering/building-effective-agents}{anthropic.com/engineering}. The table is $p^n$.}
+\end{frame}
+
+\begin{frame}{One Example: A Staff Desk with Four Tools}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.56\textwidth}
+      \vspace{0.2em}
+      {\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{3.0cm} l}
+        \toprule
+        \textbf{Tool} & \textbf{What it does} & \textbf{Effect} \\
+        \midrule
+        \texttt{search\_policy} & finds pages of the staff handbook & reads \\
+        \addlinespace[0.2em]
+        \texttt{get\_leave\_balance} & looks up the days one employee has left & reads \\
+        \addlinespace[0.2em]
+        \texttt{convert\_currency} & converts an amount at the office rate & reads \\
+        \addlinespace[0.2em]
+        \texttt{send\_email} & sends one message & \textcolor{KAred}{writes} \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.42\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item The desk is invented. The model outputs shown with it are real.
+        \item Three tools only read. A wrong call costs time.
+        \item One tool writes. A wrong call cannot be taken back.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.8em}
+  \takeaway{``I am E104. How many annual leave days do I have left, and how many of them can I carry into next year?'' needs two tools: one for the balance and one for the rule.}
+\end{frame}

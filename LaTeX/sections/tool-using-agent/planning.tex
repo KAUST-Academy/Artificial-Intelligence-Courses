@@ -1,0 +1,91 @@
+\section{Planning}
+
+\begin{frame}{Decide Each Step or Plan First}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.1cm, minimum height=0.7cm},
+      m/.style={box, fill=blue!12}, t/.style={box, fill=green!14}, p/.style={box, fill=orange!16}]
+    \node[font=\sffamily\footnotesize\bfseries] at (1.4,2.7) {Step by step};
+    \node[m] (a) at (0,1.7) {model};
+    \node[t] (b) at (2.8,1.7) {tool};
+    \draw[->] (a) to[bend left=22] node[above] {call} (b);
+    \draw[->] (b) to[bend left=22] node[below] {result} (a);
+    \node[font=\sffamily\footnotesize\bfseries] at (8.6,2.7) {Plan, execute, replan};
+    \node[m] (pl) at (5.8,1.7) {planner};
+    \node[p] (ex) at (8.6,1.7) {executor\\(code)};
+    \node[m] (an) at (11.4,1.7) {answer};
+    \node[t] (to) at (8.6,-0.3) {tools};
+    \node[m] (re) at (5.8,-0.3) {replanner};
+    \draw[->] (pl) -- node[above] {plan} (ex);
+    \draw[->] (ex) -- (an);
+    \draw[<->] (ex) -- (to);
+    \draw[->, dashed] (ex) -- node[pos=0.55, above left, inner sep=1.5pt, align=right] {a step\\fails} (re);
+    \draw[->, dashed] (re) -- (pl);
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  {\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{4.5cm}}
+    \toprule
+     & \textbf{Step by step} & \textbf{Plan first} \\
+    \midrule
+    model calls & one per tool call & few: one plan and one answer \\
+    adapts to a surprise & at once & only by replanning \\
+    can be approved & one action at a time & as a whole, before anything runs \\
+    \bottomrule
+  \end{tabular}\par}
+\end{frame}
+
+\begin{frame}[fragile]{A Plan Is Data the Program Can Check}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+[
+ {"id": 1, "tool": "get_leave_balance",
+  "args": {"employee_id": "E104",
+           "kind": "annual"},
+  "needs": []},
+ {"id": 2, "tool": "search_policy",
+  "args": {"query": "carry over annual leave"},
+  "needs": []},
+ {"id": 3, "tool": "send_email",
+  "args": {"to": "hr@example.org",
+           "subject": "Annual leave of E104",
+           "body": "$1 $2"},
+  "needs": [1, 2]}
+]
+\end{lstlisting}
+      {\footnotesize \texttt{\$1} stands for the result of step 1. The program fills it in.\par}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \textbf{Before running,} the program checks that every tool exists, that the arguments fit the schema, and that \texttt{needs} has no cycle.
+        \item \textbf{Order.} Steps 1 and 2 need nothing, so they run in parallel. Step 3 waits for both.
+        \item \textbf{Approval.} A person sees that one step sends an e-mail, and to whom, before anything happens. The finished e-mail is shown again before it is sent.
+        \item \textbf{Limit.} The plan was written before any result was known. Text from a tool can still end up in the e-mail body.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What Planning First Buys}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item \textbf{ReWOO} writes the whole plan before it sees any result. The history is no longer read again at every step. The paper reports \textbf{5 times} better token efficiency on HotpotQA.
+        \item \textbf{LLMCompiler} runs the independent steps of a plan in parallel. The paper reports up to \textbf{3.7 times} lower delay than ReAct.
+        \item Both results are the authors' own, on question sets with a clear structure.
+      \end{itemize}
+    \column{0.45\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Plan first when}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize the steps are known from the request, many are independent, or a person must approve the whole.
+      \end{tcolorbox}
+      \vspace{0.2em}
+      \begin{tcolorbox}[title={\footnotesize Go step by step when}, colframe=KAUSTblue, colback=KAUSTblue!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize each result decides the next step, as in searching for the cause of an error.
+      \end{tcolorbox}
+  \end{columns}
+  \vspace{0.4em}
+  \begin{itemize}\itemsep0.3em
+    \item \textbf{Replan} when a step fails or returns something the plan did not expect. Keep the finished steps, plan only the rest, and limit the number of new plans.
+  \end{itemize}
+  \src{Xu et al., ``ReWOO,'' 2023, \href{https://arxiv.org/abs/2305.18323v1}{arXiv:2305.18323v1}. Kim et al., ``An LLM Compiler for Parallel Function Calling,'' ICML 2024, \href{https://arxiv.org/abs/2312.04511v3}{arXiv:2312.04511v3}.}
+\end{frame}

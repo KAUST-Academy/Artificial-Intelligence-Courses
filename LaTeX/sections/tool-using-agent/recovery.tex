@@ -1,0 +1,117 @@
+\section{Recovery from Failure}
+
+\begin{frame}{Three Kinds of Failure}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{4.9cm} >{\raggedright\arraybackslash}p{4.9cm}}
+    \toprule
+    \textbf{Kind} & \textbf{Examples} & \textbf{What to do} \\
+    \midrule
+    transient & service busy, too many requests, connection refused & the program waits and repeats the same call. The model need not know \\
+    \addlinespace[0.35em]
+    permanent & wrong argument, unknown employee, no permission & repeating changes nothing. Return the message to the model, or stop \\
+    \addlinespace[0.35em]
+    \textcolor{KAred}{unknown} & time-out while an e-mail was being sent & the action may have happened. Find out before you repeat a write \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.8em}
+  \begin{itemize}\itemsep0.4em
+    \item The tool knows the kind, so the tool should report it: an error type for the program, and a sentence for the model.
+    \item A model that sees only ``failed'' has to guess between the three. It may repeat a payment or give up on a busy server.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Retry with Back-off and Jitter}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.54\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+class Transient(Exception):
+    """Raised by a tool when waiting can help."""
+
+def call_with_retry(tool, args, tries=4,
+                    base=0.5, cap=8.0):
+    for attempt in range(tries):
+        try:
+            return tool(**args)
+        except Transient:
+            if attempt == tries - 1:
+                raise
+            wait = min(cap, base * 2 ** attempt)
+            time.sleep(random.uniform(0, wait))
+\end{lstlisting}
+      {\footnotesize Only \texttt{Transient} is caught. Any other error leaves the function at once.\par}
+    \column{0.43\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \textbf{Exponential back-off:} the longest wait doubles, here 0.5, 1 and 2 seconds, and never passes the cap. A busy service gets time to recover.
+        \item \textbf{Jitter:} the actual wait is random between 0 and that limit. Without it, all clients that failed together return together.
+        \item \textbf{A limit on tries:} after the fourth failure the error leaves this function. \texttt{run\_tool} catches it and returns a sentence: ``Error: the service did not answer.''
+        \item If the service says how long to wait (a \texttt{Retry-After} header), use that value.
+      \end{itemize}
+  \end{columns}
+  \src{This variant is called ``full jitter'' in Brooker, ``Exponential Backoff and Jitter,'' AWS Architecture Blog, 2015, \href{https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/}{aws.amazon.com}.}
+\end{frame}
+
+\begin{frame}[fragile]{A Write That Is Safe to Repeat}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+done = {}    # in practice: a database table
+
+def pay_once(key, to, amount):
+    if key in done:
+        old_args, receipt = done[key]
+        if old_args != (to, amount):
+            raise ValueError(
+                "key reused with other arguments")
+        return receipt
+    receipt = f"receipt {len(done) + 1}"
+    done[key] = ((to, amount), receipt)
+    return receipt
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+pay_once("k1", "E104", 50)  -> receipt 1
+pay_once("k1", "E104", 50)  -> receipt 1
+pay_once("k1", "E104", 70)  -> ValueError
+\end{lstlisting}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item An operation is \textbf{idempotent} if doing it twice has the same effect as doing it once.
+        \item Reading is idempotent by nature. Paying and sending are not.
+        \item An \textbf{idempotency key} makes them so. The receiver stores the key with its result and returns that result when the key comes again.
+        \item The \textbf{program} makes the key, once for each approved action, and reuses it in every retry. A model that writes a new key each time removes the protection.
+        \item After a time-out the program can repeat the call, as long as the key is still stored.
+      \end{itemize}
+  \end{columns}
+  \src{The same rules apply in Stripe, ``Idempotent requests,'' API reference, \href{https://docs.stripe.com/api/idempotent_requests}{docs.stripe.com}. The listing leaves out two things: locking between simultaneous calls, and saving the payment and its record together. Stored keys can expire.}
+\end{frame}
+
+\begin{frame}{A Retry or a Loop That Is Stuck}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      \begin{tcolorbox}[title={\footnotesize The program retries}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize
+        \begin{itemize}\itemsep0.25em
+          \item after a transient error
+          \item inside \texttt{run\_tool}, with waits
+          \item the model sees one result
+          \item the loop counts one step
+        \end{itemize}
+      \end{tcolorbox}
+    \column{0.49\textwidth}
+      \begin{tcolorbox}[title={\footnotesize The model repeats itself}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize
+        \begin{itemize}\itemsep0.25em
+          \item after a permanent error, or after a result it did not use
+          \item the same tool with the same arguments
+          \item each repeat costs a full step
+          \item the context fills with copies
+        \end{itemize}
+      \end{tcolorbox}
+  \end{columns}
+  \vspace{0.7em}
+  \begin{itemize}\itemsep0.4em
+    \item Keep the two apart: the program owns retries, so a repeat by the model is a sign of trouble.
+    \item A strict ``same call twice'' rule also stops good runs. Reading a balance again after a change is reasonable. After a successful write, forget the earlier \textbf{reads} and keep the writes in the record, or the same e-mail can be sent again and again.
+    \item A gentler version returns ``you already have this result, use it'' the first time, and stops the second time.
+  \end{itemize}
+\end{frame}

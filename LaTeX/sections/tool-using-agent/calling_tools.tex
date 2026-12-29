@@ -1,0 +1,180 @@
+\section{Calling Tools}
+
+\begin{frame}{One Tool Call, Step by Step}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      lane/.style={draw, rounded corners=0.1cm, minimum width=2.4cm, minimum height=0.6cm, align=center},
+      msg/.style={above, font=\sffamily\scriptsize}]
+    \node[lane, fill=blue!12] (m) at (0,0) {model};
+    \node[lane, fill=orange!16] (p) at (5.2,0) {program};
+    \node[lane, fill=green!14] (t) at (10.4,0) {tool};
+    \draw[gray!60] (0,-0.3) -- (0,-4.5);
+    \draw[gray!60] (5.2,-0.3) -- (5.2,-4.5);
+    \draw[gray!60] (10.4,-0.3) -- (10.4,-4.5);
+    \draw[->, thick] (5.2,-0.9) -- node[msg] {1. messages and tool definitions} (0,-0.9);
+    \draw[->, thick] (0,-1.6) -- node[msg] {2. a call, written as text} (5.2,-1.6);
+    \node[draw, fill=orange!8, align=left, anchor=west] at (5.4,-2.15) {3. parse, check, ask for approval};
+    \draw[->, thick] (5.2,-2.95) -- node[msg] {4. run with checked arguments} (10.4,-2.95);
+    \draw[->, thick] (10.4,-3.55) -- node[msg] {5. result or error} (5.2,-3.55);
+    \draw[->, thick] (5.2,-4.15) -- node[msg] {6. the result as a new message} (0,-4.15);
+  \end{tikzpicture}
+
+  \vspace{0.3em}
+  \begin{itemize}\itemsep0.25em
+    \item The model never runs anything. In step 2 it writes a request.
+    \item Step 3 belongs to the program alone. Permission and approval are decided there.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reading a Call from the Reply}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.40\textwidth}
+      The model wrote:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+<tool_call>
+<function=get_leave_balance>
+<parameter=employee_id>
+E104
+</parameter>
+<parameter=kind>
+annual
+</parameter>
+</function>
+</tool_call>
+\end{lstlisting}
+      \begin{itemize}\footnotesize\itemsep0.25em
+        \item In this format every value arrives as \textbf{text}. The schema says which ones to convert.
+        \item Other model families write the call as JSON. Model servers parse it for you.
+      \end{itemize}
+    \column{0.57\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+CALL = re.compile(
+    r"<function=([\w-]+)>(.*?)</function>", re.S)
+ARG = re.compile(
+    r"<parameter=(\w+)>\n?(.*?)\n?</parameter>", re.S)
+
+def value(text, kind):
+    if kind == "string":
+        return text
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text      # the check reports it
+
+def read_calls(reply):
+    calls = []
+    for name, body in CALL.findall(reply):
+        props = SCHEMAS.get(name, {}).get(
+            "properties", {})
+        kind = lambda k: props.get(k, {}).get("type")
+        args = {k: value(v, kind(k))
+                for k, v in ARG.findall(body)}
+        calls.append((name, args))
+    return calls
+\end{lstlisting}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Checking a Call before It Runs}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def check(name, args):
+    if name not in SCHEMAS:
+        tools = ", ".join(SCHEMAS)
+        return f"unknown tool '{name}'. Tools: {tools}"
+    schema = {**SCHEMAS[name],
+              "additionalProperties": False}
+    validator = Draft202012Validator(schema)
+    return "; ".join(
+        e.message for e in validator.iter_errors(args))
+\end{lstlisting}
+      {\footnotesize An empty string means that the call passed. \texttt{Draft202012Validator} comes from the \texttt{jsonschema} package.\par}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item \textbf{Form.} Does the tool exist? Are the arguments complete, of the right type, and among the allowed values?
+        \item \textbf{Meaning.} Does E104 exist? Is the date in the future? The schema cannot know this, so the tool checks it.
+        \item \textbf{Permission.} May this person see this balance? Take the identity from the login, never from an argument the model wrote.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.5em}
+  {\centering\scriptsize
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Call} & \textbf{Message} \\
+    \midrule
+    \texttt{kind = "holiday"} & \texttt{'holiday' is not one of ['annual', 'sick']} \\
+    \texttt{kind} left out & \texttt{'kind' is a required property} \\
+    \texttt{amount = "250 riyals"} & \texttt{'250 riyals' is not of type 'number'} \\
+    \bottomrule
+  \end{tabular}\par}
+\end{frame}
+
+\begin{frame}{An Error Message Is an Instruction}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item We gave Qwen3.5-2B 24 conversations in which we had written a badly formed call that failed. The error text was the only difference.
+      \end{itemize}
+      \vspace{0.2em}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{4.5cm} c}
+        \toprule
+        \textbf{Error text} & \textbf{Correct next call} \\
+        \midrule
+        invalid request (400) & 0 of 24 \\
+        \addlinespace[0.2em]
+        the same, and ``call the tool again with corrected values'' & 3 of 24 \\
+        \addlinespace[0.2em]
+        which argument, which format, what was sent & 10 of 24 \\
+        \addlinespace[0.2em]
+        \textbf{both: the details and the next step} & \textbf{14 of 24} \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+      {\scriptsize Greedy, thinking off, schemas without format hints. A small model and a small test: the last step, from 10 to 14, could be chance.\par}
+    \column{0.44\textwidth}
+      \begin{tcolorbox}[title={\footnotesize After the bare error}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize I apologize, but I cannot convert euros to riyals as I do not have access to real-time exchange rates. \ldots
+      \end{tcolorbox}
+      \begin{tcolorbox}[title={\footnotesize A message to act on}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize amount must be a number without a unit; you sent '90 euros'. source and target must be ISO codes of three letters, like SAR or USD; you sent 'euros' and 'riyals'. Call the tool again with corrected values.
+      \end{tcolorbox}
+      {\footnotesize With this text the model sent 90, EUR and SAR.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Several Calls: Chain, Parallel, Fallback}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      box/.style={draw, rounded corners=0.1cm, align=center, minimum width=1.7cm, minimum height=0.6cm},
+      t/.style={box, fill=green!14}, m/.style={box, fill=blue!12}]
+    \node[font=\sffamily\footnotesize\bfseries] at (1.0,3.2) {Chain};
+    \node[t] (c1) at (1.0,2.5) {find person};
+    \node[t] (c2) at (1.0,1.4) {read balance};
+    \node[m] (c3) at (1.0,0.3) {answer};
+    \draw[->] (c1) -- (c2);
+    \draw[->] (c2) -- (c3);
+    \node[font=\sffamily\footnotesize\bfseries] at (6.0,3.2) {Parallel};
+    \node[t] (p1) at (4.0,1.9) {balance};
+    \node[t] (p2) at (6.0,1.9) {policy};
+    \node[t] (p3) at (8.0,1.9) {rate};
+    \node[m] (p4) at (6.0,0.3) {answer};
+    \draw[->] (p1) -- (p4);
+    \draw[->] (p2) -- (p4);
+    \draw[->] (p3) -- (p4);
+    \node[font=\sffamily\footnotesize\bfseries] at (11.4,3.2) {Fallback};
+    \node[t] (f1) at (11.4,2.5) {live rate};
+    \node[t] (f2) at (11.4,1.4) {older rate};
+    \node[m] (f3) at (11.4,0.3) {answer};
+    \draw[->, dashed] (f1) -- node[right] {fails} (f2);
+    \draw[->] (f2) -- node[right] {marked as old} (f3);
+  \end{tikzpicture}
+
+  \vspace{0.4em}
+  \begin{itemize}\itemsep0.3em
+    \item \textbf{Chain:} the second call needs a value from the first. The times add up.
+    \item \textbf{Parallel:} no call needs another. Calls of 0.8, 0.5 and 0.3 seconds take 1.6 seconds in turn and 0.8 together. Run only \textbf{reading} tools in parallel.
+    \item \textbf{Fallback:} a second source answers when the first fails. The result must say so, or the reader takes an old rate for a new one.
+  \end{itemize}
+\end{frame}

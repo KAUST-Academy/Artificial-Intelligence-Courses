@@ -1,0 +1,102 @@
+\section{The Harness and Skills}
+
+\begin{frame}{The Harness Is Everything around the Model}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize,
+      box/.style={draw, rounded corners=0.1cm, align=center, minimum width=3.2cm, minimum height=0.85cm, fill=orange!14}]
+    \draw[rounded corners=0.2cm, fill=orange!4] (-6.0,-1.9) rectangle (6.0,2.1);
+    \node[font=\sffamily\footnotesize\bfseries, anchor=north west] at (-5.9,2.05) {Harness};
+    \node[draw, rounded corners=0.1cm, fill=blue!14, minimum width=2.6cm, minimum height=1.0cm, align=center] (m) at (0,0) {\textbf{Model}\\text in, text out};
+    \node[box] (a) at (-3.9,0.95) {context: what the\\model reads now};
+    \node[box] (b) at (-3.9,-0.95) {tools: contracts,\\checks, retries};
+    \node[box] (c) at (0,1.35) {loop: steps, budgets,\\stopping};
+    \node[box] (d) at (0,-1.3) {state: files, notes,\\what is finished};
+    \node[box] (e) at (3.9,0.95) {gate: permissions\\and approvals};
+    \node[box] (f) at (3.9,-0.95) {record: every call,\\result and decision};
+  \end{tikzpicture}
+
+  \vspace{0.3em}
+  \begin{itemize}\footnotesize\itemsep0.3em
+    \item The \textbf{harness} is the program that turns a model into an agent. The same model behaves differently in another harness.
+    \item When you report a result, name both: the model with its version, and the harness with its tools and budgets.
+    \item When a run fails, look at the harness first. A missing check or an unclear error is cheaper to repair than a model.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Skill Is a Folder of Instructions}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+travel-claim/
+  SKILL.md
+  references/daily-rates.md
+  scripts/check_claim.py
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+---
+name: travel-claim
+description: Checks and files a travel
+  expense claim. Use when someone asks
+  about trip costs or receipts.
+---
+1. Ask for the dates and the city.
+2. Read references/daily-rates.md.
+3. Run scripts/check_claim.py and show
+   what is missing.
+4. File the claim only after approval.
+\end{lstlisting}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A \textbf{tool} is one action. A \textbf{skill} is a written procedure for a kind of task, with the files it needs.
+        \item The open \emph{Agent Skills} format needs one file, \texttt{SKILL.md}, with a name and a description at the top.
+        \item The model reads the description to decide when the skill applies. State what it does \textbf{and} when to use it.
+        \item Put exact work into a script. A program adds up receipts more reliably than a model.
+        \item A skill contains instructions and code. Review one from outside like any other program before you install it.
+      \end{itemize}
+  \end{columns}
+  \src{Agent Skills, ``Specification,'' \href{https://agentskills.io/specification}{agentskills.io}, read in December 2026.}
+\end{frame}
+
+\begin{frame}{Load Details Only When They Are Needed}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \vspace{0.2em}
+      {\centering\footnotesize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{1.9cm} r}
+        \toprule
+        \textbf{Level} & \textbf{Loaded} & \textbf{Tokens} \\
+        \midrule
+        name, description & always & about 100 \\
+        \addlinespace[0.25em]
+        body of \texttt{SKILL.md} & when it is chosen & under 5,000$^*$ \\
+        \addlinespace[0.25em]
+        other files & when a step asks for them & any \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.6em}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item This is called \textbf{progressive disclosure}.
+        \item With 30 skills, the descriptions take about 3,000 tokens. All bodies together could take 150,000.
+      \end{itemize}
+    \column{0.45\textwidth}
+      \centering
+      \vspace{0.3em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize]
+        \draw[fill=blue!14, rounded corners=0.08cm] (0,2.7) rectangle (5.2,3.4);
+        \node at (2.6,3.05) {system prompt and tools};
+        \draw[fill=orange!18, rounded corners=0.08cm] (0,2.1) rectangle (5.2,2.6);
+        \node at (2.6,2.35) {30 short descriptions};
+        \draw[fill=green!16, rounded corners=0.08cm] (0,1.1) rectangle (5.2,2.0);
+        \node at (2.6,1.55) {body of the one chosen skill};
+        \draw[fill=green!8, rounded corners=0.08cm] (0,0.5) rectangle (5.2,1.0);
+        \node at (2.6,0.75) {one reference file};
+        \draw[dashed, rounded corners=0.08cm] (0,-0.8) rectangle (5.2,0.4);
+        \node[gray] at (2.6,-0.2) {room for the conversation};
+      \end{tikzpicture}
+
+      {\scriptsize The context in the middle of a task (not to scale).\par}
+  \end{columns}
+  \vspace{0.3em}
+  {\scriptsize $^*$ Recommended in the Agent Skills specification, \href{https://agentskills.io/specification}{agentskills.io}, like the 100 tokens.\par}
+  \takeaway{The rule works for tools, documents and search results too: give the model a short list first, and the details when it asks.}
+\end{frame}

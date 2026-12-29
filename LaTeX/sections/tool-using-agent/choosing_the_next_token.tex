@@ -1,0 +1,141 @@
+\section{Choosing the Next Token}
+
+\begin{frame}{Temperature Reshapes the Distribution}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\itemsep0.4em
+        \item The model gives every token $i$ a score $z_i$ (a \textbf{logit}). The softmax turns the scores into probabilities:
+        \[
+          P_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}
+        \]
+        \item $T$ is the \textbf{temperature}. It divides the differences between scores.
+        \item $T < 1$ makes the leading token stronger. $T > 1$ makes the choice more even.
+        \item The order of the tokens never changes. As $T$ goes to 0, the first token takes all the probability (\textbf{greedy} choice).
+      \end{itemize}
+    \column{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[ybar, bar width=5pt, width=6.5cm, height=4.6cm,
+            ymin=0, ymax=1, ytick={0,0.5,1}, ylabel={$P_i$},
+            symbolic x coords={4,3,2,1,0}, xtick=data, xlabel={logit $z_i$},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            legend style={font=\scriptsize, draw=none, at={(0.98,0.98)}, anchor=north east},
+            axis lines*=left, ymajorgrids, grid style={gray!20}, enlarge x limits=0.15]
+          \addplot[fill=KAUSTblue!80, draw=none] coordinates {(4,0.865) (3,0.117) (2,0.016) (1,0.002) (0,0.000)};
+          \addplot[fill=KAUSTcyan!70, draw=none] coordinates {(4,0.636) (3,0.234) (2,0.086) (1,0.032) (0,0.012)};
+          \addplot[fill=orange!70, draw=none] coordinates {(4,0.429) (3,0.260) (2,0.158) (1,0.096) (0,0.058)};
+          \legend{$T=0.5$, $T=1$, $T=2$}
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize Five tokens with logits 4, 3, 2, 1, 0. The first one gets 0.865, 0.636 or 0.429.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Top-$k$ and Top-$p$ Cut the Tail}
+  \begin{itemize}\itemsep0.3em
+    \item \textbf{Top-$k$} keeps the $k$ most likely tokens. \textbf{Top-$p$} keeps the smallest set of leading tokens whose probabilities reach $p$. Both rescale what is left to sum to 1.
+  \end{itemize}
+  \vspace{0.2em}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[name=a, ybar, bar width=9pt, width=7.0cm, height=3.9cm, ymin=0, ymax=1.0, ytick={0,0.5,1},
+        xtick={1,...,8}, title={\scriptsize many plausible tokens}, title style={yshift=-0.6em},
+        tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={gray!20}]
+      \addplot[fill=KAUSTcyan!70, draw=none] coordinates {(1,0.22) (2,0.20) (3,0.18) (4,0.15) (5,0.10) (6,0.08) (7,0.04) (8,0.03)};
+      \draw[KAred, thick, dashed] (axis cs:3.5,0) -- (axis cs:3.5,0.85) node[above, font=\scriptsize] {$k=3$};
+      \draw[KAUSTblue, thick, dashed] (axis cs:6.5,0) -- (axis cs:6.5,0.85) node[above, font=\scriptsize] {$p=0.9$};
+    \end{axis}
+    \begin{axis}[at={(a.south east)}, xshift=1.2cm, ybar, bar width=9pt, width=7.0cm, height=3.9cm, ymin=0, ymax=1.0, ytick={0,0.5,1},
+        xtick={1,...,8}, title={\scriptsize one clear token}, title style={yshift=-0.6em},
+        tick label style={font=\scriptsize}, axis lines*=left, ymajorgrids, grid style={gray!20}]
+      \addplot[fill=KAUSTcyan!70, draw=none] coordinates {(1,0.90) (2,0.05) (3,0.02) (4,0.01) (5,0.01) (6,0.005) (7,0.003) (8,0.002)};
+      \draw[KAred, thick, dashed] (axis cs:3.5,0) -- (axis cs:3.5,0.70) node[above, font=\scriptsize] {$k=3$};
+      \draw[KAUSTblue, thick, dashed] (axis cs:1.5,0) -- (axis cs:1.5,0.70) node[above right, font=\scriptsize, xshift=-0.5em] {$p=0.9$};
+    \end{axis}
+  \end{tikzpicture}
+  \begin{itemize}\itemsep0.25em
+    \item Left: $k=3$ keeps only 0.60 of the probability, while $p=0.9$ keeps six tokens. Right: $k=3$ keeps two unlikely tokens, while $p=0.9$ keeps one.
+    \item Top-$p$ adapts to how sure the model is. It is used together with a temperature.
+  \end{itemize}
+  \src{Top-$p$ (nucleus) sampling: Holtzman et al., ``The Curious Case of Neural Text Degeneration,'' ICLR 2020, \href{https://arxiv.org/abs/1904.09751v2}{arXiv:1904.09751v2}. The distributions are examples.}
+\end{frame}
+
+\begin{frame}{Why a Generation Stopped}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{4.9cm}}
+    \toprule
+    \textbf{Reason} & \textbf{What happened} & \textbf{What the program does} \\
+    \midrule
+    end of turn & the model produced its stop token & reads the reply \\
+    \addlinespace[0.3em]
+    tool call & the turn ended with a call & runs the tool and continues \\
+    \addlinespace[0.3em]
+    \textcolor{KAred}{length limit} & the output limit was reached first & treats the reply as \textbf{incomplete}: no answer, and no call to run \\
+    \addlinespace[0.3em]
+    stop string & a text chosen by the developer appeared & reads the reply up to that text \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item Model servers report this as a field, often called \texttt{finish\_reason} or \texttt{stop\_reason}. With a local model, check whether the last token is the stop token.
+    \item A cut reply can still look finished. ``The limit is 30'' may have been about to continue with ``days for managers only''.
+  \end{itemize}
+  \vspace{0.2em}
+  \takeaway{Read the stop reason before the text. A program that skips this check reports half an answer as an answer.}
+\end{frame}
+
+\begin{frame}{Greedy Decoding Is No Promise of Repeatability}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\itemsep0.4em
+        \item Greedy choice removes the randomness of sampling. The arithmetic still varies.
+        \item A server computes many requests together. The group size changes the order of additions, and rounding then changes the last digits of the logits.
+        \item If two tokens are almost equal, the winner can flip. Every later token follows from the new one.
+        \item Greedy output can also be \textbf{wrong} or \textbf{invalid} every time. It guarantees neither facts nor valid JSON.
+      \end{itemize}
+    \column{0.47\textwidth}
+      \vspace{0.2em}
+      {\centering\footnotesize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm} c}
+        \toprule
+        \textbf{Same 20 prompts, greedy} & \textbf{Identical} \\
+        \midrule
+        alone, then alone again & 20 of 20 \\
+        \addlinespace[0.2em]
+        alone, then in a group of 20 & 18 of 20 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+      {\scriptsize Our run: Qwen3.5-2B in 16-bit numbers, one GPU, first 80 tokens.\par}
+      \vspace{0.8em}
+      \takeaway{On one model server, 1,000 greedy completions of one prompt gave \textbf{80 different texts}.}
+  \end{columns}
+  \src{He and Thinking Machines Lab, ``Defeating Nondeterminism in LLM Inference,'' 2025, \href{https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/}{thinkingmachines.ai}.}
+\end{frame}
+
+\begin{frame}{Settings for Agent Steps}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{5.0cm}}
+    \toprule
+    \textbf{Step} & \textbf{Start with} & \textbf{Reason} \\
+    \midrule
+    choose a tool, fill in arguments & greedy or low temperature & one right answer; variety only adds errors \\
+    \addlinespace[0.3em]
+    answer from tool results & low temperature & the facts are given \\
+    \addlinespace[0.3em]
+    draft several versions & moderate temperature with top-$p$ & variety is the purpose \\
+    \addlinespace[0.3em]
+    thinking models & the values on the model card & some repeat themselves when decoded greedily \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item These are starting points. Measure them on your own task with your own model.
+    \item Set the output limit from the longest valid reply, with thinking included.
+    \item Record the model version, the template, the settings and the seed with every run.
+    \item For output that must parse, use \textbf{constrained decoding}: the program removes every token that would break the format.
+  \end{itemize}
+\end{frame}

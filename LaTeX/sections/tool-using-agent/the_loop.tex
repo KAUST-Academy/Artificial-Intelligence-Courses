@@ -1,0 +1,147 @@
+\section{The Loop}
+
+\begin{frame}[fragile]{The Agent Loop in One Function}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.60\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def run_agent(messages, ask_model, run_tool, max_steps=8):
+    seen = set()
+    for step in range(max_steps):
+        reply, complete = ask_model(messages)
+        if not complete:
+            return "stopped", "the reply was cut off"
+        messages.append({"role": "assistant",
+                         "content": reply})
+        calls = read_calls(reply)
+        if not calls and "<tool_call>" in reply:
+            return "stopped", "unreadable call"
+        if not calls:
+            return "answer", reply
+        for name, args in calls:
+            key = (name, json.dumps(args, sort_keys=True))
+            if key in seen:
+                return "stopped", "same call twice"
+            seen.add(key)
+            result = check(name, args) or run_tool(name, args)
+            messages.append({"role": "tool",
+                             "content": result})
+    return "stopped", "step budget used up"
+\end{lstlisting}
+    \column{0.38\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \texttt{messages} is the whole memory of the run. Each step appends to it.
+        \item The loop ends in one of five ways. \textbf{Only one of them is an answer}, and the first returned value says which.
+        \item A failed check goes back to the model as the result of the call, so it can correct itself.
+        \item \texttt{run\_tool} asks for permission, runs the tool with retries, and turns a final failure into a sentence.
+        \item Both functions are passed in, so tests can replace them with fixed replies.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Real Run, and a Wrong Answer}
+
+  {\footnotesize The system prompt says: ``Take every rule from \texttt{search\_policy}, never from memory.'' The model is Qwen3.5-2B.\par}
+  \vspace{0.3em}
+  {\centering\scriptsize
+  \begin{tabular}{l >{\raggedright\arraybackslash}p{9.9cm} r}
+    \toprule
+    \textbf{Turn} & \textbf{Content} & \textbf{Tokens read} \\
+    \midrule
+    person & I am E104. How many annual leave days do I have left, and how many of them can I carry into next year? & \\
+    \addlinespace[0.25em]
+    model & \texttt{get\_leave\_balance(employee\_id="E104", kind="annual")} & 680 \\
+    \addlinespace[0.25em]
+    tool & \texttt{\{"employee\_id": "E104", "kind": "annual", "days\_left": 12\}} & \\
+    \addlinespace[0.25em]
+    model & You have 12 annual leave days left this year. \textcolor{KAred}{According to the staff handbook, you can carry over 12 days} of annual leave into the next year. & 764 \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item The balance is right. The handbook was never opened. Its page says that at most \textbf{10} days move to the next year.
+    \item The loop did its job: the calls were valid and the run ended normally. Nothing in the code looked at the \textbf{content} of the answer.
+    \item The instruction was in the prompt, and the model named a source that it had not read.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Check the Answer against the Run}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item The program knows which tools ran and what they returned. It can compare the answer with that record.
+        \item \textbf{Source rule.} An answer that mentions the handbook needs a successful \texttt{search\_policy} in the same run.
+        \item \textbf{Number rule.} Every number in the answer must appear in a tool result or in the question. This also rejects a correct sum, so let a tool do the arithmetic.
+        \item When a rule fails, return it to the model as an error, once. If it fails again, hand the case to a person.
+      \end{itemize}
+    \column{0.45\textwidth}
+      \vspace{0.2em}
+      {\centering\footnotesize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm} c}
+        \toprule
+        \textbf{The run above} & \textbf{Result} \\
+        \midrule
+        source rule & \textcolor{KAred}{fails} \\
+        \addlinespace[0.2em]
+        number rule & passes \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.6em}
+      {\footnotesize The number rule passes because 12 is a real number from the run, used for the wrong claim. One rule alone is weak, and rules like these catch only the mistakes you thought of.\par}
+  \end{columns}
+  \vspace{0.8em}
+  \takeaway{A finished run and a correct answer are two different things. Test for both.}
+\end{frame}
+
+\begin{frame}{Rules for Stopping}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.1cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{4.4cm}}
+    \toprule
+    \textbf{Rule} & \textbf{Protects against} & \textbf{Report to the person} \\
+    \midrule
+    no call in the reply & (the normal end) & the answer \\
+    \addlinespace[0.3em]
+    step budget & wandering without progress & what was found, and what is still open \\
+    \addlinespace[0.3em]
+    token or cost budget & a few very long results & the same \\
+    \addlinespace[0.3em]
+    time limit & a tool that never returns & which tool did not answer \\
+    \addlinespace[0.3em]
+    same call twice & a loop on one failing call & the last error \\
+    \addlinespace[0.3em]
+    cut-off reply or call & half an answer, or a call nobody can read & that the reply was incomplete \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item Every stop except the first is a \textbf{failure} and must be reported as one. A program that returns the last text in all cases hides them.
+    \item Set the budgets from successful runs: for example, twice the steps of the longest one.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Every Step Reads the Whole History}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      \begin{itemize}\itemsep0.4em
+        \item The model has no memory between calls. The program sends everything again.
+        \item With four tools the first prompt of the staff desk has 657 tokens. Suppose each step adds 300.
+        \item Step 10 reads 3,357 tokens. All ten steps together read \textbf{20,070}.
+        \item If each step adds a constant amount, the total grows with the \textbf{square} of the number of steps.
+        \item \textbf{Prompt caching} reuses the work on an unchanged beginning. It lowers cost and delay. The context still fills up.
+      \end{itemize}
+    \column{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.6cm, height=5.0cm, xmin=1, xmax=10, ymin=0, ymax=22000,
+            xtick={1,2,4,6,8,10}, ytick={0,5000,10000,15000,20000},
+            yticklabels={0,5k,10k,15k,20k}, scaled y ticks=false,
+            xlabel={step}, ylabel={tokens read}, tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            legend style={font=\scriptsize, draw=none, at={(0.03,0.97)}, anchor=north west}, legend cell align=left,
+            axis lines*=left, ymajorgrids, grid style={gray!20}]
+          \addplot[KAred, very thick, mark=*, mark size=1.3pt] coordinates {(1,657) (2,1614) (3,2871) (4,4428) (5,6285) (6,8442) (7,10899) (8,13656) (9,16713) (10,20070)};
+          \addplot[KAUSTblue, very thick, mark=square*, mark size=1.2pt] coordinates {(1,657) (2,957) (3,1257) (4,1557) (5,1857) (6,2157) (7,2457) (8,2757) (9,3057) (10,3357)};
+          \legend{all steps so far, this step}
+        \end{axis}
+      \end{tikzpicture}
+  \end{columns}
+\end{frame}

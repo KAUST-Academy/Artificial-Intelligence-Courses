@@ -1,0 +1,112 @@
+\section{From Model to Assistant}
+
+\begin{frame}{A Base Model Continues Text}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item A \textbf{base model} has only been pre-trained. It predicts what usually follows the text it is given.
+        \item A question on a web page is often followed by more questions. An answer is only one possible continuation.
+        \item \textbf{Instruction tuning} trains the model on conversations, so that the likely continuation of a question becomes an answer.
+        \item The network and the prediction task stay the same. Only the weights and the format of the input change.
+      \end{itemize}
+    \column{0.49\textwidth}
+      \begin{tcolorbox}[title={\scriptsize Prompt}, colframe=gray!60, colback=gray!6, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize\ttfamily How do I ask for annual leave?
+      \end{tcolorbox}
+      \begin{tcolorbox}[title={\scriptsize Base model, 360M parameters}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize\ttfamily How do I ask for annual leave?\\ How do I ask for annual leave?\\ How do I ask for annual leave? \ldots
+      \end{tcolorbox}
+      \begin{tcolorbox}[title={\scriptsize Instruction-tuned model, 2B parameters}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize\ttfamily Asking for annual leave is a standard part of professional communication, but the best approach depends on your company culture, \ldots
+      \end{tcolorbox}
+      {\scriptsize Our runs of SmolLM2-360M and Qwen3.5-2B, always taking the most likely token. The two models also differ in size.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Chat Template Turns Messages into One String}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      What the program holds:
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+messages = [
+  {"role": "system",
+   "content": "You are the staff desk."},
+  {"role": "user",
+   "content": "How many annual leave "
+              "days do I have left?"},
+]
+\end{lstlisting}
+      \begin{itemize}\footnotesize\itemsep0.3em
+        \item The model sees no list and no roles. It sees one sequence of tokens.
+        \item The \textbf{chat template} is the text layout used in instruction tuning. It ships with the tokenizer.
+      \end{itemize}
+    \column{0.50\textwidth}
+      What the model reads (Qwen3.5):
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+<|im_start|>system
+You are the staff desk.<|im_end|>
+<|im_start|>user
+How many annual leave days do I
+have left?<|im_end|>
+<|im_start|>assistant
+\end{lstlisting}
+      \begin{itemize}\footnotesize\itemsep0.3em
+        \item The last line opens the assistant's turn. The template then adds markers for thinking, which are left out here.
+        \item \texttt{<|im\_end|>} is one token. When the model produces it, the turn is over.
+        \item Another model family uses other markers. Let the tokenizer build the string.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Roles Are Labels with Trained Meaning}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{1.8cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{7.2cm}}
+    \toprule
+    \textbf{Role} & \textbf{Written by} & \textbf{What it carries} \\
+    \midrule
+    system & the developer & the task, the limits, and the tool definitions \\
+    \addlinespace[0.25em]
+    user & the person & the request \\
+    \addlinespace[0.25em]
+    assistant & the model & answers and tool calls \\
+    \addlinespace[0.25em]
+    tool & the program & what a tool returned \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.4em
+    \item Training teaches the model to give the system turn more weight than the user turn. This is a \textbf{tendency}. It is no access control.
+    \item In the Qwen3.5 template a tool result is placed inside a \textbf{user} turn, between \texttt{<tool\_response>} tags. The model has little to tell it apart from a request.
+  \end{itemize}
+  \vspace{0.3em}
+  \caveat{Text returned by a tool can contain instructions, and the model may follow them. Limits that matter must be enforced by the program.}
+\end{frame}
+
+\begin{frame}[fragile]{Thinking Is Part of the Template}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      Thinking on:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+<|im_start|>assistant
+<think>
+\end{lstlisting}
+      Thinking off:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+<|im_start|>assistant
+<think>
+
+</think>
+
+\end{lstlisting}
+      {\footnotesize With thinking off, the template writes an empty thinking block. The model continues after it, straight into the answer.\par}
+    \column{0.49\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item The text between the tags is ordinary generated text. It costs tokens and time.
+        \item It helps when the next step needs several steps of reasoning, such as choosing between tools or combining results.
+        \item It adds little to a lookup or a fixed output format.
+        \item The thinking text counts towards the output limit. A small limit can end the generation before the answer starts.
+        \item Remove or hide it before you show the answer. The template decides how much of it stays in the history.
+      \end{itemize}
+  \end{columns}
+\end{frame}

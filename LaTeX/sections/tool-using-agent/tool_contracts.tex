@@ -1,0 +1,242 @@
+\section{Tool Contracts}
+
+\begin{frame}{The Parts of a Tool Contract}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.1cm} >{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}p{5.6cm}}
+    \toprule
+    \textbf{Part} & \textbf{Question it answers} & \textbf{\texttt{get\_leave\_balance}} \\
+    \midrule
+    name & what is it called? & a verb and an object \\
+    \addlinespace[0.25em]
+    description & what does it do, and when should I use it? & ``Read how many leave days one employee has left this year. Reads only.'' \\
+    \addlinespace[0.25em]
+    parameters & what must I supply? & \texttt{employee\_id} like E104; \texttt{kind}: annual or sick \\
+    \addlinespace[0.25em]
+    result & what comes back? & the number of days, with the employee and the kind \\
+    \addlinespace[0.25em]
+    errors & what can go wrong? & unknown employee; no permission; service busy \\
+    \addlinespace[0.25em]
+    effect & what does it change? & nothing \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item The model reads only the first three. The program needs all six, because it decides about retries and approval. This description still lacks one thing: it never says \textbf{when} to use the tool.
+    \item A new colleague should be able to use the tool from the contract alone. If they would have to ask, the model will guess.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{What the Model Reads}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.57\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+{"type": "function",
+ "function": {
+  "name": "get_leave_balance",
+  "description": "Read how many leave days one
+    employee has left this year. Reads only.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "employee_id": {"type": "string",
+     "description": "like E104"},
+    "kind": {"type": "string",
+     "description": "which leave",
+     "enum": ["annual", "sick"]}},
+   "required": ["employee_id", "kind"]}}}
+\end{lstlisting}
+    \column{0.40\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item The parameters are described in \textbf{JSON Schema}, a standard for the shape of JSON data.
+        \item The chat template copies this text into the system turn. For the model, a tool definition is a piece of prompt.
+        \item The Python function, its comments and its tests are invisible to the model.
+        \item Write the definition by hand or generate it from the function, and then \textbf{read the final string}.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.4em}
+  \takeaway{Tool descriptions are instructions. Whoever can edit them can steer the agent, so treat a tool from outside as untrusted text.}
+\end{frame}
+
+\begin{frame}{Every Tool Costs Tokens at Every Step}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item The definitions are part of every prompt, whether a tool is used or not.
+        \item The first tool costs the most, because the template adds instructions on how to write a call.
+        \item Each of the other three small tools adds about 110 tokens. Real definitions are often far longer.
+        \item More tools also give the model more ways to choose wrongly.
+        \item Offer the tools the task needs. With many tools, let the model search for the right definition first.
+      \end{itemize}
+    \column{0.49\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[ybar, bar width=17pt, width=6.6cm, height=5.0cm, ymin=0, ymax=760,
+            symbolic x coords={0,1,2,3,4}, xtick=data, ytick={0,200,400,600},
+            xlabel={number of tools}, ylabel={prompt tokens},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            nodes near coords, nodes near coords style={font=\scriptsize},
+            axis lines*=left, ymajorgrids, grid style={gray!20}, enlarge x limits=0.14]
+          \addplot[fill=KAUSTcyan!70, draw=none] coordinates {(0,53) (1,331) (2,438) (3,549) (4,657)};
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize The staff desk with a one-line question, counted with the tokenizer of Qwen3.5-4B.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{A Description Says When to Use the Tool}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Vague}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \footnotesize \texttt{lookup}: Looks things up.
+      \end{tcolorbox}
+      \begin{tcolorbox}[title={\footnotesize Specific}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \footnotesize \texttt{lookup}: Look up one employee by name or ID: ID, team, manager and leave days left. \textbf{Use it for} every question about a named person or an ID such as H1042. \textbf{It does not know} the general rules.
+      \end{tcolorbox}
+      \begin{itemize}\footnotesize\itemsep0.3em
+        \item Three parts: what the tool covers, when to use it, and what it does not know.
+        \item The last part separates tools that look alike.
+      \end{itemize}
+    \column{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[xbar, bar width=11pt, width=5.6cm, height=3.7cm, xmin=0, xmax=42, xtick={0,14,28,42},
+            symbolic y coords={vague text,clear names,specific text}, ytick=data, y dir=reverse,
+            xlabel={right tool first, of 42 requests},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            nodes near coords, nodes near coords style={font=\scriptsize, anchor=east, text=white},
+            axis lines*=left, xmajorgrids, grid style={gray!20}, enlarge y limits=0.3]
+          \addplot[fill=KAUSTblue!85, draw=none] coordinates {(20,vague text) (34,clear names) (40,specific text)};
+        \end{axis}
+      \end{tikzpicture}
+      \begin{itemize}\footnotesize\itemsep0.3em
+        \item Same model, same requests, same arguments. Only the text differs. ``Clear names'' keeps the vague text and renames the tools, for example \texttt{look\_up\_employee}.
+        \item Specific text alone was right 21 times, vague text alone once (exact paired test, $p = 0.00001$).
+      \end{itemize}
+  \end{columns}
+  \vspace{0.2em}
+  {\scriptsize Our test: Qwen3.5-2B, greedy, three tools of an invented bookshop. The specific texts were written with other requests than the 42 shown.\par}
+\end{frame}
+
+\begin{frame}{Let the Schema Rule Out Mistakes}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}p{3.9cm}}
+    \toprule
+    \textbf{Loose} & \textbf{Tight} & \textbf{Mistake ruled out} \\
+    \midrule
+    \texttt{kind}: string & \texttt{enum: ["annual", "sick"]} & ``holiday'', ``vacation'' \\
+    \addlinespace[0.3em]
+    \texttt{amount}: string & \texttt{type: number} & ``250 riyals'' \\
+    \addlinespace[0.3em]
+    \texttt{date}: string & \texttt{pattern} for the form 2026-03-09 & 09/03 read as 3 September \\
+    \addlinespace[0.3em]
+    \texttt{user}: string & \texttt{employee\_id} with a \texttt{pattern} like E104 & a name sent where an ID belongs \\
+    \addlinespace[0.3em]
+    \texttt{count}: integer & \texttt{minimum: 1, maximum: 50} & a request for 10,000 rows \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item Make a parameter required if the tool cannot run without it. Otherwise give it a default and state the default.
+    \item Two parameters that must not appear together are a sign that the tool should be two tools.
+    \item The schema covers only the form. ``E999'' is a valid string and may still be nobody.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Return What the Next Step Needs}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      One of three passages, as the search service returns it:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+{"page": 12, "score": 0.81532,
+ "embedding_id": "a81f00000000...",
+ "created_at": "2025-02-11T08:12:55Z",
+ "updated_at": "2025-06-30T10:01:07Z",
+ "text": "Annual leave is 30 ...",
+ "html": "<p class=\"rule\">Annual ...",
+ "author_id": "U-5521", "version": 7,
+ "tags": ["hr", "leave"]}
+\end{lstlisting}
+      The same passage for the model:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+p. 12: Annual leave is 30 calendar days per
+year. Unused days, up to 10, move to the
+next year.
+\end{lstlisting}
+    \column{0.47\textwidth}
+      \vspace{0.3em}
+      {\centering\footnotesize
+      \begin{tabular}{lr}
+        \toprule
+        \textbf{This passage three times} & \textbf{Tokens} \\
+        \midrule
+        as returned by the service & 613 \\
+        text with page number & 98 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item The result stays in the history and is read again at every later step.
+        \item Keep what the model needs to answer, to cite, or to make the next call. Keep an identifier if a later tool asks for it.
+        \item If you cut a long result, say so and say how to get the rest: ``50 of 1,204 rows. Add a date to narrow the search.''
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Nothing Found or Could Not Look}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{6.6cm}}
+    \toprule
+    \textbf{What happened} & \textbf{Poor result} & \textbf{Useful result} \\
+    \midrule
+    the search ran and found nothing & \texttt{[]} & ``0 passages for `parking'. The handbook covers leave, travel and expenses.'' \\
+    \addlinespace[0.35em]
+    the search did not run & \texttt{[]} & ``Error: the handbook service did not answer. The rule is unknown.'' \\
+    \addlinespace[0.35em]
+    the person has no such record & \texttt{null} & ``No sick leave is recorded for E104 this year.'' \\
+    \addlinespace[0.35em]
+    the write succeeded & \texttt{ok} & ``Sent to hr@example.org, message 5821.'' \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.7em}
+  \begin{itemize}\itemsep0.35em
+    \item The first two rows look the same to the model if both return an empty list. It then tells the person that no rule exists.
+    \item After a write, return evidence that a later step can check.
+  \end{itemize}
+  \vspace{0.2em}
+  \caveat{Never turn an exception into an empty result. ``I could not look'' and ``there is nothing'' lead to opposite actions.}
+\end{frame}
+
+\begin{frame}{Cut Tools along Tasks}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\itemsep0.45em
+        \item A web interface for programs offers many small calls. An agent pays a full step for each of them.
+        \item If three calls always follow one another, offer \textbf{one tool} for the task and let code do the steps.
+        \item If one tool both reads and writes, \textbf{split it}. Then reading can run freely and writing can need approval.
+        \item Similar tools from different systems need a common prefix: \texttt{mail\_search}, \texttt{files\_search}.
+      \end{itemize}
+    \column{0.47\textwidth}
+      \centering
+      \vspace{0.3em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum height=0.62cm},
+          s/.style={box, fill=gray!12, minimum width=2.4cm}, g/.style={box, fill=green!14, minimum width=2.7cm}]
+        \node[s] (a) at (0,3.6) {\texttt{list\_people}};
+        \node[s] (b) at (0,2.7) {\texttt{list\_events}};
+        \node[s] (c) at (0,1.8) {\texttt{create\_event}};
+        \node[g] (d) at (4.0,3.15) {\texttt{find\_free\_slot}\\reads};
+        \node[g, fill=red!10] (e) at (4.0,1.8) {\texttt{book\_slot}\\writes, asks first};
+        \draw[->] (a) -- (d);
+        \draw[->] (b) -- (d);
+        \draw[->] (c) -- (e);
+      \end{tikzpicture}
+
+      \vspace{0.4em}
+      {\scriptsize Finding a time takes one step where it took two or more, and the list of events never enters the context.\par}
+  \end{columns}
+  \src{Combining calls and using prefixes are recommended in Anthropic, ``Writing Effective Tools for AI Agents,'' 2025, \href{https://www.anthropic.com/engineering/writing-tools-for-agents}{anthropic.com/engineering}.}
+\end{frame}

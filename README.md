@@ -5,10 +5,10 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 
 | | |
 |---|---|
-| **Courses** | 6 |
-| **Lecture decks** | 115 (`.tex` sources + built PDFs) |
+| **Courses** | 7 |
+| **Lecture decks** | 116 (`.tex` sources + built PDFs) |
 | **Slides** | ~7,900 pages |
-| **Notebooks** | 339 (labs, homeworks, exams) |
+| **Notebooks** | 341 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
 ---
@@ -28,6 +28,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
+| Agentic AI | 1 | 54 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [2](Labs/Agentic_AI) |
 
 <details>
 <summary><b>Computer Vision</b> — 33 decks</summary>
@@ -192,9 +193,18 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 
 </details>
 
+<details>
+<summary><b>Agentic AI</b> — 1 deck</summary>
+
+| # | Deck | Pages |
+|---|---|---:|
+| 01 | Building a Tool-Using Agent | 54 |
+
+</details>
+
 ## Labs
 
-339 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
+341 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
 
 | Folder | Notebooks | What it is |
 |---|---:|---|
@@ -205,6 +215,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 61 | Classical text through agents and RAG, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, tool use, Medusa, sparse autoencoders) |
 | [`Labs/Introduction_To_AI`](Labs/Introduction_To_AI) | 24 | Classical ML and DL foundations |
 | [`Labs/Deep_Learning`](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention, mixed precision |
+| [`Labs/Agentic_AI`](Labs/Agentic_AI) | 2 | The agent loop and its tools, approval gates and prompt injection |
 | [`Labs/Exams`](Labs/Exams) | 20 | 10 question/solution pairs across 2025 and 2026 cohorts |
 | [`Labs/Archive`](Labs/Archive) | 4 | Superseded material |
 
@@ -238,7 +249,7 @@ need `curl` and ImageMagick if you add a macro-fetched figure.
 Run from the repository root.
 
 ```bash
-./build.sh                                              # all 115 decks
+./build.sh                                              # all 116 decks
 ./build.sh --file Computer_Vision/03_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
@@ -274,7 +285,7 @@ non-zero if any deck failed.
 ├── VERSION  CHANGELOG.md     # both maintained by CI, not by hand
 ├── CONFIGURE.md              # environment setup notes
 ├── Lectures/<Course>/        # built PDFs, committed
-├── Labs/                     # 339 notebooks
+├── Labs/                     # 341 notebooks
 └── LaTeX/
     ├── Computer_Vision/            # 33 deck main files
     ├── Natural_Language_Processing/#  35
@@ -282,8 +293,9 @@ non-zero if any deck failed.
     ├── Introduction_To_AI/         #  24
     ├── Deep_Learning/              #  12
     ├── Generative_AI/              #   1
+    ├── Agentic_AI/                 #   1
     ├── preamble/             # packages, commands, beamer_settings (4 files)
-    ├── sections/             # 121 topic dirs, ~1,530 .tex — all slide content
+    ├── sections/             # 119 topic dirs, ~1,540 .tex — all slide content
     ├── images/               # 151 dirs, ~3,060 figures
     ├── style_files/          # logos and .sty helpers
     ├── beamerthemeStanford.sty + 2 more, antbrief.cls
@@ -302,11 +314,11 @@ decks follows the same shape:
 
 ```latex
 \documentclass[10pt, aspectratio=169]{beamer}
-\input{preamble/packages}          % all 115 decks
-\input{preamble/commands}          % all 115 decks
-\input{preamble/beamer_settings}   % all 115 decks
+\input{preamble/packages}          % all 116 decks
+\input{preamble/commands}          % all 116 decks
+\input{preamble/beamer_settings}   % all 116 decks
 \begin{document}
-\input{sections/cover}             % all 115 decks
+\input{sections/cover}             % all 116 decks
 \input{sections/toc}               % 38 of 90
 \input{sections/<topic>/<file>}    % ~13 of these per deck
 \end{document}
