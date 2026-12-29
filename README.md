@@ -8,7 +8,7 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | **Courses** | 7 |
 | **Lecture decks** | 118 (`.tex` sources + built PDFs) |
 | **Slides** | ~8,000 pages |
-| **Notebooks** | 344 (labs, homeworks, exams) |
+| **Notebooks** | 345 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
 ---
@@ -28,7 +28,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
-| Agentic AI | 3 | 162 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [4](Labs/Agentic_AI) |
+| Agentic AI | 3 | 162 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [5](Labs/Agentic_AI) |
 
 <details>
 <summary><b>Computer Vision</b> — 33 decks</summary>
@@ -206,7 +206,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 
 ## Labs
 
-344 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
+345 Jupyter notebooks. Course folders mirror the lecture tracks; the rest are cross-cutting.
 
 | Folder | Notebooks | What it is |
 |---|---:|---|
@@ -217,7 +217,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 61 | Classical text through agents and RAG, Arabic prompting measured on tweets, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, tool use, Medusa, sparse autoencoders) |
 | [`Labs/Introduction_To_AI`](Labs/Introduction_To_AI) | 24 | Classical ML and DL foundations |
 | [`Labs/Deep_Learning`](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention, mixed precision |
-| [`Labs/Agentic_AI`](Labs/Agentic_AI) | 4 | The agent loop and its tools, approval gates and prompt injection, retrieval with refusals, a team against one agent |
+| [`Labs/Agentic_AI`](Labs/Agentic_AI) | 5 | The agent loop and its tools, approval gates and prompt injection, retrieval with refusals, a team against one agent, a research agent on a fixed library |
 | [`Labs/Exams`](Labs/Exams) | 20 | 10 question/solution pairs across 2025 and 2026 cohorts |
 | [`Labs/Archive`](Labs/Archive) | 5 | Superseded material |
 
@@ -287,7 +287,7 @@ non-zero if any deck failed.
 ├── VERSION  CHANGELOG.md     # both maintained by CI, not by hand
 ├── CONFIGURE.md              # environment setup notes
 ├── Lectures/<Course>/        # built PDFs, committed
-├── Labs/                     # 344 notebooks
+├── Labs/                     # 345 notebooks
 └── LaTeX/
     ├── Computer_Vision/            # 33 deck main files
     ├── Natural_Language_Processing/#  35
