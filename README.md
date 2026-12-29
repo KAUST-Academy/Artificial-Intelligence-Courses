@@ -23,7 +23,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Course | Decks | Pages | Slides | Notebooks |
 |---|---:|---:|---|---|
 | Computer Vision | 33 | 2,518 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [62](Labs/Computer_Vision) |
-| Natural Language Processing | 32 | 2,420 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [59](Labs/Natural_Language_Processing) |
+| Natural Language Processing | 32 | 2,420 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
@@ -218,12 +218,12 @@ agents, tool use and prompt injection.
 | [`Labs/Incomplete_Labs`](Labs/Incomplete_Labs) | 51 | Mixed — see the note below |
 | [`Labs/Homeworks`](Labs/Homeworks) | 54 | 27 assignment/solution pairs — CV 14, NLP 6, ML 5, RL 2 |
 | [`Labs/Reinforcement_Learning`](Labs/Reinforcement_Learning) | 36 | 15 exercise/solution pairs, in course order |
-| [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 59 | Classical text through transformers and RAG, Arabic prompting measured on tweets, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, Medusa, sparse autoencoders) |
+| [`Labs/Natural_Language_Processing`](Labs/Natural_Language_Processing) | 58 | Classical text through transformers and RAG, Arabic prompting measured on tweets, then research-level LLM labs (delta-rule attention, MoE routing, test-time search, GRPO, Medusa, sparse autoencoders) |
 | [`Labs/Introduction_To_AI`](Labs/Introduction_To_AI) | 24 | Classical ML and DL foundations |
 | [`Labs/Deep_Learning`](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention, mixed precision |
 | [`Labs/Agentic_AI`](Labs/Agentic_AI) | 7 | The agent loop and its tools, approval gates and prompt injection, retrieval with refusals, a team against one agent, a research agent on a fixed library, tool use with MCP and its evaluation, agentic RAG |
 | [`Labs/Exams`](Labs/Exams) | 20 | 10 question/solution pairs across 2025 and 2026 cohorts |
-| [`Labs/Archive`](Labs/Archive) | 5 | Superseded material |
+| [`Labs/Archive`](Labs/Archive) | 6 | Superseded material |
 
 > **`Incomplete_Labs/` is a staging area, not an archive.** It holds labs that still need
 > testing or changes before they're finalised.
