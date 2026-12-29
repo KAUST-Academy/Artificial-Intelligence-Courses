@@ -1,0 +1,55 @@
+\section{Motivation}
+
+\begin{frame}{A Task That One Prompt Handles Badly}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \begin{tcolorbox}[title={\footnotesize The request}, colframe=KAUSTblue, colback=KAUSTblue!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize We need a hall for a workshop of two days, with at least 80 seats. We must be able to cancel without cost 14 days before the start. The total is two days plus the cleaning fee. Which suitable offer has the lowest total?
+      \end{tcolorbox}
+      \begin{tcolorbox}[title={\footnotesize One of eight offers}, colframe=gray!70, colback=gray!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize The side room holds 16 people, the hall 80. Price list: hall per day 1025 euros (old list: 925 euros), final cleaning 125 euros per event. \ldots{} tell us at least 7 days before the start and you pay nothing. \ldots
+      \end{tcolorbox}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item The task hides four jobs: read eight texts, choose the right number in each, apply two conditions, and compare eight sums.
+        \item We put all eight offers and the question into one prompt for Qwen3.5-2B, a small language model.
+        \item It named the right house in \textbf{3 of 20} tasks. Guessing among eight houses gives 2.5 on average.
+        \item Writing the steps down first gave \textbf{2 of 20}, with almost twice the tokens.
+      \end{itemize}
+      \vspace{0.3em}
+      {\scriptsize Our test: 20 tasks with invented offers, greedy, thinking mode off. In 3 tasks the written steps were cut off at 1,300 tokens. A larger model may do better. We did not test one.\par}
+  \end{columns}
+  \vspace{0.3em}
+  \takeaway{One idea is a \textbf{team}: several agents, each with a small job, and a program that connects them. Does it help?}
+\end{frame}
+
+\begin{frame}{Two Ways to Divide the Same Task}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+      \vspace{0.1em}
+      {\centering\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.7cm} rrr@{}}
+        \toprule
+        \textbf{Set-up} & \textbf{Calls} & \textbf{Tokens} & \textbf{Right} \\
+        \midrule
+        one prompt, answer at once & 1 & 1,110 & 3 of 20 \\
+        \addlinespace[0.25em]
+        one prompt, steps written out & 1 & 2,033 & 2 of 20 \\
+        \addlinespace[0.25em]
+        one prompt fills a table, \textbf{code} decides & 1 & 1,535 & \textbf{16 of 20} \\
+        \addlinespace[0.25em]
+        eight workers, one offer each, \textbf{code} decides & 8 & 2,108 & 11 of 20 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      {\scriptsize Same 20 tasks and model. Tokens read and written, average per task. The last two rows differ by 5 tasks, which can be chance.\par}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item The big step came from giving the conditions and the sums to \textbf{code}. The model only had to read.
+        \item Eight workers used \textbf{37\% more tokens} than one prompt with a table, and were not better. A worker often returned the seats of the side room.
+        \item The workers can run at the same time, so they may be faster. We did not measure time.
+        \item Eight short texts fit easily into one prompt. With eight long contracts the result could be different.
+        \item So a team is a design to \textbf{test}, and the fair opponent is the best simple version.
+      \end{itemize}
+  \end{columns}
+\end{frame}

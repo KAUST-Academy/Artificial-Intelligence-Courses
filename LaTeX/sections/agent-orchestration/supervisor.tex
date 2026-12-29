@@ -1,0 +1,203 @@
+\section{Supervisor and Workers}
+
+\begin{frame}{A Supervisor Divides the Work}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+      \centering
+      \vspace{0.2em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.1cm, minimum height=0.75cm},
+          m/.style={box, fill=blue!12}, p/.style={box, fill=orange!16}, w/.style={box, fill=green!14}]
+        \node[m] (s) at (0,4.2) {1. supervisor\\plans};
+        \node[p] (c) at (3.6,4.2) {2. program\\checks the plan};
+        \node[w] (a) at (0.0,2.1) {worker\\offers};
+        \node[w] (b) at (2.4,2.1) {worker\\rules};
+        \node[w] (d) at (4.8,2.1) {worker\\budget};
+        \node[p] (g) at (2.4,0.4) {4. program\\collects};
+        \node[m] (e) at (5.2,0.4) {5. supervisor\\writes the answer};
+        \draw[->] (s) -- (c);
+        \draw[->] (c) -- (a.north);
+        \draw[->] (c) -- (b.north);
+        \draw[->] (c) -- node[right=2pt] {3. briefs} (d.north);
+        \draw[->] (a) -- (g);
+        \draw[->] (b) -- (g);
+        \draw[->] (d) -- (g);
+        \draw[->] (g) -- (e);
+      \end{tikzpicture}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A \textbf{supervisor} is a model call that writes the list of subtasks for one request. A \textbf{worker} is an agent with its own prompt, its own tools and its own context.
+        \item A router picks one specialist from a fixed list. A supervisor can use several, and it can write a new subtask for each request.
+        \item Workers report only to the supervisor. They do not see each other's prompts or results.
+        \item The program stands between the two: it checks the plan, starts the workers, limits them and collects the results.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.3em}
+  \takeaway{If the subtasks are the same for every request, write them in code. No supervisor is needed.}
+\end{frame}
+
+\begin{frame}[fragile]{The Program Checks the Plan}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.57\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+from graphlib import CycleError, TopologicalSorter
+
+def plan_errors(plan, workers, most=6):
+    errors, ids = [], [t["id"] for t in plan]
+    if not 1 <= len(plan) <= most:
+        errors.append(f"use 1 to {most} subtasks")
+    if len(set(ids)) < len(ids):
+        errors.append("two subtasks share an id")
+    for t in plan:
+        if t["worker"] not in workers:
+            errors.append(f"no worker '{t['worker']}'")
+        for n in set(t["needs"]) - set(ids):
+            errors.append(f"{t['id']} needs unknown {n}")
+    try:
+        needs = {t["id"]: t["needs"] for t in plan}
+        list(TopologicalSorter(needs).static_order())
+    except CycleError:
+        errors.append("the subtasks wait in a circle")
+    return errors
+\end{lstlisting}
+    \column{0.41\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item The supervisor returns its plan as JSON. A schema check comes first, so every subtask has \texttt{id}, \texttt{worker}, \texttt{brief} and \texttt{needs}.
+        \item An empty list means that the plan may run. Otherwise the messages go back to the supervisor, \textbf{once}. If the second plan fails too, a person gets the request.
+        \item The program can check the form. It cannot see that a subtask is missing or that two briefs ask for the same thing.
+      \end{itemize}
+      \vspace{0.6em}
+      {\scriptsize \texttt{graphlib} is part of Python. Its \texttt{static\_order} puts every subtask after the ones it needs.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{A Brief That a Stranger Could Follow}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.40\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Too short}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize Look into the venues.
+      \end{tcolorbox}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item The worker sees only its brief. It does not know the request, the date or the other workers.
+        \item Anthropic saw this in its research system. After short instructions, one worker studied the chip shortage of \textbf{2021}, while two others did the same search on 2025.
+        \item Say how much work is right. Otherwise a simple question gets ten searches.
+      \end{itemize}
+    \column{0.57\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Complete}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize
+        \begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.35cm} >{\raggedright\arraybackslash}p{5.5cm}@{}}
+          \textbf{Goal} & Find which halls suit our workshop on 12 and 13 May. \\
+          \addlinespace[0.25em]
+          \textbf{Known} & 80 people. We must be able to cancel without cost 14 days before. \\
+          \addlinespace[0.25em]
+          \textbf{Sources} & Only the files in \texttt{offers/}. No web search. \\
+          \addlinespace[0.25em]
+          \textbf{Not yours} & The budget. Another worker checks it. \\
+          \addlinespace[0.25em]
+          \textbf{Return} & For each offer: seats, price per day, cleaning fee, last day of free cancellation, and the file. \\
+          \addlinespace[0.25em]
+          \textbf{Stop} & After reading every file once. List what is missing. \\
+        \end{tabular}
+      \end{tcolorbox}
+  \end{columns}
+  \src{Anthropic, ``How we built our multi-agent research system,'' 2025, \href{https://www.anthropic.com/engineering/built-multi-agent-research-system}{anthropic.com/engineering}. It asks for ``an objective, an output format, guidance on the tools and sources to use, and clear task boundaries.''}
+\end{frame}
+
+\begin{frame}[fragile]{What a Worker Returns}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+{
+ "findings": [
+  {"key": "Elm House, seats",
+   "value": 110,
+   "source": "offers/elm.txt",
+   "quote": "the hall 110"},
+  {"key": "Elm House, price per day",
+   "value": 525,
+   "source": "offers/elm.txt",
+   "quote": "hall per day 525 euros"}
+ ],
+ "gaps": [
+  "Fern House does not state a cleaning fee"
+ ]
+}
+\end{lstlisting}
+      {\footnotesize An invented example. The \texttt{quote} is copied from the file.\par}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Findings} are single facts with a key, so that a program can compare them.
+        \item \textbf{Evidence.} The program opens the source and looks for the quote. A finding whose quote is not there is dropped and becomes a gap.
+        \item \textbf{A true quote can support a wrong value.} ``foyer 80'' does not prove 80 seats in the hall. So check also that the quote names the right thing.
+        \item \textbf{Gaps} say what was not found. Without this field, an empty search looks like ``there is nothing''.
+        \item \textbf{No confidence score.} A number that the model writes about itself is one more generated text. Nobody has checked it.
+        \item Long material stays in a file. The worker returns the path.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Merging Results}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def merge(results):
+    facts, gaps = {}, []
+    for r in results:
+        gaps += r["gaps"]
+        for f in r["findings"]:
+            facts.setdefault(f["key"], []).append(
+                (f["value"], f["source"]))
+    agreed = {k: v for k, v in facts.items()
+              if all(x[0] == v[0][0] for x in v)}
+    disputed = {k: v for k, v in facts.items()
+                if k not in agreed}
+    return agreed, disputed, gaps
+\end{lstlisting}
+      \vspace{0.2em}
+      {\centering\scriptsize
+      \begin{tabular}{ll}
+        \toprule
+        \textbf{Two workers return} & \textbf{Result} \\
+        \midrule
+        budget 3,000 and 3,000 & agreed, with both sources \\
+        budget 3,000 and 2,500 & disputed, both values kept \\
+        budget 3,000 and nothing & agreed, with one source \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item Every result needs the same form. The program turns a failed worker into \texttt{\{"findings":\ [], "gaps":\ ["rules:\ time-out"]\}} before the merge.
+        \item Code can compare values that have the same key. It cannot see that ``price'' and ``cost per day'' are the same thing, so fix the keys in the brief.
+        \item A disputed value is \textbf{shown}, with both sources. Taking the first one, or the average, hides a problem.
+        \item Two workers that agree may have read the same wrong page. Count sources, since the number of workers says little.
+        \item For the final text, give the supervisor the \textbf{question} again, the agreed facts, the disputes and the gaps. Let code do the sums.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{When a Worker Fails}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{4.5cm} >{\raggedright\arraybackslash}p{4.0cm}}
+    \toprule
+    \textbf{What came back} & \textbf{What the program does} & \textbf{What the reader sees} \\
+    \midrule
+    an error or a time-out & starts it again once, if it only reads & a gap, if it fails again \\
+    \addlinespace[0.3em]
+    text that does not fit the schema & returns the error message, once & a gap, if it fails again \\
+    \addlinespace[0.3em]
+    findings with gaps & a new brief for the gaps only, if they matter & the remaining gaps \\
+    \addlinespace[0.3em]
+    an answer to another question & a corrected brief, once & a gap, if it fails again \\
+    \addlinespace[0.3em]
+    a value that another worker denies & keeps both & both values with sources \\
+    \addlinespace[0.3em]
+    a time-out in a worker that \textcolor{KAred}{writes} & no repeat before it knows what happened & a person is asked \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.3em
+    \item One failed worker must not stop the others, and the answer must say what is missing.
+    \item A failed worker enters the merge as a result with no findings and one gap. Test this with a worker that always fails.
+  \end{itemize}
+\end{frame}

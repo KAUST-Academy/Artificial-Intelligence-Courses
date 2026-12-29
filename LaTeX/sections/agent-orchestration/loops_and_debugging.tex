@@ -1,0 +1,178 @@
+\section{Loops and Debugging}
+
+\begin{frame}[fragile]{Detecting a Loop between Agents}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def loop_found(turns, same=3, rounds=3):
+    states = [t["state"] for t in turns]
+    if states.count(states[-1]) >= same:
+        return "the same state again"
+    left = [t["open"] for t in turns
+            if t["open"] is not None]
+    if len(left) > rounds and (
+            min(left[-rounds:]) >= min(left[:-rounds])):
+        return "no progress"
+    return None
+\end{lstlisting}
+      \vspace{0.2em}
+      {\centering\scriptsize
+      \begin{tabular}{@{}l@{\hspace{6pt}}l@{\hspace{6pt}}l@{}}
+        \toprule
+        \textbf{Run} & \textbf{Open points} & \textbf{Result} \\
+        \midrule
+        A, B, A, B, A & & the same state again \\
+        new text every round & 2, 2, 3, 2 & no progress \\
+        a good run & 5, 3, 2, 1, 0 & continues \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \textbf{Ping-pong:} two agents send a task back and forth. Each single step looks valid, so a check inside one agent sees nothing.
+        \item \texttt{state} is a text of the fields that matter, such as the agent, the draft and the objections. Leave out times and numbers of messages, or no two states are equal.
+        \item \texttt{open} counts the points that are still open. It catches a loop in which the words change and the problem stays. A step that counts nothing has \texttt{None}.
+        \item When a loop is found, the program stops and hands the case to a person. Telling the two agents to ``try harder'' adds rounds.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{One Budget for the Whole Team}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{4.3cm} r}
+        \toprule
+        \textbf{Limits that each look small} & \textbf{Model calls} \\
+        \midrule
+        plan, and one corrected plan & 2 \\
+        5 workers, 8 steps, 2 tries each & 80 \\
+        final text & 1 \\
+        3 reviews and 2 revisions & 5 \\
+        \midrule
+        \textbf{worst case} & \textbf{88} \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+class Budget:
+    def __init__(self, amount):
+        self.left = amount
+        self.lock = threading.Lock()
+
+    def take(self, n=1):
+        with self.lock:
+            if self.left < n:
+                return False
+            self.left -= n
+            return True
+\end{lstlisting}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item Limits multiply through the layers. Nobody chose 88, and nobody sees it in the code of one agent.
+        \item Use \textbf{one} budget object for the request. The function that calls the model takes from it first, whichever agent asks.
+        \item The \textbf{lock} lets one thread at a time change the number. Without it, two parallel workers could both take the last call.
+        \item Check \textbf{before} the call. A check afterwards has already spent the money.
+        \item \textbf{Tokens} get a second budget. The length of a reply is unknown before the call, so reserve the tokens of the input plus the largest allowed output. From 1,000, reservations of 300 succeed three times.
+        \item Set one end time for the whole request.
+        \item Keep a few calls in reserve for the final report.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Reading a Trace Backwards}
+
+  {\centering\scriptsize
+  \begin{tabular}{r >{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{3.7cm} c c}
+    \toprule
+    & \textbf{Step} & \textbf{Input} & \textbf{Output} & \textbf{In} & \textbf{Out} \\
+    \midrule
+    1 & supervisor & request for 80 people & three briefs & \cmark & \cmark \\
+    2 & open file & \texttt{offers/birch.txt} & ``hall 60, foyer 80'' & \cmark & \cmark \\
+    \rowcolor{KAred!10} 3 & worker, offers & ``hall 60, foyer 80'' & Birch House seats 80 & \cmark & \xmark \\
+    4 & merge & Birch House seats 80 & agreed, one source & \xmark & \xmark \\
+    5 & supervisor & facts with 80 seats & ``Birch House fits'' & \xmark & \xmark \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.5em}
+  \begin{itemize}\footnotesize\itemsep0.25em
+    \item A \textbf{trace} is the record of every step with its input, output, time and cost. The example is invented.
+    \item Start at the wrong answer and go back. At each step ask: was the \textbf{input} right? If it was already wrong, go one step further back.
+    \item The first wrong step has a \textbf{right input and a wrong output}. Here it is step 3. A better prompt for the supervisor would repair nothing.
+    \item Then ask why nothing stopped it. Step 3 returned no quote that says ``hall 80'', so a check of the quotes might have caught it.
+    \item Letting a model do this is still unreliable. On runs of 127 systems, the best method for each question found the right agent in 53.5\% of the cases and the right step in 14.2\%. These were two different methods.
+  \end{itemize}
+  \src{Zhang et al., ``Which Agent Causes Task Failures and When?'' ICML 2025, \href{https://arxiv.org/abs/2505.00212v3}{arXiv:2505.00212v3}, abstract and Table 1.}
+\end{frame}
+
+\begin{frame}[fragile]{Recording a Run}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def give(error, text):
+    if error is not None:
+        raise error
+    return json.loads(text)
+
+def record(name, call, tape):
+    def wrapped(*args):
+        asked = json.dumps([name, args])
+        error = text = None
+        try:
+            text = json.dumps(call(*args))
+        except Exception as e:
+            error = e
+        tape.append((asked, error, text))
+        return give(error, text)
+    return wrapped
+\end{lstlisting}
+      \vspace{0.2em}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+tape = []
+model = record("model", model, tape)
+read_file = record("read_file", read_file, tape)
+\end{lstlisting}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item Running a failed request again often gives another result, even with more logging. The model samples, and files and prices change.
+        \item So \textbf{record} what came from outside. Wrap the model and every tool, and let them write to the same tape.
+        \item An entry holds the \textbf{name and the arguments}, and the reply or the error. A time-out is part of the run: without it, the second try could not be explained.
+        \item The reply is stored as \textbf{text}. If the agent changes its list later, the tape does not change. Every reply must fit into JSON.
+        \item A tape contains personal data. Limit who reads it, and delete it on a date.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Replaying the Run}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+class Differs(BaseException):
+    """The code asked something else."""
+
+def replay(name, rest):
+    def wrapped(*args):
+        entry = next(rest, ("the end", None, None))
+        asked, error, text = entry
+        if asked != json.dumps([name, args]):
+            raise Differs(f"{name}{args}, not {asked}")
+        return give(error, text)
+    return wrapped
+\end{lstlisting}
+      \vspace{0.2em}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+rest = iter(tape)             # one for all tools
+model = replay("model", rest)
+read_file = replay("read_file", rest)
+\end{lstlisting}
+      \vspace{0.2em}
+      {\footnotesize Nothing outside is called during a replay: no payment, no e-mail, no model.\par}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A \textbf{replay} gives the recorded replies and errors back in order. The code of the team then takes the same path every time, so a bug in the code can be found and tested.
+        \item If the changed code calls another tool or sends other arguments, the replay \textbf{stops} there. It must not guess.
+        \item \texttt{Differs} is a \texttt{BaseException}, so an \texttt{except Exception} in the code of the team cannot hide it.
+        \item \textbf{To test a new prompt,} replay up to the first wrong step, then call the real model from there, several times. Tools that write stay replaced.
+        \item Parallel steps finish in a new order each time. Keep one tape per worker.
+      \end{itemize}
+  \end{columns}
+\end{frame}

@@ -1,0 +1,179 @@
+\section{Choosing k and a Threshold}
+
+\begin{frame}{Start from Labelled Questions}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{enumerate}\footnotesize\itemsep0.45em
+        \item Collect real questions, from logs or from colleagues, before you tune anything.
+        \item For each one, note \textbf{which passage} holds the answer. This is the label.
+        \item Add questions that the collection \textbf{cannot} answer. Without them you will never see the cost of a low threshold.
+        \item Split the questions into two halves. Tune on one and report the other, once.
+      \end{enumerate}
+    \column{0.47\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{3.5cm} l}
+        \toprule
+        \textbf{Question} & \textbf{Label} \\
+        \midrule
+        How many leave days can I take into next year? & \texttt{handbook-12} \\
+        \addlinespace[0.3em]
+        When do I need a note from a doctor? & \texttt{handbook-14} \\
+        \addlinespace[0.3em]
+        May I bring my dog to the office? & none \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.7em}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item Write questions in the words of the people who ask. A question copied from the page finds the page too easily.
+        \item \textbf{Recall@$k$} here is the share of answerable questions whose labelled passage is among the first $k$.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.5em}
+  \takeaway{The settings of another team were chosen for other texts and another encoder. Fifty questions of your own say more.}
+\end{frame}
+
+\begin{frame}{How Many Passages?}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=7.2cm, height=4.7cm, xmin=0, xmax=21, ymin=74, ymax=101,
+            xtick={1,3,5,8,10,20}, ytick={80,90,100}, xlabel={number of passages $k$}, ylabel={Recall@$k$, \%},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            axis lines*=left, ymajorgrids, grid style={gray!25}, clip=false]
+          \addplot[KAUSTblue, thick, mark=*, mark size=1.6pt] coordinates {(1,78.8) (2,90.0) (3,92.8) (5,95.1) (8,96.4) (10,97.0) (20,98.2)};
+          \node[font=\scriptsize, anchor=north west] at (axis cs:1.1,78.8) {78.8};
+          \node[font=\scriptsize, anchor=north west] at (axis cs:3,92.6) {92.8};
+          \node[font=\scriptsize, anchor=north] at (axis cs:8,95.8) {96.4};
+          \node[font=\scriptsize, anchor=north] at (axis cs:20,97.6) {98.2};
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize Our test, scoring half, 2,068 questions.\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item More passages find more answers, and each step brings less.
+        \item Each passage also costs tokens and adds text that may mislead. The median passage here has 121 tokens, so $k = 8$ costs about 1,000.
+        \item \textbf{A rule you can defend:} on the tuning half, take the smallest $k$ that you tried within two points of Recall@20. We tried 1, 2, 3, 5, 8, 10 and 20, and took 8.
+        \item Recall@20 is also a ceiling. If you rerank 20 candidates, 1.8\% of the answers are already lost.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.3em}
+  {\footnotesize With 2,068 questions, 96.4\% has a 95\% interval of about $\pm 0.8$ points. With 50 questions it would be about $\pm 5$ or more.\par}
+\end{frame}
+
+\begin{frame}{A Similarity Score Is Not a Probability}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.54\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=7.6cm, height=5.0cm, xmin=0.3, xmax=0.85, ymin=0, ymax=104,
+            xtick={0.3,0.4,0.5,0.6,0.7,0.8}, ytick={0,50,100}, xlabel={threshold on the best score}, ylabel={questions that pass, \%},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            axis lines*=left, ymajorgrids, grid style={gray!25}, clip=false]
+          \addplot[KAUSTblue, thick, mark=*, mark size=1.4pt] coordinates {(.30,100) (.35,99.8) (.40,99.0) (.45,96.8) (.50,92.9) (.55,85.9) (.60,73.7) (.65,56.1) (.70,34.8) (.75,14.9) (.80,3.8) (.85,.2)};
+          \addplot[KAred, thick, mark=square*, mark size=1.4pt] coordinates {(.30,99.6) (.35,97.0) (.40,87.7) (.45,67.2) (.50,45.8) (.55,27.0) (.60,13.2) (.65,5.2) (.70,1.7) (.75,.1) (.80,0) (.85,0)};
+          \draw[dashed, gray] (axis cs:.58,0) -- (axis cs:.58,100);
+          \node[font=\scriptsize, KAUSTblue, anchor=west] at (axis cs:.63,72) {article is there};
+          \node[font=\scriptsize, KAred, anchor=east, fill=white, inner sep=1pt] at (axis cs:.47,30) {article removed};
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize Our test, scoring half. For the red line we took the whole article of each question out of the collection.\par}
+    \column{0.43\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item Something is always nearest. With the article gone, half of the questions still find a passage that scores 0.49 or more.
+        \item The two curves overlap, so every useful threshold makes both mistakes.
+        \item 0.58 was the best balance on the tuning half. On the scoring half it keeps 79\% of the answerable questions and lets 18\% of the others through.
+        \item ``Use 0.7'' would throw away 65\% of the answerable questions here.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.2em}
+  \caveat{The number belongs to this encoder and this collection. Measure again when either one changes.}
+\end{frame}
+
+\begin{frame}{Which Mistake Costs More?}
+  \begin{itemize}\itemsep0.3em
+    \item A threshold trades one mistake for the other. Decide first how many unanswerable questions may pass, then read the threshold from the tuning half.
+  \end{itemize}
+  \vspace{0.3em}
+  {\centering\small
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Allowed on the tuning half} & \textbf{Threshold} & \textbf{Answerable kept} & \textbf{Others let through} \\
+    \midrule
+    best balance & 0.580 & 79\% & 18\% \\
+    10\% of the others & 0.622 & 68\% & 9\% \\
+    5\% of the others & 0.657 & 53\% & 5\% \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.2em}
+  {\centering\scriptsize Last two columns: scoring half, 2,068 questions of each kind.\par}
+  \vspace{0.5em}
+  \begin{itemize}\itemsep0.35em
+    \item Medical advice: a wrong answer costs more than ``ask a person''. An internal search box: a missing answer is the bigger loss.
+    \item A low score is a cheap first filter. It cannot see that a passage is about the right topic and still lacks the answer. A later check has to read the text.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Fusion Can Hide an Exact Match}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.56\textwidth}
+      {\footnotesize Question: ``What does error E-4017 mean when I book leave?''\par}
+      \vspace{0.4em}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm} c c l}
+        \toprule
+        \textbf{Page} & \textbf{BM25} & \textbf{Dense} & \textbf{Fused score} \\
+        \midrule
+        A: list of error codes, with E-4017 & 1 & none & $\frac{1}{61} = 0.0164$ \\
+        \addlinespace[0.35em]
+        B: how to book leave & 2 & 1 & $\frac{1}{62} + \frac{1}{61} = \mathbf{0.0325}$ \\
+        \addlinespace[0.35em]
+        C: leave form, help & 3 & 2 & $\frac{1}{63} + \frac{1}{62} = 0.0320$ \\
+        \addlinespace[0.35em]
+        D: annual leave rules & none & 3 & $\frac{1}{63} = 0.0159$ \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+      {\scriptsize Constructed example. Reciprocal rank fusion with the constant 60; ``none'' means not in that list.\par}
+    \column{0.41\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item Only page A holds the answer. BM25 puts it first, and fusion moves it to place 3.
+        \item Fusion rewards pages that both lists know. An exact code is often known to one list only.
+        \item \textbf{Repair:} when the question holds a code or a number with letters, keep the best BM25 hit in any case, or send the fused list to a reranker.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.5em}
+  \takeaway{Two searches are not better in every case. Look at the questions that got worse.}
+\end{frame}
+
+\begin{frame}{What a Reranker Can and Cannot Do}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      {\footnotesize Question: ``Can I take unused leave into next year?''\par}
+      \vspace{0.4em}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{3.5cm} c c}
+        \toprule
+        \textbf{Passage} & \textbf{Search} & \textbf{Reranker} \\
+        \midrule
+        Leave request form & 1 & 4 \\
+        News, March 2023: up to 5 days & 2 & 2 \\
+        Annual leave of part-time staff & 3 & 3 \\
+        \textbf{p. 12: up to 10 unused days} & 4 & \textbf{1} \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+      {\scriptsize Constructed example, places only.\par}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A reranker reads the question and a passage together. It can see that page 12 answers and the form does not.
+        \item It only reorders. A page outside the shortlist stays lost, however good the reranker is.
+        \item It does not know which rule is valid today. The news of 2023 still stands in second place.
+        \item Its scores have another scale than the search scores. A threshold has to be chosen again.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.6em}
+  \takeaway{First measure Recall at the length of the shortlist. If it is low, repair the search before you add a reranker.}
+\end{frame}

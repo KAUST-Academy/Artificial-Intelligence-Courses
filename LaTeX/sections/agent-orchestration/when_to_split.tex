@@ -1,0 +1,129 @@
+\section{When to Split}
+
+\begin{frame}{Start with One Agent}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}p{4.7cm}}
+    \toprule
+    \textbf{What goes wrong} & \textbf{First repair, still one agent} & \textbf{Reason to split} \\
+    \midrule
+    too many tools & load a tool only when it is needed & groups of tools that are never used together \\
+    \addlinespace[0.3em]
+    the context fills up & shorter results, long texts kept in files & parts that can be read apart and reported in a few lines \\
+    \addlinespace[0.3em]
+    it takes too long & parallel tool calls inside the agent & subtasks that need many steps each and do not wait for each other \\
+    \addlinespace[0.3em]
+    weak results & a clearer prompt, a check in code & a check that needs other instructions or another model \\
+    \addlinespace[0.3em]
+    a risky mix of rights & remove tools it does not need & one part must read text from strangers, another must write \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.3em
+    \item Split for a reason you can name and measure. Keep the single agent as the \textbf{baseline}: the simple version that the team has to beat.
+  \end{itemize}
+  \src{Anthropic gives the same default: ``we recommend finding the simplest solution possible, and only increasing complexity when needed.'' ``Building Effective AI Agents,'' 2024, \href{https://www.anthropic.com/engineering/building-effective-agents}{anthropic.com/engineering}.}
+\end{frame}
+
+\begin{frame}{What Coordination Costs}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[xbar, bar width=9pt, width=5.7cm, height=5.1cm, xmin=0, xmax=50, xtick={0,10,20,30,40},
+            symbolic y coords={single agent,no contact,peers,supervisor,both}, ytick=data, y dir=reverse,
+            xlabel={average number of turns per task},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            nodes near coords, nodes near coords style={font=\scriptsize},
+            axis lines*=left, xmajorgrids, grid style={gray!20}, enlarge y limits=0.14, clip=false]
+          \addplot[fill=KAUSTblue!70, draw=none] coordinates {(7.2,single agent) (11.4,no contact) (26.1,peers) (27.7,supervisor) (44.3,both)};
+        \end{axis}
+      \end{tikzpicture}
+
+      \vspace{0.1em}
+      {\centering\scriptsize
+      \begin{tabular}{@{}l@{\hspace{5pt}}c@{\hspace{5pt}}c@{\hspace{5pt}}c@{\hspace{5pt}}c@{\hspace{5pt}}c@{}}
+        \toprule
+         & \textbf{single} & \textbf{no contact} & \textbf{peers} & \textbf{supervisor} & \textbf{both} \\
+        \midrule
+        success rate & 0.466 & 0.370 & 0.477 & 0.463 & 0.452 \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item A study compared a single agent with four kinds of team: workers without contact, \textbf{peers} that talk to each other, a \textbf{supervisor} with workers, and a mix of both.
+        \item One \textbf{turn} is one reply of a model, counted over all agents.
+        \item All had the same tools, the same prompts and the same total of \textbf{reasoning tokens}, the text that models write while they work.
+        \item Averaged over six benchmarks, the best team was \textbf{0.011} above the single agent, with 3.6 times as many turns.
+        \item When one agent already solved more than about 45\% of a task set, more agents tended to make the result \textbf{worse}.
+      \end{itemize}
+  \end{columns}
+  \src{Kim et al., ``Towards a Science of Scaling Agent Systems,'' 2026, \href{https://arxiv.org/abs/2512.08296v3}{arXiv:2512.08296v3}, Table 5 and Section 1. 260 configurations. $26.1/7.2 = 3.6$.}
+\end{frame}
+
+\begin{frame}{The Shape of the Task Decides}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \vspace{0.2em}
+      {\centering\footnotesize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{3.5cm} rr}
+        \toprule
+        \textbf{Task set} & \textbf{Single} & \textbf{Supervisor} \\
+        \midrule
+        financial analysis, in separate parts & 0.349 & \textbf{0.631} \\
+        \addlinespace[0.25em]
+        search on the web & 0.318 & 0.2\% higher \\
+        \addlinespace[0.25em]
+        office tasks, 16 tools & \textbf{0.629} & 1.2\% lower \\
+        \addlinespace[0.25em]
+        repairing software & \textbf{0.522} & 0.506 \\
+        \addlinespace[0.25em]
+        crafting, in strict order & \textbf{0.568} & 0.282 \\
+        \addlinespace[0.25em]
+        work in a terminal, 2 tools & \textbf{0.344} & 0.278 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      {\scriptsize Success rates in the same study, all six task sets. Where the text of the paper gives only the relative change, the table shows that.\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Splitting helped} when the parts could be read and judged apart, and only the findings had to meet.
+        \item \textbf{Splitting hurt} when each step changed what the next step needs. The workers then spend their budget on telling each other what happened.
+        \item \textbf{Low single scores do not promise a gain.} In the terminal, one agent solved only 34\%, and the supervisor still did worse. The authors suspect the small number of tools.
+        \item Anthropic reports a gain of \textbf{90.2\%} for a team over a single agent on its own research test, and about \textbf{15 times} the tokens of a chat. A single agent used about 4 times.
+        \item That test is internal, and the team spent far more tokens.
+      \end{itemize}
+  \end{columns}
+  \src{Kim et al., \href{https://arxiv.org/abs/2512.08296v3}{arXiv:2512.08296v3}, Section 4.2. Anthropic, ``How we built our multi-agent research system,'' 2025, \href{https://www.anthropic.com/engineering/built-multi-agent-research-system}{anthropic.com/engineering}.}
+\end{frame}
+
+\begin{frame}{How Teams Fail}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+      \vspace{0.1em}
+      {\centering\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{3.3cm} r@{}}
+        \toprule
+        \textbf{Group} & \textbf{Two most common failures} & \textbf{Share} \\
+        \midrule
+        system design & repeats a step that is done & 15.7\% \\
+         & does not know when to stop & 12.4\% \\
+        \addlinespace[0.35em]
+        between agents & does something else than it reasoned & 13.2\% \\
+         & drifts away from the task & 7.4\% \\
+        \addlinespace[0.35em]
+        checking the result & checks it wrongly & 9.1\% \\
+         & does not check, or only in part & 8.2\% \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item Researchers read 150 runs of team frameworks and found 14 kinds of failure. A language model then labelled 1,642 runs of seven frameworks.
+        \item Between \textbf{41\%} and \textbf{86.7\%} of the runs failed, depending on the framework. Each framework had its own benchmark, so these numbers cannot be ranked.
+        \item Many of these failures have a repair outside the model: a clearer task, a stopping rule, a check in code.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.7em}
+  \takeaway{The rest of this lecture follows the table: divide the work clearly, stop on time, and check the result.}
+  \src{Cemri et al., ``Why Do Multi-Agent LLM Systems Fail?'' NeurIPS 2025, \href{https://arxiv.org/abs/2503.13657v3}{arXiv:2503.13657v3}, Figure 1 and Appendix B.}
+\end{frame}

@@ -1,0 +1,55 @@
+\section{Diagnosis}
+
+\begin{frame}{From the Symptom to the Stage}
+
+  {\centering\scriptsize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{4.9cm}}
+    \toprule
+    \textbf{Symptom} & \textbf{Look here first} & \textbf{Typical repair} \\
+    \midrule
+    The page exists and is never found & chunk longer than the token limit & cut by tokens; test with a sentence from the end \\
+    \addlinespace[0.3em]
+    Found for the page's own words, not for people's words & dense search, titles in the chunks & add titles; collect questions from logs \\
+    \addlinespace[0.3em]
+    Codes and names are missed & no word search, or lost in the fusion & add BM25; keep its best exact hit \\
+    \addlinespace[0.3em]
+    The first question works, the second does not & query without the conversation & rewrite the follow-up question \\
+    \addlinespace[0.3em]
+    The answer mixes old and new rules & no dates in the prompt & mark replaced pages; show dates \\
+    \addlinespace[0.3em]
+    The right passage is in the prompt, the answer is wrong & rules of the prompt, number of passages & fewer passages; check citations \\
+    \addlinespace[0.3em]
+    ``Not in the passages'', although it is & refusal rule or threshold & measure both mistakes, then move the threshold \\
+    \addlinespace[0.3em]
+    One person gets nothing, others do & permissions & compare the groups of the login and the page \\
+    \bottomrule
+  \end{tabular}\par}
+\end{frame}
+
+\begin{frame}{Three Questions Find the Broken Stage}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      d/.style={draw, rounded corners=0.1cm, fill=yellow!20, align=center, text width=3.5cm, minimum height=0.95cm},
+      f/.style={draw, rounded corners=0.1cm, fill=KAred!10, align=center, text width=3.7cm, minimum height=0.95cm},
+      g/.style={draw, rounded corners=0.1cm, fill=green!14, align=center, text width=3.7cm, minimum height=0.95cm}]
+    \node[d] (a) at (0,0) {Is the fact in one chunk, read to its end?};
+    \node[d] (b) at (0,-1.5) {Is that chunk among the $k$ passages in the prompt?};
+    \node[d] (c) at (0,-3.0) {Does the answer say what the passage says?};
+    \node[f] (fa) at (6.6,0) {\textbf{Collection:} missing page, bad cut, token limit};
+    \node[f] (fb) at (6.6,-1.5) {\textbf{Search:} query, filter, permission, encoder, $k$, reranker};
+    \node[f] (fc) at (6.6,-3.0) {\textbf{Generation:} rules, order, disagreement, model};
+    \node[g] (ok) at (0,-4.45) {Then look at the \textbf{question}: did you test what the person meant?};
+    \draw[->] (a) -- node[above] {no} (fa);
+    \draw[->] (b) -- node[above] {no} (fb);
+    \draw[->] (c) -- node[above] {no} (fc);
+    \draw[->] (a) -- node[right] {yes} (b);
+    \draw[->] (b) -- node[right] {yes} (c);
+    \draw[->] (c) -- node[right] {yes} (ok);
+  \end{tikzpicture}
+
+  \vspace{0.4em}
+  \begin{itemize}\footnotesize\itemsep0.3em
+    \item Ask in this order. A better prompt cannot repair a passage that never arrived.
+    \item To answer the second question later, log the query, the ids of the passages with their scores, and the filter of every run.
+  \end{itemize}
+\end{frame}

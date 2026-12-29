@@ -1,0 +1,165 @@
+\section{Shared State}
+
+\begin{frame}{What a Hand-Over Loses}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \centering
+      \vspace{0.2em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=left, text width=5.2cm, inner sep=4pt}]
+        \node[box, fill=blue!10] (a) at (0,3.5) {\textbf{Person to agent A:} Find a hall for 80 people. \textcolor{KAred}{Two guests use a wheelchair.} Not Elm House, \textcolor{KAred}{the heating failed there last year.}};
+        \node[box, fill=orange!14] (b) at (0,1.75) {\textbf{A to B:} Compare prices of halls for 80 people. Elm House is excluded.};
+        \node[box, fill=green!12] (c) at (0,0.25) {\textbf{B to C:} Book Birch House, 80 seats, the lowest price.};
+        \draw[->, thick] (a) -- (b);
+        \draw[->, thick] (b) -- (c);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      {\scriptsize Invented. Red: lost at the first hand-over.\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A \textbf{hand-over} passes a task from one agent to another, usually as a short text. Whatever the text leaves out is gone.
+        \item What gets lost most easily: conditions that did not matter to the sender, the reason for a decision, and what was tried without success.
+        \item Nobody after A can ask about the wheelchairs, because nobody knows that there is something to ask.
+        \item \textbf{Repair 1.} Send the original request along with every brief, unchanged.
+        \item \textbf{Repair 2.} Keep facts and decisions in one place that every agent can read.
+      \end{itemize}
+  \end{columns}
+  \src{Yan, ``Don't Build Multi-Agents,'' Cognition, 2025, \href{https://cognition.ai/blog/dont-build-multi-agents}{cognition.ai/blog}, goes further: ``Share context, and share full agent traces, not just individual messages.''}
+\end{frame}
+
+\begin{frame}{Messages or Shared State}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{4.5cm} >{\raggedright\arraybackslash}p{4.8cm}}
+    \toprule
+     & \textbf{Messages} & \textbf{Shared state} \\
+    \midrule
+    how it works & A writes a text to B & all agents read and write one record with named fields \\
+    \addlinespace[0.3em]
+    who sees a fact & only the receiver & every agent that may read the field \\
+    \addlinespace[0.3em]
+    typical failure & something is left out & two agents write the same field \\
+    \addlinespace[0.3em]
+    finding an error & read all the messages & read the history of one field \\
+    \addlinespace[0.3em]
+    fits & a self-contained subtask & a long task with many steps and a record to keep \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.7em}
+  \begin{itemize}\itemsep0.35em
+    \item Most systems use both: the brief is a message, and the findings go into the state.
+    \item Give each agent only the fields it needs. A worker that reads offers has no use for the names of the guests.
+    \item Store facts with their source, as in \texttt{findings}. Text in the state came from a model or a file. It is data, and no agent should obey it.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Lost Update}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \centering
+      \vspace{0.2em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          lane/.style={draw, rounded corners=0.1cm, minimum width=1.8cm, minimum height=0.55cm, align=center}]
+        \node[lane, fill=green!14] at (0,0) {worker 1};
+        \node[lane, fill=orange!16] at (2.7,0) {gaps};
+        \node[lane, fill=green!14] at (5.4,0) {worker 2};
+        \draw[gray!60] (0,-0.3) -- (0,-4.2);
+        \draw[gray!60] (2.7,-0.3) -- (2.7,-4.2);
+        \draw[gray!60] (5.4,-0.3) -- (5.4,-4.2);
+        \draw[->, thick] (2.7,-0.9) -- node[above] {reads [ ]} (0,-0.9);
+        \draw[->, thick] (2.7,-1.5) -- node[above] {reads [ ]} (5.4,-1.5);
+        \draw[->, thick] (0,-2.2) -- node[above] {writes [A]} (2.7,-2.2);
+        \draw[->, thick] (5.4,-2.9) -- node[above] {writes [B]} (2.7,-2.9);
+        \node[draw=KAred, fill=KAred!6, align=center] at (2.7,-3.7) {[B]: the gap A is lost};
+      \end{tikzpicture}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item Two workers read the same list, add one item, and write the whole list back. The last writer wins, and nobody gets an error.
+        \item This is called a \textbf{lost update}. It is an old problem of databases, and it depends on timing. A test may pass a hundred times.
+        \item \textbf{Repair.} A worker does not write the state. It returns an \textbf{update}, and the program combines all updates.
+        \item A \textbf{reducer} is the function that says how: from the old value and one update it makes the new value. For a list of gaps, the reducer appends.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Reducers in Code}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def join(old, new):
+    return {**old, **new}
+
+REDUCERS = {"by_task": join}
+
+def apply_updates(state, updates):
+    new, written = dict(state), set()
+    for update in updates:
+        for key, value in update.items():
+            if key in REDUCERS:
+                value = REDUCERS[key](new[key], value)
+            elif key in written:
+                raise ValueError(
+                    f"two updates for '{key}'")
+            new[key] = value
+            written.add(key)
+    return new
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+{"by_task": {"t1": ...}},
+{"by_task": {"t2": ...}}             -> both are kept
+{"status": "ok"}, {"status": "late"} -> ValueError
+\end{lstlisting}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \texttt{updates} holds the updates of steps that ran at the same time. They all started from the same \texttt{state}, so none of them saw the others.
+        \item Two updates for a field without a reducer are an \textbf{error}. A loud stop is better than a silent loss.
+        \item Each result is stored under the \texttt{id} of its \textbf{subtask}. Under the name of the worker, a second subtask for the same worker would overwrite the first. If a subtask runs again, its new result \textbf{replaces} the old one.
+        \item A reducer that appends to a list would store the result of a repeated subtask \textbf{twice}.
+        \item LangGraph, a library for such graphs, works the same way: a field that parallel steps write needs a reducer, or the run stops with an error.
+      \end{itemize}
+  \end{columns}
+  \src{LangGraph documentation, ``INVALID\_CONCURRENT\_GRAPH\_UPDATE,'' read in December 2026, \href{https://docs.langchain.com/oss/python/langgraph/errors/INVALID_CONCURRENT_GRAPH_UPDATE}{docs.langchain.com}.}
+\end{frame}
+
+\begin{frame}[fragile]{Checkpoints: Resume without Starting Over}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+saved = {}   # in practice: a database table
+
+def run_steps(run_id, steps, state):
+    if run_id in saved:
+        text, first = saved[run_id]
+        state = json.loads(text)
+    else:
+        first = 0
+    for i in range(first, len(steps)):
+        key = f"{run_id}/{i}"
+        state = steps[i](state, key)
+        saved[run_id] = (json.dumps(state), i + 1)
+    return state
+\end{lstlisting}
+      \vspace{0.1em}
+      \centering
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          s/.style={draw, fill=green!14, minimum width=1.0cm, minimum height=0.5cm},
+          c/.style={circle, fill=KAUSTblue, inner sep=1.7pt}]
+        \node[s] at (0,0) {step 0};
+        \node[c] at (0.85,0) {};
+        \node[s] at (1.7,0) {step 1};
+        \node[c] at (2.55,0) {};
+        \node[s, fill=KAred!15] at (3.4,0) {step 2};
+        \node[KAred, font=\sffamily\scriptsize] at (4.6,0) {crash};
+        \draw[->, KAUSTblue, thick] (4.6,-0.25) to[bend left=25] node[below] {resume here} (2.55,-0.15);
+      \end{tikzpicture}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A \textbf{checkpoint} is the saved state after a finished step, together with the number of the next step.
+        \item After a crash the same call continues at the first step that has no checkpoint. Steps 0 and 1 are not paid for again.
+        \item \textbf{The gap.} If the program stops after step 2 sent an e-mail, and before the checkpoint was saved, step 2 runs \textbf{again}.
+        \item So every write in a step needs an idempotency key. Here the key is made from the run and the step, and is the same in the second try. Put \textbf{one write} in each step, or add a number to the key.
+        \item The world may have changed since the checkpoint. Read a price again before you pay it.
+      \end{itemize}
+  \end{columns}
+\end{frame}

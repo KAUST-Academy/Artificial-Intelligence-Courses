@@ -1,0 +1,293 @@
+\section{Human Oversight in Code}
+
+\begin{frame}[fragile]{A Risk Tier for Every Tool}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{0.7cm} >{\raggedright\arraybackslash}p{2.75cm} >{\raggedright\arraybackslash}p{2.9cm}}
+        \toprule
+        \textbf{Tier} & \textbf{Meaning} & \textbf{What happens} \\
+        \midrule
+        read & changes nothing & runs, is logged \\
+        \addlinespace[0.2em]
+        undo & can be taken back by us & runs, a person sees it and can undo it \\
+        \addlinespace[0.2em]
+        ask & goes to somebody outside, costs money, or cannot be undone & waits for a person \\
+        \addlinespace[0.2em]
+        never & not for an agent & is refused \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.2em}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+TIER = {"read_offer": "read", "save_draft": "undo",
+        "send_email": "ask", "pay_deposit": "ask"}
+LIMIT = {"pay_deposit": 2000}
+
+def tier(tool, args):
+    level = TIER.get(tool, "never")
+    if tool in LIMIT:
+        amount = args.get("amount")
+        if type(amount) not in (int, float) or not (
+                0 < amount <= LIMIT[tool]):
+            return "never"
+    return level
+\end{lstlisting}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item The question for each tool: what is the worst that one call can do, and who can repair it?
+        \item The tier can depend on the \textbf{arguments}. A deposit above 2,000 is refused before anybody is asked, and so is one without a readable amount.
+        \item A tool that is missing from the table is refused.
+        \item The table belongs to the program. The model can read it, and no text that it writes changes it.
+        \item Every agent of a team passes the same table. A worker must not get around it by asking a colleague with more rights.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Approve, Edit, Reject}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{tcolorbox}[title={\footnotesize A request nobody can judge}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize The agent wants to complete the booking. Continue?
+      \end{tcolorbox}
+      \vspace{0.2em}
+      \begin{tcolorbox}[title={\footnotesize A request with the exact arguments}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize
+        \begin{tabular}{@{}ll@{}}
+          \textbf{Tool} & \texttt{pay\_deposit} \\
+          \textbf{amount} & 480 euros \\
+          \textbf{to} & Birch House, account on file \\
+          \textbf{purpose} & workshop, 12 and 13 May \\
+          \textbf{Undo} & not possible after 28 April \\
+          \textbf{Source} & \texttt{offers/birch.txt} \\
+          \textbf{Expires} & today, 16:30 \\
+        \end{tabular}
+
+        \vspace{0.3em}
+        [Approve] \quad [Edit] \quad [Reject]
+      \end{tcolorbox}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item The program fills the card from the \textbf{call} that will run. Text by the model may stand beside it, marked as its own explanation.
+        \item \textbf{Approve:} exactly this call runs, once.
+        \item \textbf{Edit:} the person changes an argument. The old request ends, and the new call is checked and shown again.
+        \item \textbf{Reject:} nothing runs. The agent gets the reason and may propose something else. The same call again is refused without a new question.
+        \item \textbf{No answer} counts as no. When the request expires, it is closed.
+        \item The person must know the matter and have the right to decide. The one who asked for the payment does not approve it.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Approval Bound to Its Arguments}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+requests = {}    # in practice: a database table
+
+def propose(run, step, tool, args, now, wait=24*3600):
+    if tier(tool, args) != "ask":
+        raise ValueError("not a case for a person")
+    rid, text = f"{run}/{step}", json.dumps(args)
+    r = requests.setdefault(rid, {
+        "tool": tool, "args": text,
+        "until": now + wait, "status": "waiting"})
+    if (r["tool"], r["args"]) != (tool, text):
+        raise ValueError("this step asked something else")
+    return rid
+
+def decide(rid, answer, now):
+    r = requests[rid]
+    if r["status"] == "waiting":
+        good = answer == "approve" and now < r["until"]
+        r["status"] = "approved" if good else "refused"
+    return r["status"]
+\end{lstlisting}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item The arguments are stored as text. Nothing can change them between the question and the call.
+        \item The number of the request, \texttt{rid}, is made from the \textbf{run and the step}. A step that runs again gets its old request back, open or finished, so nobody is asked twice.
+        \item Other arguments under the same number are an error. After an \textbf{edit}, the new call is a new step with its own request.
+        \item A late answer, and any word except ``approve'', end in ``refused''.
+        \item The request is open for \textbf{one day} here. Choose a time that a person can keep, and no longer than the offer is valid.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Executing an Approved Call}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def execute(rid, call_tool, now):
+    r = requests.get(rid, {"status": "unknown"})
+    if r["status"] != "approved":
+        return r["status"]
+    if now >= r["until"]:
+        return "too late"
+    out = call_tool(r["tool"], json.loads(r["args"]), rid)
+    r["status"] = "done"
+    return out
+\end{lstlisting}
+      \vspace{0.3em}
+      {\centering\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.0cm} l l@{}}
+        \toprule
+        \textbf{Request} & \textbf{Returned} & \textbf{Paid} \\
+        \midrule
+        no answer yet & waiting & no \\
+        rejected, or answered too late & refused & no \\
+        approved, but the day is over & too late & no \\
+        a number that nobody proposed & unknown & no \\
+        \addlinespace[0.2em]
+        approved, first call & reply of the tool & \textbf{once} \\
+        approved, second call & done & not again \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \texttt{execute} takes only the number of the request. The tool and the arguments come from the \textbf{stored} request.
+        \item \texttt{call\_tool} must \textbf{raise} an error when it fails. A function that returns the failure as a sentence, as an agent loop does for its model, would make an unpaid request look ``done''.
+        \item After an error the status stays ``approved'', and the call can be tried again until the time is up.
+        \item \texttt{rid} is also the \textbf{idempotency key}. With it, the receiver does not pay twice if the payment went through before the error.
+        \item Still missing: who decided, and a lock against two processes at once.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Interrupt and Resume}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.0cm, minimum height=0.75cm},
+      act/.style={box, fill=green!14}, que/.style={box, fill=orange!16}, sav/.style={box, fill=blue!12}]
+    \node[anchor=west, font=\sffamily\footnotesize\bfseries] at (-1.1,3.0) {First run};
+    \node[act] (a1) at (0,2.1) {tell the team\\by e-mail};
+    \node[que] (b1) at (3.0,2.1) {ask a person};
+    \node[sav] (s) at (6.4,2.1) {save the state,\\stop the program};
+    \draw[->] (a1) -- (b1);
+    \draw[->] (b1) -- node[above] {pause} (s);
+    \node[align=center] at (9.8,2.1) {hours pass};
+    \node[anchor=west, font=\sffamily\footnotesize\bfseries] at (-1.1,0.95) {Second run, with the answer};
+    \node[act, draw=KAred, very thick] (a2) at (0,0.05) {tell the team\\by e-mail};
+    \node[que] (b2) at (3.0,0.05) {answer:\\approve};
+    \node[act] (c2) at (6.4,0.05) {pay};
+    \draw[->] (a2) -- (b2);
+    \draw[->] (b2) -- (c2);
+    \node[KAred, align=center] at (9.8,0.05) {the e-mail goes out\\a second time};
+  \end{tikzpicture}
+
+  \vspace{0.3em}
+  \raggedright
+  \begin{itemize}\footnotesize\itemsep0.3em
+    \item A person may need hours to answer. The program should not wait in memory: it saves the state, ends, and continues when the answer arrives.
+    \item In LangGraph, \texttt{interrupt()} pauses a step, and \texttt{Command(resume=...)} brings the answer. A \textbf{checkpointer}, the part that stores checkpoints, is needed for this.
+    \item The step then starts \textbf{again from its beginning}. After the program has ended, Python cannot jump back into the middle of a function. Everything before the question runs a second time.
+  \end{itemize}
+  \src{LangGraph documentation, ``Interrupts,'' read in December 2026, \href{https://docs.langchain.com/oss/python/langgraph/interrupts}{docs.langchain.com}: ``the runtime restarts the entire node from the beginning.''}
+\end{frame}
+
+\begin{frame}[fragile]{The Double E-Mail, and Two Repairs}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.54\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+class Pause(Exception):
+    """A person has to answer first."""
+
+def run_step(step, answers):
+    def ask(question):
+        if question not in answers:
+            raise Pause(question)
+        return answers[question]
+    try:
+        return step(ask)
+    except Pause as p:
+        return f"waiting: {p}"
+
+def book(ask):
+    send_email("a payment is waiting")
+    if ask("Pay 480 euros?") == "approve":
+        pay(480)
+    return "finished"
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+run_step(book, {})
+run_step(book, {"Pay 480 euros?": "approve"})
+-> 2 e-mails, 1 payment
+\end{lstlisting}
+    \column{0.43\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item In two points this small version equals the library: a pause is an exception, and the step is called again from its beginning.
+        \item \textbf{It differs} in how it finds an answer: here by the text of the question, in LangGraph by the \textbf{order} of the questions. There a step must keep that order.
+        \item \textbf{Repair 1.} Put the e-mail in a step of its own, before this one. Its checkpoint is saved, so it does not run again.
+        \item \textbf{Repair 2.} Give the e-mail an idempotency key that is the same in both runs.
+        \item \textbf{A trap.} A step with \texttt{except Exception} around the question also catches the pause. The step goes on without an answer.
+        \item The payment still needs its key: the program can crash between the payment and the checkpoint.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Handing the Case to a Person}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Hand-over package, filled by the program}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize
+        \begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{4.6cm}@{}}
+          \textbf{Request} & the person's own words, unchanged \\
+          \addlinespace[0.25em]
+          \textbf{Stopped by} & call budget used up in the search for a hall \\
+          \addlinespace[0.25em]
+          \textbf{Done} & 6 offers read, 1 e-mail sent to Fern House at 10:42 \\
+          \addlinespace[0.25em]
+          \textbf{Not done} & no hall booked, nothing paid \\
+          \addlinespace[0.25em]
+          \textbf{Unknown} & time-out while reserving at Birch House: the reservation may exist \\
+          \addlinespace[0.25em]
+          \textbf{Found} & facts with their sources, and the open disputes \\
+          \addlinespace[0.25em]
+          \textbf{To decide} & accept 70 seats, or raise the budget? \\
+          \addlinespace[0.25em]
+          \textbf{Trace} & a link to the full record of the run \\
+        \end{tabular}
+      \end{tcolorbox}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \textbf{When:} no permission, a budget used up, a dispute that matters, a topic outside the task, or a person who asks for a human.
+        \item The person should be able to act in a minute, without reading the whole conversation.
+        \item ``Done'' and ``Unknown'' matter most. Without them somebody books the hall a second time.
+        \item Fill the package from the \textbf{log}. A summary by the model may report an e-mail that was never sent.
+        \item Tell the user what happens next: who has the case, and by when.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Keeping People Attentive}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item Anthropic reports that users of its coding agent accepted \textbf{93\%} of the permission questions, and that after a while people stop looking closely.
+        \item A high rate of approval has two explanations: the agent is good, or nobody reads. The rate alone cannot tell them apart.
+        \item \textbf{Ask less.} Let the undo tier run. Group ten equal small requests into one list.
+        \item \textbf{Ask better.} Show what is unusual: a new receiver, an amount above the normal range.
+        \item \textbf{Never preselect ``approve''.} For a large payment, let the person type the amount.
+        \item \textbf{Limit the number} of decisions per person and hour. When the queue is full, requests wait or expire. None passes.
+      \end{itemize}
+    \column{0.44\textwidth}
+      \vspace{0.1em}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{2.8cm}}
+        \toprule
+        \textbf{Measure} & \textbf{A warning sign} \\
+        \midrule
+        time per decision & two seconds for a long card \\
+        \addlinespace[0.3em]
+        test requests with a planted error & they are approved \\
+        \addlinespace[0.3em]
+        share of edits & zero over many weeks \\
+        \addlinespace[0.3em]
+        expired requests & many: wrong person, or too many questions \\
+        \addlinespace[0.3em]
+        approvals per person & one person gives almost all \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      {\footnotesize Test requests are agreed with the team in advance, and they can never run.\par}
+  \end{columns}
+  \src{Anthropic, ``How we built Claude Code auto mode,'' 2026, \href{https://www.anthropic.com/engineering/claude-code-auto-mode}{anthropic.com/engineering}: ``in practice users accept 93\% of them anyway.''}
+\end{frame}

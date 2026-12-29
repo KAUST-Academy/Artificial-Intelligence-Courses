@@ -1,0 +1,142 @@
+\section{Execution Shape}
+
+\begin{frame}{Sequence, Parallel, Graph}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      b/.style={draw, align=center, minimum height=0.55cm, inner sep=0pt, anchor=west},
+      r/.style={b, fill=green!14}, m/.style={b, fill=blue!12}]
+    \node[font=\sffamily\footnotesize\bfseries, anchor=west] at (0,3.0) {Sequence};
+    \node[r, minimum width=1.2cm] at (0,2.4) {A};
+    \node[r, minimum width=2.0cm] at (1.2,1.8) {B};
+    \node[m, minimum width=0.8cm] at (3.2,1.2) {C};
+    \node[anchor=west] at (0,0.45) {3 + 5 + 2 = 10 minutes};
+    \node[font=\sffamily\footnotesize\bfseries, anchor=west] at (5.0,3.0) {Parallel};
+    \node[r, minimum width=1.2cm] at (5.0,2.4) {A};
+    \node[r, minimum width=2.0cm] at (5.0,1.8) {B};
+    \node[m, minimum width=0.8cm] at (5.0,1.2) {C};
+    \node[anchor=west] at (5.0,0.45) {longest of 3, 5, 2 = 5 minutes};
+    \node[font=\sffamily\footnotesize\bfseries, anchor=west] at (9.8,3.0) {Graph};
+    \node[r, minimum width=1.2cm] at (9.8,2.4) {A};
+    \node[r, minimum width=2.0cm] at (9.8,1.8) {B};
+    \node[m, minimum width=0.8cm] at (11.8,1.2) {C};
+    \node[anchor=west] at (9.8,0.45) {longest of 3, 5, then 2 = 7 minutes};
+    \draw[gray!60, ->] (0,0.8) -- (4.4,0.8) node[right, inner sep=1pt] {t};
+    \draw[gray!60, ->] (5.0,0.8) -- (9.0,0.8) node[right, inner sep=1pt] {t};
+    \draw[gray!60, ->] (9.8,0.8) -- (13.2,0.8) node[right, inner sep=1pt] {t};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \begin{itemize}\itemsep0.35em
+    \item \textbf{Two steps are independent} when neither uses a result of the other and neither changes something that the other reads or writes.
+    \item The data decide the shape. If C compares A and B, no program can start C first.
+    \item A \textbf{dependency graph} has one node per step. An arrow from A to C means that C needs the result of A. There are no circles.
+    \item Parallel steps save \textbf{time}. The number of tokens stays the same.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Look for Hidden Dependencies}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Looks parallel, is a sequence}, colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize ``Plan my trip'': one worker for the flight, one for the hotel, one for the calendar.
+        \begin{itemize}\itemsep0.2em
+          \item The flight needs free days from the calendar.
+          \item The hotel needs the arrival time of the flight.
+          \item Started together, they return a flight on a day with an exam.
+        \end{itemize}
+      \end{tcolorbox}
+    \column{0.49\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Really parallel}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize ``Which hall can we book?'': one worker reads the offers, one the booking rules, one the budget.
+        \begin{itemize}\itemsep0.2em
+          \item Three different sources, all fixed before the start.
+          \item All three workers only read.
+          \item No worker needs an answer from another.
+        \end{itemize}
+      \end{tcolorbox}
+  \end{columns}
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item \textbf{A test for each pair:} could the result of one change what the other should do? If yes, draw an arrow.
+    \item Two workers that write to the same file, calendar or account are dependent, even if they never exchange a word.
+    \item Workers also share limits: calls per minute, and one graphics card. Then parallel work waits in a queue.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The Critical Path, a Worked Example}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.0cm, minimum height=0.8cm},
+      r/.style={box, fill=green!14}, m/.style={box, fill=blue!12}, c/.style={->, very thick, KAred}]
+    \node[r] (o) at (0,2.0) {read offers\\\textbf{4}};
+    \node[r] (l) at (0,1.0) {read rules\\\textbf{2}};
+    \node[r] (b) at (0,0.0) {read budget\\\textbf{1}};
+    \node[m] (s) at (3.6,2.0) {choose halls\\\textbf{3}};
+    \node[m] (k) at (7.2,1.0) {check costs\\\textbf{1}};
+    \node[m] (w) at (10.6,1.0) {write memo\\\textbf{2}};
+    \draw[c] (o) -- (s);
+    \draw[->] (l) -- (s);
+    \draw[->] (b) -- (k);
+    \draw[c] (s) -- (k);
+    \draw[c] (k) -- (w);
+  \end{tikzpicture}
+
+  \vspace{0.4em}
+  {\footnotesize Minutes per step, invented. Red: the \textbf{critical path}, the chain of steps with the longest total time.\par}
+  \vspace{0.2em}
+  {\centering\scriptsize
+  \begin{tabular}{lrl}
+    \toprule
+    \textbf{Case} & \textbf{Minutes} & \textbf{Why} \\
+    \midrule
+    one step after the other & 13 & $4+2+1+3+1+2$ \\
+    independent steps in parallel & \textbf{10} & $4+3+1+2$, the critical path \\
+    \addlinespace[0.2em]
+    rules read in 1 minute instead of 2 & 10 & this step is not on the path \\
+    offers read in 1 minute instead of 4 & 8 & the path now starts with the rules: $2+3+1+2$ \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.2em}
+  \begin{itemize}\footnotesize\itemsep0.2em
+    \item Only a faster step \textbf{on} the path shortens the run, and only until another chain is longer. Here 3 minutes less work saved 2.
+    \item With any number of workers the run cannot be shorter than the critical path.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Running a Graph}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.57\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+from concurrent.futures import (
+    FIRST_COMPLETED, ThreadPoolExecutor, wait)
+
+def run_graph(needs, work, workers=4):
+    order = TopologicalSorter(needs)
+    order.prepare()          # raises on a circle
+    results, running = {}, {}
+    with ThreadPoolExecutor(workers) as pool:
+        while order.is_active():
+            for step in order.get_ready():
+                given = {n: results[n]
+                         for n in needs[step]}
+                job = pool.submit(work, step, given)
+                running[job] = step
+            done, _ = wait(running,
+                           return_when=FIRST_COMPLETED)
+            for job in done:
+                step = running.pop(job)
+                results[step] = job.result()
+                order.done(step)
+    return results
+\end{lstlisting}
+    \column{0.41\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \texttt{needs} maps every step to the steps it waits for. \texttt{get\_ready} gives the steps whose needs are done.
+        \item A step starts as soon as its own needs are met. It does not wait for the whole first group.
+        \item \texttt{work} receives only the results that the step needs.
+        \item \textbf{Failures.} If \texttt{work} raises an error, \texttt{result()} raises it again here, and the finished results are lost. So \texttt{work} must catch errors and return them as a gap.
+        \item \textbf{Steps that write} still start after a gap. They must look at their inputs first and stop when one is a gap.
+        \item \textbf{Time-outs} belong inside \texttt{work} as well: a running thread cannot be stopped from outside.
+      \end{itemize}
+  \end{columns}
+\end{frame}

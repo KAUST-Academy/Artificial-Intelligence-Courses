@@ -1,0 +1,145 @@
+\section{Better Queries}
+
+\begin{frame}{``How Long Is It?''}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.42\textwidth}
+      \begin{tcolorbox}[title={\footnotesize A conversation}, colframe=gray!70!black, colback=gray!5, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize \textbf{Person:} Tell me about parental leave.\\[0.2em]
+        \textbf{Assistant:} \ldots\\[0.2em]
+        \textbf{Person:} How long is it, and does it count as annual leave?
+      \end{tcolorbox}
+      \vspace{0.3em}
+      \begin{tcolorbox}[title={\footnotesize Rewritten for the search}, colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize How long is parental leave, and does parental leave count as annual leave?
+      \end{tcolorbox}
+    \column{0.55\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item The search sees one string. It does not know the conversation, so ``it'' finds nothing useful.
+        \item \textbf{Option 1:} put earlier turns in front of the question. Free, but an old topic pulls the search back when the person moves on.
+        \item \textbf{Option 2:} let the model rewrite the question so that it stands alone. One more model call, and the rewrite can change the meaning.
+        \item \textbf{Option 3:} give the agent the search as a tool. It then writes the query itself, with the whole conversation in view.
+        \item Use the rewritten question for the \textbf{search}, and the person's own words for the \textbf{answer}.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What the Missing Name Costs}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[xbar, width=5.6cm, height=4.6cm, xmin=0, xmax=128, bar width=8pt,
+            symbolic y coords={alone,turn,rewritten,original}, ytick={alone,turn,rewritten,original}, y dir=reverse,
+            yticklabels={follow-up alone,earlier turn in front,rewritten by the model,original question},
+            tick label style={font=\scriptsize}, xtick=\empty, axis x line=none, axis y line*=left,
+            y axis line style={gray}, nodes near coords, nodes near coords style={font=\scriptsize}, enlarge y limits=0.18]
+          \addplot[fill=KAUSTcyan!55, draw=none] coordinates {(14,alone) (117,turn) (114,rewritten) (116,original)};
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize Our test: right passage among the first three, of 120 questions from the scoring half. We kept only questions that are correct English with ``it''.\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item We put ``it'' in place of the topic: ``When was it created?'' One earlier turn names the topic: ``Tell me about Nagoya Castle.''
+        \item Alone, the follow-up question finds the passage in 14 of 120 cases.
+        \item Both repairs bring almost everything back. The differences between 114, 116 and 117 are too small to choose by.
+        \item The model left ``it'' in 4 of the 120 questions: ``How large is it?'' for the water rail, a bird. Code can look for such words before the search.
+        \item One turn and one topic is the easy case. When people change the topic, the earlier turn can mislead.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.4em}
+  \takeaway{Start with the cheap repair. Pay for a rewriting model when your own conversations show that it does better.}
+\end{frame}
+
+\begin{frame}{Two Questions in One}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      b/.style={draw, rounded corners=0.08cm, align=center, inner sep=4pt, text width=3.0cm},
+      s/.style={b, fill=green!12}, m/.style={b, fill=blue!10}]
+    \node[font=\sffamily\footnotesize\bfseries] at (0,2.2) {Independent parts};
+    \node[m, text width=5.2cm] (q) at (0,1.5) {Is parental leave longer than annual leave?};
+    \node[s, text width=2.3cm] (a) at (-1.6,0.2) {length of parental leave};
+    \node[s, text width=2.3cm] (b) at (1.6,0.2) {length of annual leave};
+    \node[m, text width=2.3cm] (c) at (0,-1.1) {compare};
+    \draw[->] (q) -- (a);
+    \draw[->] (q) -- (b);
+    \draw[->] (a) -- (c);
+    \draw[->] (b) -- (c);
+    \node[font=\sffamily\footnotesize\bfseries] at (7.2,2.2) {Dependent parts};
+    \node[m, text width=5.2cm] (r) at (7.2,1.5) {What is the hotel limit in the city of our newest office?};
+    \node[s, text width=2.5cm] (d) at (5.6,0.2) {which office is the newest?};
+    \node[s, text width=2.5cm] (e) at (9.0,0.2) {hotel limit in \emph{that city}};
+    \node[m, text width=2.3cm] (f) at (7.2,-1.1) {answer};
+    \draw[->] (r) -- (d);
+    \draw[->, thick, KAred] (d) -- (e);
+    \draw[->] (e) -- (f);
+  \end{tikzpicture}
+
+  \vspace{0.1em}
+  \begin{itemize}\footnotesize\itemsep0.2em
+    \item One search for a compound question often finds one half only. \textbf{Decomposition} searches for each part alone. Independent parts can run in parallel; a dependent part has to wait for the first result.
+    \item Press et al.\ asked GPT-3 models questions made of two facts. Of those whose two parts a model answered correctly, it failed the whole about 40\% of the time, for small and large models alike.
+    \item If one part finds nothing, answer the other part and name the gap.
+  \end{itemize}
+  \src{Press et al., ``Measuring and Narrowing the Compositionality Gap in Language Models,'' Findings of EMNLP 2023, \href{https://arxiv.org/abs/2210.03350v3}{arXiv:2210.03350v3}, Section~1.}
+\end{frame}
+
+\begin{frame}[fragile]{From Words to a Filter}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.56\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+import json
+from datetime import date
+FIELDS = {"query", "kind", "since", "before"}
+KINDS = (None, "handbook", "news", "form")
+
+def read_request(reply):
+    """The model's JSON as a checked search request."""
+    r = json.loads(reply)
+    if not isinstance(r, dict) or set(r) - FIELDS:
+        raise ValueError("unknown field")
+    q = r.get("query")
+    if not isinstance(q, str) or not q.strip():
+        raise ValueError("no query")
+    if r.get("kind") not in KINDS:
+        raise ValueError("unknown kind")
+    for key in ("since", "before"):
+        if r.get(key) is not None:
+            r[key] = date.fromisoformat(str(r[key]))
+    first = r.get("since") or date.min
+    if r.get("before") and first >= r["before"]:
+        raise ValueError("empty period")
+    return r
+\end{lstlisting}
+    \column{0.41\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item ``News about remote work \textbf{after January 2024}'': no vector knows what ``after'' means. A date is a job for a filter.
+        \item The model writes JSON, and code checks each field. This is often called a \textbf{self-query}.
+        \item An unknown field is an error. If it were ignored, the search would run without the filter that the person asked for.
+        \item Tell the person which filter was used: ``news since 1 February 2024''.
+        \item If the filter leaves no page, say that, and offer the search without it.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{After January Does Not Include January}
+
+  {\centering\small
+  \begin{tabular}{lll}
+    \toprule
+    \textbf{The person writes} & \texttt{since} (included) & \texttt{before} (not included) \\
+    \midrule
+    since January 2024 & 2024-01-01 & \\
+    after January 2024 & \textbf{2024-02-01} & \\
+    in January 2024 & 2024-01-01 & 2024-02-01 \\
+    before January 2024 & & 2024-01-01 \\
+    until the end of January 2024 & & 2024-02-01 \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.7em}
+  \begin{itemize}\itemsep0.4em
+    \item Include the start and leave out the end. Then nobody has to know whether a month has 28 or 31 days, and two neighbouring periods never share a page.
+    \item Put this table into the prompt, and test the model on such phrases. The mistake is quiet: the search still returns pages.
+    \item ``Last month'' needs today's date in the prompt. Is the date the day of writing or the day from which the rule is valid? Store both if they differ.
+  \end{itemize}
+\end{frame}

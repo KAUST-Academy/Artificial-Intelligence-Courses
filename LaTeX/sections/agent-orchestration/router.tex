@@ -1,0 +1,162 @@
+\section{The Router}
+
+\begin{frame}[fragile]{A Router Picks One Specialist}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \centering
+      \vspace{0.3em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum width=1.6cm, minimum height=0.6cm},
+          w/.style={box, fill=green!14}]
+        \node[box, fill=gray!12] (q) at (0,1.6) {request};
+        \node[box, fill=orange!16] (r) at (2.2,1.6) {router};
+        \node[w] (a) at (4.6,3.2) {IT};
+        \node[w] (b) at (4.6,2.4) {HR};
+        \node[w] (c) at (4.6,1.6) {finance};
+        \node[w] (d) at (4.6,0.8) {facilities};
+        \node[box, fill=KAred!12] (p) at (4.6,0.0) {a person};
+        \draw[->] (q) -- (r);
+        \draw[->] (r.east) -- (a.west);
+        \draw[->] (r.east) -- (b.west);
+        \draw[->] (r.east) -- (c.west);
+        \draw[->] (r.east) -- (d.west);
+        \draw[->, dashed] (r.east) -- (p.west);
+      \end{tikzpicture}
+
+      \vspace{0.4em}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item A \textbf{router} is one cheap decision: which specialist gets the whole request? It plans nothing and solves nothing.
+        \item It fits when the requests fall into clear groups. Each specialist then has a short prompt and few tools.
+      \end{itemize}
+    \column{0.50\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+You sort requests to a university service desk.
+IT: computers, accounts, software, network
+HR: contracts, leave, sickness, training, hiring
+FINANCE: payments, invoices, budgets,
+  salary amounts, taxes
+FACILITIES: buildings, rooms, furniture, keys,
+  cleaning
+PERSON: unclear requests, requests for two or more
+  teams, and anything else
+
+Request: {request}
+
+Answer with one word: IT, HR, FINANCE, FACILITIES
+or PERSON.
+\end{lstlisting}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item Each label says what belongs to it. The last one catches the rest.
+        \item The answer is one word that a program can check. HR means human resources, the staff office.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Rules First, and a Bug}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+KEYS = {
+    "HR": ["pto", "hiring", "leave"],
+    "IT": ["password", "vpn", "bug"],
+    "FINANCE": ["invoice", "budget", "refund"],
+    "FACILITIES": ["room", "key", "heating"]}
+
+def by_substring(text):              # wrong
+    for team, keys in KEYS.items():
+        if any(k in text.lower() for k in keys):
+            return team
+    return None
+\end{lstlisting}
+      \vspace{0.2em}
+      {\centering\scriptsize
+      \begin{tabular}{lll}
+        \toprule
+        \textbf{Request} & \textbf{Sent to} & \textbf{Because of} \\
+        \midrule
+        My la\textcolor{KAred}{pto}p will not start. & HR & pto \\
+        The \textcolor{KAred}{key}board \ldots{} is broken. & FACILITIES & key \\
+        Please de\textcolor{KAred}{bug} the budget sheet \ldots & IT & bug \\
+        There are wet \textcolor{KAred}{leave}s in front \ldots & HR & leave \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A few keywords can answer obvious requests without a model call. Rules cost nothing, and they give the same answer each time.
+        \item PTO stands for paid time off.
+        \item \texttt{"pto" in "laptop"} is true. The test compares letters and knows nothing about words.
+        \item The rule runs \textbf{before} the model, so nothing corrects it. The person with the broken laptop gets an answer about holidays.
+        \item The order of the teams also decides: ``debug the budget sheet'' contains keywords of two teams, and the first one wins.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Repaired Router}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+URGENT = {"fire", "smoke", "hurt", "injured",
+          "threat", "threatens", "threatening"}
+
+def words(text):
+    return set(re.findall(r"[a-z]+", text.lower()))
+
+def by_rule(text):
+    teams = [t for t, keys in KEYS.items()
+             if words(text) & set(keys)]
+    return teams[0] if len(teams) == 1 else None
+
+def route(text, ask_model):
+    if words(text) & URGENT:
+        return "PERSON"
+    team = by_rule(text)
+    if team:
+        return team
+    prompt = PROMPT.replace("{request}", text)
+    try:
+        team = ask_model(prompt).strip(" .\n").upper()
+    except Exception:
+        return "PERSON"
+    return team if team in KEYS else "PERSON"
+\end{lstlisting}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Urgent words come first.} ``Somebody is hurt in room 204'' contains ``room'' and would go to FACILITIES. No list is complete, so show an emergency number too.
+        \item \textbf{Whole words:} ``laptop'' matches nothing.
+        \item \textbf{Exactly one team:} with two teams the rule stays silent, and the model decides.
+        \item \textbf{Fail towards a person.} No answer, an unknown label and a long sentence all end with a person. A general agent would hide the failure.
+        \item \texttt{replace} also works with JSON braces in the prompt, where \texttt{format} raises an error.
+        \item \textbf{What whole words do not repair:} ``Please leave the lights on'' still goes to HR. Use keywords with one meaning, and test each.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Measuring a Router}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.53\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{@{}l ccccc c@{}}
+        \toprule
+        & \multicolumn{5}{c}{\textbf{The model said}} & \\
+        \textbf{Right team} & IT & HR & FIN. & FAC. & PERS. & \textbf{Right} \\
+        \midrule
+        IT & \textbf{11} & 0 & 0 & 1 & 6 & 11 of 18 \\
+        HR & 0 & \textbf{3} & 0 & 0 & \textcolor{KAred}{15} & \textcolor{KAred}{3 of 18} \\
+        FINANCE & 0 & 0 & \textbf{14} & 1 & 3 & 14 of 18 \\
+        FACILITIES & 0 & 0 & 0 & \textbf{17} & 1 & 17 of 18 \\
+        PERSON & 2 & 1 & 0 & 0 & \textbf{15} & 15 of 18 \\
+        \midrule
+        all & & & & & & \textbf{60 of 90} \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.4em}
+      {\scriptsize Our test: Qwen3.5-2B, greedy, the prompt shown before, no rules, 90 invented requests, 18 per label: 50 written before any run, 40 after we had read the errors on the first 50. 95\% interval for the total: 56 to 76\%, the range of true rates that fits this result. One small model, one prompt, one author.\par}
+    \column{0.44\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{One number hides the problem.} 67\% in total, and 17\% for HR. Make a table with one row per team.
+        \item \textbf{The two kinds of error differ.} 25 requests went to a person without need: slow, but safe. 5 went to a wrong team or missed the person who should have seen them.
+        \item A possible reason for the HR row: the label is called PERSON, and staff questions are about persons. We changed only the name, and the total on the 40 newer requests fell from 26 to 20.
+        \item \textbf{The keyword rules}, without the list of urgent words, answered 12 of the 90, 11 of them rightly. Rules and model together: again 60 right, with 12 fewer calls. But one request that needed a person now went to HR.
+      \end{itemize}
+  \end{columns}
+\end{frame}

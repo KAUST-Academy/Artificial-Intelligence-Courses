@@ -1,0 +1,227 @@
+\section{Search as a Tool}
+
+\begin{frame}{A Fixed Pipeline or a Tool?}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      b/.style={draw, rounded corners=0.08cm, align=center, minimum height=0.6cm, inner sep=4pt},
+      m/.style={b, fill=blue!12}, s/.style={b, fill=green!14}]
+    \node[anchor=east, font=\sffamily\footnotesize\bfseries] at (-0.6,1.3) {Pipeline};
+    \node[b, fill=gray!12] (q1) at (0.4,1.3) {question};
+    \node[s] (s1) at (3.2,1.3) {search};
+    \node[m] (m1) at (6.0,1.3) {model};
+    \node[b, fill=gray!12] (a1) at (8.8,1.3) {answer};
+    \draw[->] (q1) -- (s1);
+    \draw[->] (s1) -- (m1);
+    \draw[->] (m1) -- (a1);
+    \node[anchor=east, font=\sffamily\footnotesize\bfseries] at (-0.6,-0.4) {Tool};
+    \node[b, fill=gray!12] (q2) at (0.4,-0.4) {question};
+    \node[m] (m2) at (3.2,-0.4) {model};
+    \node[s] (s2) at (6.0,-0.4) {search};
+    \node[b, fill=gray!12] (a2) at (3.2,-1.4) {answer};
+    \draw[->] (q2) -- (m2);
+    \draw[->] (m2.north east) to[bend left=25] node[above] {query} (s2.north west);
+    \draw[->] (s2.south west) to[bend left=25] node[below] {passages} (m2.south east);
+    \draw[->] (m2) -- (a2);
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  {\footnotesize
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}p{4.8cm}}
+    \toprule
+    & \textbf{Pipeline} & \textbf{Tool} \\
+    \midrule
+    searches & exactly one for each question & none, one or several \\
+    query & the question, perhaps rewritten & written by the model, step by step \\
+    cost & known in advance & varies, needs a limit \\
+    typical mistake & searches when it is useless & answers from memory \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.1em}
+  \begin{itemize}\footnotesize\itemsep0.1em
+    \item Start with the pipeline. It is easier to test, and it is enough when each question needs one page.
+    \item Move to a tool when questions need several sources, or when the next search depends on the last result.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Whether, Where, What, How Often}
+
+  {\centering\footnotesize
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.9cm}}
+    \toprule
+    \textbf{Decision} & \textbf{Example} & \textbf{Who should decide} \\
+    \midrule
+    Whether to search & ``Thank you!'' needs none. ``How many days can I carry over?'' does. & The model, with one hard rule in code: an answer that names the handbook without a search in the same run is sent back. \\
+    \addlinespace[0.45em]
+    Where to search & rule: handbook; my balance: database & The model chooses among tools whose descriptions say what they cover \textbf{and what they do not}. \\
+    \addlinespace[0.45em]
+    What to ask & ``carry over annual leave'' & The model. The tool returns the request it ran, so that the next one can differ. \\
+    \addlinespace[0.45em]
+    How often & a second search after a poor first one & The program: a limit, and a stop when a request comes back. \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.8em}
+  \takeaway{The model decides what is worth reading. The program sets the limit.}
+\end{frame}
+
+\begin{frame}[fragile]{The Contract of a Search Tool}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+{"name": "search_policy",
+ "description": "Search the staff handbook, news
+   and forms. Use it for every question about a
+   rule. It holds no personal data: for leave
+   balances use get_leave_balance.",
+ "parameters": {"type": "object",
+  "additionalProperties": false,
+  "properties": {
+   "query": {"type": "string",
+     "description": "two to six key words"},
+   "kind": {"enum": ["handbook", "news", "form"]},
+   "since": {"type": "string",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+     "description": "first day, included. After
+       January 2024 means 2024-02-01"},
+   "before": {"type": "string",
+     "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+     "description": "first day, not included"}},
+  "required": ["query"]}}
+\end{lstlisting}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.5em
+        \item The parameters are the fields of the checked request. The model fills them in; code checks them again before the search.
+        \item The rule for ``after'' stands where the model needs it, next to the field. The pattern refuses ``January 2024'' before anything runs.
+        \item The result names the request that ran: ``3 passages for \emph{carry over}, news since 2024-02-01''. Without that line the model cannot tell an empty filter from a missing rule.
+        \item A failed search returns an error, never an empty list.
+        \item The login decides which pages can be found. It is not a parameter, so the model cannot change it.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Search, Check, Try Again, Stop}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.56\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def research(question, search, enough, rewrite,
+             rank, write, max_searches=3):
+    request = {"query": question}
+    tried, found = [], {}
+    for _ in range(max_searches):
+        if request in tried:
+            break                     # no new idea
+        tried.append(request)
+        try:
+            for p in search(request):
+                found[p["id"]] = p    # each page once
+        except OSError:               # also time-outs
+            return "failed", "the search did not answer"
+        pages = rank(question, list(found.values()))
+        if pages and enough(question, pages):
+            end, text = write(question, pages)
+            if end != "not found":
+                return end, text
+        request = rewrite(question, tried)
+    return "not found", tried
+\end{lstlisting}
+    \column{0.41\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item \texttt{enough} reads the passages and says whether they hold the answer. A reply that it cannot read counts as ``no''.
+        \item \texttt{rewrite} sees what was tried. A request holds the query \textbf{and} the filter, so the same words without the date are a new idea.
+        \item \texttt{rank} orders old and new pages together. Without it, the budget could cut off what the second search found.
+        \item \texttt{write} is the checked answer. If it refuses, the loop goes on.
+        \item \textbf{Four ends:} ``answer'', ``person'', ``not found'' and ``failed''. Add the error class of your search client if it is no \texttt{OSError}.
+        \item \textbf{Limit:} two or three. Choose it on your tuning questions.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Does the Self-Check Pay?}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Reply to ``Do the passages} & \textbf{passage} & \textbf{article} \\
+        \textbf{state the answer?''} & \textbf{is there} & \textbf{removed} \\
+        \midrule
+        yes & 76 & \textcolor{KAred}{11} \\
+        no & \textcolor{KAred}{26} & 104 \\
+        neither word & 18 & 5 \\
+        \midrule
+        of & 120 & 120 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.4em}
+      {\scriptsize Our test: scoring half, three passages, a separate call, ``reply with one word: yes or no'', cut after 4 tokens. These are the same 120 questions as for the refusal rule.\par}
+      \vspace{0.6em}
+      {\centering\scriptsize
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Goes on to an answer} & \textbf{passage there} & \textbf{article removed} \\
+        \midrule
+        refusal rule alone & 112 & 22 \\
+        self-check alone & 76 & 11 \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item With the article removed, the check lets fewer questions through than the refusal rule, 11 against 22. It also holds back 44 of 120 questions whose passage was there.
+        \item In a loop, each of these 44 causes another search. That costs time, and may find the same passage again.
+        \item 23 replies were neither word. In 21 of them the model began to answer the question, for example ``malaria''. Decide before the test what such a reply means. We count it as ``no''.
+        \item A model that checks itself shares its own blind spots. A larger model or a trained checker may do better. Measure both columns.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{A Retry That Changes the Question}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      b/.style={draw, rounded corners=0.08cm, align=left, inner sep=4pt, text width=3.5cm},
+      q/.style={b, fill=blue!10}, r/.style={b, fill=orange!10}, c/.style={b, text width=3.1cm}]
+    \node[font=\sffamily\footnotesize\bfseries] at (0,1.0) {query};
+    \node[font=\sffamily\footnotesize\bfseries] at (4.6,1.0) {best passage};
+    \node[font=\sffamily\footnotesize\bfseries] at (9.0,1.0) {does it hold the answer?};
+    \node[q] (q1) at (0,0) {parking Cologne office};
+    \node[r] (r1) at (4.6,0) {Parking in Berlin: 20 places, first come, first served};
+    \node[c, fill=KAred!10] (c1) at (9.0,0) {No. Right topic, other city};
+    \node[q] (q2) at (0,-1.5) {parking offices Germany};
+    \node[r] (r2) at (4.6,-1.5) {All German offices except Berlin: book a place one day ahead};
+    \node[c, fill=KAUSTcyan!15] (c2) at (9.0,-1.5) {Yes. Cologne is in Germany and is not Berlin};
+    \draw[->] (q1) -- (r1);
+    \draw[->] (r1) -- (c1);
+    \draw[->] (c1.south) -- ++(0,-0.25) -| (q2.north);
+    \draw[->] (q2) -- (r2);
+    \draw[->] (r2) -- (c2);
+  \end{tikzpicture}
+
+  \vspace{0.6em}
+  \begin{itemize}\itemsep0.35em
+    \item Constructed example. The first passage has a high score, because topic and wording fit. Only reading it shows that the city is wrong.
+    \item The same query again would bring the same passage again. The second query is \textbf{wider}.
+    \item The answer now rests on one more step, ``Cologne is in Germany''. Say it in the answer, so that a person can object.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Models Trained to Search}
+
+  {\centering\footnotesize
+  \begin{tabular}{l>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{4.9cm}}
+    \toprule
+    \textbf{Method} & \textbf{What is trained} & \textbf{What it decides} \\
+    \midrule
+    Self-RAG (2023) & the language model, with special \emph{reflection tokens} & whether to retrieve, whether a passage is relevant, whether it supports the text \\
+    \addlinespace[0.4em]
+    CRAG (2024) & a small separate evaluator of the retrieved documents & correct, incorrect or ambiguous; then use them, search the web, or both \\
+    \addlinespace[0.4em]
+    Adaptive-RAG (2024) & a classifier of the question & no retrieval, one search, or several \\
+    \addlinespace[0.4em]
+    Search-R1 (2025) & the language model, by reinforcement learning with a reward for the final answer & when to search and what to ask, over several turns \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.7em}
+  \begin{itemize}\footnotesize\itemsep0.35em
+    \item A prompt such as ``Is this passage relevant?'' copies the idea of the first two rows. It is not the same method, and the results of the papers do not carry over.
+    \item The four answer the same questions as before: whether, what, how often, and is it enough.
+  \end{itemize}
+  \src{Asai et al., \href{https://arxiv.org/abs/2310.11511v1}{arXiv:2310.11511v1}; Yan et al., \href{https://arxiv.org/abs/2401.15884v3}{arXiv:2401.15884v3}; Jeong et al., NAACL 2024, \href{https://arxiv.org/abs/2403.14403v2}{arXiv:2403.14403v2}; Jin et al., \href{https://arxiv.org/abs/2503.09516v5}{arXiv:2503.09516v5}.}
+\end{frame}

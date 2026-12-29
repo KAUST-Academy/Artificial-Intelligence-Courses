@@ -1,0 +1,182 @@
+\section{Chunks}
+
+\begin{frame}{An Encoder Does Not Read to the End}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item A \textbf{chunk} is one piece of a document: the unit that is encoded, found and cited.
+        \item Every encoder has a \textbf{token limit}. The usual library cuts longer text at the limit and says nothing.
+        \item \textbf{Our test:} one text of about 300 tokens, once with ``The office closes on 23 September.'' added at the end, once with ``Penguins live in the south.'' The encoder gives both the same vector.
+        \item A question about September can never find that chunk by its meaning.
+      \end{itemize}
+    \column{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex]
+        \fill[blue!14] (0,0) rectangle (4.3,0.55);
+        \fill[gray!18] (4.3,0) rectangle (5.6,0.55);
+        \draw (0,0) rectangle (5.6,0.55);
+        \draw[thick, KAred] (4.3,-0.25) -- (4.3,0.85);
+        \node at (2.15,0.27) {read};
+        \node at (4.95,0.27) {cut off};
+        \node[above, KAred] at (4.3,0.85) {token limit};
+      \end{tikzpicture}
+
+      \vspace{0.6em}
+      {\scriptsize
+      \begin{tabular}{lr}
+        \toprule
+        \textbf{Pair of texts} & \textbf{Cosine} \\
+        \midrule
+        with September, with penguins & 1.000000 \\
+        with September, with neither & 1.000000 \\
+        \bottomrule
+      \end{tabular}\par}
+
+      \vspace{0.7em}
+      {\scriptsize
+      \begin{tabular}{lr}
+        \toprule
+        \textbf{Encoder} & \textbf{Default limit, tokens} \\
+        \midrule
+        \texttt{all-MiniLM-L6-v2} & 256 \\
+        \texttt{bge-small-en-v1.5} & 512 \\
+        \bottomrule
+      \end{tabular}\par}
+  \end{columns}
+  \src{Limits from the published \texttt{sentence\_bert\_config.json} files: \href{https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2}{huggingface.co/sentence-transformers/all-MiniLM-L6-v2}, \href{https://huggingface.co/BAAI/bge-small-en-v1.5}{huggingface.co/BAAI/bge-small-en-v1.5}.}
+\end{frame}
+
+\begin{frame}{``Size 1,000'' of What?}
+  \begin{itemize}\footnotesize\itemsep0.35em
+    \item Some splitters count \textbf{characters}, others count \textbf{tokens}. Advice such as ``use chunks of 1,000'' means nothing without the unit.
+    \item In our 3,858 English passages one token of the encoder covers 4.5 characters on average.
+  \end{itemize}
+  \vspace{0.4em}
+  {\centering\small
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{Chunk size} & \textbf{About, in tokens} & \textbf{Read by a 256-token encoder} \\
+    \midrule
+    1,000 characters & 220 & usually all \\
+    4,000 characters & 900 & \textcolor{KAred}{28\%} \\
+    1,000 tokens & 1,000 & \textcolor{KAred}{25\%} \\
+    \bottomrule
+  \end{tabular}\par}
+  {\centering\scriptsize Of 483 pieces of 1,000 characters cut from our passages, 7\% had more than 254 tokens.\par}
+  \vspace{0.4em}
+  \begin{itemize}\footnotesize\itemsep0.35em
+    \item 4,000 characters is the default of one popular splitter, with an overlap of 200.
+    \item Two of the 256 places go to special tokens, so 254 remain for the text.
+    \item Other scripts, code and tables can need more tokens per character. Count with the encoder's own tokenizer.
+  \end{itemize}
+  \src{Defaults of \texttt{TextSplitter} in LangChain, source file \href{https://github.com/langchain-ai/langchain/blob/master/libs/text-splitters/langchain_text_splitters/base.py}{langchain\_text\_splitters/base.py}, read in December 2026.}
+\end{frame}
+
+\begin{frame}[fragile]{Overlap without a Lost Tail}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def windows(n, size, overlap):
+    """Start and end of each chunk of n tokens."""
+    if not 0 <= overlap < size:
+        raise ValueError("overlap must be below size")
+    step = size - overlap
+    starts = range(0, max(n - overlap, 1), step)
+    return [(s, min(s + size, n))
+            for s in starts if s < n]
+
+windows(1500, 500, 50)
+# [(0, 500), (450, 950), (900, 1400), (1350, 1500)]
+\end{lstlisting}
+      \vspace{0.3em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, x=0.0044cm]
+        \draw[->] (0,-0.25) -- (1560,-0.25);
+        \foreach \x in {0,500,1000,1500} {\draw (\x,-0.2) -- (\x,-0.3) node[below] {\x};}
+        \fill[blue!25] (0,1.2) rectangle (500,1.45);
+        \fill[blue!25] (450,0.85) rectangle (950,1.1);
+        \fill[blue!25] (900,0.5) rectangle (1400,0.75);
+        \fill[KAred!55] (1350,0.15) rectangle (1500,0.4);
+        \node[left] at (1340,0.27) {the tail};
+      \end{tikzpicture}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item Neighbouring chunks share some tokens, so a sentence at a border stands whole in one of them if it is shorter than the overlap.
+        \item A common mistake keeps only full windows. Here that would drop tokens 1,401 to 1,500 silently.
+        \item Overlap has a price: the four chunks store 1,650 tokens for a text of 1,500.
+        \item \textbf{Test it:} the union of all chunks must be the whole document, for lengths just below, at and just above the chunk size.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Cut Where the Author Paused}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item A \textbf{recursive splitter} tries strong borders first: paragraph, then line, then sentence, then word. It moves to a weaker border only when a piece is still too long.
+        \item Neighbours of the same level are joined while they fit. LangChain does not join the end of a long paragraph with the next one, so a small chunk can remain.
+        \item \textbf{Check the list of borders.} The LangChain default is paragraph, line, space, character. The step for sentences in the figure has to be added.
+        \item Never cut a table row from its header. Repeat the header in every piece, or keep the table whole.
+      \end{itemize}
+    \column{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.08cm, align=center, minimum height=0.6cm, inner sep=3pt}]
+        \node[box, fill=gray!12, minimum width=5.6cm] (d) at (0,0) {page of 620 tokens, limit 254};
+        \node[box, fill=green!14] (p1) at (-2.0,-1.35) {paragraph 1\\180};
+        \node[box, fill=KAred!12] (p2) at (0.15,-1.35) {paragraph 2\\350};
+        \node[box, fill=green!14] (p3) at (2.2,-1.35) {paragraph 3\\90};
+        \node[box, fill=green!14] (s1) at (-0.75,-2.8) {sentences 1 to 3\\210};
+        \node[box, fill=green!14] (s2) at (1.75,-2.8) {sentences 4 and 5\\140};
+        \draw[->] (d) -- (p1);
+        \draw[->] (d) -- (p2);
+        \draw[->] (d) -- (p3);
+        \draw[->] (p2) -- (s1);
+        \draw[->] (p2) -- (s2);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      {\scriptsize Example numbers. Only the red piece is split further. The result is four chunks of 180, 210, 140 and 90 tokens.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What Travels with a Chunk}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.45\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+{"id": "handbook-12-1",
+ "kind": "handbook",
+ "title": "Annual leave",
+ "page": 12,
+ "date": "2026-01-01",
+ "readers": ["staff"],
+ "parent": "handbook-12",
+ "text": "Annual leave is 30 calendar
+   days per year. Up to 10 unused
+   days move to the next year."}
+\end{lstlisting}
+      \vspace{0.3em}
+      {\footnotesize Only some of these fields are encoded: usually the title and the text.\par}
+    \column{0.52\textwidth}
+      {\scriptsize
+      \begin{tabular}{l>{\raggedright\arraybackslash}p{4.8cm}}
+        \toprule
+        \textbf{Field} & \textbf{What becomes possible} \\
+        \midrule
+        \texttt{title}, \texttt{page} & a citation that a person can open \\
+        \addlinespace[0.25em]
+        \texttt{kind}, \texttt{date} & filters; a decision between two versions \\
+        \addlinespace[0.25em]
+        \texttt{readers} & a search that never touches forbidden pages \\
+        \addlinespace[0.25em]
+        \texttt{parent} & a longer passage for the model to read \\
+        \addlinespace[0.25em]
+        \texttt{id} & a deleted page can also leave the index \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item ``It moves to the next year'' has no subject. The title in front of the text repairs many such chunks.
+        \item Collect these fields when you read the document. Later they are hard to recover.
+      \end{itemize}
+  \end{columns}
+\end{frame}

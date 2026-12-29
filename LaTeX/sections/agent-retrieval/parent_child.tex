@@ -1,0 +1,74 @@
+\section{Parent and Child}
+
+\begin{frame}{Search Small, Read Large}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          c/.style={draw, rounded corners=0.06cm, minimum width=1.35cm, minimum height=0.5cm, fill=blue!10},
+          p/.style={draw, rounded corners=0.1cm, minimum width=4.7cm, minimum height=1.0cm}]
+        \node[p, fill=orange!12] (P1) at (0,0) {};
+        \node[p, fill=gray!8] (P2) at (0,-1.6) {};
+        \node[c] at (-1.5,0) {child 1};
+        \node[c, fill=KAUSTcyan!45] (hit) at (0,0) {child 2};
+        \node[c] at (1.5,0) {child 3};
+        \node[c] at (-1.5,-1.6) {child 4};
+        \node[c] at (0,-1.6) {child 5};
+        \node[c] at (1.5,-1.6) {child 6};
+        \node[anchor=east] at (-2.45,0) {parent A};
+        \node[anchor=east] at (-2.45,-1.6) {parent B};
+        \node[draw, fill=yellow!25] (q) at (0,1.35) {question};
+        \draw[->, thick] (q) -- node[right] {nearest child} (hit);
+        \node[draw, rounded corners=0.1cm, fill=orange!12, minimum width=2.4cm] (m) at (0,-3.0) {the model reads parent A};
+        \draw[->, thick] (P1.east) -- ++(0.45,0) |- (m.east);
+      \end{tikzpicture}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A small chunk has one topic, so its vector is sharp. A large passage gives the model the conditions and the exceptions.
+        \item \textbf{Child chunks} are encoded and searched. Each one knows its \textbf{parent}, the passage that goes into the prompt.
+        \item Several children can lead to the same parent. Send each parent once, at the place of its best child.
+        \item Count $k$ in parents. Three children of one parent are one source.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From Children to Parents}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def parents_of(children, k):
+    """children: best first, each with a parent."""
+    best = []
+    for c in children:
+        if c["parent"] not in best:
+            best.append(c["parent"])
+        if len(best) == k:
+            break
+    return best
+\end{lstlisting}
+      \vspace{0.4em}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item Ask the index for more children than you need. The three best children may share one parent.
+        \item Each child carries the readers of its \textbf{parent}, so the search can filter by them. Checking the parent again afterwards is a second safeguard.
+      \end{itemize}
+    \column{0.47\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Right passage first} & \textbf{whole} & \textbf{children} \\
+        \midrule
+        passages the encoder reads whole & 80.3\% & 80.1\% \\
+        passages over its limit (126) & 54.8\% & \textbf{65.1\%} \\
+        \midrule
+        all 2,068 questions & 78.8\% & 79.2\% \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Our test:} children of whole sentences, up to 128 tokens; the best child stands for its passage.
+        \item For the 126 questions whose passage is too long, 18 got better and 5 got worse ($p = 0.01$, exact paired test). Over all questions there is no clear gain.
+        \item Most of the gain comes from the smaller pieces. In 15 of the 18 cases the answer stood in the part that had been read. Children of that part alone reach 61.9\%.
+        \item Half of all passages have 121 tokens or fewer. They stay one piece, so nothing changes.
+      \end{itemize}
+  \end{columns}
+\end{frame}

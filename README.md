@@ -6,8 +6,8 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 | | |
 |---|---|
 | **Courses** | 7 |
-| **Lecture decks** | 116 (`.tex` sources + built PDFs) |
-| **Slides** | ~7,900 pages |
+| **Lecture decks** | 118 (`.tex` sources + built PDFs) |
+| **Slides** | ~8,000 pages |
 | **Notebooks** | 342 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
 
@@ -28,7 +28,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
-| Agentic AI | 1 | 54 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [2](Labs/Agentic_AI) |
+| Agentic AI | 3 | 162 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [2](Labs/Agentic_AI) |
 
 <details>
 <summary><b>Computer Vision</b> — 33 decks</summary>
@@ -194,11 +194,13 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 </details>
 
 <details>
-<summary><b>Agentic AI</b> — 1 deck</summary>
+<summary><b>Agentic AI</b> — 3 decks</summary>
 
 | # | Deck | Pages |
 |---|---|---:|
 | 01 | Building a Tool-Using Agent | 54 |
+| 02 | Retrieval for Agents | 54 |
+| 03 | Orchestration, Human Oversight and Reliability | 54 |
 
 </details>
 
@@ -249,7 +251,7 @@ need `curl` and ImageMagick if you add a macro-fetched figure.
 Run from the repository root.
 
 ```bash
-./build.sh                                              # all 116 decks
+./build.sh                                              # all 118 decks
 ./build.sh --file Computer_Vision/03_Object_Detection.tex   # one deck
 ./build.sh --prefix 01                                  # deck 01 of every course
 ./build.sh --output some/dir                            # choose the destination
@@ -293,9 +295,9 @@ non-zero if any deck failed.
     ├── Introduction_To_AI/         #  24
     ├── Deep_Learning/              #  12
     ├── Generative_AI/              #   1
-    ├── Agentic_AI/                 #   1
+    ├── Agentic_AI/                 #   3
     ├── preamble/             # packages, commands, beamer_settings (4 files)
-    ├── sections/             # 119 topic dirs, ~1,540 .tex — all slide content
+    ├── sections/             # 121 topic dirs, ~1,570 .tex — all slide content
     ├── images/               # 151 dirs, ~3,060 figures
     ├── style_files/          # logos and .sty helpers
     ├── beamerthemeStanford.sty + 2 more, antbrief.cls
@@ -314,11 +316,11 @@ decks follows the same shape:
 
 ```latex
 \documentclass[10pt, aspectratio=169]{beamer}
-\input{preamble/packages}          % all 116 decks
-\input{preamble/commands}          % all 116 decks
-\input{preamble/beamer_settings}   % all 116 decks
+\input{preamble/packages}          % all 118 decks
+\input{preamble/commands}          % all 118 decks
+\input{preamble/beamer_settings}   % all 118 decks
 \begin{document}
-\input{sections/cover}             % all 116 decks
+\input{sections/cover}             % all 118 decks
 \input{sections/toc}               % 38 of 90
 \input{sections/<topic>/<file>}    % ~13 of these per deck
 \end{document}

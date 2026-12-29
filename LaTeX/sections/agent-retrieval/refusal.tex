@@ -1,0 +1,107 @@
+\section{Refusal}
+
+\begin{frame}{``Nothing Found'' Has Four Causes}
+
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{5.2cm}}
+    \toprule
+    \textbf{Cause} & \textbf{What the program sees} & \textbf{What the person should read} \\
+    \midrule
+    The answer is not in the collection & weak passages for every query & ``I found no rule on dogs in the pages that you may read. Facility services can help.'' \\
+    \addlinespace[0.4em]
+    The query was poor & weak passages for one query & nothing yet: try another query first \\
+    \addlinespace[0.4em]
+    The person may not read the page & the same as in the first row & the same words as in the first row. They stay true. ``You have no access'' would reveal the page. \\
+    \addlinespace[0.4em]
+    The search is down & an error or a timeout & ``The search does not work at the moment.'' Never ``there is no rule''. \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.7em}
+  \begin{itemize}\itemsep0.35em
+    \item The program must keep the last cause apart from the others, all the way to the answer.
+    \item ``There is no rule on dogs'' says more than the program knows. It knows only what it searched.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A Near Miss Invites a Guess}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{tcolorbox}[title={\footnotesize Question: May I carry over sick leave?}, colframe=KAUSTblue!80!black, colback=KAUSTblue!5, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize \textbf{[1] Annual leave.} Up to 10 unused days move to the next year.\\[0.3em]
+        \textbf{[2] Sick leave.} A medical note is needed from the third day.
+      \end{tcolorbox}
+      \begin{tcolorbox}[colframe=KAred!75!black, colback=KAred!5, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize \textbf{Tempting and wrong:} ``Yes, up to 10 days [1].''
+      \end{tcolorbox}
+      \begin{tcolorbox}[colframe=KAUSTcyan!70!black, colback=KAUSTcyan!6, boxrule=0.5pt, left=4pt, right=4pt, top=2pt, bottom=2pt]
+        \scriptsize \textbf{Right:} ``The pages that I found do not say this. The rule on carrying over speaks of annual leave [1].''
+      \end{tcolorbox}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item Both passages are on the topic, and neither holds the answer. Both topics of the question are there.
+        \item Joren et al.\ call a context \textbf{sufficient} when the answer can be read from it. When it is not, the models that they tested invent an answer more often than they decline.
+        \item They also saw correct answers in 35 to 62\% of the cases with insufficient context. The authors think that the model mostly knew the fact already. Your handbook it has never seen.
+        \item A similarity score measures topic. Sufficiency needs a reader: the model itself with a rule, or a separate check.
+      \end{itemize}
+  \end{columns}
+  \src{Joren et al., ``Sufficient Context: A New Lens on Retrieval Augmented Generation Systems,'' \href{https://arxiv.org/abs/2411.06037v3}{arXiv:2411.06037v3}.}
+\end{frame}
+
+\begin{frame}{What a Refusal Rule Stops and What It Costs}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Of 120 questions} & \textbf{no rule} & \textbf{with the rule} \\
+        \midrule
+        \multicolumn{3}{l}{\emph{The right passage is in the prompt}} \\
+        \addlinespace[0.2em]
+        answered & 119 & 112 \\
+        \quad with the gold words & 84 & 86 \\
+        refused & 1 & \textcolor{KAred}{8} \\
+        \midrule
+        \multicolumn{3}{l}{\emph{The whole article was removed}} \\
+        \addlinespace[0.2em]
+        answered & \textcolor{KAred}{71} & \textcolor{KAred}{22} \\
+        refused & 49 & 98 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.4em}
+      {\scriptsize Our test: scoring half. Three passages of up to 400 tokens, the right one among them; gold answers of up to 60 characters. We read all 480 replies and labelled them one by one.\\[0.2em]
+      The rule: ``If the passages do not hold the answer, write exactly: NOT IN THE PASSAGES.''\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item With the article gone, one sentence in the prompt cut the answers from 71 to 22.
+        \item It cost 7 more refusals although the passage was there. The number of answers with the gold words did not fall.
+        \item One of the 22: ``The first race held at the Silverstone Circuit was the 1977 British Grand Prix.'' The removed passage speaks of a race in 1947.
+        \item \textbf{Counting refusals is hard.} Only 23 of the 98 were the exact sentence and nothing else. Without the rule, a word pattern that we had written for this found 37 of the 49. It missed ``None of the provided passages mention \ldots''
+      \end{itemize}
+  \end{columns}
+  \vspace{0.4em}
+  \takeaway{Ask for a separate field, such as \texttt{"found": false}, when code has to act on a refusal.}
+\end{frame}
+
+\begin{frame}{Is the Rule Worth Its Price?}
+
+  {\footnotesize Take the rates of our test and 1,000 questions. Only the share that cannot be answered changes.\par}
+  \vspace{0.5em}
+  {\centering\small
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Cannot be answered} & \textbf{Unsupported answers stopped} & \textbf{Extra refusals} & \textbf{Ratio} \\
+    \midrule
+    \phantom{0}5\%, 50 questions & 20 & 55 & 0.4 \\
+    20\%, 200 questions & 82 & 47 & 1.8 \\
+    50\%, 500 questions & 204 & 29 & 7.0 \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.3em}
+  {\centering\scriptsize Stopped: share $\times$ $(71 - 22)/120$. Extra refusals: rest $\times$ $(8 - 1)/120$. Assumes that the search found every passage that exists. Unsupported: the article was gone, even if the answer was right by luck or memory.\par}
+  \vspace{0.6em}
+  \begin{itemize}\footnotesize\itemsep0.4em
+    \item The same rule is a bargain in one place and a nuisance in another. Count how often people ask things that the collection does not hold.
+    \item Then weigh the two mistakes. If an invented rule on leave costs ten times as much as ``ask the office'', the rule pays in all three rows.
+    \item Report both rates together. ``No unsupported answers'' is easy to reach by refusing everything.
+  \end{itemize}
+\end{frame}

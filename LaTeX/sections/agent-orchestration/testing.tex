@@ -1,0 +1,202 @@
+\section{Testing Your Own Agent}
+
+\begin{frame}{Four Layers of Tests}
+
+  {\centering\scriptsize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{2.3cm}}
+    \toprule
+    \textbf{Layer} & \textbf{Example of a test} & \textbf{Model} & \textbf{When} \\
+    \midrule
+    each tool alone & no result, bad argument, service down & none & every change \\
+    \addlinespace[0.35em]
+    the program around the model & an unreadable reply goes to a person & scripted replies & every change \\
+    \addlinespace[0.35em]
+    each agent alone & the router on 40 requests & the real one & a new prompt or model \\
+    \addlinespace[0.35em]
+    the whole team & is the right hall reserved at the end? & the real one, many runs & before a release \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.5em}
+  \begin{itemize}\footnotesize\itemsep0.35em
+    \item The first two layers are ordinary software tests. They are fast, free and give the same result each time.
+    \item \textbf{End-state check.} Look at the world after the run: one reservation for 12 May, one payment of 480 euros, nothing else. The last message may claim more than what happened.
+    \item Several good paths can lead to the same end state, so do not test for one fixed order of calls. Test a step only when it is a rule: no payment without approval.
+  \end{itemize}
+  \src{Anthropic, ``Demystifying evals for AI agents,'' 2026, \href{https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents}{anthropic.com/engineering}: ``it's often better to grade what the agent produced, not the path it took.''}
+\end{frame}
+
+\begin{frame}[fragile]{Scripted Replies}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def test_bad_replies_go_to_a_person():
+    for reply in ("LEGAL", "", None):
+        assert route("Hi", lambda p: reply) == "PERSON"
+
+def test_payment_runs_once_with_stored_amount():
+    requests.clear()
+    paid, call = [], {"amount": 480}
+    def tool(name, args, key):
+        paid.append(args["amount"])
+    rid = propose("r", 1, "pay_deposit", call, now=0)
+    assert execute(rid, tool, now=1) == "waiting"
+    call["amount"] = 1900
+    decide(rid, "approve", now=2)
+    execute(rid, tool, now=3)
+    execute(rid, tool, now=4)
+    assert paid == [480]
+
+def test_time_is_checked_twice():
+    requests.clear()
+    for step, answered in ((1, 60), (2, 59)):
+        rid = propose("r", step, "send_email", {}, 0, 60)
+        decide(rid, "approve", now=answered)
+        end = execute(rid, None, now=60)   # no tool
+        assert end == ("refused", "too late")[step - 1]
+\end{lstlisting}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item The model is an argument, so a test can put a fixed reply in its place.
+        \item Scripted replies let you test what a good model rarely does: an unknown team, half a JSON object, a time-out, the same call ten times.
+        \item The second test checks three rules: nothing before the approval, the stored amount, and one payment only.
+        \item The third test tries a late answer, and a late call after an answer in time. Each time check in the code has its own case.
+        \item Write a test for each \textbf{harmful} case first. If it still passes after you remove the protection from the code, the test checks nothing.
+        \item These tests say nothing about how often the real model makes such a mistake.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{One Success or Success Every Time}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item The same agent can solve a task in one run and fail in the next. Run each task several times.
+        \item \textbf{pass@$k$}: the chance that \textbf{at least one} of $k$ runs succeeds. It fits when a check can pick the good result.
+        \item $\textbf{pass}^k$: the chance that \textbf{all} $k$ runs succeed. It fits when each run serves a person.
+        \item If a task succeeds with probability $p$ in each run, then
+          \[ \text{pass@}k = 1-(1-p)^k, \qquad \text{pass}^k = p^k . \]
+        \item On the shop tasks of $\tau$-bench, the best agent of the paper solved 61\% in one run. For eight runs of the same task it was below 25\%.
+      \end{itemize}
+    \column{0.47\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{lccc}
+        \toprule
+        $p = 0.8$ & $k=1$ & $k=4$ & $k=8$ \\
+        \midrule
+        pass@$k$ & 0.80 & 0.998 & 1.000 \\
+        $\text{pass}^k$ & 0.80 & 0.41 & 0.17 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.6em}
+      \begin{tcolorbox}[title={\footnotesize Same average, different agents}, colframe=KAUSTblue, colback=KAUSTblue!5, boxrule=0.5pt, left=4pt, right=4pt, top=3pt, bottom=3pt]
+        \footnotesize Five tasks, invented.
+
+        \textbf{Agent A} always solves four and never the fifth. Average 0.80, $\text{pass}^4 = 4/5 = 0.80$.
+
+        \textbf{Agent B} solves each task in 80\% of the runs. Average 0.80, $\text{pass}^4 = 0.8^4 = 0.41$.
+      \end{tcolorbox}
+      {\footnotesize So compute $\text{pass}^k$ for each task and then take the average. In our test with 16 notices, 8 drafts of each at temperature 0.7, the average was 0.71. For two notices all 8 drafts were good: $\text{pass}^8 = 0.13$. The formula on the average gives $0.71^8 = 0.06$.\par}
+  \end{columns}
+  \src{Yao et al., ``$\tau$-bench,'' 2024, \href{https://arxiv.org/abs/2406.12045v1}{arXiv:2406.12045v1}, Table 2 and Figure 4. The agent is gpt-4o with function calling.}
+\end{frame}
+
+\begin{frame}{How Sure Is a Score?}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.6cm, height=4.5cm, xmin=0.5, xmax=1, ymin=0.4, ymax=4.6,
+            xtick={0.5,0.6,0.7,0.8,0.9,1.0}, ytick={1,2,3,4}, yticklabels={400 cases,100 cases,40 cases,20 cases},
+            xlabel={success rate, with 95\% interval}, tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            axis lines*=left, xmajorgrids, grid style={gray!20}]
+          \addplot[KAUSTblue, very thick] coordinates {(0.584,4) (0.919,4)};
+          \addplot[KAUSTblue, very thick] coordinates {(0.652,3) (0.895,3)};
+          \addplot[KAUSTblue, very thick] coordinates {(0.711,2) (0.867,2)};
+          \addplot[KAUSTblue, very thick] coordinates {(0.758,1) (0.836,1)};
+          \addplot[only marks, KAred, mark=*, mark size=2pt] coordinates {(0.8,4) (0.8,3) (0.8,2) (0.8,1)};
+        \end{axis}
+      \end{tikzpicture}
+
+      {\scriptsize Each row has 80\% right answers. Wilson interval, computed for this slide.\par}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A \textbf{95\% interval} is made by a method that covers the true rate in about 95 of 100 repeated tests.
+        \item 16 right of 20 is compatible with a true rate from \textbf{58\% to 92\%}. Four times as many cases make the interval about half as wide.
+        \item 20 right of 20 does not prove 100\%: the interval starts at 84\%.
+        \item Ten runs of one task are not ten cases. Runs of the same task resemble each other. The number of \textbf{different tasks} matters most.
+        \item \textbf{Two versions:} run both on the same cases and look only at the cases where they differ. If 8 improve and 2 get worse, a fair coin would give a split at least that uneven in 11\% of the trials. That is weak evidence.
+      \end{itemize}
+  \end{columns}
+  \src{Miller, ``Adding Error Bars to Evals,'' 2024, \href{https://arxiv.org/abs/2411.00640v1}{arXiv:2411.00640v1}, explains grouped cases and comparisons on the same cases.}
+\end{frame}
+
+\begin{frame}{Tuning, Scoring and Regression Sets}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{1.35cm} >{\raggedright\arraybackslash}p{5.0cm}}
+        \toprule
+        \textbf{Set} & \textbf{Use} \\
+        \midrule
+        tuning & read every failure, change the prompt, run again as often as you like \\
+        \addlinespace[0.3em]
+        scoring & run once, for the number you report. After a look at its failures it is a tuning set \\
+        \addlinespace[0.3em]
+        regression & cases that once failed and were repaired. They must all pass before each release \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.6em}
+      {\centering\footnotesize
+      \begin{tabular}{lcc}
+        \toprule
+        \textbf{Our router} & \textbf{50 tuning} & \textbf{40 new} \\
+        \midrule
+        first prompt & 34 right & \textbf{26} right \\
+        only the name changed & 26 right & 20 right \\
+        name and one line & \textbf{36} right & 21 right \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+      {\scriptsize Our test: Qwen3.5-2B, greedy, invented requests.\par}
+    \column{0.45\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item We read the errors on 50 requests and changed the name of one label, with and without one more line about staff questions.
+        \item With both changes, the 50 requests looked good. The 40 new ones did not: 4 became right and \textbf{9 became wrong}.
+        \item With 13 changed cases this is also no proof of harm. A fair coin gives a split like 9 to 4, or worse, in 27\% of the trials.
+        \item The honest result is: no improvement shown. Without new cases we would have released the change.
+        \item Start with 20 to 50 cases from real failures. Add requests that the agent must refuse, and one case for each accident.
+      \end{itemize}
+  \end{columns}
+  \src{The advice on 20 to 50 cases: Anthropic, ``Demystifying evals for AI agents,'' 2026, \href{https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents}{anthropic.com/engineering}.}
+\end{frame}
+
+\begin{frame}{Cost and Time per Solved Task}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[xbar, bar width=9pt, width=5.0cm, height=4.4cm, xmin=0, xmax=23000, xtick={0,10000,20000},
+            xticklabels={0,10k,20k}, scaled x ticks=false,
+            symbolic y coords={answer at once,steps written out,table and code,workers and code}, ytick=data, y dir=reverse,
+            xlabel={tokens per solved task},
+            tick label style={font=\scriptsize}, label style={font=\scriptsize},
+            nodes near coords, point meta=x, nodes near coords style={font=\scriptsize, /pgf/number format/.cd, fixed, precision=0, 1000 sep={,}},
+            axis lines*=left, xmajorgrids, grid style={gray!20}, enlarge y limits=0.18, clip=false]
+          \addplot[fill=KAUSTblue!70, draw=none] coordinates {(7400,answer at once) (20330,steps written out) (1919,table and code) (3833,workers and code)};
+        \end{axis}
+      \end{tikzpicture}
+
+      \vspace{0.1em}
+      {\scriptsize The four set-ups for the hall task: all tokens of 20 tasks, divided by the number of right answers.\par}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item \textbf{Cost per solved task} is the cost of \textbf{all} runs, failed ones included, divided by the number of solved tasks.
+        \item Example: ``answer at once'' uses the fewest tokens per task, 1,110. It solves 3 of 20, so one right answer costs $20 \cdot 1110 / 3 = 7400$ tokens.
+        \item Add what a wrong answer costs. Someone must find it and repair it.
+        \item For money, count tokens read and written apart, because their prices differ. Add tools and the minutes of people.
+        \item \textbf{Time:} report the median and the \textbf{95th percentile}, the time that 95\% of the runs do not exceed. One slow worker holds up the whole team, and the average hides it.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.3em}
+  \takeaway{Report four numbers together: solved tasks with an interval, $\text{pass}^k$, cost per solved task, and time.}
+\end{frame}

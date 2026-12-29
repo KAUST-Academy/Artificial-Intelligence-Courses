@@ -1,0 +1,126 @@
+\section{Citations}
+
+\begin{frame}{What a Citation Promises}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.50\textwidth}
+      {\footnotesize
+      \begin{tabular}{c>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.0cm}}
+        \toprule
+        & \textbf{Question} & \textbf{Who can check} \\
+        \midrule
+        1 & Does source [3] exist? & code \\
+        \addlinespace[0.3em]
+        2 & Does every sentence name a source? & code \\
+        \addlinespace[0.3em]
+        3 & Do the numbers stand in the source? & code \\
+        \addlinespace[0.3em]
+        4 & Does the source say what the sentence says? & a person or a judge model \\
+        \bottomrule
+      \end{tabular}\par}
+    \column{0.47\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item A model writes ``[2]'' as it writes any other token. The number can point to a wrong passage or to none.
+        \item Checks 1 to 3 cost almost nothing. Run them on every answer.
+        \item Check 4 is slow and never certain. Run it on a sample, or where a mistake is costly.
+        \item Show the person the title, the page and the sentence behind each number. A link that nobody can open proves nothing.
+      \end{itemize}
+  \end{columns}
+  \vspace{0.7em}
+  \takeaway{A citation helps when a person can follow it in one step.}
+\end{frame}
+
+\begin{frame}[fragile]{Checking Citations with Code}
+\vspace{-0.6em}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true, belowskip=0pt]
+import re
+CITE, NUMBER = re.compile(r"\[(\d+)\]"), re.compile(r"\d+(?:[.,]\d+)*")
+END = re.compile(r"(?<=[.!?])\s+|(?<=[.!?][^\w\s,;])\s+|\s*\n\s*")
+
+def citation_problems(answer, passages, question=""):
+    # "days. [1]" becomes "days [1]." before the split into sentences
+    text = re.sub(r"([.!?])((?:\s*\[\d+\])+)", r"\2\1", answer.strip())
+    problems, asked = [], set(NUMBER.findall(question))
+    for sentence in END.split(text):
+        ids = [int(i) for i in CITE.findall(sentence)]
+        wrong = [i for i in ids if not 1 <= i <= len(passages)]
+        if not ids:
+            problems.append(f"no source: {sentence}")
+        elif wrong:
+            problems.append(f"source {wrong[0]} does not exist: {sentence}")
+        else:
+            known = {n for i in ids for n in NUMBER.findall(passages[i - 1]["text"])}
+            new = [n for n in NUMBER.findall(CITE.sub("", sentence))
+                   if n not in known | asked]
+            if new:
+                problems.append(f"{new[0]} is not in the cited text: {sentence}")
+    return problems
+\end{lstlisting}
+  \vspace{0.2em}
+  \begin{itemize}\footnotesize\itemsep0.25em
+    \item Every sentence needs a source that exists. Its digits must stand there or in the question.
+    \item \textbf{Still passes:} a second claim in the same sentence, and a wrong number in words.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{What the Check Catches and What It Misses}
+
+  {\footnotesize Passage 1: ``Annual leave is 30 calendar days per year. Up to 10 unused days move to the next year.''\par}
+  \vspace{0.4em}
+  {\centering\scriptsize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{6.9cm} l l}
+    \toprule
+    \textbf{Answer} & \textbf{Result} & \textbf{Was the check right?} \\
+    \midrule
+    Up to 10 unused days move to the next year [1]. & passes & yes \\
+    \addlinespace[0.25em]
+    Up to 10 unused days move to the next year. & no source & yes \\
+    \addlinespace[0.25em]
+    Up to 12 unused days move to the next year [1]. & 12 is not in the cited text & yes \\
+    \addlinespace[0.25em]
+    Up to 10 unused days move to the next year [4]. & source 4 does not exist & yes \\
+    \addlinespace[0.25em]
+    All 30 days move to the next year [1]. & \textcolor{KAred}{passes} & \textcolor{KAred}{no} \\
+    \addlinespace[0.25em]
+    Twelve unused days move to the next year [1]. & \textcolor{KAred}{passes} & \textcolor{KAred}{no} \\
+    \addlinespace[0.25em]
+    You earn 2.5 days in each month [1]. & \textcolor{KAred}{2.5 is not in the cited text} & \textcolor{KAred}{no} \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.6em}
+  \begin{itemize}\footnotesize\itemsep0.35em
+    \item Rows 5 and 6 are the dangerous ones: a real number with a wrong meaning, and a wrong number in words. Only a reader of the text can see them.
+    \item Row 7 is a false alarm. The sum is right, and the check knows only what stands in the text. Let a tool do the arithmetic and return the result.
+    \item On a problem, return the list to the model \textbf{once}. If the second answer fails as well, hand the case to a person.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Checked Answer, or None}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.57\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def checked_answer(question, pages, ask, budget, count):
+    """Named end and its text. pages: best first."""
+    block, used = passage_block(pages, budget, count)
+    if used == 0:
+        return "person", "no passage fits the budget"
+    problems = []
+    for _ in range(2):
+        reply = ask(question, block, problems)
+        if reply.get("found") is False:
+            return "not found", None
+        text = str(reply.get("text", ""))
+        problems = citation_problems(text, pages[:used],
+                                     question)
+        if not problems:
+            return "answer", text
+    return "person", problems
+\end{lstlisting}
+    \column{0.40\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item \texttt{ask} calls the model. It returns \texttt{found} and \texttt{text} as separate fields, so no code has to guess whether a sentence is a refusal.
+        \item The check gets \texttt{pages[:used]}, the passages that the model really saw. A citation of a page that was cut off is a mistake.
+        \item The second call sees the list of problems. There is no third.
+        \item The ends have names. The program can then act on each one without reading the text.
+      \end{itemize}
+  \end{columns}
+\end{frame}

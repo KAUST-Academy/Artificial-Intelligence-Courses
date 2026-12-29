@@ -1,0 +1,167 @@
+\section{Peers and Reviewers}
+
+\begin{frame}[fragile]{Writer and Reviewer}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize, showstringspaces=false, columns=fullflexible, keepspaces=true]
+def write_and_review(write, review, reviews=3):
+    draft = write(None, None)
+    seen = {draft}
+    for n in range(reviews):
+        verdict = review(draft)
+        if verdict.get("ok") is True:
+            return "approved", draft
+        if n == reviews - 1:
+            break
+        draft = write(draft, verdict.get("why"))
+        if draft in seen:
+            return "stuck", draft
+        seen.add(draft)
+    return "not approved", draft
+\end{lstlisting}
+      \centering
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum width=1.7cm, minimum height=0.6cm}]
+        \node[box, fill=blue!12] (w) at (0,0) {writer};
+        \node[box, fill=orange!16] (r) at (3.1,0) {reviewer};
+        \node[box, fill=green!14] (d) at (5.8,0) {done};
+        \draw[->] (w) to[bend left=18] node[above] {draft} (r);
+        \draw[->] (r) to[bend left=18] node[below] {what is wrong} (w);
+        \draw[->] (r) -- node[above] {ok} (d);
+      \end{tikzpicture}
+    \column{0.42\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.45em
+        \item One agent writes, another judges, and the first one revises. Anthropic calls this the \textbf{evaluator-optimizer} workflow.
+        \item The loop has three ends. Only ``approved'' is a success, and the caller sees which one happened.
+        \item \texttt{is True} matters: the text \texttt{"false"} does not count as an approval. \texttt{review} returns \texttt{\{\}} when it cannot read the verdict, and that is no approval either.
+        \item No new draft is written after the last review, because nobody would check it.
+        \item If the writer returns an old draft, more rounds change nothing. The function stops with ``stuck''.
+      \end{itemize}
+  \end{columns}
+  \src{Anthropic, ``Building Effective AI Agents,'' 2024, \href{https://www.anthropic.com/engineering/building-effective-agents}{anthropic.com/engineering}.}
+\end{frame}
+
+\begin{frame}{A Reviewer Needs Something to Check}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+      {\centering\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.3cm} r@{}}
+        \toprule
+        \textbf{GPT-4 on school mathematics} & \textbf{Right} \\
+        \midrule
+        first answer & 95.5\% \\
+        after reviewing itself once & 91.5\% \\
+        after reviewing itself twice & 89.0\% \\
+        \addlinespace[0.2em]
+        told whether the answer is right & 97.5\% \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.6em}
+      {\centering\scriptsize
+      \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm} cc@{}}
+        \toprule
+        \textbf{Qwen3.5-2B approves} & \textbf{91 good} & \textbf{37 bad} \\
+        \midrule
+        prompt 1: verdict at once & 0 & 0 \\
+        prompt 2: rule by rule & 81 & \textcolor{KAred}{35} \\
+        \addlinespace[0.2em]
+        a check in code & 91 & 0 \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.3em}
+      {\scriptsize Our test: 8 drafts of each of 16 short notices, written by the model at temperature 0.7. The rules: date, time, room and address as given, at most 35 words, no exclamation mark. Both prompts contained the rules and the facts. Three replies to prompt 2 had no verdict and count as not approved. The code defines what is good, so its row is right by construction.\par}
+    \column{0.48\textwidth}
+      \begin{itemize}\footnotesize\itemsep0.4em
+        \item A model that judges its own answer without new information can \textbf{lose} right answers.
+        \item Our two reviewers were useless in opposite ways: one refused everything, the other passed almost everything.
+        \item In a loop with prompt 1 the writer and reviewer never finished. 15 of 16 first drafts were right, none was approved in four reviews, and 43 of 48 revisions repeated an old draft.
+        \item \textbf{Before you use a reviewer,} give it good and bad examples and count both kinds of mistakes.
+        \item \textbf{It can help} when it has something the writer had not: a test result, the source text, a rule list, or a stronger model.
+        \item Rules that can be counted belong in code.
+      \end{itemize}
+  \end{columns}
+  \src{Upper table: Huang et al., ``Large Language Models Cannot Self-Correct Reasoning Yet,'' ICLR 2024, \href{https://arxiv.org/abs/2310.01798v2}{arXiv:2310.01798v2}, Tables 2 and 3, 200 questions.}
+\end{frame}
+
+\begin{frame}{Peers That Pass the Task On}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.42\textwidth}
+      \centering
+      \vspace{0.3em}
+      \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+          box/.style={draw, rounded corners=0.1cm, align=center, minimum width=1.7cm, minimum height=0.7cm, fill=blue!12}]
+        \node[box] (a) at (0,2.4) {researcher};
+        \node[box] (b) at (3.4,2.4) {writer};
+        \node[box] (c) at (1.7,0.6) {checker};
+        \draw[->] (a) -- node[above] {next: writer} (b);
+        \draw[->] (b) -- node[right=2pt] {next: checker} (c);
+        \draw[->, dashed] (c) -- node[left=2pt] {next: researcher} (a);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \begin{itemize}\footnotesize\itemsep0.35em
+        \item \textbf{Peers} have no manager. Each one does its part and names the next agent.
+        \item A small program still runs the agents. It checks that the named agent exists and that the budget is not used up.
+      \end{itemize}
+    \column{0.55\textwidth}
+      \vspace{0.2em}
+      {\centering\scriptsize
+      \begin{tabular}{>{\raggedright\arraybackslash}p{1.75cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.4cm}}
+        \toprule
+         & \textbf{Supervisor} & \textbf{Peers} \\
+        \midrule
+        who decides & one agent & the agent at work \\
+        \addlinespace[0.25em]
+        context & only the supervisor sees all results & each hand-over can lose something \\
+        \addlinespace[0.25em]
+        one agent fails & a gap in the answer & the chain stops \\
+        \addlinespace[0.25em]
+        the supervisor fails & everything stops & (there is none) \\
+        \addlinespace[0.25em]
+        typical trouble & a bad plan, sent to all workers & circles without an end \\
+        \addlinespace[0.25em]
+        fits & parts that can be done apart & a few roles that take turns on one text \\
+        \bottomrule
+      \end{tabular}\par}
+      \vspace{0.5em}
+      {\footnotesize If the order is always researcher, writer, checker, write it in code. Peers make sense only when the next agent depends on the result.\par}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Layers: Simple Requests Leave Early}
+  \centering
+  \begin{tikzpicture}[font=\sffamily\scriptsize, >=latex,
+      box/.style={draw, rounded corners=0.1cm, align=center, minimum width=2.3cm, minimum height=0.75cm},
+      e/.style={box, fill=green!14}, g/.style={->, KAUSTblue}]
+    \node[box, fill=gray!12] (q) at (0,2.3) {request};
+    \node[box, fill=orange!16] (r) at (3.3,2.3) {1. router};
+    \node[box, fill=blue!12] (s) at (6.6,2.3) {2. supervisor};
+    \node[box, fill=blue!12] (p) at (9.9,2.3) {3. writer and\\reviewer};
+    \node[e] (a) at (3.3,0.5) {one specialist\\answers};
+    \node[e] (b) at (6.6,0.5) {merged facts\\answer it};
+    \node[e] (c) at (9.9,0.5) {checked\\document};
+    \draw[->] (q) -- (r);
+    \draw[->] (r) -- node[above] {several} node[below] {parts} (s);
+    \draw[->] (s) -- node[above] {long} node[below] {text} (p);
+    \draw[->] (r) -- (a);
+    \draw[->] (s) -- (b);
+    \draw[->] (p) -- (c);
+  \end{tikzpicture}
+
+  \vspace{0.4em}
+  {\centering\footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{6.6cm} l >{\raggedright\arraybackslash}p{3.4cm}}
+    \toprule
+    \textbf{Request} & \textbf{Layers} & \textbf{Model calls, for example} \\
+    \midrule
+    ``When does the library open?'' & 1 & 1 for routing, 2 to answer \\
+    ``Which of these halls fit our rules and our budget?'' & 1, 2 & some 10 to 30 \\
+    ``\ldots{} and write the proposal for the board.'' & 1, 2, 3 & a few more per review \\
+    \bottomrule
+  \end{tabular}\par}
+  \vspace{0.5em}
+  \begin{itemize}\itemsep0.3em
+    \item A \textbf{hybrid} system puts the patterns behind each other. Keep a layer only if it helps: measure the system with and without it.
+    \item Every layer adds a place where the task can be misunderstood. The call numbers are invented, and your trace will show the real ones.
+  \end{itemize}
+\end{frame}
