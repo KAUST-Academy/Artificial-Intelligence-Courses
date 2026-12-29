@@ -5,6 +5,7 @@
 
 * add new lab ([8e7ba73](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/8e7ba738aa1a499237fdb81cef9bf76e3dbee177))
 * added new labs (YASREF CV) ([1345b79](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/1345b79d6af798e0e9804e128418f423bd1257ea))
+* **Agentic_AI:** add four slides on prompts, history, search and memory ([abfc8d3](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/abfc8d33da07da4078630a8a91b276ef306da1d4))
 * **Agentic_AI:** add the decks on retrieval and on orchestration ([c5df3b0](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/c5df3b0676eca2358b8a0b7f9a9990a6c7213bef))
 * **Agentic_AI:** add the first deck and two labs of a new course folder ([9f636ba](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/9f636ba0dde290c7d0d847c484675328f6d4821b))
 * **Course:** add Advanced LLM Research course ([0ea8367](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/0ea8367b3b90acf9712d0296d5c0e5483c04c3f0))
