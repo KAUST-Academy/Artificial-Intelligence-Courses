@@ -1,0 +1,490 @@
+name: Build and Release Lecture PDFs
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'LaTeX/**'
+      - '.github/scripts/**'
+      - '.github/workflows/lectures.yml'
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'LaTeX/**'
+      - '.github/scripts/**'
+      - '.github/workflows/lectures.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Execution mode'
+        type: choice
+        default: rolling
+        options:
+          - rolling
+          - tag
+          - build_only
+      tag:
+        description: 'Version tag when mode=tag (e.g., v0.2.22; created after compilation succeeds)'
+        type: string
+        default: ''
+      courses:
+        description: 'Optional comma-separated course directories (blank = auto/all)'
+        type: string
+        default: ''
+      force_full:
+        description: 'Force full rebuild of all courses (bypasses incremental diff)'
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      mode:
+        description: 'Execution mode (rolling, tag, or build_only)'
+        type: string
+        required: false
+        default: tag
+      tag:
+        description: 'Target release tag (e.g., v0.2.22)'
+        type: string
+        required: true
+      ref:
+        description: 'Exact commit SHA or ref to build and tag'
+        type: string
+        required: true
+      create_tag:
+        description: 'Create and push annotated git tag after compilation succeeds'
+        type: boolean
+        required: false
+        default: true
+      courses:
+        description: 'Optional comma-separated course directories'
+        type: string
+        required: false
+        default: ''
+      force_full:
+        description: 'Force full rebuild of all courses'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{
+      github.event_name == 'pull_request' && format('lectures-pr-{0}', github.event.pull_request.number) ||
+      github.event_name == 'workflow_call' && format('lectures-release-{0}', inputs.tag || 'rolling') ||
+      github.event_name == 'workflow_dispatch' && format('lectures-dispatch-{0}-{1}', inputs.mode, inputs.tag || 'rolling') ||
+      startsWith(github.ref, 'refs/tags/') && format('lectures-release-{0}', github.ref_name) ||
+      'lectures-release-rolling'
+    }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ROLLING_TAG: rolling
+
+jobs:
+  plan:
+    name: Plan lecture build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      has_work: ${{ steps.plan.outputs.has_work }}
+      needs_compile: ${{ steps.plan.outputs.needs_compile }}
+      needs_publish: ${{ steps.plan.outputs.needs_publish }}
+      full_rebuild: ${{ steps.plan.outputs.full_rebuild }}
+      reason: ${{ steps.plan.outputs.reason }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      target_sha: ${{ steps.plan.outputs.target_sha }}
+      short_sha: ${{ steps.plan.outputs.short_sha }}
+      source_date_epoch: ${{ steps.plan.outputs.source_date_epoch }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      create_tag: ${{ steps.plan.outputs.create_tag }}
+      publish_mode: ${{ steps.plan.outputs.publish_mode }}
+    steps:
+      - name: Checkout repository (shallow)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Resolve affected decks and courses
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_CREATE_TAG: ${{ inputs.create_tag }}
+          INPUT_COURSES: ${{ inputs.courses }}
+          INPUT_FORCE_FULL: ${{ inputs.force_full }}
+        run: |
+          set -euo pipefail
+
+          MODE=""
+          RELEASE_TAG=""
+          CREATE_TAG="false"
+          FORCE_FULL="false"
+          COURSES=""
+          EXTRA_ARGS=()
+
+          case "$EVENT_NAME" in
+            pull_request)
+              MODE="pr"
+              EXTRA_ARGS+=(--pr-number "$PR_NUMBER")
+              ;;
+            push)
+              if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+                MODE="tag"
+                RELEASE_TAG="$GITHUB_REF_NAME"
+                CREATE_TAG="false"
+                FORCE_FULL="true"
+              else
+                MODE="rolling"
+                RELEASE_TAG="$ROLLING_TAG"
+              fi
+              ;;
+            workflow_dispatch)
+              MODE="${INPUT_MODE:-rolling}"
+              FORCE_FULL="${INPUT_FORCE_FULL:-false}"
+              COURSES="${INPUT_COURSES:-}"
+              if [ "$MODE" = "tag" ]; then
+                if [ -z "$INPUT_TAG" ]; then
+                  echo "::error::Input 'tag' is required when mode=tag."
+                  exit 1
+                fi
+                RELEASE_TAG="$INPUT_TAG"
+                CREATE_TAG="true"
+              elif [ "$MODE" = "rolling" ]; then
+                RELEASE_TAG="$ROLLING_TAG"
+              fi
+              ;;
+            workflow_call)
+              MODE="${INPUT_MODE:-tag}"
+              RELEASE_TAG="$INPUT_TAG"
+              CREATE_TAG="${INPUT_CREATE_TAG:-true}"
+              FORCE_FULL="${INPUT_FORCE_FULL:-true}"
+              COURSES="${INPUT_COURSES:-}"
+              ;;
+            *)
+              echo "::error::Unsupported event: $EVENT_NAME"
+              exit 1
+              ;;
+          esac
+
+          python3 .github/scripts/plan_build.py \
+            --mode "$MODE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --rolling-tag "$ROLLING_TAG" \
+            --release-tag "$RELEASE_TAG" \
+            --create-tag "$CREATE_TAG" \
+            --force-full "$FORCE_FULL" \
+            --courses "$COURSES" \
+            --out-plan build/plan.json \
+            "${EXTRA_ARGS[@]}"
+
+      - name: Upload build plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-plan
+          path: build/plan.json
+          retention-days: 7
+
+  compile:
+    name: Compile ${{ matrix.course }}
+    needs: [plan]
+    if: needs.plan.outputs.needs_compile == 'true'
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/xu-cheng/texlive-historic-debian:2025
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout repository (shallow)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Ensure python3 and pdfinfo are available
+        run: |
+          set -euo pipefail
+          if ! command -v python3 >/dev/null 2>&1 || ! command -v pdfinfo >/dev/null 2>&1; then
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 poppler-utils
+          fi
+
+      - name: Compile course decks (no shell-escape)
+        env:
+          COURSE: ${{ matrix.course }}
+          DECKS_JSON: ${{ toJson(matrix.decks) }}
+          SOURCE_DATE_EPOCH: ${{ needs.plan.outputs.source_date_epoch }}
+          NEEDS_PUBLISH: ${{ needs.plan.outputs.needs_publish }}
+          PUBLISH_MODE: ${{ needs.plan.outputs.publish_mode }}
+        run: |
+          set -euo pipefail
+          ZIP_ARGS=()
+          if [ "$NEEDS_PUBLISH" = "true" ] || [ "$PUBLISH_MODE" = "build_only" ]; then
+            ZIP_ARGS+=(--zip-out "build/zips/${COURSE}.zip")
+          fi
+          python3 .github/scripts/compile_course.py \
+            --course "$COURSE" \
+            --decks-json "$DECKS_JSON" \
+            --out-dir build/pdfs \
+            --logs-dir build/logs \
+            --result-out "build/results/${COURSE}.json" \
+            --source-date-epoch "$SOURCE_DATE_EPOCH" \
+            "${ZIP_ARGS[@]}"
+
+      - name: Upload course result JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.course }}
+          path: build/results/${{ matrix.course }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload failing build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.course }}
+          path: build/logs/${{ matrix.course }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload course ZIP archive
+        if: success() && (needs.plan.outputs.needs_publish == 'true' || needs.plan.outputs.publish_mode == 'build_only')
+        uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.course }}
+          path: build/zips/${{ matrix.course }}.zip
+          retention-days: 7
+
+      - name: Upload compiled PR PDFs
+        if: success() && needs.plan.outputs.publish_mode == 'pr'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdfs-${{ matrix.course }}
+          path: build/pdfs/${{ matrix.course }}
+          retention-days: 7
+
+  report:
+    name: Summarize build results
+    needs: [plan, compile]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository (shallow)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Download build plan
+        uses: actions/download-artifact@v4
+        with:
+          name: build-plan
+          path: build/plan
+
+      - name: Download course results
+        if: needs.plan.outputs.needs_compile == 'true'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: result-*
+          path: build/results
+          merge-multiple: true
+
+      - name: Write Job Summary
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/render_summary.py \
+            --kind job-summary \
+            --plan build/plan/plan.json \
+            --results-dir build/results \
+            --run-url "$RUN_URL" \
+            --out build/job-summary.md
+          cat build/job-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update sticky PR comment
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/render_summary.py \
+            --kind pr-comment \
+            --plan build/plan/plan.json \
+            --results-dir build/results \
+            --run-url "$RUN_URL" \
+            --out build/pr-comment.md
+
+          MARKER="<!-- kaust-lectures-ci-summary -->"
+          EXISTING_ID=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n 1 || true)
+
+          if [ -n "$EXISTING_ID" ]; then
+            if ! gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${EXISTING_ID}" \
+              -F body=@build/pr-comment.md >/dev/null 2>&1; then
+              echo "::notice::Could not update PR comment (likely a fork PR with read-only token); see Job Summary."
+            fi
+          else
+            if ! gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -F body=@build/pr-comment.md >/dev/null 2>&1; then
+              echo "::notice::Could not post PR comment (likely a fork PR with read-only token); see Job Summary."
+            fi
+          fi
+
+  publish:
+    name: Package and publish GitHub Release
+    needs: [plan, compile]
+    if: >-
+      always() &&
+      needs.plan.result == 'success' &&
+      (needs.compile.result == 'success' || needs.compile.result == 'skipped') &&
+      needs.plan.outputs.needs_publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository (shallow)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Download build plan
+        uses: actions/download-artifact@v4
+        with:
+          name: build-plan
+          path: build/plan
+
+      - name: Download compiled course ZIPs
+        if: needs.plan.outputs.needs_compile == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: zip-*
+          path: build/artifacts/zips
+          merge-multiple: true
+
+      - name: Download course result JSONs
+        if: needs.plan.outputs.needs_compile == 'true'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: result-*
+          path: build/artifacts/results
+          merge-multiple: true
+
+      - name: Assemble All_Lectures.zip and SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/package_release.py \
+            --plan build/plan/plan.json \
+            --artifacts-dir build/artifacts \
+            --out-dir build/release \
+            --repo "$GITHUB_REPOSITORY"
+
+          python3 .github/scripts/render_summary.py \
+            --kind release-notes \
+            --manifest build/release/manifest.json \
+            --out build/release/RELEASE_NOTES.md
+
+      - name: Create/update tag and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_MODE: ${{ needs.plan.outputs.publish_mode }}
+          RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+          TARGET_SHA: ${{ needs.plan.outputs.target_sha }}
+          CREATE_TAG: ${{ needs.plan.outputs.create_tag }}
+        run: |
+          set -euo pipefail
+
+          mapfile -t UPLOAD_FILES < <(python3 -c '
+          import json
+          m = json.load(open("build/release/manifest.json"))
+          for name in m["upload_files"]:
+              print(f"build/release/{name}")
+          ')
+
+          mapfile -t STALE_ASSETS < <(python3 -c '
+          import json
+          m = json.load(open("build/release/manifest.json"))
+          for name in m.get("stale_assets", []):
+              print(name)
+          ')
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if [ "$PUBLISH_MODE" = "rolling" ]; then
+            TITLE="Rolling Lectures (main)"
+            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release upload "$RELEASE_TAG" --clobber "${UPLOAD_FILES[@]}"
+              for stale in "${STALE_ASSETS[@]}"; do
+                gh release delete-asset "$RELEASE_TAG" "$stale" --yes || true
+              done
+              gh release edit "$RELEASE_TAG" \
+                --prerelease \
+                --title "$TITLE" \
+                --notes-file build/release/RELEASE_NOTES.md
+              # Advance the rolling tag only after all uploads succeed.
+              git push --force origin "HEAD:refs/tags/${RELEASE_TAG}"
+            else
+              gh release create "$RELEASE_TAG" \
+                --target "$TARGET_SHA" \
+                --prerelease \
+                --title "$TITLE" \
+                --notes-file build/release/RELEASE_NOTES.md \
+                "${UPLOAD_FILES[@]}"
+            fi
+          else
+            VERSION_STR="${RELEASE_TAG#v}"
+            TITLE="Release ${VERSION_STR}"
+
+            # Defer creating the annotated vX.Y.Z tag until compilation has succeeded.
+            if [ "$CREATE_TAG" = "true" ]; then
+              if ! git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+                git tag -a "$RELEASE_TAG" HEAD -m "Release version ${VERSION_STR}"
+                git push origin "refs/tags/${RELEASE_TAG}"
+              fi
+            fi
+
+            if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+              gh release upload "$RELEASE_TAG" --clobber "${UPLOAD_FILES[@]}"
+              gh release edit "$RELEASE_TAG" \
+                --prerelease=false \
+                --title "$TITLE" \
+                --notes-file build/release/RELEASE_NOTES.md
+            else
+              gh release create "$RELEASE_TAG" \
+                --title "$TITLE" \
+                --notes-file build/release/RELEASE_NOTES.md \
+                "${UPLOAD_FILES[@]}"
+            fi
+          fi
