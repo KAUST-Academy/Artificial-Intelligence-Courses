@@ -1,20 +1,34 @@
-name: Update Version and Tag Release 
+name: Update Version and Tag Release
 on:
   push:
     branches:
       - '*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  
+
   update-version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      should_release: ${{ steps.release-meta.outputs.should_release }}
+      version: ${{ steps.release-meta.outputs.version }}
+      release_sha: ${{ steps.release-meta.outputs.release_sha }}
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0 # Required to fetch all history for changelog generation
+          persist-credentials: false
 
       - name: Check if commit is a merge commit
         id: check_merge
@@ -38,7 +52,9 @@ jobs:
           echo "Commit message: $COMMIT_MSG"
           if echo "$COMMIT_MSG" | grep -iqE 'tag-release'; then
             echo "release=true" >> "$GITHUB_OUTPUT"
-          elif echo "$COMMIT_MSG" | grep -iqE 'tag-release|tag-repo'; then
+            echo "tagging=false" >> "$GITHUB_OUTPUT"
+          elif echo "$COMMIT_MSG" | grep -iqE 'tag-repo'; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
             echo "tagging=true" >> "$GITHUB_OUTPUT"
           else
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -50,7 +66,7 @@ jobs:
         run: |
           COMMIT_MSG=$(git log -1 --pretty=%B)
           echo "Commit message: $COMMIT_MSG"
-          
+
           if echo "$COMMIT_MSG" | grep -iq '\[major\]'; then
             echo "bump=major" >> "$GITHUB_OUTPUT"
           elif echo "$COMMIT_MSG" | grep -iq '\[minor\]'; then
@@ -94,7 +110,7 @@ jobs:
           git commit -m "chore: update changelog and version [skip ci]"
           git push origin HEAD:${GITHUB_REF#refs/heads/}
 
-      - name: Tag the New Version
+      - name: Tag the New Version (tag-repo only)
         if: steps.check-release.outputs.tagging == 'true' && github.ref == 'refs/heads/main' && steps.check_merge.outputs.is_merge == 'false'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -103,22 +119,32 @@ jobs:
           VERSION=$(cat VERSION)
           git tag -a "v$VERSION" -m "Release version $VERSION"
           git push origin "v$VERSION"
-      
-      - name: Create GitHub Release
-        if: steps.check-release.outputs.release == 'true' && github.ref == 'refs/heads/main' && steps.check_merge.outputs.is_merge == 'false'
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Record Release Metadata
+        id: release-meta
         run: |
           VERSION=$(cat VERSION)
-          curl -X POST \
-            -H "Authorization: token ${TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d '{
-              "tag_name": "v'${VERSION}'",
-              "target_commitish": "main",
-              "name": "Release '${VERSION}'",
-              "body": "Auto-generated release for version '${VERSION}'.",
-              "draft": false,
-              "prerelease": false
-            }' \
-            https://api.github.com/repos/${{ github.repository }}/releases
+          RELEASE_SHA=$(git rev-parse HEAD)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.check-release.outputs.release }}" = "true" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ steps.check_merge.outputs.is_merge }}" = "false" ]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # For tag-release, defer annotated vX.Y.Z tag creation and GitHub Release
+  # publication until all 7 courses compile cleanly.
+  release-lectures:
+    needs: update-version
+    if: needs.update-version.outputs.should_release == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/lectures.yml
+    with:
+      mode: tag
+      tag: v${{ needs.update-version.outputs.version }}
+      ref: ${{ needs.update-version.outputs.release_sha }}
+      create_tag: true
+      force_full: true

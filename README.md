@@ -1,12 +1,13 @@
 # Artificial-Intelligence-Courses
 
 The source repository for all **KAUST Academy** Artificial Intelligence courses — LaTeX/Beamer
-lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, homeworks and exams.
+lecture deck sources (compiled to PDFs and published via GitHub Releases) and the accompanying
+Jupyter lab notebooks, homeworks and exams.
 
 | | |
 |---|---|
 | **Courses** | 7 |
-| **Lecture decks** | 118 (`.tex` sources + built PDFs) |
+| **Lecture decks** | 118 (`.tex` sources; compiled PDFs on [GitHub Releases](../../releases)) |
 | **Slides** | ~8,000 pages |
 | **Notebooks** | 345 (labs, homeworks, exams) |
 | **License** | GPL-3.0 |
@@ -17,18 +18,25 @@ lecture decks, their built PDFs, and the accompanying Jupyter lab notebooks, hom
 
 ## Courses
 
-Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them live in
-`LaTeX/<Course>/`. Notebooks for each course live in `Labs/<Course>/`.
+Compiled slide PDFs are published automatically on [GitHub Releases](../../releases)
+rather than committed into the repository. The links below download the latest rolling build from
+`main` ([`rolling`](../../releases/tag/rolling)
+pre-release); immutable versioned snapshots (`vX.Y.Z`) are also available on the
+[Releases](../../releases) page.
+You can also grab every course at once via
+[`All_Lectures.zip`](../../releases/download/rolling/All_Lectures.zip)
 
-| Course | Decks | Pages | Slides | Notebooks |
+LaTeX sources live in `LaTeX/<Course>/` and notebooks live in `Labs/<Course>/`.
+
+| Course | Decks | Pages | Slides (ZIP) | Notebooks |
 |---|---:|---:|---|---|
-| Computer Vision | 33 | 2,518 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [62](Labs/Computer_Vision) |
-| Natural Language Processing | 32 | 2,420 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
-| Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
-| Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
-| Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
-| Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
-| Agentic AI | 6 | 380 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [7](Labs/Agentic_AI) |
+| Computer Vision | 33 | 2,518 | [`Computer_Vision.zip`](../../releases/download/rolling/Computer_Vision.zip) | [62](Labs/Computer_Vision) |
+| Natural Language Processing | 32 | 2,420 | [`Natural_Language_Processing.zip`](../../releases/download/rolling/Natural_Language_Processing.zip) | [58](Labs/Natural_Language_Processing) |
+| Reinforcement Learning | 10 | 710 | [`Reinforcement_Learning.zip`](../../releases/download/rolling/Reinforcement_Learning.zip) | [36](Labs/Reinforcement_Learning) |
+| Introduction to AI | 24 | 1,299 | [`Introduction_To_AI.zip`](../../releases/download/rolling/Introduction_To_AI.zip) | [24](Labs/Introduction_To_AI) |
+| Deep Learning | 12 | 609 | [`Deep_Learning.zip`](../../releases/download/rolling/Deep_Learning.zip) | [27](Labs/Deep_Learning) |
+| Generative AI | 1 | 92 | [`Generative_AI.zip`](../../releases/download/rolling/Generative_AI.zip) | — |
+| Agentic AI | 6 | 380 | [`Agentic_AI.zip`](../../releases/download/rolling/Agentic_AI.zip) | [7](Labs/Agentic_AI) |
 
 <details>
 <summary><b>Computer Vision</b> — 33 decks</summary>
@@ -274,10 +282,9 @@ ok  pages=141  overfull_vbox=0  missing_images=0
 or a `FAILED` line, with the full log copied to `build/logs/<deck>.log`. The script exits
 non-zero if any deck failed.
 
-> **`build.sh` writes PDFs flat into `Lectures/`, but the committed layout is
-> `Lectures/<Course>/`.** A plain `./build.sh` will leave 118 PDFs at the root of `Lectures/`
-> alongside the course folders, rather than updating them in place. Build into the right
-> folder explicitly:
+> **`Lectures/` is gitignored local build output** — published PDFs are compiled by CI and
+> attached to GitHub Releases. A plain `./build.sh` writes PDFs flat into `Lectures/`; pass
+> `--output Lectures/<Course>` if you want per-course folders locally:
 > ```bash
 > ./build.sh --file Computer_Vision/03_Object_Detection.tex --output Lectures/Computer_Vision
 > ```
@@ -286,11 +293,13 @@ non-zero if any deck failed.
 
 ```
 .
-├── build.sh                  # the only build entry point
+├── .github/
+│   ├── workflows/            # lectures.yml (PDF CI & releases), deploy.yml (versioning)
+│   └── scripts/              # CI dependency planner, parallel compiler, ZIP packager, summaries
+├── build.sh                  # local build entry point
 ├── update_version.sh         # semver bump, called by CI
 ├── VERSION  CHANGELOG.md     # both maintained by CI, not by hand
 ├── CONFIGURE.md              # environment setup notes
-├── Lectures/<Course>/        # built PDFs, committed
 ├── Labs/                     # 345 notebooks
 └── LaTeX/
     ├── Computer_Vision/            # 33 deck main files
@@ -308,10 +317,10 @@ non-zero if any deck failed.
     └── references.bib
 ```
 
-**Naming conventions.** Decks are `NN_Title.tex`, zero-padded, in every course, and the built
-PDF keeps the same stem in `Lectures/<Course>/` — so a deck and its PDF always share a name.
-Notebooks carry no numeric prefix and use `<Name>_Exercise.ipynb` / `<Name>_Solution.ipynb`.
-No path anywhere in the repo contains a space.
+**Naming conventions.** Decks are `NN_Title.tex`, zero-padded, in every course, and each compiled
+PDF keeps the same stem inside `<Course>.zip` (`<Course>/NN_Title.pdf`). Notebooks carry no
+numeric prefix and use `<Name>_Exercise.ipynb` / `<Name>_Solution.ipynb`. No path anywhere in the
+repo contains a space.
 
 ## How a deck is assembled
 
@@ -346,8 +355,37 @@ accounts for the indent; the others overflow the frame by exactly that amount.
 
 ## Releases and versioning
 
-`.github/workflows/deploy.yml` is the only workflow. **It does not build LaTeX** — no PDF is
-compiled or published by CI. It bumps the version and regenerates the changelog:
+Two workflows under `.github/workflows/` manage PDF compilation, releases, and versioning:
+
+### 1. Lecture PDF compilation & releases (`.github/workflows/lectures.yml`)
+
+Compiles LaTeX decks in parallel (per-course matrix with multi-core workers) inside a pinned
+TeX Live 2025 container (`ghcr.io/xu-cheng/texlive-historic-debian:2025`), using `-no-shell-escape`
+and `SOURCE_DATE_EPOCH` set to the commit timestamp for reproducible PDFs and ZIP checksums. Every
+job uses shallow checkouts (`fetch-depth: 1`) and resolves diffs via the GitHub Compare / PR APIs.
+
+- **Pull Requests targeting `main`** (when touching `LaTeX/**`, `.github/scripts/**`, or
+  `lectures.yml`): compiles only the decks affected by the PR (tracing recursive `\input` includes,
+  extensionless `\includegraphics`, and `\foreach` image patterns; falls back to all 118 decks if
+  shared preamble/style/script/workflow files changed). Uploads compiled PDFs and any failing logs
+  as workflow artifacts, writes a Job Summary, and posts/updates a sticky PR comment (falling back
+  gracefully to Job Summary on fork PRs).
+- **Rolling pre-release (`rolling`)** on pushes to `main` touching `LaTeX/**`, `.github/scripts/**`,
+  or `lectures.yml`: incrementally rebuilds only affected courses (comparing `rolling...HEAD`),
+  repackages `All_Lectures.zip` and `SHA256SUMS.txt` using Python `zipfile` (carrying unchanged
+  course ZIPs forward), and advances the mutable `rolling` tag only after all uploads succeed.
+- **Versioned stable releases (`vX.Y.Z`)**: triggered via `workflow_call` from `deploy.yml`
+  (`tag-release`), manual `workflow_dispatch` (`mode=tag`), or pushing a `v*` tag. Always runs a
+  full rebuild of all 7 courses, fails atomically if any deck errors (uploading `build/logs/*.log`),
+  creates and pushes the annotated `vX.Y.Z` tag **only after compilation succeeds** (for
+  `deploy.yml` and `workflow_dispatch`), and publishes a stable GitHub Release with all 7
+  `<Course>.zip` archives, `All_Lectures.zip`, and `SHA256SUMS.txt`.
+- **Manual dispatch (`workflow_dispatch`)**: supports `rolling`, `tag`, or `build_only` modes,
+  optional comma-separated course filtering, and `force_full`.
+
+### 2. Versioning and changelog (`.github/workflows/deploy.yml`)
+
+Bumps `VERSION` and regenerates `CHANGELOG.md` on non-merge pushes:
 
 - Triggers on push to any branch **without a `/` in its name**, plus manual dispatch
   (`workflow_dispatch` ignores the branch filter). There is no `pull_request` trigger. So a
@@ -358,8 +396,8 @@ compiled or published by CI. It bumps the version and regenerates the changelog:
 |---|---|
 | `[major]` / `[minor]` / `[patch]` | Selects the semver bump. **Omitting it defaults to `patch`.** |
 | `[skip ci]` | Skips the workflow entirely |
-| `tag-release` | Cuts a GitHub Release — only on `main`, and not on a merge commit |
-| `tag-repo` | Tags the repo — only on `main`, and not on a merge commit |
+| `tag-release` | On `main` (non-merge): compiles all 7 courses via `lectures.yml`, then tags `vX.Y.Z` and cuts a GitHub Release with all ZIP archives |
+| `tag-repo` | On `main` (non-merge): pushes annotated tag `vX.Y.Z` without building a GitHub Release |
 
 - **Merge commits are exempt from all of it.** The bump, the changelog, the tagging and the
   release are each gated on the head commit having fewer than two parents, so a PR merge
@@ -390,16 +428,16 @@ There is no commit linter, and a malformed prefix fails silently — `feat(slide
 
 ## Things that will catch you out
 
-- **`Lectures/` is build output but is committed.** Because a plain `./build.sh` writes flat
-  (see above), it does *not* update the committed PDFs — it drops 90 new files at the root of
-  `Lectures/`, next to the course folders. Build with `--output Lectures/<Course>` and you get
-  the opposite problem: hundreds of MB of binary diffs, most differing from `HEAD` only by an
-  embedded timestamp. Either way, don't reflexively `git add -A`; stage the decks you changed.
-- **The repo is large** — roughly 4.5 GB of git objects, ~720 MB of figures and 263 MB of
-  notebooks. A shallow clone (`--depth 1`) is much faster if you don't need history.
+- **CI compiles without `-shell-escape`.** Local `./build.sh` still passes `-shell-escape` so
+  `\fetchconvertimage` can download images on your machine, but CI runs `pdflatex` with
+  `-no-shell-escape`. Always run a local build and commit the fetched figure under `LaTeX/images/`
+  before pushing; otherwise CI will fail with a missing-image LaTeX error.
+- **Historical git objects make a full clone large** (older commits tracked built PDFs). Use a
+  shallow clone (`git clone --depth 1`) unless you specifically need git history.
 - **`build.sh` skips a `SHARED_DIRS` list that names `assets`, which doesn't exist**, and does
   *not* skip `LaTeX/build/`. That's harmless today (no `.tex` there), but a stray `.tex`
-  dropped in `LaTeX/build/` would be compiled as if it were a deck.
+  dropped in `LaTeX/build/` would be compiled as if it were a deck. (CI's `.github/scripts/plan_build.py`
+  explicitly skips `build/`.)
 
 ## License
 
