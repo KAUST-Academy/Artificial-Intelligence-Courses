@@ -73,6 +73,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: >-
     ${{
@@ -110,10 +114,11 @@ jobs:
       publish_mode: ${{ steps.plan.outputs.publish_mode }}
     steps:
       - name: Checkout repository (shallow)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Resolve affected decks and courses
         id: plan
@@ -191,10 +196,10 @@ jobs:
             --force-full "$FORCE_FULL" \
             --courses "$COURSES" \
             --out-plan build/plan.json \
-            "${EXTRA_ARGS[@]}"
+            "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"
 
       - name: Upload build plan
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-plan
           path: build/plan.json
@@ -215,10 +220,11 @@ jobs:
         include: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout repository (shallow)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Ensure python3 and pdfinfo are available
         run: |
@@ -237,22 +243,28 @@ jobs:
           PUBLISH_MODE: ${{ needs.plan.outputs.publish_mode }}
         run: |
           set -euo pipefail
-          ZIP_ARGS=()
           if [ "$NEEDS_PUBLISH" = "true" ] || [ "$PUBLISH_MODE" = "build_only" ]; then
-            ZIP_ARGS+=(--zip-out "build/zips/${COURSE}.zip")
+            python3 .github/scripts/compile_course.py \
+              --course "$COURSE" \
+              --decks-json "$DECKS_JSON" \
+              --out-dir build/pdfs \
+              --logs-dir build/logs \
+              --result-out "build/results/${COURSE}.json" \
+              --source-date-epoch "$SOURCE_DATE_EPOCH" \
+              --zip-out "build/zips/${COURSE}.zip"
+          else
+            python3 .github/scripts/compile_course.py \
+              --course "$COURSE" \
+              --decks-json "$DECKS_JSON" \
+              --out-dir build/pdfs \
+              --logs-dir build/logs \
+              --result-out "build/results/${COURSE}.json" \
+              --source-date-epoch "$SOURCE_DATE_EPOCH"
           fi
-          python3 .github/scripts/compile_course.py \
-            --course "$COURSE" \
-            --decks-json "$DECKS_JSON" \
-            --out-dir build/pdfs \
-            --logs-dir build/logs \
-            --result-out "build/results/${COURSE}.json" \
-            --source-date-epoch "$SOURCE_DATE_EPOCH" \
-            "${ZIP_ARGS[@]}"
 
       - name: Upload course result JSON
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: result-${{ matrix.course }}
           path: build/results/${{ matrix.course }}.json
@@ -261,7 +273,7 @@ jobs:
 
       - name: Upload failing build logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.course }}
           path: build/logs/${{ matrix.course }}
@@ -270,7 +282,7 @@ jobs:
 
       - name: Upload course ZIP archive
         if: success() && (needs.plan.outputs.needs_publish == 'true' || needs.plan.outputs.publish_mode == 'build_only')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zip-${{ matrix.course }}
           path: build/zips/${{ matrix.course }}.zip
@@ -278,7 +290,7 @@ jobs:
 
       - name: Upload compiled PR PDFs
         if: success() && needs.plan.outputs.publish_mode == 'pr'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pdfs-${{ matrix.course }}
           path: build/pdfs/${{ matrix.course }}
@@ -294,20 +306,21 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repository (shallow)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Download build plan
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: build-plan
           path: build/plan
 
       - name: Download course results
         if: needs.plan.outputs.needs_compile == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: result-*
@@ -317,12 +330,14 @@ jobs:
       - name: Write Job Summary
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMPILE_RESULT: ${{ needs.compile.result }}
         run: |
           set -euo pipefail
           python3 .github/scripts/render_summary.py \
             --kind job-summary \
             --plan build/plan/plan.json \
             --results-dir build/results \
+            --compile-result "$COMPILE_RESULT" \
             --run-url "$RUN_URL" \
             --out build/job-summary.md
           cat build/job-summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -333,12 +348,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMPILE_RESULT: ${{ needs.compile.result }}
         run: |
           set -euo pipefail
           python3 .github/scripts/render_summary.py \
             --kind pr-comment \
             --plan build/plan/plan.json \
             --results-dir build/results \
+            --compile-result "$COMPILE_RESULT" \
             --run-url "$RUN_URL" \
             --out build/pr-comment.md
 
@@ -371,20 +388,20 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository (shallow)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 1
 
       - name: Download build plan
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: build-plan
           path: build/plan
 
       - name: Download compiled course ZIPs
         if: needs.plan.outputs.needs_compile == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: zip-*
           path: build/artifacts/zips
@@ -392,7 +409,7 @@ jobs:
 
       - name: Download course result JSONs
         if: needs.plan.outputs.needs_compile == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: result-*
@@ -446,7 +463,7 @@ jobs:
             TITLE="Rolling Lectures (main)"
             if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
               gh release upload "$RELEASE_TAG" --clobber "${UPLOAD_FILES[@]}"
-              for stale in "${STALE_ASSETS[@]}"; do
+              for stale in "${STALE_ASSETS[@]+"${STALE_ASSETS[@]}"}"; do
                 gh release delete-asset "$RELEASE_TAG" "$stale" --yes || true
               done
               gh release edit "$RELEASE_TAG" \
@@ -462,6 +479,8 @@ jobs:
                 --title "$TITLE" \
                 --notes-file build/release/RELEASE_NOTES.md \
                 "${UPLOAD_FILES[@]}"
+              # Ensure tag points to HEAD even if a stray tag existed prior to release creation.
+              git push --force origin "HEAD:refs/tags/${RELEASE_TAG}"
             fi
           else
             VERSION_STR="${RELEASE_TAG#v}"

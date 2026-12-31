@@ -97,12 +97,24 @@ def compile_single_deck(
         # Run twice (matches build.sh): second invocation exits immediately when
         # converged and ensures Beamer .nav / TOC / lastpage references stabilize.
         first = subprocess.run(
-            cmd, cwd=str(latex_root), env=env, capture_output=True, text=True
+            cmd,
+            cwd=str(latex_root),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         second = subprocess.run(
-            cmd, cwd=str(latex_root), env=env, capture_output=True, text=True
+            cmd,
+            cwd=str(latex_root),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
-        status = second.returncode if second.returncode != 0 else first.returncode
+        status = second.returncode
 
         log_path = tmp_dir / f"{base}.log"
         pdf_path = tmp_dir / f"{base}.pdf"
@@ -247,15 +259,17 @@ def main() -> int:
                 print(
                     f"  [OK]   {res['deck']}  pages={res['pages'] or '?'}  "
                     f"overfull_vbox={res['overfull_vbox']}  "
-                    f"missing_images={res['missing_images']}  ({res['duration_sec']}s)"
+                    f"missing_images={res['missing_images']}  ({res['duration_sec']}s)",
+                    flush=True,
                 )
             else:
                 print(
                     f"  [FAIL] {res['deck']}  errors={res['error_count']}  "
-                    f"log=build/logs/{res.get('log_file', '')}  ({res['duration_sec']}s)"
+                    f"log=build/logs/{res.get('log_file', '')}  ({res['duration_sec']}s)",
+                    flush=True,
                 )
                 for line in res["errors"][:5]:
-                    print(f"         {line}")
+                    print(f"         {line}", flush=True)
 
     ordered_results = [results_by_deck[d] for d in decks]
     failed = [r for r in ordered_results if r["status"] != "ok"]

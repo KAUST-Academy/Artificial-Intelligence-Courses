@@ -42,10 +42,16 @@ def render_compile_report(
     *,
     is_pr_comment: bool,
     run_url: str = "",
+    compile_result: str = "",
 ) -> str:
     lines: list[str] = []
     if is_pr_comment:
         lines.append(PR_COMMENT_MARKER)
+
+    planned_courses = [m["course"] for m in (plan.get("matrix") or [])]
+    reported_courses = {r["course"] for r in course_results}
+    missing_courses = [c for c in planned_courses if c not in reported_courses]
+    job_failed = compile_result in {"failure", "cancelled"} or bool(missing_courses)
 
     total_decks = sum(r["deck_count"] for r in course_results)
     failed_decks = sum(r["failed_count"] for r in course_results)
@@ -53,15 +59,33 @@ def render_compile_report(
     total_overfull = sum(r["total_overfull_vbox"] for r in course_results)
     total_missing = sum(r["total_missing_images"] for r in course_results)
 
-    if total_decks == 0:
+    if not planned_courses and not job_failed:
         lines.append("## Lecture PDF Build — No Decks Affected")
         lines.append("")
         lines.append(f"- **Commit:** `{plan.get('short_sha', '')}`")
         lines.append(f"- **Reason:** {plan.get('reason', 'No LaTeX lecture dependencies changed')}")
         return "\n".join(lines) + "\n"
 
-    status_badge = "FAILED" if failed_decks > 0 else "PASSED"
-    icon = "❌" if failed_decks > 0 else "✅"
+    if total_decks == 0 and job_failed:
+        lines.append("## ❌ Lecture PDF Build — FAILED")
+        lines.append("")
+        lines.append(
+            f"- **Commit:** `{plan.get('short_sha', '')}` | **Mode:** `{plan.get('mode', '')}` | "
+            f"**Compile job result:** `{compile_result or 'failed'}`"
+        )
+        lines.append(f"- **Scope:** {plan.get('reason', '')}")
+        if missing_courses:
+            missing_fmt = ", ".join(f"`{c}`" for c in missing_courses)
+            lines.append(
+                f"- **Aborted before reporting results:** {missing_fmt}"
+            )
+        if run_url:
+            lines.append(f"- **Logs:** Inspect the [workflow run page]({run_url}) for job failure details.")
+        return "\n".join(lines) + "\n"
+
+    overall_failed = failed_decks > 0 or job_failed
+    status_badge = "FAILED" if overall_failed else "PASSED"
+    icon = "❌" if overall_failed else "✅"
     lines.append(f"## {icon} Lecture PDF Build — {status_badge}")
     lines.append("")
     lines.append(
@@ -71,6 +95,9 @@ def render_compile_report(
         f"**Warnings:** `overfull_vbox={total_overfull}`, `missing_images={total_missing}`"
     )
     lines.append(f"- **Scope:** {plan.get('reason', '')}")
+    if missing_courses:
+        missing_fmt = ", ".join(f"`{c}`" for c in missing_courses)
+        lines.append(f"- **Courses aborted before reporting results:** {missing_fmt}")
     if run_url:
         lines.append(
             f"- **Artifacts:** Compiled PDFs and any failure logs are available on the "
@@ -198,6 +225,7 @@ def main() -> int:
     parser.add_argument("--plan", type=Path, default=None)
     parser.add_argument("--results-dir", type=Path, default=None)
     parser.add_argument("--manifest", type=Path, default=None)
+    parser.add_argument("--compile-result", default="")
     parser.add_argument("--run-url", default="")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
@@ -217,6 +245,7 @@ def main() -> int:
             results,
             is_pr_comment=(args.kind == "pr-comment"),
             run_url=args.run_url,
+            compile_result=args.compile_result,
         )
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
