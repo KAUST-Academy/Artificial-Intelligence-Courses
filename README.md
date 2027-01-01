@@ -11,7 +11,7 @@ The repository is released under the [GPL-3.0 license](LICENSE).
 | **Courses** | 8 |
 | **Lecture decks** | 133, as PDFs with their LaTeX sources |
 | **Slides** | 8,763 pages |
-| **Notebooks** | 357 labs, homeworks and exams |
+| **Notebooks** | 358 labs, homeworks and exams |
 
 **Jump to:** [Courses](#courses) · [Labs](#labs) · [Download](#download) · [Contributing](#contributing) · [License](#license)
 
@@ -24,7 +24,7 @@ Open a slides folder to browse a course, or expand a course below to go straight
 | Computer Vision | 33 | 2,516 | [Slides](Lectures/Computer_Vision) | [62 notebooks](Labs/Computer_Vision) |
 | Natural Language Processing | 32 | 2,421 | [Slides](Lectures/Natural_Language_Processing) | [58 notebooks](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 711 | [Slides](Lectures/Reinforcement_Learning) | [36 notebooks](Labs/Reinforcement_Learning) |
-| Introduction to AI | 24 | 1,291 | [Slides](Lectures/Introduction_To_AI) | [24 notebooks](Labs/Introduction_To_AI) |
+| Introduction to AI | 24 | 1,291 | [Slides](Lectures/Introduction_To_AI) | [25 notebooks](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [Slides](Lectures/Deep_Learning) | [27 notebooks](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [Slides](Lectures/Generative_AI) | None yet |
 | Agentic AI | 6 | 380 | [Slides](Lectures/Agentic_AI) | [7 notebooks](Labs/Agentic_AI) |
@@ -242,7 +242,7 @@ The labs are Jupyter notebooks. You can run them in Jupyter on your own computer
 
 | Folder | Notebooks | What you will find |
 |:---|---:|:---|
-| [Introduction to AI](Labs/Introduction_To_AI) | 24 | Classical machine learning and deep learning foundations |
+| [Introduction to AI](Labs/Introduction_To_AI) | 25 | Classical machine learning and deep learning foundations |
 | [Deep Learning](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention and mixed precision |
 | [Computer Vision](Labs/Computer_Vision) | 62 | From CNNs to generative and foundation models |
 | [Natural Language Processing](Labs/Natural_Language_Processing) | 58 | Classical text processing, transformers and RAG, Arabic prompting, and research-level LLM labs such as MoE routing, GRPO and sparse autoencoders |
@@ -317,7 +317,7 @@ deck that fails in `build/logs/`. Please commit only the PDFs of the decks you c
 ```text
 .
 ├── Lectures/<Course>/      Built PDFs, one folder per course (133 decks)
-├── Labs/                   Labs, homeworks and exams (357 notebooks)
+├── Labs/                   Labs, homeworks and exams (358 notebooks)
 ├── LaTeX/                  Slide sources
 │   ├── <Course>/           One main file per deck, in 8 course folders
 │   ├── sections/           Slide content, in 135 topic folders
