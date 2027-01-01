@@ -11,7 +11,7 @@ The repository is released under the [GPL-3.0 license](LICENSE).
 | **Courses** | 8 |
 | **Lecture decks** | 133, as PDFs with their LaTeX sources |
 | **Slides** | 8,763 pages |
-| **Notebooks** | 361 labs, homeworks and exams |
+| **Notebooks** | 308 labs, homeworks and exams |
 
 **Jump to:** [Courses](#courses) · [Labs](#labs) · [Download](#download) · [Contributing](#contributing) · [License](#license)
 
@@ -23,7 +23,7 @@ Open a slides folder to browse a course, or expand a course below to go straight
 |:---|---:|---:|:---|:---|
 | Computer Vision | 33 | 2,516 | [Slides](Lectures/Computer_Vision) | [64 notebooks](Labs/Computer_Vision) |
 | Natural Language Processing | 32 | 2,421 | [Slides](Lectures/Natural_Language_Processing) | [59 notebooks](Labs/Natural_Language_Processing) |
-| Reinforcement Learning | 10 | 711 | [Slides](Lectures/Reinforcement_Learning) | [36 notebooks](Labs/Reinforcement_Learning) |
+| Reinforcement Learning | 10 | 711 | [Slides](Lectures/Reinforcement_Learning) | [40 notebooks](Labs/Reinforcement_Learning) |
 | Introduction to AI | 24 | 1,291 | [Slides](Lectures/Introduction_To_AI) | [25 notebooks](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [Slides](Lectures/Deep_Learning) | [27 notebooks](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [Slides](Lectures/Generative_AI) | None yet |
@@ -246,13 +246,11 @@ The labs are Jupyter notebooks. You can run them in Jupyter on your own computer
 | [Deep Learning](Labs/Deep_Learning) | 27 | PyTorch basics, losses, autograd, optimisers, regularisation, debugging, recurrent networks, attention and mixed precision |
 | [Computer Vision](Labs/Computer_Vision) | 64 | From CNNs to generative and foundation models |
 | [Natural Language Processing](Labs/Natural_Language_Processing) | 59 | Classical text processing, transformers and RAG, Arabic prompting, and research-level LLM labs such as MoE routing, GRPO and sparse autoencoders |
-| [Reinforcement Learning](Labs/Reinforcement_Learning) | 36 | Includes 15 exercise and solution pairs, in course order |
+| [Reinforcement Learning](Labs/Reinforcement_Learning) | 40 | Includes 15 exercise and solution pairs, in course order |
 | [Agentic AI](Labs/Agentic_AI) | 7 | The agent loop, approval gates, retrieval, multi-agent teams, a research agent, tool use with MCP, and agentic RAG |
 | [Data Structures and Algorithms](Labs/Data_Structures_and_Algorithms) | 12 | Guided CPU labs on sorting, search, trees, graphs, backtracking and dynamic programming |
 | [Homeworks](Labs/Homeworks) | 54 | 27 assignments with solutions for computer vision, NLP, machine learning and reinforcement learning |
 | [Exams](Labs/Exams) | 20 | 10 exams with solutions from 2025 and 2026 |
-| [Labs in progress](Labs/Incomplete_Labs) | 51 | Labs that still need testing or changes |
-| [Archive](Labs/Archive) | 6 | Older labs that have been replaced |
 
 A notebook ending in `_Solution` is the worked version of the notebook with the same name. Some student
 versions end in `_Exercise`.
@@ -317,7 +315,7 @@ deck that fails in `build/logs/`. Please commit only the PDFs of the decks you c
 ```text
 .
 ├── Lectures/<Course>/      Built PDFs, one folder per course (133 decks)
-├── Labs/                   Labs, homeworks and exams (361 notebooks)
+├── Labs/                   Labs, homeworks and exams (308 notebooks)
 ├── LaTeX/                  Slide sources
 │   ├── <Course>/           One main file per deck, in 8 course folders
 │   ├── sections/           Slide content, in 135 topic folders
