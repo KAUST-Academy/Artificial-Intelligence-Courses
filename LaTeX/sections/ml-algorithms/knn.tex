@@ -4,71 +4,64 @@
     \resizebox{\linewidth}{!}{
     \begin{tikzpicture}[node distance=0.5cm, box/.style={scale=1.25, rectangle, draw=gray!40, fill=gray!5, rounded corners, minimum width=2.8cm, minimum height=1.8cm, align=center, font=\small}, active/.style={draw=myblue, fill=blue!10, line width=1.5pt}, completed/.style={draw=mygreen, fill=green!10, line width=1pt, dashed}, arrow/.style={-latex, thick, gray!60}]
         \node[font=\bfseries\Large] (root) at (0, 3) {Machine Learning Models ($f_\theta$)};
-        
+
         \node[box, completed] (linear) at (-6, 0) {\textbf{1. Linear Models}};
-        \node[box, active] (distance) at (-2, 0) {\textbf{2. Distance-Based}\\KNN\\(Non-Parametric)};
-        \node[box] (kernel) at (2, 0) {\textbf{3. Kernel-Based}\\SVM};
+        \node[box, active] (distance) at (-2,0) {\textbf{2. Distance-Based}\\$k$-NN};
+        \node[box] (kernel) at (2,0) {\textbf{3. Margin-Based}\\SVM overview};
         \node[box] (trees) at (6, 0) {\textbf{4. Tree-Based}\\Trees \& Ensembles};
 
         \draw[arrow] (root) -- (linear); \draw[arrow] (root) -- (distance);
         \draw[arrow] (root) -- (kernel); \draw[arrow] (root) -- (trees);
-        
+
         \node[myblue, below=0.3cm of distance, font=\bfseries] {$\uparrow$ We Are Here};
     \end{tikzpicture}
     }
     \vspace*{\fill}
 \end{frame}
 
-% --- Slide 1: KNN Concept ---
 \begin{frame}{k-Nearest Neighbors (k-NN): Concept}
-    Linear models try to learn a global formula ($\mathbf{w}^T\mathbf{x}$). 
-    \textbf{k-NN} is different: it is a \textbf{Lazy Learner}. It memorizes the training data and makes predictions based on local similarity. So, it has \textbf{no parameters}.
+    A linear model fits a global formula. \textbf{Nearest neighbors} methods store examples instead.
+    They have no fixed-size vector of fitted weights. The metric and $k$ are hyperparameters.
 
     \begin{columns}[c]
         \begin{column}{0.5\textwidth}
             \textbf{The Algorithm:}
             \begin{enumerate}
-                \item Choose a distance metric $d(\cdot, \cdot)$ and an integer $k$.
+                \item Choose a metric and an integer $1\leq k\leq N$ for $N$ training rows.
                 \item For a new point $x_{new}$, find the $k$ training points closest to it.
-                \item \textbf{Classification:} Take the majority vote.
+                \item \textbf{Classification.} Use the most votes (plurality). Resolve a tie by a fixed rule, e.g. the nearest tied class.
                 \item \textbf{Regression:} Take the average.
             \end{enumerate}
         \end{column}
         \begin{column}{0.45\textwidth}
             \centering
-            % Simple TikZ for KNN
-            \begin{tikzpicture}[scale=1.0]
+            \begin{tikzpicture}[scale=0.87]
                 \draw[help lines, color=gray!30] (0,0) grid (5,5);
-                % Data points Class A
                 \foreach \p in {(1,1), (1.5,2), (2,1), (0.5,1.5)} \fill[red] \p circle (3pt);
-                % Data points Class B
                 \foreach \p in {(3,4), (4,3), (4,4.5), (3.5, 3.5)} \fill[blue] \p circle (3pt);
-                
-                % Query point
+
                 \node[star, star points=5, star point height=0.3cm, fill=green, draw=black, label=above:$?$, inner sep=2pt] (q) at (2.5, 2.5) {};
-                
-                % Circle for k=3
+
                 \draw[dashed, thick, black] (2.5, 2.5) circle (1.8cm);
-                \node at (2.5, 0.5) {\small Neighborhood ($k=5$)};
+                \node at (2.5,0.3) {\small $k=5$: 3 blue, 2 red};
             \end{tikzpicture}
         \end{column}
     \end{columns}
+    \centering\small Smaller $k$ makes predictions more local and often more sensitive to noise.
 \end{frame}
 
-% --- Slide 2: KNN Math ---
 \begin{frame}{k-NN: Mathematics of Distance}
-    The performance of k-NN depends heavily on how we define "closeness."
-    
+    The performance of k-NN depends heavily on how we define ``closeness.''
+
     \vspace{1em}
     \textbf{1. Euclidean Distance ($L_2$ Norm)}: Most common
     $$ d(\mathbf{x}, \mathbf{y}) = \sqrt{\sum_{i=1}^d (x_i - y_i)^2} = ||\mathbf{x} - \mathbf{y}||_2 $$
-    
-    \textbf{2. Manhattan Distance ($L_1$ Norm)}: Good for high dimensions
+
+    \textbf{2. Manhattan Distance ($L_1$ Norm)} adds absolute differences.
     $$ d(\mathbf{x}, \mathbf{y}) = \sum_{i=1}^d |x_i - y_i| = ||\mathbf{x} - \mathbf{y}||_1 $$
 
 \end{frame}
 
-% --- Slide 3: KNN Pros/Cons ---
 \begin{frame}{k-NN: Advantages and Disadvantages}
     \begin{columns}[T]
         \begin{column}{0.48\textwidth}
@@ -76,7 +69,7 @@
                 \small
                 \begin{itemize}
                     \item \textbf{Simple:} Easy to understand and implement.
-                    \item \textbf{No Training:} Training time is effectively zero ($O(1)$).
+                    \item \textbf{Little fitting.} Keeping a reference takes $O(1)$ time. Copying $N$ rows with $d$ features costs $O(Nd)$.
                 \end{itemize}
             \end{tcolorbox}
         \end{column}
@@ -84,10 +77,10 @@
             \begin{tcolorbox}[colback=red!5, title=\textbf{Disadvantages}]
                 \small
                 \begin{itemize}
-                    \item \textbf{Slow Inference:} Prediction is $O(N)$ (must scan all data).
-                    \item \textbf{Memory Intensive:} Must store the entire dataset.
-                    \item \textbf{Scaling Required:} Sensitive to feature magnitude (Requires Standardization).
-                    \item \textbf{Curse of Dimensionality:} Performance degrades noticeably in high dimensions.
+                    \item \textbf{Brute force.} Distances cost $O(Nd)$ per query. An index can skip some points.
+                    \item \textbf{Storage.} The examples occupy $O(Nd)$ space.
+                    \item \textbf{Scale.} Large ranges can dominate either metric.
+                    \item Neither metric cures sparse coverage in high dimensions. Validate the choice.
                 \end{itemize}
             \end{tcolorbox}
         \end{column}

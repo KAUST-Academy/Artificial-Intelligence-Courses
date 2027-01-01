@@ -18,8 +18,6 @@
 
 \end{frame}
 
-
-% --- SLIDE: t-SNE intuition (no math) ---
 \begin{frame}{t-Distributed Stochastic Neighbor Embedding (t-SNE)}
 
 \begin{tcolorbox}[colback=yellow!8, colframe=orange!60, title=\textbf{Main Idea}]
@@ -61,33 +59,85 @@ neighbors in high-D remain neighbors in 2D.
 
 \end{frame}
 
+\begin{frame}{How t-SNE Works}
+\small
+\textbf{1. Similarity in high-D:} the chance that $x_i$ would pick $x_j$ as its neighbor, under a \textbf{Gaussian} centered at $x_i$.
+\[
+p_{j|i} = \frac{\exp\!\left(-\|x_i - x_j\|^2 / 2\sigma_i^2\right)}{\sum_{k \neq i} \exp\!\left(-\|x_i - x_k\|^2 / 2\sigma_i^2\right)},
+\qquad
+p_{ij} = \frac{p_{j|i} + p_{i|j}}{2n}
+\]
 
-% --- SLIDE: Example (synthetic PCA-like vs t-SNE-like) ---
-\begin{frame}{Example: Visualizing MNIST via t-SNE}
-\begin{figure}
-    \centering
-    \includegraphics[width=0.4\linewidth]{images/tsne.png}
-\end{figure}
-\vspace{0.4em}
-\centering
-\small \textit{This is much better than PCA! We can see how similar digits are grouped together, while different ones are far from each other.}
+\textbf{2. Similarity in the 2D map:} between map points $y_i$ and $y_j$, using a \textbf{Student-t} curve.
+\[
+q_{ij} = \frac{\left(1 + \|y_i - y_j\|^2\right)^{-1}}{\sum_{k \neq l} \left(1 + \|y_k - y_l\|^2\right)^{-1}}
+\]
 
+\textbf{3. Match them:} start from an initial map and move the $y_i$ by gradient descent to minimize
+\[
+\mathrm{KL}(P \,\|\, Q) = \sum_{i \neq j} p_{ij} \log \frac{p_{ij}}{q_{ij}}
+\]
+
+\begin{itemize}
+    \item \textbf{Perplexity} sets each $\sigma_i$. It acts like the number of neighbors to respect (typically 5 to 50).
+    \item \textbf{Why Student-t?} Its heavy tails let dissimilar points sit far apart, so the map is less crowded.
+\end{itemize}
 \end{frame}
 
+\begin{frame}{Example: Visualizing MNIST via t-SNE}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{images/unsupervised-learning/mnist_tsne_2d.png}
 
+    {\scriptsize The same 10,000 MNIST images. Perplexity 30, after PCA to 50 components.\par}
+\end{column}
+\begin{column}{0.42\textwidth}
+    \textbf{Much clearer than PCA in 2D}
 
+    \vspace{0.5em}
+    \begin{itemize}
+        \item Most images sit next to images of the same digit.
+        \item The labels were used only to color the points, not to build the map.
+        \item 4 and 9 mix: they look alike when handwritten.
+    \end{itemize}
 
+    \vspace{0.5em}
+    \small
+    Read the \textbf{groups}, not the \textbf{gaps}: how far apart two groups are, and how big they look, may mean nothing.
+\end{column}
+\end{columns}
+\end{frame}
 
+\begin{frame}{t-SNE Limitations}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{tcolorbox}[colback=red!5, colframe=red!50, title=\textbf{Reading the Plot}]
+\small
+\begin{itemize}
+    \item \textbf{Distances between groups} may mean nothing
+    \item \textbf{Group sizes} mean nothing: t-SNE evens out density
+    \item Random data can show clumps, especially at low perplexity
+\end{itemize}
+\end{tcolorbox}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{tcolorbox}[colback=orange!5, colframe=orange!60, title=\textbf{Running the Method}]
+\small
+\begin{itemize}
+    \item The map changes with \textbf{perplexity} and the \textbf{random seed}
+    \item It learns no function, so \textbf{new points} cannot be added to an existing map
+    \item Slow on very large datasets
+\end{itemize}
+\end{tcolorbox}
+\end{column}
+\end{columns}
 
+\vspace{0.6em}
+\begin{tcolorbox}[colback=green!5, colframe=green!50!black, title=\textbf{In Practice}]
+\small
+Use t-SNE to \textbf{look} at data, not as input features for another model. Try several perplexities and seeds, and trust only what stays the same.
+\end{tcolorbox}
 
-
-% --- SLIDE: Transition to Autoencoders ---
-\begin{frame}[c]
-\centering
-
-We have covered classical algorithms like K-Means and PCA.
-
-Now, let's explore a powerful Neural Network architecture designed for unsupervised learning...
-
-
+{\scriptsize See Wattenberg, Vi\'egas, and Johnson, ``How to Use t-SNE Effectively'', Distill, 2016.\par}
 \end{frame}

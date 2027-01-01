@@ -6,15 +6,14 @@
         \node[font=\bfseries\Large] (root) at (0, 3) {Machine Learning Models ($f_\theta$)};
         \node[box, completed] (linear) at (-6, 0) {\textbf{1. Linear Models}};
         \node[box, completed] (distance) at (-2, 0) {\textbf{2. Distance-Based}};
-        \node[box, completed] (kernel) at (2, 0) {\textbf{3. Kernel-Based}};
-        \node[box, active] (trees) at (6, 0) {\textbf{4. Tree-Based}\\Decision Trees,\\Forests \& GBM};
+        \node[box, completed] (kernel) at (2,0) {\textbf{3. Margin-Based}\\SVM overview};
+        \node[box, active] (trees) at (6,0) {\textbf{4. Tree-Based}\\Trees \& Ensembles};
         \draw[arrow] (root) -- (linear); \draw[arrow] (root) -- (distance); \draw[arrow] (root) -- (kernel); \draw[arrow] (root) -- (trees);
         \node[myblue, below=0.3cm of trees, font=\bfseries] {$\uparrow$ We Are Here};
     \end{tikzpicture}
     } \vspace*{\fill}
 \end{frame}
 
-% --- Slide 1: Decision Tree Intuition (Fixed & Titanic Theme) ---
 \begin{frame}{Decision Trees}
     \textbf{Intuition:} We split data by asking a sequence of Yes/No questions to separate classes.
     \vspace{0.5em}
@@ -22,40 +21,39 @@
     \begin{columns}[c]
         \begin{column}{0.5\textwidth}
             \centering
-            % Tree Visual - Fixed sibling distance to prevent overlap
             \begin{tikzpicture}[
             scale=0.75,
                 level distance=1.5cm,
-                level 1/.style={sibling distance=4.5cm}, % Increased width
-                level 2/.style={sibling distance=2.2cm}, % Increased width
+                level 1/.style={sibling distance=4.5cm},
+                level 2/.style={sibling distance=2.2cm},
                 node/.style={rectangle, draw=gray!60, rounded corners, fill=white, font=\footnotesize, align=center, thick},
                 leaf_survived/.style={rectangle, draw=none, fill=green!20, font=\bfseries\footnotesize},
                 leaf_died/.style={rectangle, draw=none, fill=red!20, font=\bfseries\footnotesize},
                 edge from parent/.style={draw, -latex}
             ]
-              
+
               \node[node, fill=blue!5] {\textbf{Is First Class?}}
-                child {node[leaf_survived] {Survived} 
+                child {node[leaf_survived] {Survived}
                     edge from parent node[left, font=\scriptsize] {Yes}
                 }
-                child {node[node] {\textbf{Age $>$ 18?}} 
-                    child {node[leaf_survived] {Survived} 
+                child {node[node] {\textbf{Age $>$ 18?}}
+                    child {node[leaf_survived] {Survived}
                         edge from parent node[left, font=\scriptsize] {No}
                     }
-                    child {node[leaf_died] {Died} 
+                    child {node[leaf_died] {Died}
                         edge from parent node[right, font=\scriptsize] {Yes}
                     }
                     edge from parent node[right, font=\scriptsize] {No}
                 };
             \end{tikzpicture}
         \end{column}
-        
+
         \begin{column}{0.5\textwidth}
-            \textbf{Example: Titanic Survival}
+            \textbf{Hypothetical Titanic survival tree}
             \begin{itemize}
                 \item \textbf{Goal:} Predict who survived.
-                \item \textbf{Root Question:} "Was the passenger in First Class?" (Best separator).
-                \item \textbf{Next Question:} If not, "Were they a child?"
+                \item \textbf{Root.} Was the passenger in first class?
+                \item \textbf{Next.} If not, was the passenger older than 18?
             \end{itemize}
 
             \pause
@@ -69,10 +67,8 @@
     \end{columns}
 \end{frame}
 
-% --- Slide 2: Impurity Metrics (Added p_i definition) ---
 \begin{frame}{How to Choose the Best Split? (Purity)}
-    We want questions that lead to \textbf{"Pure" nodes} (containing only one class).
-    We measure "disorder" using \textbf{Impurity Metrics}.
+    Each impurity measure is zero when all examples in a node belong to one class.
 
     \vspace{0.2em}
     \begin{columns}[T]
@@ -80,16 +76,14 @@
             \centering
             \textbf{Visualizing Impurity}
             \vspace{0.2em}
-            
+
             \begin{tikzpicture}[scale=1.0]
-                % Impure Node
                 \node[circle, draw, minimum size=1.5cm, fill=gray!10, align=center] at (0,0) {
                     \textcolor{red}{$\bullet$}\textcolor{red}{$\bullet$}\textcolor{blue}{$\bullet$}\\
                     \textcolor{blue}{$\bullet$}\textcolor{red}{$\bullet$}\textcolor{blue}{$\bullet$}
                 };
                 \node[font=\footnotesize, red, align=center] at (0, -1.4) {High Impurity\\(Mixed)};
 
-                % Pure Node
                 \node[circle, draw, minimum size=1.5cm, fill=green!10, align=center] at (2,0) {
                     \textcolor{blue}{$\bullet$}\textcolor{blue}{$\bullet$}\textcolor{blue}{$\bullet$}\\
                     \textcolor{blue}{$\bullet$}\textcolor{blue}{$\bullet$}\textcolor{blue}{$\bullet$}
@@ -99,45 +93,54 @@
 
             \vspace{1em}
     \centering
-    \small \textbf{The Algorithm's Goal:} Pick the split that maximizes the drop in Impurity (Information Gain).
-    
+    \small A good split reduces the weighted average impurity of the children.
+
         \end{column}
-        
         \begin{column}{0.55\textwidth}
-            \textbf{The "Impurity Metrics":}
+            \textbf{Impurity measures}
             \small
             \begin{enumerate}
-                \item \textbf{Gini Impurity (Default):}
+                \item \textbf{Gini impurity}
                 $$ G = 1 - \sum p_i^2 $$
                 \vspace{-3mm}
                 \small
                 \begin{itemize}
-                    \item $G=0.5$: Max chaos (50/50).
+                    \item Maximum $1-1/K$ for $K$ equally frequent classes (binary: $0.5$).
                     \item $G=0.0$: Pure (One class).
                 \end{itemize}
                 \item \textbf{Entropy (Information):}
-                $$ H = - \sum p_i \log_2(p_i) $$
+                \[ H=-\sum_{i:p_i>0} p_i\log_2 p_i \]
             \end{enumerate}
-            
-            % \vspace{0.2em}
-            \begin{tcolorbox}[colback=yellow!10, colframe=orange!40, boxsep=2pt, left=2pt, right=2pt, top=2pt, bottom=2pt]
-                \centering
-                \textbf{What is $p_i$?} \\
-                The fraction of samples in this node with class $i$.
-            \end{tcolorbox}
+            \centering\small $p_i$ is the fraction of class $i$ in the node. Use $0\log 0=0$.
         \end{column}
     \end{columns}
 \end{frame}
-% --- Slide: Optimization Method (Trees vs Linear) ---
+\begin{frame}{Comparing Splits and Predicting at Leaves}
+    For a parent node with $n$ samples, let $n_L,n_R$ be the child counts.
+    Choose the split with the largest decrease in impurity $I$.
+    \[
+        \Delta I=I(\text{parent})-\frac{n_L}{n}I(L)-\frac{n_R}{n}I(R).
+    \]
+    \begin{exampleblock}{Split three red and three blue points}
+        Put two red points on the left. The right child has one red and three blue.
+        The left Gini impurity is zero and the right is $1-(1/4)^2-(3/4)^2=0.375$.
+        \[
+            \Delta I=0.5-\tfrac26(0)-\tfrac46(0.375)=0.25.
+        \]
+    \end{exampleblock}
+    \small With entropy, the decrease is called \textbf{information gain}.
+    A classification leaf predicts class fractions or the most common class.
+    For squared-error regression, minimize within-child squared error and predict each leaf's mean.
+\end{frame}
 \begin{frame}{Wait... Where is Gradient Descent?}
     \textbf{Q:} Do Decision Trees use Gradient Descent to find the best split?
     \pause
-    
+
     \begin{alertblock}{The Answer: NO!}
         Standard Decision Trees are \textbf{Non-Differentiable}.
-        You cannot calculate a gradient $\nabla J$ because splits are discrete "hard" choices (Left vs. Right).
+        You cannot calculate a gradient $\nabla J$ because splits are discrete ``hard'' choices (Left vs. Right).
     \end{alertblock}
-    
+
 \end{frame}
 
 \begin{frame}{Wait... Where is Gradient Descent?}
@@ -145,22 +148,22 @@
 
     \begin{columns}[T]
         \begin{column}{0.50\textwidth}
-            \begin{tcolorbox}[colback=blue!5, title=\textbf{Non-Trees Models}]
+            \begin{tcolorbox}[colback=blue!5, title={Linear Regression with MSE}]
                 \textbf{Method:} Gradient Descent
                 \begin{itemize}
-                    \item Loss surface is smooth (convex).
+                    \item The loss is smooth and convex in the weights.
                     \item We slide down the curve.
                     \item Update weights $\mathbf{w}$ iteratively.
                 \end{itemize}
             \end{tcolorbox}
         \end{column}
-        
-        \begin{column}{0.55\textwidth}
+
+        \begin{column}{0.50\textwidth}
             \begin{tcolorbox}[colback=green!5, title=\textbf{Decision Trees}]
                 \textbf{Method:} Greedy Search
                 \begin{itemize}
-                    \item Try \textbf{every possible split} for every feature.
-                    \item Pick the one with max Information Gain.
+                    \item Compare candidate splits across features.
+                    \item Choose the largest impurity decrease.
                     \item {\textbf{Repeat recursively until:}
             \begin{itemize}
                 \item The node is \textbf{Pure} (100\% one class).
@@ -170,10 +173,9 @@
             \end{tcolorbox}
         \end{column}
     \end{columns}
-    
+
 \end{frame}
 
-% --- Slide 8: Decision Trees Pros/Cons ---
 \begin{frame}{Decision Trees: Advantages and Disadvantages}
     \begin{columns}[T]
         \begin{column}{0.48\textwidth}
@@ -181,9 +183,9 @@
                 \small
                 \begin{itemize}
                     \item \textbf{Simple:} Easy to understand.
-                    \item \textbf{Interpretable:} Easy to explain to non-experts ("If X $>$ 5, then Y").
-                    \item \textbf{No Preprocessing Required:} No feature scaling or encoding required.
-                
+                    \item \textbf{Interpretable:} Easy to explain to non-experts (``If X $>$ 5, then Y'').
+                    \item \textbf{Scale.} Usually no scaling needed. Category encoding depends on the implementation.
+
                 \end{itemize}
             \end{tcolorbox}
         \end{column}
@@ -191,12 +193,10 @@
             \begin{tcolorbox}[colback=red!5, title=\textbf{The Disadvantages}]
                 \small
                 \begin{itemize}
-                    \item \textbf{High Variance:} A small change in data = completely different tree.
-                    \item \textbf{Overfitting:} Not setting the stop conditions (e.g., Max Depth) guarantees overfitting.
+                    \item \textbf{Variance.} A small data change can alter the tree.
+                    \item \textbf{Overfitting.} Deep trees can fit noise. Validate depth or leaf size.
                 \end{itemize}
             \end{tcolorbox}
         \end{column}
     \end{columns}
 \end{frame}
-
-% --- Slide 9: Random Forest (Bagging) ---

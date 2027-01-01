@@ -25,7 +25,7 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | Computer Vision | 33 | 2,518 | [`Lectures/Computer_Vision`](Lectures/Computer_Vision) | [62](Labs/Computer_Vision) |
 | Natural Language Processing | 32 | 2,420 | [`Lectures/Natural_Language_Processing`](Lectures/Natural_Language_Processing) | [58](Labs/Natural_Language_Processing) |
 | Reinforcement Learning | 10 | 710 | [`Lectures/Reinforcement_Learning`](Lectures/Reinforcement_Learning) | [36](Labs/Reinforcement_Learning) |
-| Introduction to AI | 24 | 1,299 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
+| Introduction to AI | 24 | 1,288 | [`Lectures/Introduction_To_AI`](Lectures/Introduction_To_AI) | [24](Labs/Introduction_To_AI) |
 | Deep Learning | 12 | 609 | [`Lectures/Deep_Learning`](Lectures/Deep_Learning) | [27](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [`Lectures/Generative_AI`](Lectures/Generative_AI) | — |
 | Agentic AI | 6 | 380 | [`Lectures/Agentic_AI`](Lectures/Agentic_AI) | [7](Labs/Agentic_AI) |
@@ -135,10 +135,10 @@ Built PDFs live in `Lectures/<Course>/`; the LaTeX sources that produce them liv
 | # | Deck | Pages |
 |---|---|---:|
 | 00 | Introduction to Artificial Intelligence | 59 |
-| 01 | Data Science Foundations | 70 |
-| 02 | Machine Learning Algorithms | 89 |
-| 03 | Fundamentals of Deep Learning | 59 |
-| 04 | Unsupervised Learning | 37 |
+| 01 | Data Science Foundations | 69 |
+| 02 | Machine Learning Algorithms | 70 |
+| 03 | Fundamentals of Deep Learning | 63 |
+| 04 | Unsupervised Learning | 42 |
 | 05 | Data Preprocessing and Data Augmentation | 104 |
 | 06 | Decision Trees and their Variants | 60 |
 | 07 | Linear Regression | 83 |

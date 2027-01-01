@@ -3,14 +3,14 @@
 \textbf{Key Design Decisions:}
 \vspace{0.5em}
 
-\begin{columns}[t]
+\begin{columns}[T]
 \begin{column}{0.48\textwidth}
 \begin{tcolorbox}[colback=blue!5, colframe=blue!50, title=\textbf{1. Model Architecture}]
 \textbf{Structure:}
 \begin{itemize}
 \item Number of layers
 \item Neurons per layer
-\item Network type (MLP/CNN/RNN)
+\item Network type (next slide)
 \end{itemize}
 \vspace{0.3em}
 \textbf{Components:}
@@ -40,21 +40,116 @@
 \end{columns}
 \end{frame}
 
-
-
-% =========================
-% 6. Architectures and Autoencoders
-% =========================
 \begin{frame}{Types of Neural Network Architectures}
-    \begin{itemize}
-        \item \textbf{MLP} fully connected network for tabular data
-        \item \textbf{CNN} convolutional neural network for images
-        \item \textbf{RNN and variants} for sequences and time series
-    \end{itemize}
-    \vspace{1em}
-    \begin{figure}
-        \centering
-        % Replace with a clear figure that compares MLP, CNN, RNN
-        \includegraphics[width=\textwidth,height=0.6\textheight,keepaspectratio]{images/nn_types.png}
-    \end{figure}
+\centering
+\begin{tikzpicture}[
+    >=latex,
+    n/.style={circle, draw, minimum size=0.32cm, inner sep=0pt},
+    lab/.style={font=\scriptsize, align=center},
+    ttl/.style={font=\small\bfseries},
+]
+% MLP
+\begin{scope}[shift={(0,0)}]
+    \node[ttl] at (1.1,1.75) {MLP};
+    \foreach \a in {0,1,2,3} \node[n, fill=green!20] (i\a) at (0,1.05-0.7*\a) {};
+    \foreach \b in {0,1,2} \node[n, fill=blue!20] (h\b) at (1.1,0.7-0.7*\b) {};
+    \node[n, fill=red!20] (o) at (2.2,0) {};
+    \foreach \a in {0,1,2,3} \foreach \b in {0,1,2} \draw[gray!70] (i\a) -- (h\b);
+    \foreach \b in {0,1,2} \draw[gray!70] (h\b) -- (o);
+    \node[lab] at (1.1,-1.65) {every neuron connects\\to the next layer};
+\end{scope}
+% CNN
+\begin{scope}[shift={(3.5,0)}]
+    \node[ttl] at (1.2,1.75) {CNN};
+    \draw[fill=green!10] (0,-0.7) rectangle (1.4,0.7);
+    \draw[step=0.28, gray!50, shift={(0,-0.7)}] (0,0) grid (1.4,1.4);
+    \draw[red, very thick] (0.28,-0.14) rectangle (1.12,0.7);
+    \foreach \s in {0.24,0.12,0} \draw[fill=blue!20] (1.9+\s,-0.55+\s) rectangle (2.6+\s,0.15+\s);
+    \draw[red, thin] (1.12,0.7) -- (2.2,0.05);
+    \draw[red, thin] (1.12,-0.14) -- (2.2,-0.05);
+    \fill[red] (2.2,-0.05) rectangle (2.3,0.05);
+    \node[lab] at (1.3,-1.65) {a small filter slides\\over the image};
+\end{scope}
+% RNN
+\begin{scope}[shift={(7.4,0)}]
+    \node[ttl] at (1.1,1.75) {RNN};
+    \foreach \a in {0,1,2} {
+        \node[n, fill=green!20] (x\a) at (1.1*\a,-0.95) {};
+        \node[n, fill=blue!20, minimum size=0.45cm] (s\a) at (1.1*\a,0) {};
+        \node[n, fill=red!20] (y\a) at (1.1*\a,0.95) {};
+        \draw[->] (x\a) -- (s\a);
+        \draw[->] (s\a) -- (y\a);
+    }
+    \draw[->, thick] (s0) -- (s1);
+    \draw[->, thick] (s1) -- (s2);
+    \node[lab] at (1.1,-1.65) {reads in order, carrying\\a memory forward};
+\end{scope}
+% Transformer
+\begin{scope}[shift={(11,0)}]
+    \node[ttl] at (1.1,1.75) {Transformer};
+    \foreach \a in {0,1,2,3} {
+        \node[n, fill=green!20] (p\a) at (0.73*\a,-0.95) {};
+        \node[n, fill=red!20] (q\a) at (0.73*\a,0.95) {};
+    }
+    \foreach \a in {0,1,2,3} \foreach \b in {0,1,2,3} \draw[blue!50] (p\a) -- (q\b);
+    \node[lab] at (1.1,-1.65) {every position attends\\to every other};
+\end{scope}
+\end{tikzpicture}
+
+\vspace{0.4em}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Architecture} & \textbf{What it is} & \textbf{Typical data} \\
+\midrule
+MLP & Multilayer perceptron (fully connected) & Tables, fixed-length features \\
+CNN & Convolutional neural network & Images \\
+RNN & Recurrent neural network & Short sequences, time series \\
+Transformer & Built on \textbf{attention}, a learned weighting of inputs & Text, images, audio \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Limits of Deep Learning}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{tcolorbox}[colback=red!5, colframe=red!50, title=\textbf{What It Costs}]
+\small
+\begin{itemize}
+    \item \textbf{Data:} training from scratch usually needs many labeled examples
+    \item \textbf{Compute:} GPUs, time, and energy
+    \item \textbf{Tuning:} many choices, and results vary between runs
+\end{itemize}
+\end{tcolorbox}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{tcolorbox}[colback=orange!5, colframe=orange!60, title=\textbf{What Can Go Wrong}]
+\small
+\begin{itemize}
+    \item \textbf{Overfitting:} especially on small datasets
+    \item \textbf{Hard to interpret:} no simple reason for a prediction
+    \item \textbf{Overconfidence:} can be wrong with a high score, mostly on data unlike the training set
+\end{itemize}
+\end{tcolorbox}
+\end{column}
+\end{columns}
+
+\vspace{0.2em}
+\begin{tcolorbox}[colback=green!5, colframe=green!50!black, title=\textbf{When to Choose Something Simpler}]
+\small
+On small or medium \textbf{tables}, tree ensembles such as random forests and gradient boosting are often as good or better, and much faster to train. Deep Learning pays off most on images, audio, and text.
+\end{tcolorbox}
+\end{frame}
+
+\section{Summary}
+\begin{frame}{Summary}
+\begin{itemize}
+    \setlength\itemsep{0.45em}
+    \item \textbf{Neuron:} a linear combination followed by a non-linear activation, $a = \sigma(w^\top x + b)$. Without activations, a deep network is just a linear model.
+    \item \textbf{Network:} layers applied one after another. ReLU is the usual hidden activation; the task decides the output activation and the loss.
+    \item \textbf{Training step:} forward pass, loss, backward pass (gradients by the chain rule), then the optimizer update. One epoch visits every batch once.
+    \item \textbf{Optimizers:} momentum averages gradients, RMSProp adapts the learning rate per parameter, Adam does both, and AdamW adds decoupled weight decay.
+    \item \textbf{Architecture follows data:} MLP for tables, CNN for images, RNN and Transformer for sequences.
+    \item \textbf{Watch for} vanishing gradients, overfitting, and the cost in data and compute.
+\end{itemize}
 \end{frame}
