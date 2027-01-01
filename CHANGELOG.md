@@ -1,4 +1,4 @@
-##  (2026-12-29)
+##  (2027-01-01)
 
 
 ### Features
@@ -196,11 +196,13 @@
 * **Course:** correct accuracy findings in the new Introduction to AI material ([ccbb873](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/ccbb8732c8e61ac03bf7a569110f89165b4829db))
 * **Course:** correct BLEU, the EfficientNet settings and a claim on data ([7128f89](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/7128f89c2192dcefc0c4ad174f2724d0e0d6bced))
 * **Course:** dedupe Advanced LLM Research against the existing courses ([d665b73](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/d665b73e500672510bc9f8da6915ede76fadfe99))
+* **Course:** fix overflowing text and figures ([dc347cc](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/dc347cc822fc32d58e840d17b3a62d720a661b2d))
 * **Course:** Fixed incorrect references ([b998f4a](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/b998f4af3e9bc68ff6d1ee939d921aceea23718f))
 * **Course:** remove covered-earlier pointers and recap frames from six decks ([6afab32](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/6afab328a71f15c6ec3a7684d4f21ec761122edf))
 * **Course:** remove Day N references from the RL decks ([b3d854f](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/b3d854fe91d3a7643ae4b96f6ca15b3168b0bad6))
 * **Course:** remove lab mentions from the theory slides ([9a180b1](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/9a180b1f0fe9f4c1ca13fe6c9efd77e2263804cb))
 * **Course:** replace named-lecture pointers in the NLP 18 deck ([4ce32c0](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/4ce32c0688bae480169680e0030b83c15b1b2a5f))
+* **Introduction_To_AI:** audit and update decks 01 to 04 ([922deee](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/922deee610335ae63c9c6d18aa6a964bc3dc7690))
 * **Lab:** Added NLP Labs ([d336758](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/d336758ba28f6eed622ef44f00e3ea76f5f165d1))
 * **Lab:** Removed all outputs ([9bf70fd](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/9bf70fdbee8306f156114ae783179fc080d51676))
 * **Lab:** Removed all outputs from solutions ([36cb579](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/36cb5799aa50675a0781dff236e9446fa4ce718c))
