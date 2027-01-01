@@ -1,0 +1,92 @@
+\section{Reusing Storage}
+\begin{frame}{From a Rectangle to Two Rows}
+\begin{points}
+\item For a decision alone, retain the completed row $P$ and write the new row into $Q$.
+\item At every column, copy $P[s]$. When $s\geq a_i$, combine it with $P[s-a_i]$. All reads come from $P$.
+\item Swap the roles of the arrays once per item. Overwrite every entry of the destination, including the columns below the new weight.
+\end{points}
+\takeaway{Two rows use $2(T+1)$ Boolean slots. Preserving only these rows loses the earlier rows needed by the direct backtrace.}
+\end{frame}
+
+\begin{frame}{Can One Array Serve Both Roles?}
+\begin{center}
+\large $B[s]\leftarrow B[s]$ \textbf{or} $B[s-w]\qquad (s\geq w)$
+\end{center}
+\begin{points}
+\item Suppose $w>0$. The source $s-w$ lies to the left of the destination. It must still describe the previous prefix.
+\item Process the destinations from $T$ down to $w$. When writing $s$, only larger columns have been updated.
+\item Columns below $w$ can only skip, so leave them unchanged. With $w=0$ the update reads and writes the same Boolean and changes nothing.
+\end{points}
+\end{frame}
+
+\begin{frame}{Descending Updates for a Decision}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{weights $a_1,\ldots,a_n$, target $T$}
+set $B[0:T+1]$ to false\;
+$B[0]\leftarrow$ true\;
+\For{$i\leftarrow 1$ \KwTo $n$}{
+  $w\leftarrow a_i$\;
+  \For{each $s$ from $T$ down to $w$}{
+    $B[s]\leftarrow B[s]$ \textbf{or} $B[s-w]$\;
+  }
+}
+\Return{$B[T]$}\;
+\end{algorithm}
+\end{center}
+\column{.46\textwidth}
+\begin{points}
+\item The inner loop is empty for $w>T$. Include $s=w$ so the new item can form a sum on its own.
+\item Immediately before an update, entries through $s$ still describe the old row. Entries above $s$ describe the new row.
+\item The update moves this boundary left by one column.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{One Item Used Twice by Mistake}
+\begin{center}
+\includegraphics[width=.87\linewidth,height=.47\textheight,keepaspectratio]{images/dynamic-programming-witnesses/direction.pdf}
+\par{\scriptsize One item weighs 3 and the target is 6. A filled entry means the sum is reachable.\par}
+\end{center}
+\begin{points}
+\item Ascending order creates 3 from 0, then uses that newly written 3 to create 6. The red entry spends the same item twice.
+\item Descending order tests 6 before writing 3. It sees the old false entry and correctly leaves 6 unreachable.
+\end{points}
+\end{frame}
+
+\begin{frame}{Why the Final Row Cannot Guide Every Skip}
+\begin{points}
+\item With $(2,3,3,5)$ the final row has both 8 and 3. To take the last item, we need to know whether 3 was reachable \emph{before} processing it.
+\item Consider just one item of weight 3. After processing it, $B[3]$ is true. Interpreting that as permission to skip the item would leave no way to make 3.
+\item A final Boolean reports existence. A trace needs either stored choices, older rows or recomputation.
+\end{points}
+\end{frame}
+
+\begin{frame}{Remembering the First Way to Reach Each Sum}
+\begin{points}
+\item During descending updates, when a false $B[s]$ becomes true, record $R[s]=(i,s-a_i)$. Leave an existing record untouched.
+\item The predecessor was already reachable before item $i$. Its record, if needed, names an earlier item. Zero weights never create a first discovery.
+\item Follow the records from $T$ to 0. Item indices strictly decrease. For 8 the links are $8\xrightarrow{3}5\xrightarrow{2}2\xrightarrow{1}0$.
+\end{points}
+\takeaway{The labels are item indices. Storing one immutable record per positive reachable sum recovers one subset in $O(T+1)$ slots including the Boolean row.}
+\end{frame}
+
+\begin{frame}{Choosing a Representation}
+\begin{center}
+\small
+\begin{tabular}{llll}\toprule
+Method & Work & Extra space & One witness\\\midrule
+Sparse memoisation & expected $O(U)$ & $O(U+n+1)$ & follow successful calls\\
+Full table & $\Theta((n+1)(T+1))$ & same order & read previous rows\\
+Two rows & $O((n+1)(T+1))$ & $O(T+1)$ & recompute or add records\\
+One row & $O((n+1)(T+1))$ & $O(T+1)$ & add first discoveries\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item $U$ counts distinct visited states. The costs assume unit-time arithmetic and exclude the input and returned list.
+\item Choose a full table when older prefixes will be queried. For one feasibility decision with a modest target, one row often suffices.
+\end{points}
+\end{frame}

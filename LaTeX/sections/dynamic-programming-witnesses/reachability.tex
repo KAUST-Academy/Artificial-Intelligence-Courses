@@ -1,0 +1,133 @@
+\section{Tables and Witnesses}
+\begin{frame}{A Schedule Without Recursive Calls}
+\begin{points}
+\item Store $F(i,s)$ in $\mathrm{dp}[i][s]$. Allocate a separate row for each prefix length and a column for every sum from 0 through $T$.
+\item Row 0 is completely known. Every other row reads only the row immediately above, so fill rows in increasing order.
+\item Within one new row the columns are independent. Left to right or right to left both work while the old row remains intact.
+\end{points}
+\takeaway{Tabulation specifies an order that guarantees every input to an update is ready. Memoisation discovers the order through calls.}
+\end{frame}
+
+\begin{frame}{Filling the Reachability Table}
+\begin{columns}[T,onlytextwidth]
+\column{.54\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{weights $a_1,\ldots,a_n$, target $T$}
+allocate false table $D[0:n+1][0:T+1]$\;
+$D[0,0]\leftarrow$ true\;
+\For{$i\leftarrow 1$ \KwTo $n$}{
+  \For{$s\leftarrow 0$ \KwTo $T$}{
+    $D[i,s]\leftarrow D[i-1,s]$\;
+    \If{$a_i\leq s$}{
+      $D[i,s]\leftarrow D[i,s]$ \textbf{or} $D[i-1,s-a_i]$\;
+    }
+  }
+}
+\Return{$D$}\;
+\end{algorithm}
+\end{center}
+\column{.42\textwidth}
+\begin{points}
+\item Write $D[i,s]$ for $\mathrm{dp}[i][s]$. Slice endpoints exclude the upper bound.
+\item Copying the skip option propagates true down column zero. The take option can add reachable sums.
+\item For reconstruction, keep the table even after reading the decision at $D[n,T]$.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The First Two Items}
+\begin{center}
+\begin{tabular}{lrrrrrrrrr}\toprule
+Prefix and sum & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\\midrule
+Empty & 1&0&0&0&0&0&0&0&0\\
+2 & 1&0&1&0&0&0&0&0&0\\
+2, 3 & 1&0&1&1&0&1&0&0&0\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item A 1 means reachable. The first item adds sum 2 from sum 0. It cannot produce 4 because the empty row lacks 2.
+\item Adding 3 preserves 0 and 2, then creates 3 and 5. In particular $D[2,5]$ reads the true entry $D[1,2]$.
+\item Each new set of sums is the union of the old set with a shifted copy, truncated at 8.
+\end{points}
+\end{frame}
+
+\begin{frame}{A Second Three and a Five}
+\begin{center}
+\begin{tabular}{lrrrrrrrrr}\toprule
+Prefix and sum & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\\midrule
+2, 3 & 1&0&1&1&0&1&0&0&0\\
+2, 3, 3 & 1&0&1&1&0&1&1&0&1\\
+2, 3, 3, 5 & 1&0&1&1&0&1&1&1&1\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Position 3 creates 6 from 3 and 8 from 5. The two copies of 3 are distinct items with separate rows.
+\item The final weight creates 7 from 2. For 8, both skipping 5 and taking it with a previous 3 succeed.
+\item Sum 4 remains unreachable. The table answers any target in the stored range with a single lookup in the final row.
+\end{points}
+\end{frame}
+
+\begin{frame}{Why the Table Is Exact}
+\begin{enumerate}\setlength\itemsep{.55em}
+\item \textbf{Invariant.} After processing row $i$, its true columns are exactly the sums at most $T$ obtainable from the first $i$ items.
+\item Row zero contains only sum zero. Assume the claim for row $i-1$.
+\item A true entry comes either from an earlier witness unchanged or from appending $i$ to an earlier witness for $s-a_i$. Both are legal.
+\item Conversely, remove $i$ from any witness that uses it. The remaining sum appears in the previous row. A witness omitting $i$ already appears there at $s$.
+\end{enumerate}
+\takeaway{Nonnegativity ensures that a discarded sum above $T$ can never come back into range by adding more items.}
+\end{frame}
+
+\begin{frame}{Following One Successful Choice Backwards}
+\begin{columns}[T,onlytextwidth]
+\column{.51\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{table $D$, weights $a$, target $T$}
+\lIf{$D[n,T]=$ false}{\Return{no witness}}
+$s\leftarrow T$, $I\leftarrow [\,]$\;
+\For{each $i$ from $n$ down to $1$}{
+  \If{$D[i-1,s]=$ false}{
+    append $i$ to $I$\;
+    $s\leftarrow s-a_i$\;
+  }
+}
+reverse $I$\;
+\Return{$I$}\;
+\end{algorithm}
+\end{center}
+\column{.45\textwidth}
+\begin{points}
+\item Enter a row with $D[i,s]$ true. If the cell above is true, skip. This selects one answer on a tie.
+\item If skipping fails, the recurrence guarantees a valid take predecessor at $s-a_i$.
+\item The row decreases on every step. No position can appear twice and the only true endpoint in row zero is 0.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Recovering Eight with Distinct Indices}
+\begin{center}
+\begin{tabular}{llll}\toprule
+Current $(i,s)$ & Can skip? & Choice & Next $(i,s)$\\\midrule
+$(4,8)$ & yes & skip position 4 & $(3,8)$\\
+$(3,8)$ & no & take position 3 & $(2,5)$\\
+$(2,5)$ & no & take position 2 & $(1,2)$\\
+$(1,2)$ & no & take position 1 & $(0,0)$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Reverse the selected indices to obtain $[1,2,3]$. They are distinct and give $2+3+3=8$.
+\item Choosing take on the first tie would leave $F(3,3)$. Positions $[2,4]$ or $[3,4]$ also give 8.
+\end{points}
+\end{frame}
+
+\begin{frame}{What Does a Witness Prove?}
+\begin{points}
+\item For a claimed success, check index range, uniqueness and the total. A repeated index can fake a sum even when the arithmetic is correct.
+\item For target 4, the list $[1,1]$ would give $2+2=4$ while violating the one-use rule. The final table correctly reports false.
+\item The empty list is a valid answer at target zero. Return a separate failure marker for unreachable targets.
+\item To audit a negative answer, check the initial row and every recurrence entry. One failed choice cannot certify impossibility.
+\end{points}
+\end{frame}

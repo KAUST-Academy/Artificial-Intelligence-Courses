@@ -1,0 +1,132 @@
+\section{Proving a Branch Infeasible}
+\begin{frame}{What Can the Undecided Items Contribute?}
+\begin{points}
+\item Assume $a_j\geq 0$ for every item. At depth $i$ define the remaining sum $R_i=\sum_{j=i+1}^n a_j$.
+\item The smallest completion total is $s$ by skipping everything. The largest is $s+R_i$ by taking everything.
+\item Every completion therefore has a total in the closed interval $[s,s+R_i]$.
+\end{points}
+\takeaway{Pruning means returning without visiting descendants. A target outside this interval justifies such a return for every completion at once.}
+\end{frame}
+
+\begin{frame}{Overshoot Gives a Lower Bound}
+\begin{center}
+\large $a=(5,3,2),\qquad T=5,\qquad b_1b_2=11,\qquad s=8$
+\end{center}
+\begin{points}
+\item The last item can add 0 or 2. Both resulting totals exceed 5. There is no need to make that last decision.
+\item In general any extension adds a sum $u$ of nonnegative weights. If $s>T$, then $s+u\geq s>T$.
+\item The strict inequality matters. At $s=T$ skipping all remaining positions is a valid completion.
+\end{points}
+\takeaway{The test $s>T$ rules out the entire branch, independently of the order of the remaining items.}
+\end{frame}
+
+\begin{frame}{Shortfall Gives an Upper Bound}
+\begin{center}
+\large $a=(5,3,2),\qquad T=5,\qquad b_1b_2=00,\qquad s=0$
+\end{center}
+\begin{points}
+\item Only 2 remains. Even taking it gives $0+2<5$, so both final choices fail.
+\item In general $u\leq R_i$ because omitting nonnegative items cannot increase a sum. If $s+R_i<T$, then $s+u<T$.
+\item At $s+R_i=T$, taking all remaining items works. Rejecting equality would discard the path $011$ at prefix $0$.
+\end{points}
+\end{frame}
+
+\begin{frame}{Computing the Bound Once per Suffix}
+\begin{center}
+\begin{tabular}{lrrrr}\toprule
+Decisions made $i$ & 0 & 1 & 2 & 3\\\midrule
+Next weight & 5 & 3 & 2 & none\\
+$R_i$ & 10 & 5 & 2 & 0\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Start with $R_n=0$. Fill right to left using $R_i=a_{i+1}+R_{i+1}$. This costs $O(n+1)$ time and slots.
+\item Both children see the same suffix. Taking an item raises $s$, while taking or skipping it reduces the available sum.
+\item Alternatively pass $R_i-a_{i+1}$ to both children, starting with the overall sum. Each bound then needs constant arithmetic.
+\end{points}
+\end{frame}
+
+\begin{frame}{Putting Both Tests Before Expansion}
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{decided count $i$, total $s$, list $I$}
+\If{$s>T$ \textbf{or} $s+R_i<T$}{\Return{}\;}
+\If{$i=n$}{
+  emit a copy of $I$\;
+  \Return{}\;
+}
+$j\leftarrow i+1$\;
+append $j$ to $I$\;
+\textsc{Explore}$(j,s+a_j,I)$\;
+remove the last index from $I$\;
+\textsc{Explore}$(j,s,I)$\;
+\end{algorithm}
+\end{center}
+\column{.43\textwidth}
+\begin{points}
+\item Count a call on entry, even when the first line returns immediately.
+\item At a surviving leaf $R_n=0$, so $s\leq T\leq s$. The answer is exact.
+\item Every witness survives both tests at every prefix. Exploring both children preserves the original coverage proof.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Which Calls Disappear?}
+\begin{center}
+\includegraphics[width=.85\linewidth,height=.49\textheight,keepaspectratio]{images/recursive-backtracking-pruning/pruned.pdf}
+\par{\scriptsize Red calls fail a bound. Green leaves emit witnesses. Empty spaces represent calls never made.\par}
+\end{center}
+\begin{points}
+\item Prefixes $11$ and $00$ still cost one call each. Each prevents two children, reducing the count from 15 to 11.
+\item Four calls reach the last level. The red leaves save no descendants because the decisions are already complete.
+\end{points}
+\end{frame}
+
+\begin{frame}{Inside the Interval Can Still Be Impossible}
+\begin{points}
+\item With $s=0$ and remaining weights 4 and 6, the interval is $[0,10]$. Target 5 passes both bounds.
+\item The possible additions are $0,4,6,10$. The interval contains gaps, including the target.
+\item Here parity proves impossibility. Every remaining item is even, so every addition is even while $T-s$ is odd.
+\end{points}
+\takeaway{Passing a necessary test permits further exploration. Claiming success requires a feasible completion or a sufficient condition.}
+\end{frame}
+
+\begin{frame}{A Negative Weight Can Repair an Overshoot}
+\begin{center}
+\begin{tabular}{lrrl}\toprule
+Weights, target 5 & First choice & Completion & Failed inference\\\midrule
+$(8,-3)$ & take 8 & $8-3=5$ & $8>5$ rules out success\\
+$(5,-8)$ & take 5 & skip $-8$ & total available is $-3$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item In the first row, the later negative weight makes a smaller total possible. The overshoot rule would remove the only witness.
+\item In the second row, taking every item gives $-3$, yet a subset reaches 5. The shortfall rule can fail at the root.
+\end{points}
+\takeaway{An algorithm that relies on nonnegative inputs must check or establish that assumption before applying either test.}
+\end{frame}
+
+\begin{frame}{A Safe Interval for Signed Weights}
+For the undecided suffix define
+\[
+L_i=\sum_{j>i}\min(0,a_j),\qquad
+U_i=\sum_{j>i}\max(0,a_j).
+\]
+\begin{points}
+\item Each choice contributes either zero or its weight. These contributions lie between the two terms used for that item.
+\item Summing the inequalities gives $s+L_i\leq s+u\leq s+U_i$. Reject only when the target lies outside this interval.
+\item After taking 8 in $(8,-3)$ the interval is $[5,8]$. For $(5,-8)$ at the root it is $[-8,5]$. Both preserve 5.
+\end{points}
+\end{frame}
+
+\begin{frame}{Correctness of the Pruned Search}
+\begin{enumerate}\setlength\itemsep{.55em}
+\item \textbf{Termination.} Every expansion fixes one new decision. A bound can only shorten the path.
+\item \textbf{Soundness.} A surviving complete path has total $T$. Each position appears at most once.
+\item \textbf{Completeness.} Fix any valid answer. Its undecided items supply exactly the missing amount at each prefix. The proven interval contains that amount after subtracting $s$.
+\item \textbf{Uniqueness.} The bits of that answer determine one path. The bound removes paths without creating a second route to a leaf.
+\end{enumerate}
+\end{frame}

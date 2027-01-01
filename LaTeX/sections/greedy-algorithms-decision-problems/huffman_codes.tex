@@ -1,0 +1,264 @@
+\section{Huffman Codes}
+
+\begin{frame}{Short Codes for Frequent Symbols}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.22}
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            Symbol & Frequency & Fixed & Variable \\
+            \midrule
+            A & 38 & \str{000} & \str{0} \\
+            B & 21 & \str{001} & \str{101} \\
+            C & 16 & \str{010} & \str{100} \\
+            D & 11 & \str{011} & \str{111} \\
+            E & 9 & \str{100} & \str{1101} \\
+            F & 5 & \str{101} & \str{1100} \\
+            \midrule
+            \multicolumn{2}{@{}l}{bits for 100 symbols} & 300 & 238 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize A text with 100 symbols from an alphabet of six, with words of fixed and of variable length.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item A \textbf{code} gives every symbol a word of bits. With words of equal length, six symbols need 3 bits each.
+            \item A \textbf{variable-length code} gives short words to frequent symbols. Here it saves 62 of 300 bits, or 21\%.
+            \item \textbf{Weighted length.} Let $c(x)$ be the frequency of the symbol $x$ and $\ell(x)$ the length of its word:
+            \[ B = \sum_x c(x)\, \ell(x) . \]
+            \item $38 \cdot 1 + (21 + 16 + 11) \cdot 3 + (9 + 5) \cdot 4 = 238$.
+            \item \textbf{Problem.} Find a binary code with the smallest $B$ that can be decoded, for two or more symbols with $c(x) > 0$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{No Word May Begin Another Word}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{An ambiguous code.} Let A be \str{0}, B be \str{01} and C be \str{1}. The bits \str{01} can mean B, or A followed by C, since the word of A begins the word of B.
+            \item A code is \textbf{prefix-free} if no word is the beginning of another word.
+            \item \textbf{Decoding} needs no separators. Read bits until they form a word. This word is certain at once, since no longer word begins with it. Then start again.
+            \item With the code of the table, \str{1100} \str{0} \str{100} \str{0} \str{111} \str{1101} is FACADE: 16 bits instead of 18.
+            \item \textbf{Scope.} Some other codes can be decoded too, such as \str{0}, \str{01}, \str{11}, but only by looking ahead. We search among the \textbf{prefix-free} codes.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}[x=0.85cm,y=0.85cm]
+            \node[sumn] (r) at (0,0) {}; \node[sym] (a) at (-1.2,-1) {A}; \node[sumn] (u) at (1.2,-1) {};
+            \node[sym] (b) at (0.3,-2) {B}; \node[sym] (c) at (2.1,-2) {C};
+            \draw[flow] (r) -- node[above left, inner sep=1.5pt, font=\ttfamily\small] {0} (a); \draw[flow] (r) -- node[above right, inner sep=1.5pt, font=\ttfamily\small] {1} (u);
+            \draw[flow] (u) -- node[above left, inner sep=1.5pt, font=\ttfamily\small] {0} (b); \draw[flow] (u) -- node[above right, inner sep=1.5pt, font=\ttfamily\small] {1} (c);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize A prefix-free code as a tree: A is \str{0}, B is \str{10}, C is \str{11}.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Left means 0 and right means 1. The path from the root to a symbol is its word, so $\ell(x)$ is the \textbf{depth} of $x$.
+            \item The code is prefix-free exactly when all symbols are \textbf{leaves}.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Decoding Is a Walk Down the Tree}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Decode}$(\fld{root}, b, N)$}{
+                $z \leftarrow \fld{root}$\;
+                \For{$i \leftarrow 1$ \KwTo $N$}{
+                    \eIf{$b[i] = 0$}{$z \leftarrow z.\fld{left}$}{$z \leftarrow z.\fld{right}$}
+                    \If{$z$ is a leaf}{
+                        output the symbol of $z$\;
+                        $z \leftarrow \fld{root}$\;
+                    }
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item $N$ is the number of bits. Every bit moves $z$ down by one level, so the time is $\Theta(N)$.
+            \item If the bits end while $z$ is not the root, the message is incomplete.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lcc@{}}
+            \toprule
+            Code for 8 symbols & Fixed & Huffman \\
+            \midrule
+            all frequencies equal & 3.00 & 3.00 \\
+            frequencies 1, 1, 2, 4, \ldots, 64 & 3.00 & 1.98 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Mean number of bits for one symbol.\par}
+        \vspace{0.7em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Equal frequencies.} All words have 3 bits. There is nothing to gain.
+            \item \textbf{Doubling frequencies.} The tree is a chain. The longest words have 7 bits, and they belong to the two rarest symbols.
+            \item The saving comes from the \textbf{differences} between the frequencies. The order of the symbols in the text plays no part.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Two Facts About the Best Tree}
+    \begin{points}[0.6em]
+        \item \textbf{Every internal node has two children.} Suppose a node has only one child. Remove the node and attach the child to its parent. All leaves below move up by one, so $B$ falls. Such a tree was not optimal.
+        \item \textbf{Consequence.} A deepest leaf has a sibling, and this sibling is also a leaf. With $n \geq 2$ symbols, the best tree has $n - 1$ internal nodes.
+        \item \textbf{$B$ is the sum of the internal weights.} Give every node the total frequency of the leaves below it. A leaf at depth $\ell(x)$ has $\ell(x)$ proper ancestors, and its frequency is counted once in each. So
+        \[ \sum_{\text{internal nodes } z} c(z) = \sum_x c(x)\, \ell(x) = B . \]
+        \item For the code of the table the internal weights are 14, 25, 37, 62 and 100. Their sum is 238.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{Building the tree from below costs $c(x) + c(y)$ for each merge. The total of the merges is the length of the coded text.}
+\end{frame}
+
+\begin{frame}{Merge the Two Lightest}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Huffman}$(C, c)$}{
+                $Q \leftarrow$ min-priority queue of the symbols in $C$, with key $c$\;
+                \For{$i \leftarrow 1$ \KwTo $|C| - 1$}{
+                    $x \leftarrow \opn{Extract-Min}(Q)$\;
+                    $y \leftarrow \opn{Extract-Min}(Q)$\;
+                    $z \leftarrow$ new node with children $x$ and $y$\;
+                    $c(z) \leftarrow c(x) + c(y)$\;
+                    \opn{Insert}$(Q, z)$\;
+                }
+                \Return{\opn{Extract-Min}$(Q)$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Cost.} Building a heap takes $\Theta(n)$. Each round uses three heap operations: $O(n \log n)$ in total for $n$ symbols.
+            \item \textbf{Ties} may be broken in any way. The words can differ, and $B$ is the same.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \setlength\tabcolsep{4pt}
+        \begin{tabular}{@{}clcl@{}}
+            \toprule
+              & Two lightest & Sum & Left in $Q$ \\
+            \midrule
+            1 & F 5, E 9 & 14 & 11, 14, 16, 21, 38 \\
+            2 & D 11, FE 14 & 25 & 16, 21, 25, 38 \\
+            3 & C 16, B 21 & 37 & 25, 37, 38 \\
+            4 & DFE 25, CB 37 & 62 & 38, 62 \\
+            5 & A 38, others 62 & 100 & 100 \\
+            \midrule
+            & total & 238 & \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The greedy choice: the two nodes with the smallest weights.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item Rare symbols are merged early and end up deep. A is merged last and sits directly below the root.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Merge Tree}
+    \centering
+    \begin{tikzpicture}[x=1.05cm,y=1.0cm]
+        \node[sumn] (r) at (0,0) {100};
+        \node[sym] (A) at (-2.6,-1) {A\\38}; \node[sumn] (u) at (2.2,-1) {62};
+        \node[sumn] (v) at (0.4,-2) {37}; \node[sumn] (w) at (4.2,-2) {25};
+        \node[sym] (C) at (-0.5,-3) {C\\16}; \node[sym] (B) at (1.3,-3) {B\\21};
+        \node[sumn] (t) at (3.2,-3) {14}; \node[sym] (D) at (5.2,-3) {D\\11};
+        \node[sym] (F) at (2.4,-4) {F\\5}; \node[sym] (E) at (4.0,-4) {E\\9};
+        \foreach \p/\q/\b/\s in {r/A/0/above left,r/u/1/above right,u/v/0/above left,u/w/1/above right,v/C/0/above left,v/B/1/above right,w/t/0/above left,w/D/1/above right,t/F/0/above left,t/E/1/above right} {
+            \draw[semithick, black!70] (\p) -- node[\s, inner sep=1.5pt, font=\ttfamily\scriptsize] {\b} (\q);}
+        \node[note, text=KAred] at (1.35,-4.1) {merge 1}; \draw[flow, KAred] (1.9,-4.0) to[bend left=18] (t.west);
+        \node[note, text=KAred, anchor=west] at (4.75,-1.75) {merge 2}; \node[note, text=KAred, anchor=east] at (-0.05,-1.85) {merge 3};
+        \node[note, text=KAred, anchor=west] at (2.7,-0.75) {merge 4}; \node[note, text=KAred, anchor=west] at (0.5,0.1) {merge 5};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Squares: symbols with their frequencies. Circles: sums. Left is 0 and right is 1.\par}
+    \vspace{0.2em}
+    \begin{points}[0.35em]
+        \item \textbf{Reading a word:} F lies on the path right, right, left, left. Its word is \str{1100}.
+        \item No code of this kind is shorter for these frequencies: 238 is the smallest value over all sets of word lengths that fit into a binary tree.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Sibling Exchange}
+    \centering
+    \begin{tikzpicture}[x=0.8cm,y=0.72cm]
+        \node[sumn, minimum size=0.35cm] (r) at (0,0) {}; \node[sym] (x) at (-1.1,-1) {$x$}; \node[sumn, minimum size=0.35cm] (u) at (1.1,-1) {};
+        \node[sym] (y) at (0.2,-2) {$y$}; \node[sumn, minimum size=0.35cm] (p) at (2.0,-2) {};
+        \node[sym, draw=KAred, fill=KAred!15] (a) at (1.2,-3) {$a$}; \node[sym, draw=KAred, fill=KAred!15] (b) at (2.8,-3) {$b$};
+        \foreach \p/\q in {r/x,r/u,u/y,u/p,p/a,p/b} {\draw[semithick, black!70] (\p) -- (\q);}
+        \draw[flow, very thick] (3.9,-1.5) -- node[above, note] {exchange $x$ with $a$,} node[below, note] {$y$ with $b$} (7.1,-1.5);
+        \begin{scope}[xshift=6.9cm]
+            \node[sumn, minimum size=0.35cm] (r) at (0,0) {}; \node[sym, draw=KAred, fill=KAred!15] (x) at (-1.1,-1) {$a$}; \node[sumn, minimum size=0.35cm] (u) at (1.1,-1) {};
+            \node[sym, draw=KAred, fill=KAred!15] (y) at (0.2,-2) {$b$}; \node[sumn, minimum size=0.35cm] (p) at (2.0,-2) {};
+            \node[sym] (a) at (1.2,-3) {$x$}; \node[sym] (b) at (2.8,-3) {$y$};
+            \foreach \p/\q in {r/x,r/u,u/y,u/p,p/a,p/b} {\draw[semithick, black!70] (\p) -- (\q);}
+        \end{scope}
+    \end{tikzpicture}\\[0.1em]
+    {\scriptsize $x$ and $y$ are the two lightest symbols. $a$ and $b$ are two siblings at the largest depth. Here all four differ.\par}
+    \vspace{0.2em}
+    \begin{points}[0.35em]
+        \item \textbf{Claim.} Some optimal tree has the two lightest symbols $x$ and $y$ as siblings at the largest depth.
+        \item \textbf{Proof.} Take an optimal tree with two sibling leaves $a$ and $b$ at the largest depth. If $x$ or $y$ is already one of them, it stays there. Any other light symbol $s$ changes places with a leaf $h$ of this pair that is neither $x$ nor $y$:
+        \[ B_{\text{old}} - B_{\text{new}} = \bigl( c(h) - c(s) \bigr) \bigl( \ell(h) - \ell(s) \bigr) \geq 0 . \]
+        \item Both factors are at least 0: $s$ is one of the two lightest symbols and $h$ is not, and $h$ lies at the largest depth. So $B$ does not grow in any exchange, and the last tree is optimal too.\hfill$\square$
+    \end{points}
+\end{frame}
+
+\begin{frame}{Why the Remaining Merges Are Also Right}
+    \begin{points}[0.55em]
+        \item \textbf{Smaller problem.} Replace $x$ and $y$ by one new symbol $z$ with $c(z) = c(x) + c(y)$. The alphabet has one symbol less.
+        \item \textbf{Two trees.} From a tree $T'$ for the small alphabet we get a tree $T$ for the large one: give the leaf $z$ the children $x$ and $y$. Both symbols lie one level below $z$, so
+        \[ B(T) = B(T') + c(x) + c(y) . \]
+        \item The difference does not depend on the tree. So the best $T'$ gives the best $T$ \textbf{among the trees in which $x$ and $y$ are siblings}.
+        \item By the sibling exchange, one of these trees is optimal among \textbf{all} trees.
+        \item \textbf{Induction on the number of symbols.} For two symbols the code \str{0}, \str{1} is optimal. For $n > 2$ the algorithm merges $x$ and $y$, and by the hypothesis it finds a best tree for the other $n - 1$ symbols. Together they form an optimal tree.\hfill$\square$
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{Exchange makes the choice safe. The equation for $B(T)$ shows that the rest is a smaller problem of the same kind.}
+\end{frame}
+
+\begin{frame}{Greedy Proofs Side by Side}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{2.6cm}L{3.3cm}L{3.4cm}L{3.3cm}@{}}
+        \toprule
+        & Interval selection & Fractional knapsack & Huffman code \\
+        \midrule
+        Greedy choice & earliest finish & largest density & merge the two lightest \\
+        What is exchanged & the first interval & equal weights & two pairs of leaves \\
+        Why not worse & same number, no new conflict & density is not smaller & light symbols move down \\
+        Smaller problem & intervals that start later & other items, less capacity & one symbol less \\
+        Time & $O(n \log n)$ & $O(n \log n)$ & $O(n \log n)$ \\
+        Change that breaks it & intervals have values & items are not cut & the order of the leaves is fixed \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item \textbf{Limits of a Huffman code.} Every symbol costs at least one bit, and the decoder needs the code table as well. For a short text the table can cost more than the code saves.
+        \item The result is optimal among codes that give each symbol its own word. Methods that code longer pieces at once can be shorter.
+    \end{points}
+\end{frame}

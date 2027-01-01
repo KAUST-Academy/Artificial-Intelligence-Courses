@@ -1,0 +1,86 @@
+\section{Arithmetic with Remainders}
+
+\begin{frame}{Remainders and Congruence}
+    \centering
+    \includegraphics[width=0.74\textwidth,height=0.36\textheight,keepaspectratio]{images/hash-tables-collisions/residue_classes.pdf}\\[0.1em]
+    {\scriptsize The numbers 0 to 27 in rows of 7. A column holds the numbers with the same remainder.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item For an integer $a$ and a positive integer $m$ there is exactly one pair $q$, $r$ with $a = q\,m + r$ and $0 \leq r < m$. The number $r$ is the \textbf{remainder}, written $a \bmod m$. Example: $16 = 2 \times 7 + 2$, so $16 \bmod 7 = 2$.
+        \item Two integers are \textbf{congruent} modulo $m$ if they have the same remainder: $2 \equiv 9 \equiv 16 \pmod 7$. Equivalently, $m$ divides their difference.
+        \item A negative number has a remainder from 0 to $m-1$ as well: $-3 = (-1) \times 7 + 4$, so $-3 \bmod 7 = 4$. Python's \texttt{\%} gives 4. Some other languages give $-3$.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Sums and Products Modulo $m$}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item If $a \equiv a'$ and $b \equiv b' \pmod m$, then
+            \[ a + b \equiv a' + b', \qquad a\,b \equiv a'\,b' \pmod m . \]
+            \item \textbf{Proof.} Write $a = a' + s\,m$ and $b = b' + t\,m$. Then $a + b = a' + b' + (s + t)\,m$, and
+            \[ a\,b = a'b' + (a't + b's + s\,t\,m)\,m . \]
+            Both differ from the right side by a multiple of $m$.
+            \item \textbf{Use.} In a calculation made of sums, differences and products, every intermediate result may be replaced by its remainder. The numbers stay small, and the final remainder is the same.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \textbf{Example:} $314 \bmod 13$, digit by digit
+        \vspace{0.4em}
+
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}crr@{}}
+            \toprule
+            Digit & $10 \times \text{last} + \text{digit}$ & $\bmod\ 13$ \\
+            \midrule
+            3 & $10 \times 0 + 3 = 3$ & 3 \\
+            1 & $10 \times 3 + 1 = 31$ & 5 \\
+            4 & $10 \times 5 + 4 = 54$ & 2 \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Check: $314 = 24 \times 13 + 2$. No intermediate number exceeded 54.\par}
+        \vspace{0.6em}
+        \begin{itemize}\small
+            \item Division is different. $2 \times 3 \equiv 2 \times 0 \pmod 6$, and still $3 \not\equiv 0 \pmod 6$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Rolling Update}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A window of three digits slides over a number. We want the remainder of every window.
+            \item The next window drops its first digit $d_{\text{old}}$, shifts by one place and takes in $d_{\text{new}}$:
+            \[ r' = \bigl( 10\,(r - 100\,d_{\text{old}}) + d_{\text{new}} \bigr) \bmod m . \]
+            \item The factor 100 is the place value of the first digit. Compute $100 \bmod m$ once and use it for every step.
+            \item The step costs two products, one difference and one sum, for a window of \textbf{any} width. Computing each window again would cost one round for each digit.
+            \item The same update works for text, with character codes as digits and a larger base.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \foreach \d [count=\i from 0] in {3,1,4,1,5,2} {\node[slot, minimum width=0.7cm] (d\i) at (0.7*\i,0) {\d};}
+            \draw[KAUSTblue, very thick] (-0.35,-0.42) rectangle (1.75,0.42);
+            \draw[KAred, very thick, densely dashed] (0.35,-0.5) rectangle (2.45,0.5);
+            \node[note, text=KAUSTblue, anchor=south] at (0.1,0.48) {314};
+            \node[note, text=KAred, anchor=south] at (2.1,0.52) {141};
+        \end{tikzpicture}\\[0.5em]
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \setlength{\tabcolsep}{4pt}\begin{tabular}{@{}clr@{}}
+            \toprule
+            Window & Calculation & $\bmod\ 13$ \\
+            \midrule
+            314 & computed in full & 2 \\
+            141 & $10\,(2 - 9 \times 3) + 1 = -249$ & 11 \\
+            415 & $10\,(11 - 9 \times 1) + 5 = 25$ & 12 \\
+            152 & $10\,(12 - 9 \times 4) + 2 = -238$ & 9 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Modulus 13, with $100 \bmod 13 = 9$. Check: $152 = 11 \times 13 + 9$.\par}
+    \end{columns}
+\end{frame}

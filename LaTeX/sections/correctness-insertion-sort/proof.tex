@@ -1,0 +1,169 @@
+\section{A Proof of Correctness}
+
+\begin{frame}{What a Proof Must Establish}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Partial correctness}
+        \begin{itemize}\setlength\itemsep{0.45em}
+            \item Assume the input satisfies the precondition.
+            \item Show that if the procedure returns, its result satisfies every postcondition.
+            \item A procedure that runs forever on one input could still meet this conditional claim.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \textbf{Termination}
+        \begin{itemize}\setlength\itemsep{0.45em}
+            \item Find an integer quantity that cannot go below zero while the loop runs.
+            \item Show it strictly decreases on every iteration.
+            \item For nested loops, justify that each inner call returns before counting outer steps.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \takeaway{Together the two arguments establish total correctness on every legal input.}
+\end{frame}
+
+\begin{frame}{An Invariant Needs a Checkpoint}
+    A \textbf{loop invariant} is a statement that holds each time control reaches
+    a chosen point in a loop. Choose the point just before testing the guard.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.23}
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            Obligation & Evidence needed \\
+            \midrule
+            Initialisation & The statement holds at the first test.\\
+            Maintenance & One iteration preserves it if the guard is true.\\
+            Exit & With a false guard it implies the required result.\\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    A temporary duplicate can appear between two assignments. A claim about the
+    array must say whether it describes a complete insertion or the middle of one.
+\end{frame}
+
+\begin{frame}{A Claim That Is Too Weak}
+    Consider this proposed outer invariant:
+    \[
+          A[0:i]\text{ is in nondecreasing key order.}
+    \]
+    At $i=3$ with original records $[4_A,2_C,4_B]$, both of these prefixes satisfy it:
+    \[
+          [\,2_C,4_A,4_B\,]\qquad [\,2_C,4_A,4_A\,].
+    \]
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item The statement cannot rule out a repeated record and a missing ticket.
+        \item It also accepts $[2_C,4_B,4_A]$, which gives the older ticket lower priority.
+    \end{itemize}
+    \takeaway{Work backwards from the postconditions to decide which facts an invariant must retain.}
+\end{frame}
+
+\begin{frame}{The Outer Invariant}
+    Let $A^0$ denote the original sequence, a mathematical reference for the proof.
+    For $n\geq1$, check three facts at the start of every outer test.
+    \begin{enumerate}\setlength\itemsep{0.55em}
+        \item The boundary satisfies $1\leq i\leq n$.
+        \item $A[0:i]$ is the stable ordered permutation of $A^0[0:i]$.
+        \item The suffix $A[i:n]$ equals $A^0[i:n]$ in its original order.
+    \end{enumerate}
+    \vspace{0.5em}
+    \textbf{Initialisation.} At $i=1$ the one-record prefix satisfies all three
+    output conditions on its own. No assignment has changed the suffix.
+    \takeaway{The suffix clause identifies the record about to be inserted as the next original arrival.}
+\end{frame}
+
+\begin{frame}{The Inner Invariant Tracks a Gap}
+    Fix $i$ during one insertion. Let $P$ be the ordered prefix at entry, and
+    let $x$ be the saved incoming record. At the inner test, $0\leq j\leq i$.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.32}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Positions in $A$ & Contents & Key condition \\
+        \midrule
+        $[0,j)$ & $P[0:j]$ & Unchanged, in order \\
+        $j$ & \cellcolor{KAred!10}Ignore this cell & Gap \\
+        $[j+1,i+1)$ & $P[j:i]$ & Every key exceeds $k(x)$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \textbf{Initialisation.} At $j=i$, all of $P$ is unchanged. The right part
+    is empty, so it contains no key that could violate the last condition.
+\end{frame}
+
+\begin{frame}{One Shift Preserves the Inner Invariant}
+    Suppose the test succeeds. Then $j>0$ and the last unchanged record,
+    $P[j-1]$, has key greater than $k(x)$.
+    \[
+    \begin{array}{rcccl}
+      \text{Before} & P[0:j-1] & P[j-1] & \square & P[j:i]\\[0.4em]
+      \text{After} & P[0:j-1] & \square & P[j-1] & P[j:i]
+    \end{array}
+    \]
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Copy $P[j-1]$ into the gap. It joins the front of the shifted group
+        in exactly its original position relative to that group.
+        \item Decrement $j$. The unchanged part has lost one record, the shifted
+        part has gained one and its keys all exceed $k(x)$.
+        \item The saved $x$ has not changed. Outside $[0,i+1)$ nothing was written.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Closing the Gap Establishes Stable Order}
+    The inner test fails. Either $j=0$ or $k(A[j-1])\leq k(x)$.
+    \[
+        \underbrace{P[0:j]}_{\text{keys at most } k(x)}
+        \quad \textcolor{KAred}{x}\quad
+        \underbrace{P[j:i]}_{\text{keys greater than } k(x)}
+    \]
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item \textbf{Order.} The left part is empty or its largest key is at most $k(x)$.
+        The inner invariant supplies the strict inequality on the right.
+        \item \textbf{Preservation.} The two parts together contain exactly $P$.
+        Filling the gap contributes exactly the one saved record.
+        \item \textbf{Stability.} All old equal keys lie on the left.
+        The old records keep their order relative to one another.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Returning to the Outer Test}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Checkpoint & Ordered part & Original suffix \\
+        \midrule
+        Before insertion & $A[0:i]$ & $A[i:n]$ \\
+        After placement & $A[0:i+1]$ & $A[i+1:n]$ \\
+        After increasing $i$ & Prefix up to the new boundary & From the new boundary \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item The guard $i<n$ guarantees that the next original record exists.
+        The inner argument proves the result for all $i+1$ processed records.
+        \item Increasing $i$ restores the outer invariant at the next test.
+        At exit, $i\geq n$ and $i\leq n$, hence $i=n$.
+    \end{itemize}
+    \takeaway{The prefix now contains every original record in stable order. The suffix is empty.}
+\end{frame}
+
+\begin{frame}{Progress in Both Loops}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Inside one insertion}
+        \[
+            j=i,\ i-1,\ \ldots
+        \]
+        Each successful test reduces $j$ by one. Since $j$ cannot be negative,
+        at most $i$ shifts occur. The placement then returns control to the outer loop.
+        \column{0.49\textwidth}
+        \textbf{Across insertions}
+        \[
+            n-i=n-1,\ n-2,\ \ldots,\ 0
+        \]
+        After each call returns, the outer loop reduces $n-i$ by one. At zero
+        the guard is false. This argument covers $n\geq1$.
+    \end{columns}
+    \vspace{0.8em}
+    The empty input exits immediately and already satisfies the contract.
+    \takeaway{Removing the decrement of $j$ makes input $[2,1]$ repeat the same successful inner test forever.}
+\end{frame}

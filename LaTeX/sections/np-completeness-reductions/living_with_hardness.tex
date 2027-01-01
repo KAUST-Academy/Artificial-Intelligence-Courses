@@ -1,0 +1,355 @@
+\section{Living with Hardness}
+
+\begin{frame}{Choosing a Method for an NP-Complete Problem}
+    \begin{points}[0.4em]
+        \item NP-complete is a statement about \textbf{all} instances, the \textbf{exact} answer and \textbf{polynomial} time. Give up one of these three and much becomes possible.
+    \end{points}
+    \vspace{0.3em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{2.8cm}L{3.4cm}L{2.9cm}L{3.3cm}@{}}
+        \toprule
+        Option & What is given up & What is guaranteed & Vertex cover \\
+        \midrule
+        \textbf{Exact search} & polynomial time & the best answer & branch on an edge \\
+        \textbf{Special case} & some instances & the best answer, fast & the graph is a tree \\
+        \textbf{Approximation} & the best answer & a factor, for every instance & take both ends of an edge, factor 2 \\
+        \textbf{Heuristic} & every guarantee & a valid answer & largest degree first \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item An \textbf{approximation algorithm} has a proof: its answer is never worse than the optimum by more than the stated factor.
+        \item A \textbf{heuristic} is a rule that often works well. Measurements on some instances say nothing certain about the next one.
+        \item \textbf{First check the problem.} The real instances may be small or have a special structure.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Special Case: Vertex Cover in a Tree}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.95cm,y=0.95cm]
+            \node[cov] (b) at (1,2) {B}; \node[vtx] (a) at (0,2.9) {A}; \node[vtx] (c) at (0,1.1) {C};
+            \node[vtx] (d) at (2.1,2) {D}; \node[cov] (e) at (3.2,2) {E}; \node[vtx] (f) at (4.3,2.9) {F}; \node[vtx] (g) at (4.3,1.1) {G};
+            \foreach \p/\q in {a/b,c/b,b/d,d/e,e/f,e/g} {\draw[edge] (\p) -- (\q);}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Leaf A selects B. Then leaf D selects E. Two vertices cover all six edges.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Rule.} While edges are left, take a leaf $u$ and its neighbour $v$. Put $v$ into the cover. Remove $v$ with its edges.
+            \item \textbf{Cost.} $\Theta(n)$ with a list of the current leaves.
+        \end{itemize}
+        \end{minipage}
+        \column{0.54\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Claim.} If $u$ is a leaf with the neighbour $v$, some smallest cover contains $v$.
+            \item \textbf{Proof by exchange.} Let $C$ be a smallest cover. The edge between $u$ and $v$ is covered, so $C$ contains $u$ or $v$. If $v$ is in $C$, we are done. Otherwise replace $u$ by $v$. The edge at $u$ stays covered by $v$, and $u$ has no other edge. The size is the same.\hfill$\square$
+            \item After removing $v$ the rest is a forest, so there is again a leaf as long as an edge exists. Induction gives an optimal cover.
+            \item \textbf{No contradiction.} The reduction from CLIQUE produces general graphs. It does not say that \textbf{every} family of graphs is hard.
+            \item \textbf{More special cases:} 2-SAT, with two literals in each clause, is in P. So is vertex cover in a graph that two colours can colour.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Exact Search When the Cover Is Small}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Cover}$(H, m)$}{
+                \lIf{$H$ has no edge}{\Return{true}}
+                \lIf{$m = 0$}{\Return{false}}
+                choose any edge $\{u, v\}$ of $H$\;
+                \lIf{\opn{Cover}$(H - u,\ m - 1)$}{\Return{true}}
+                \Return{\opn{Cover}$(H - v,\ m - 1)$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        {\scriptsize $H - u$ is the graph without $u$ and its edges.\par}
+        \vspace{0.5em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Why two branches are enough.} Every cover contains $u$ or $v$.
+            \item \textbf{Cost.} The depth is at most $m$, so there are fewer than $2^{m + 1}$ calls. Each takes $O(V + E)$.
+        \end{itemize}
+        \column{0.51\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            100 vertices, cover with $m$ & 5 & 10 \\
+            \midrule
+            Sets with $m$ vertices & $7.5 \times 10^{7}$ & $1.7 \times 10^{13}$ \\
+            Calls, fewer than & 64 & 2,048 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize All sets against the branching search.\par}
+        \vspace{0.7em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The exponential part depends on $m$ and not on $n$. For small covers in large graphs the exact answer is cheap.
+            \item For large $m$ the time explodes. On random graphs with 30 vertices and expected degree 3 the search for the smallest cover made about 100,000 calls on average, and up to 291,000.
+            \item This does not make CLIQUE easy. The reduction uses $m = n - k$, and for a small clique this number is large.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Cover at Most Twice the Optimum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Matching-Cover}$(H)$}{
+                $C \leftarrow$ empty set\;
+                \ForEach{edge $\{u, v\}$ of $H$}{
+                    \If{$u \notin C$ \textbf{and} $v \notin C$}{
+                        add $u$ and $v$ to $C$\;
+                    }
+                }
+                \Return{$C$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Cost:} one pass over the edges, $\Theta(V + E)$.
+            \item \textbf{Valid:} when an edge is tested, it is covered already or it is covered now.
+        \end{itemize}
+        \column{0.51\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Claim.} $|C| \leq 2 \cdot |C^{*}|$ for a smallest cover $C^{*}$.
+            \item \textbf{Proof.} Let $M$ be the set of the edges whose ends were added. No two edges of $M$ share a vertex. Hence $|C| = 2\,|M|$.
+            \item $C^{*}$ must cover every edge of $M$. One vertex covers at most one of them. Hence $|C^{*}| \geq |M|$.
+            \item Together $|C| = 2\,|M| \leq 2\,|C^{*}|$.\hfill$\square$
+            \item The proof compares with the optimum \textbf{without knowing it}. The lower bound $|M|$ does the work.
+            \item \textbf{The factor is reached.} If the graph is a single edge, $|C| = 2$ and $|C^{*}| = 1$.
+            \item Taking only one end of each edge of $M$ would be smaller, and in general it is not a cover.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Guarantee and Measurement Differ}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/np-completeness-reductions/cover_ratio.pdf}\\[0.1em]
+        {\scriptsize Size of the cover divided by the smallest size. Random graphs, 60 for each size. Each edge is present with probability $3/(n-1)$, so the expected degree is 3.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Matching rule.} The mean ratio is about 1.6. The worst ratio reaches 2, and the proof says that it never exceeds 2.
+            \item \textbf{Largest degree first.} Take the vertex with the most uncovered edges, remove it, and repeat. The mean is at most 1.05, and the worst case here is 1.22.
+            \item On these graphs the heuristic is clearly better. Yet it has \textbf{no constant factor}: on specially built graphs its ratio grows like $\log n$.
+            \item \textbf{Use both.} Run the two methods and keep the smaller cover. The result is as good as the better one and keeps the factor 2.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Tours with the Triangle Inequality}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1.05cm,y=0.95cm]
+            \node[vtx] (a) at (1.5,3) {A}; \node[vtx] (b) at (0.5,2) {B}; \node[vtx] (c) at (0,0.8) {C}; \node[vtx] (d) at (1.4,0.9) {D}; \node[vtx] (e) at (3,1.9) {E};
+            \foreach \p/\q in {a/b,b/c,b/d,a/e} {\draw[hedge] (\p) -- (\q);}
+            \draw[flow, KAred, densely dashed] (c) to[bend right=20] (d); \draw[flow, KAred, densely dashed] (d) to[bend right=12] (e);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Blue: a minimum spanning tree. Red: shortcuts. The tour is A, B, C, D, E, A. Its last step uses the tree edge from E to A.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Condition.} A complete graph, symmetric and nonnegative lengths, and $w(x, z) \leq w(x, y) + w(y, z)$: a detour is never shorter.
+            \item \textbf{Method.} Build a minimum spanning tree and visit the vertices in preorder.
+        \end{itemize}
+        \end{minipage}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Claim.} The tour is at most twice as long as the shortest one, which has the length $L^{*}$.
+            \item \textbf{Proof.} Let the tree have the weight $W$. Removing one edge of the best tour leaves a spanning tree, so $W \leq L^{*}$.
+            \item Walk around the tree. Each edge is used twice, so the walk has length $2W$.
+            \item Skip every vertex that was visited before. By the triangle inequality a shortcut is not longer than the part that it replaces.
+            \item The tour has length at most $2W \leq 2 L^{*}$.\hfill$\square$
+            \item \textbf{Without the condition} no constant factor is possible in polynomial time, unless P = NP. Give missing edges a huge length instead of 2 in the reduction from HAM-CYCLE: an approximate tour would reveal whether a cycle exists.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Route Heuristics Against the Best Tour}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/np-completeness-reductions/tour_heuristics.pdf}\\[0.1em]
+        {\scriptsize Length divided by the length of the best tour. 100 instances with 11 random points in a square. The best tour comes from dynamic programming.\par}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Method & Mean & Worst & Optimal \\
+            \midrule
+            tree walk & 1.165 & 1.406 & 2 \\
+            nearest neighbour & 1.119 & 1.376 & 9 \\
+            2-opt & 1.011 & 1.111 & 65 \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Nearest neighbour:} go to the closest city that is left. Its ratio can grow with $n$.
+            \item \textbf{2-opt:} start with this tour. Replace two edges by two others while the tour gets shorter.
+            \item The method with the guarantee gives the longest tours here. \textbf{A guarantee limits the worst case. It does not predict the typical one.}
+            \item \textbf{Exact:} Held and Karp need $\Theta(n^2 2^n)$ steps. This beats $(n - 1)!$ and is still exponential.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Planning: Few Actions for Many Goals}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{A bounded planning choice.} Each action achieves a set of goals. Are there at most $k$ actions that achieve all goals together?
+            \item \textbf{In NP:} the certificate is the list of actions. Mark their goals and check that all are marked.
+            \item \textbf{NP-hard by a reduction from VERTEX-COVER.} Each \textbf{edge} becomes a goal. Each \textbf{vertex} becomes an action that achieves the edges at this vertex. The bound stays.
+            \item \textbf{Both directions in one line.} A set of actions achieves all goals exactly if the same vertices touch every edge.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}cccccccc@{}}
+            \toprule
+            Action & 1 & 2 & 3 & 4 & 5 & 6 & Goals \\
+            \midrule
+            a & x & & x & & x & & 3 \\
+            b & & x & & x & & x & 3 \\
+            c & x & x & x & x & & & 4 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Three actions and the goals 1 to 6.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Greedy heuristic:} take the action with the most new goals. It takes c first, then needs a and b: 3 actions.
+            \item \textbf{Best:} a and b, 2 actions.
+            \item \textbf{Exact:} test all sets with at most $k$ actions. This is fine for 20 actions and hopeless for 200, unless $k$ is very small.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Plan Is a Certificate Only If It Is Short}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Real plans have an \textbf{order}. An action needs facts that hold before it, and it changes facts.
+            \item \textbf{Question.} Is there a plan with at most $k$ steps that reaches the goal?
+            \item \textbf{Checking a plan} is easy: carry out the steps one after the other and test each condition.
+            \item \textbf{Is this in NP?} Yes, if $k$ is limited by a polynomial in the input length and each step can be carried out in polynomial time. Then the plan is a certificate.
+            \item \textbf{Without such a limit} a shortest plan can have exponentially many steps. It is then too long for a certificate. This argument fails. That alone does not settle whether the problem is in NP.
+            \item So the limit on $k$ is a part of the problem statement.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}rrr@{}}
+            \toprule
+            Discs & Facts, $3n$ & Shortest plan, $2^n - 1$ \\
+            \midrule
+            3 & 9 & 7 \\
+            10 & 30 & 1,023 \\
+            20 & 60 & 1,048,575 \\
+            64 & 192 & $1.8 \times 10^{19}$ \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The Tower of Hanoi. A fact says that a disc is on a peg.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The description grows slowly with $n$, and the plan grows like $2^n$.
+            \item \textbf{States.} A shortest path in a graph that is \textbf{given} as lists is in P. With $n$ yes-or-no facts there are up to $2^n$ states. The graph is then exponentially larger than the input.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Learning: The Smallest Set of Features}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Question.} Given examples with binary features and labels: are there at most $k$ features such that no two examples with \textbf{different labels} agree on all chosen features?
+            \item \textbf{In NP:} certificate is the set of features. Compare all pairs of examples.
+            \item \textbf{From VERTEX-COVER.} Vertices become features. Each edge becomes an example with label 1 and a 1 at its two ends. Add one example with zeros only and label 0.
+            \item \textbf{``If''.} A cover puts a 1 into every example with label 1, so it differs from the zeros.
+            \item \textbf{``Only if''.} If the features separate all pairs, every edge has a chosen end. So they are a cover.\hfill$\square$
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lccccc@{}}
+            \toprule
+            Example & A & B & C & D & Label \\
+            \midrule
+            edge AD & 1 & 0 & 0 & 1 & 1 \\
+            edge BD & 0 & 1 & 0 & 1 & 1 \\
+            zeros & 0 & 0 & 0 & 0 & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The graph $\cog$ of the example. The feature D is enough.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{The number of sets.} 100 features have $1.7 \times 10^{13}$ subsets of size 10. Each of them may need a trained model.
+            \item \textbf{What this does not say.} Not every learning problem is hard. Fitting a line by least squares takes polynomial time. Hard is the \textbf{exact smallest} set for \textbf{arbitrary} data.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What to Say About a Hard Problem}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{2.4cm}L{5.1cm}L{5.1cm}@{}}
+        \toprule
+        Method & A correct report & Not justified \\
+        \midrule
+        Exact & ``Optimal. 25 cities took 40 seconds.'' & ``It will also work for 50 cities.'' \\
+        \addlinespace[0.1em]
+        Special case & ``Optimal, because the network is a tree.'' & ``Vertex cover is easy.'' \\
+        \addlinespace[0.1em]
+        Approximation & ``At most twice the optimum.'' & ``Twice the optimum'', as if it were always that bad \\
+        \addlinespace[0.1em]
+        Heuristic & ``1\% above the best on 100 test instances.'' & ``Within 1\% of the optimum.'' \\
+        \addlinespace[0.1em]
+        Stopped search & ``Best found in 10 minutes. Lower bound 90, found 96.'' & ``No better solution exists.'' \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.45em]
+        \item \textbf{A lower bound is worth a lot.} With the bound 90 and a solution of 96 the gap is at most 7\%, although the optimum is unknown.
+        \item Before you call your problem hard: is the \textbf{known} hard problem the source of your reduction? Are your instances really general?
+    \end{points}
+\end{frame}

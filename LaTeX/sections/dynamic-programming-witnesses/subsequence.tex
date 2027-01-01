@@ -1,0 +1,79 @@
+\section{Common Subsequences}
+\begin{frame}{Keeping Symbols in Order}
+\begin{center}
+\large $X=\texttt{ABC}\qquad Y=\texttt{AC}$
+\end{center}
+\begin{points}
+\item A subsequence keeps symbols at strictly increasing indices. Gaps are allowed. In $X$, positions 1 and 3 give \texttt{AC}.
+\item A longest common subsequence (LCS) has maximum length among the sequences obtainable in this way from both strings.
+\item \texttt{CA} fails the order test. The pair \texttt{AC} succeeds even though its two symbols are separated in $X$.
+\end{points}
+\takeaway{No common subsequence can be longer than the shorter input. Here length two already attains that upper bound.}
+\end{frame}
+
+\begin{frame}{A State with Two Prefix Lengths}
+\begin{points}
+\item For strings of lengths $m$ and $n$, let $L[i,j]$ be the LCS length for $X_1,\ldots,X_i$ and $Y_1,\ldots,Y_j$.
+\item $L[0,j]=L[i,0]=0$ because an empty prefix shares no symbol with any other prefix.
+\item Adding one symbol to one prefix can raise the answer by at most one. Remove that symbol from any improved witness to obtain an old candidate.
+\item Store lengths first. The direction of each successful step can recover a string without storing a separate string in every cell.
+\end{points}
+\end{frame}
+
+\begin{frame}{Matching End Symbols}
+\begin{center}
+\large $X_i=Y_j\quad\Longrightarrow\quad L[i,j]=1+L[i-1,j-1]$
+\end{center}
+\begin{points}
+\item Append the common end symbol to a best answer for both shorter prefixes. This achieves the right-hand side.
+\item For the reverse bound, remove the final symbol of any nonempty common subsequence. The remaining matched indices lie strictly before both ends.
+\item Its remaining length is therefore at most $L[i-1,j-1]$. No longer original subsequence is possible.
+\end{points}
+\takeaway{We can choose an optimal solution that uses both end positions, even if repeated symbols also permit other alignments.}
+\end{frame}
+
+\begin{frame}{Different End Symbols}
+\begin{center}
+\large $X_i\neq Y_j\quad\Longrightarrow\quad L[i,j]=\max\{L[i-1,j],L[i,j-1]\}$
+\end{center}
+\begin{points}
+\item A common subsequence using both final positions must match them to each other. Each is the last selected position in its own string.
+\item When the symbols differ, at least one final position is unused. Omitting it leaves a feasible answer in the row above or the column to the left.
+\item Both shorter-prefix answers remain feasible for the larger prefixes, so their maximum is attainable.
+\end{points}
+\end{frame}
+
+\begin{frame}{Filling the Table for ABC and AC}
+\begin{center}
+\includegraphics[width=.8\linewidth,height=.48\textheight,keepaspectratio]{images/dynamic-programming-witnesses/lcs.pdf}
+\par{\scriptsize Rows extend ABC and columns extend AC. Shading traces one answer from the bottom right.\par}
+\end{center}
+\begin{points}
+\item The first match gives $L[1,1]=1$. The B row copies the best available length because B matches neither symbol.
+\item The final C matches C. Taking the diagonal gives $1+L[2,1]=2$.
+\end{points}
+\end{frame}
+
+\begin{frame}{Reading the Symbols Backwards}
+\begin{center}
+\begin{tabular}{llll}\toprule
+State & End symbols & Move & Symbol saved\\\midrule
+$(3,2)$ & C, C & diagonal to $(2,1)$ & C\\
+$(2,1)$ & B, A & up to $(1,1)$ & none\\
+$(1,1)$ & A, A & diagonal to $(0,0)$ & A\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item On a mismatch, move to a neighbour above or left with the current value. Prefer up on ties for a deterministic result.
+\item Stop at either empty prefix. Reverse the saved symbols to obtain \texttt{AC}. Its index pairs $(1,1)$ and $(3,2)$ increase in both coordinates.
+\end{points}
+\end{frame}
+
+\begin{frame}{How Many Answers Can Tie?}
+\begin{points}
+\item For \texttt{AB} and \texttt{BA}, both \texttt{A} and \texttt{B} have optimal length one. A test demanding one particular string would reject the other.
+\item Check that the answer occurs in order in each input and that its length equals $L[m,n]$. Two forward scans check the order.
+\item Filling the table costs $\Theta((m+1)(n+1))$ time and slots. Each trace step reduces at least one index, giving $O(m+n)$ steps.
+\item With the shorter string across the columns, two rows give the length in $O(\min(m,n)+1)$ working space.
+\end{points}
+\end{frame}

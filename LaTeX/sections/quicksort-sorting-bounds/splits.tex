@@ -1,0 +1,275 @@
+\section{Balanced and One-Sided Splits}
+
+\begin{frame}{Two Ways to Divide Seven Records}
+    \centering
+    \begin{tabular}{@{}llll@{}}
+        \toprule
+        Input & \multicolumn{3}{c}{$[4,1,7,3,6,5,2]$} \\
+        \midrule
+        Chosen key & Smaller keys & Chosen record & Larger keys \\
+        \midrule
+        4 & $1,3,2$ & 4 & $7,6,5$ \\
+        1 & empty & 1 & $4,7,3,6,5,2$ \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Imagine classifying every other record against a chosen key,
+        the \textbf{pivot}. Either choice above takes six classifications.
+        Order within a group is immaterial at this point.
+        \item The pivot is in its final position once smaller keys precede it
+        and larger keys follow it. Each remaining group still needs sorting.
+        \item The choice between two groups of three and one group of six
+        determines how much work the next calls inherit.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Dividing by Position or by Key}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Decision & Merge sort & Quicksort on distinct keys \\
+            \midrule
+            Split rule & Middle index & Compare with a pivot \\
+            Sizes for $n=7$ & 3 and 4 & $k$ and $6-k$ \\
+            Main linear work & Merge sorted runs & Partition unsorted records \\
+            After both calls & Combine their outputs & Ranges are already in order \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item In merge sort the midpoint fixes the sizes independently of
+        the keys. All $n$ records enter the two recursive ranges.
+        \item In quicksort $k$ counts keys below the pivot. One record leaves
+        the recursion and the remaining $n-1$ records can divide unevenly.
+        \item Count one classification per other key. Choosing a pivot by
+        a separate search could add work. We account for that choice separately.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Writing the Cost of a Particular Split}
+    \begin{block}{Cost for a specified tree of pivot choices}
+        \centering
+        $C(0)=C(1)=0,\qquad
+        C(n)=C(k)+C(n-1-k)+(n-1)\quad(n\geq2).$
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item $C$ counts classifications. Each child term uses the pivot
+        choices specified for its own subtree. The local $n-1$ excludes
+        the pivot itself.
+        \item For $n=7$ and $k=3$ the two child calls each have size 3.
+        For $k=0$ the only nonempty child has size 6.
+        \item A single split tells us the next sizes. To solve a recurrence
+        for the whole run we need a rule or a bound on the splits at
+        \emph{every} size.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Following One More Level}
+    \centering
+    \includegraphics[width=0.95\textwidth,height=0.48\textheight,keepaspectratio]{images/quicksort-sorting-bounds/split_profiles.pdf}\par
+    {\scriptsize Each bar is the sum of the local classification counts at one depth for seven distinct keys.\par}
+    \begin{itemize}\small\setlength\itemsep{0.3em}
+        \item Median pivots give two children of size 3, each costing 2.
+        The four resulting singletons need no further classifications.
+        \item Minimum pivots leave sizes 6, 5, 4, 3 and 2 in succession.
+        Summing the bars gives 21 classifications against 10 for median pivots.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sizes That Split Exactly Around a Median}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item To get equal child sizes after removing a pivot, start with
+        $n=2^h-1$ records for an integer $h\geq1$. Let $B(n)$ count
+        classifications when the pivot is always a median.
+        \[
+            (n-1)/2=2^{h-1}-1,\qquad
+            B(n)=2B((n-1)/2)+n-1\quad(n>1).
+        \]
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}rrrrr@{}}
+            \toprule
+            $h$ & $n$ & Each child & Local work & Total $B(n)$ \\
+            \midrule
+            1 & 1 & none & 0 & 0 \\
+            2 & 3 & 1 & 2 & 2 \\
+            3 & 7 & 3 & 6 & 10 \\
+            4 & 15 & 7 & 14 & 34 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{The convenient power of two is $n+1$. The missing record
+    at each split is precisely the pivot.}
+\end{frame}
+
+\begin{frame}{An Exact Change of Variable}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Set $m=n+1$ and define $F(m)=B(m-1)$. For $m=2^h$ the
+        children have $m/2-1$ records, so their cost is $F(m/2)$.
+        \[
+            F(2)=0,\qquad F(m)=2F(m/2)+m-2\quad(m\geq4).
+        \]
+        \item For the master method we can stop at size 4 where $F(4)=2$,
+        a positive constant. The number of children and the shrink factor
+        are both fixed at 2.
+        \item The leaf exponent is $\log_2 2=1$. The local cost lies
+        between $m/2$ and $m$ for $m\geq4$. Case 2 with logarithm exponent
+        zero gives $\Theta(m\log m)$.
+        \item Hence $B(n)=\Theta(n\log n)$ on these sizes. Replacing
+        $(n-1)/2$ by $n/2$ directly would have changed the exact count.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Exact Count for Perfectly Balanced Splits}
+    \begin{itemize}\setlength\itemsep{0.3em}
+        \item At depth $j$ there are $2^j$ ranges of size
+        $(n+1)/2^j-1$. Each range classifies one fewer key than its size.
+        \[
+            \text{Cost at depth }j
+             =2^j\left(\frac{n+1}{2^j}-2\right)=n+1-2^{j+1}.
+        \]
+        \item Sum over depths $0$ through $h-1$, including zero work
+        for the singleton leaves at the final depth.
+        \[
+            B(n)=h(n+1)-2(2^h-1)=(n+1)\log_2(n+1)-2n.
+        \]
+        \item For 15 records the depth costs are $14,12,8,0$. The
+        formula gives $16\cdot4-30=34$, in agreement with their sum.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Split That Removes Only One Record}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Suppose every pivot is the smallest or largest remaining
+        key. Let $D(n)$ count classifications for this pattern.
+        \[
+            D(1)=0,\qquad D(n)=D(n-1)+n-1.
+        \]
+        \item The empty side contributes zero. Expanding the nonempty
+        side gives
+        \[
+            D(n)=(n-1)+(n-2)+\cdots+1=\frac{n(n-1)}{2}.
+        \]
+        \item For 15 records this costs 105 classifications. There are
+        14 partition steps on the longest path, compared with three
+        under perfect balance.
+    \end{itemize}
+    \takeaway{A linear cost repeated on a range that loses only one key
+    each time gives a quadratic total.}
+\end{frame}
+
+\begin{frame}{Why the Extreme Split Is a Worst Case}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item A classification compares a pivot with one other record.
+        The pivot leaves the recursion immediately afterward. Those two
+        records can never be compared again.
+        \item Among $n$ distinct records there are exactly
+        $\binom{n}{2}=n(n-1)/2$ unordered pairs. That bounds the total
+        classifications in \emph{any} pivot tree.
+        \item The one-sided recurrence attains this bound. It compares
+        every unordered pair, so the upper bound is tight.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Four keys & First pivot & Second pivot & Third pivot \\
+            \midrule
+            Pairs tested & $(1,2),(1,3),(1,4)$ & $(2,3),(2,4)$ & $(3,4)$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Testing the Master Method Before Using It}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Child costs & Fixed equal fractions? & Appropriate argument \\
+            \midrule
+            $2F(m/2)$ & Yes & Master method after the size shift \\
+            $D(n-1)$ & No & Expand the decreasing sum \\
+            $T(n/4)+T(3n/4)$ & No & Bound the depth and work per level \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item The standard form $aT(n/b)+f(n)$ needs fixed $a\geq1$
+        and $b>1$, eventually positive local work and constant base costs.
+        \item Writing $n-1=n/b$ forces $b=n/(n-1)$, which changes with $n$.
+        Using the mean of two different child sizes also loses information.
+        \item The last row describes a split with no removed pivot. It
+        isolates the effect of an unequal but fixed ratio.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Persistent Quarter Split}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item For a concrete pivot rule on $s$ records, suppose
+        $\lfloor s/4\rfloor$ keys are smaller. Then the larger child has
+        $s-1-\lfloor s/4\rfloor\leq 3s/4$ records for $s\geq2$.
+        \item Along any path, after $j$ splits the remaining size is at
+        most $n(3/4)^j$. It is at most one by depth
+        $\lceil\log_{4/3} n\rceil$.
+        \item All ranges at one depth are disjoint. Their combined
+        classification cost is at most $n$, giving an $O(n\log n)$ total.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lrrrrrrr@{}}
+            \toprule
+            Largest child path & 15 & 11 & 8 & 5 & 3 & 2 & 1 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Losing a fixed fraction at every step keeps the depth
+    logarithmic even when the children differ in size.}
+\end{frame}
+
+\begin{frame}{A Lower Bound from the Crowded Levels}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Each distinct key eventually occupies one node, either as a
+        pivot or a singleton. Its depth counts how many ancestor pivots
+        classified it. Summing depths gives the total classification count.
+        \item In a binary tree fewer than $2^d$ nodes can fit strictly above
+        depth $d$, because $1+2+\cdots+2^{d-1}=2^d-1$.
+        \item For $n\geq4$, take $d=\lfloor\log_2 n\rfloor-1$. At least
+        half the records must have depth $d$ or more. Thus
+        \[
+            C(n)\geq (n/2)(\lfloor\log_2 n\rfloor-1).
+        \]
+        \item This bound applies to every pivot tree on distinct keys.
+        Together with the quarter-split upper bound it gives
+        $\Theta(n\log n)$ for that rule.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Alternating Good and Bad Splits}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Suppose an extreme pivot is followed by a median pivot,
+        repeating this pair of choices wherever a range still needs sorting.
+        \item On 15 records the extreme pivot leaves 14. A median among
+        those 14 leaves children of sizes 6 and 7.
+        \[
+            15\ \longrightarrow\ 14\ \longrightarrow\ \{6,7\}.
+        \]
+        \item More generally, after each pair of levels, the largest
+        remaining range is at most half its starting size. Each pair
+        costs at most $2n$ classifications across all active ranges.
+        \item The depth is at most twice a logarithmic depth. The
+        total is still $\Theta(n\log n)$ by the depth lower bound.
+    \end{itemize}
+    \takeaway{One extreme pivot is cheap compared with a long succession
+    of extreme pivots on the same path.}
+\end{frame}
+
+\begin{frame}{Comparing Three Split Rules on the Same Sizes}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.47\textheight,keepaspectratio]{images/quicksort-sorting-bounds/split_costs.pdf}\par
+    {\scriptsize Exact recurrence counts divided by $n\log_2 n$. The two panels use different vertical scales.\par}
+    \begin{itemize}\small\setlength\itemsep{0.3em}
+        \item At $n=127$ the median, quarter and extreme rules need
+        642, 790 and 8,001 classifications respectively.
+        \item The rules specify ranks in each subproblem. These counts
+        exclude finding those ranks. A timing comparison must charge for
+        the actual method used to obtain a pivot.
+    \end{itemize}
+\end{frame}

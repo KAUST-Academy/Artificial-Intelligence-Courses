@@ -1,0 +1,121 @@
+\section{Spanning Trees and Safe Edges}
+\begin{frame}{Pay for Roads or Pay for Trips?}
+\begin{center}
+\includegraphics[width=.78\linewidth,height=.4\textheight,keepaspectratio]{images/shortest-paths-spanning-trees/trees.pdf}
+\par{\scriptsize The same three undirected roads. Solid edges are retained and dashed edges are omitted.\par}
+\end{center}
+\begin{points}
+\item Routes from A cost 2 to B and 3 to C using the direct links. Building those links costs 5.
+\item Building AB and BC costs 4. Travelling from A to C now costs 4 rather than 3.
+\item The cheaper network gives a longer trip. Decide who pays and what gets counted.
+\end{points}
+\end{frame}
+
+\begin{frame}{The Minimum Spanning Tree Problem}
+\begin{points}
+\item Given a connected undirected weighted graph, a spanning tree connects every vertex without a cycle. It has $V-1$ edges.
+\item A \textbf{minimum spanning tree} (MST) minimises $\sum_{e\in T}w(e)$ over such trees. Each selected link contributes once.
+\item Edge weights can tie or be negative. A tree cannot collect a reward repeatedly by travelling around a cycle.
+\end{points}
+\takeaway{If the graph is disconnected there is no spanning tree. A minimum spanning forest selects a minimum tree in each component, including isolated vertices.}
+\end{frame}
+
+\begin{frame}{A Cut That Respects Our Choices}
+\begin{center}
+\includegraphics[width=.74\linewidth,height=.38\textheight,keepaspectratio]{images/shortest-paths-spanning-trees/cut.pdf}
+\par{\scriptsize Thick teal edges form $F=\{\mathrm{AB},\mathrm{CD}\}$. The dashed cut crosses AC and BD.\par}
+\end{center}
+\begin{points}
+\item A cut divides the vertices into two nonempty sets. It respects selected edges $F$ if no edge of $F$ crosses it.
+\item A and B lie on one side and C and D on the other. Both selected edges stay on their own side. The lightest crossing edge is AC of weight 4.
+\item An edge is safe if the enlarged set is still contained in some MST.
+\end{points}
+\end{frame}
+
+\begin{frame}{The Cut Property by Exchange}
+\begin{enumerate}\setlength\itemsep{.55em}
+\item Maintain the invariant that some MST $T$ contains $F$. Choose a cut respecting $F$ and a lightest crossing edge $e$.
+\item If $e$ is already in $T$, it is safe. Otherwise adding $e$ to $T$ closes one cycle along the unique path between its ends.
+\item That path must cross the cut. Choose a crossing edge $f$ on it. Since the cut respects $F$, $f$ is outside $F$.
+\item Delete $f$. Connectivity remains and the cycle disappears. The new tree weighs
+\[
+w(T)+w(e)-w(f)\leq w(T).
+\]
+\end{enumerate}
+\takeaway{Minimality forces equality. The exchanged tree contains all previous choices and the new edge, proving safety.}
+\end{frame}
+
+\begin{frame}{What Ties Permit}
+\begin{columns}[T,onlytextwidth]
+\column{.45\textwidth}
+\begin{center}
+\begin{tabular}{lrr}\toprule
+Triangle & Weights & Optimum\\\midrule
+AB, AC, BC & $2,3,2$ & 4\\
+AB, AC, BC & $2,2,2$ & 4\\\bottomrule
+\end{tabular}
+\end{center}
+\vspace{.5em}
+\begin{points}
+\item In the first triangle AB is uniquely lightest leaving A. BC is uniquely lightest leaving C.
+\item Both are forced. There is only one optimal tree.
+\end{points}
+\column{.49\textwidth}
+\begin{points}
+\item A uniquely lightest crossing edge belongs to every MST. Exchanging it into a tree lacking it would strictly lower the cost.
+\item In the second triangle any two edges suffice. Each individual edge belongs to some optimum.
+\item Testing against a single expected edge list would reject two correct answers.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Prim Grows a Single Tree}
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{connected graph, root $r$}
+set all keys to $\infty$, parents to nil\;
+$k[r]\leftarrow 0$\;
+$Q\leftarrow$ min-heap by key $k$\;
+\While{$Q$ is nonempty}{
+    $u\leftarrow$\textsc{Extract-Min}$(Q)$\;
+    \lIf{$u\neq r$}{select $(p[u],u)$}
+    \For{each neighbour $v$ of $u$}{
+        \If{$v\in Q$ \textbf{and} $w(u,v)<k[v]$}{
+            $p[v]\leftarrow u$\;
+            $k[v]\leftarrow w(u,v)$\;
+            update heap priority of $v$\;
+        }
+    }
+}
+\end{algorithm}
+\end{center}
+\column{.43\textwidth}
+\begin{points}
+\item For each outside vertex, keep the cheapest single edge from the growing tree.
+\item The minimum of those keys is lightest across the whole cut. Each chosen edge is safe.
+\item Each edge is checked from both ends. Only the first check can lower a key while the other endpoint is outside.
+\item With an indexed binary heap, $V$ extractions, at most $2E$ neighbour checks and at most $E$ priority updates cost $O((V+E)\log V)$ for $V\geq2$.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Following Prim from A}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Vertex added & Link paid for & Remaining finite keys\\\midrule
+A & none & B: 1,\ C: 4\\
+B & AB: 1 & C: 4,\ D: 5\\
+C & AC: 4 & D: 2,\ E: 7\\
+D & CD: 2 & E: 6,\ F: 8\\
+E & DE: 6 & F: 3\\
+F & EF: 3 & none\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item The chosen edge weights $1,4,2,6,3$ sum to 16. The next key can fall when a new vertex opens a cheap link.
+\item Dijkstra offers $d[u]+w(u,v)$. Prim offers just $w(u,v)$. On the triangle, B offers 4 to C under the first rule and 2 under the second.
+\end{points}
+\end{frame}

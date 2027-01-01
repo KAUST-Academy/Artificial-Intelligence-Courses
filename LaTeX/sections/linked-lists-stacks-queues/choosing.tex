@@ -1,0 +1,123 @@
+\section{Choosing a Structure}
+
+\begin{frame}{The Costs Side by Side}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.12}
+    \begin{tabular}{@{}L{3.9cm}L{2.05cm}L{2.15cm}L{2.15cm}L{1.95cm}@{}}
+        \toprule
+        Operation on $n$ elements & Array with doubling & Singly linked, head and tail & Doubly linked & Circular buffer \\
+        \midrule
+        read element $i$ & $\Theta(1)$ & $\Theta(i)$ & $\Theta(\min(i, n-i))$ & $\Theta(1)$ \\
+        insert at the front & $\Theta(n)$ & $\Theta(1)$ & $\Theta(1)$ & $\Theta(1)$ * \\
+        remove at the front & $\Theta(n)$ & $\Theta(1)$ & $\Theta(1)$ & $\Theta(1)$ \\
+        insert at the back & $\Theta(1)$ * & $\Theta(1)$ & $\Theta(1)$ & $\Theta(1)$ * \\
+        remove at the back & $\Theta(1)$ & $\Theta(n)$ & $\Theta(1)$ & $\Theta(1)$ \\
+        insert after a known place & $\Theta(n)$ & $\Theta(1)$ & $\Theta(1)$ & $\Theta(n)$ \\
+        find a value, unsorted & $\Theta(n)$ & $\Theta(n)$ & $\Theta(n)$ & $\Theta(n)$ \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Worst cases. An asterisk marks an average over many operations when the array grows by doubling; a single one can cost $\Theta(n)$. Read $\Theta(i)$ and $\Theta(\min(i, n-i))$ as $\Theta(1)$ for $i = 0$.\par}
+    \vspace{0.4em}
+    \begin{points}[0.35em]
+        \item No column is the best in every row. The linked lists lose the first row, and the array loses the rows at the front.
+        \item A circular buffer also inserts at the front, in slot $(\fld{front} - 1) \bmod C$, and removes at the back, from slot $(\fld{front} + \fld{size} - 1) \bmod C$.
+        \item Search is $\Theta(n)$ everywhere. The order says nothing about where a value is.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Workload That Favours Indexing}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/linked-lists-stacks-queues/indexing_cost.pdf}\\[0.1em]
+        {\scriptsize Mean over successful lookups of all $n$ keys. Both axes are logarithmic.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Workload.} A sorted list of 4,096 numbers does not change and is searched often.
+            \item \textbf{Array.} Binary search jumps to the middle by index: 11.0 reads on average.
+            \item \textbf{Linked list.} It walks to each middle, about $n/2$, $n/4$, $n/8$, \ldots{} steps: 4,086 steps in total, and 11.0 comparisons.
+            \item \textbf{Scan from the head.} $(n-1)/2 = 2{,}047.5$ steps and $(n+1)/2 = 2{,}048.5$ comparisons. Binary search saves comparisons and follows twice as many links.
+            \item In a linked list both are $\Theta(n)$. The counts do not say which is faster. That has to be measured.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Equal Growth, Different Speed}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}
+            \foreach \i in {0,...,15} {\node[draw=black!50, minimum width=0.4cm, minimum height=0.5cm, inner sep=0pt, fill=white] (m\i) at (0.4*\i,0) {};}
+            \foreach \i/\v in {4/a,5/b,6/c,7/d} {\node[draw=KAUSTblue, fill=KAUSTblue!20, minimum width=0.4cm, minimum height=0.5cm, inner sep=0pt, font=\sffamily\scriptsize] at (0.4*\i,0) {\v};}
+            \draw[KAred, very thick] (1.4,-0.3) rectangle (4.6,0.3);
+            \node[note, anchor=west] at (-0.2,0.6) {array: one transfer brings a, b, c and d};
+            \begin{scope}[yshift=-1.9cm]
+                \foreach \i in {0,...,15} {\node[draw=black!50, minimum width=0.4cm, minimum height=0.5cm, inner sep=0pt, fill=white] at (0.4*\i,0) {};}
+                \foreach \i/\v in {9/a,2/b,13/c,6/d} {\node[draw=KAUSTblue, fill=KAUSTblue!20, minimum width=0.4cm, minimum height=0.5cm, inner sep=0pt, font=\sffamily\scriptsize] (n\v) at (0.4*\i,0) {\v};}
+                \draw[ptr, KAred] (na.south) .. controls +(0,-0.7) and +(0,-0.7) .. (nb.south);
+                \draw[ptr, KAred] (nb.north) .. controls +(0,0.9) and +(0,0.9) .. (nc.north);
+                \draw[ptr, KAred] (nc.south) .. controls +(0,-0.7) and +(0,-0.7) .. (nd.south);
+                \node[note, anchor=west] at (-0.2,-1.05) {linked nodes: up to one transfer for each node};
+            \end{scope}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize A row of memory words. The red frame is the part that is loaded together.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A processor loads memory in blocks and keeps recent blocks in a small, fast store, the \textbf{cache}.
+            \item Neighbouring array slots share a block. Linked nodes may be scattered, and then each step can wait for memory.
+            \item Both walks are $\Theta(n)$. The notation hides the constant, and here the constant often favours the array.
+            \item In Python the array holds references, so the elements themselves can also be scattered. The advantage is smaller than in a language that stores the values in the array.
+            \item \textbf{Conclusion.} Use counts to rule out a growth that is too fast. Use a measurement to decide between structures with equal growth.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Decisions}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.1cm}L{3.35cm}L{5.7cm}@{}}
+        \toprule
+        Workload & Choice & Reason \\
+        \midrule
+        Log the last 100 readings of a sensor, overwrite the oldest & circular buffer, capacity 100 & fixed size, both ends constant, no allocation while running \\
+        \addlinespace[0.2em]
+        Playlist: the current song is known; insert after it, skip it, step back & doubly linked list & the place is in hand, and both neighbours are needed \\
+        \addlinespace[0.2em]
+        Table of 4,096 sorted numbers, looked up 10,000 times & array & binary search needs indexing: about 110,000 reads against 41 million steps \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item \textbf{Method.} List the operations and how often each occurs. Cross out the structures with a slow operation that occurs often. Compare what remains by memory and by measured time.
+        \item Write down what would change the decision. If songs were requested by number, the playlist would need an index.
+        \item A structure that is never the best at anything can still be the right one, if it is good enough at everything that is asked.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Decision That Changes with the Counts}
+    \begin{points}[0.45em]
+        \item \textbf{Workload.} A sequence of $n = 1{,}000$ elements receives $r$ reads at random positions and $w$ insertions at the front.
+        \item \textbf{Cost model.} A read costs 1 in an array and about $n/2$ steps in a linked list. An insertion at the front costs about $n$ moves in an array and 2 link writes in a list. All units count the same, and the change of $n$ is ignored.
+    \end{points}
+    \vspace{0.2em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}rrrrl@{}}
+        \toprule
+        Reads $r$ & Insertions $w$ & Array: $r + 1000w$ & Linked: $500r + 2w$ & Cheaper \\
+        \midrule
+        100 & 1 & 1,100 & 50,002 & array \\
+        20 & 10 & 10,020 & 10,020 & equal \\
+        10 & 100 & 100,010 & 5,200 & linked list \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.4em]
+        \item The two costs are equal when $998\,w = 499\,r$, that is, when there are two reads for each insertion. More reads favour the array.
+        \item The break-even point moves if a step is slower than an index read. A measured ratio of the two times replaces the assumption that they are equal.
+    \end{points}
+\end{frame}

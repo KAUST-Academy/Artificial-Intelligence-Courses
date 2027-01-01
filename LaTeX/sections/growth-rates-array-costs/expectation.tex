@@ -1,0 +1,128 @@
+\section{Expected Work with Tied Keys}
+
+\begin{frame}{A Prediction for the Same Records in New Orders}
+    Four records have keys $4_a,2,4_b,1$. The subscripts distinguish the two records with key 4. Each move of a larger key one place to the right counts as one shift.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lll}
+        \toprule
+        Input order & Shifts per insertion & Total \\
+        \midrule
+        $1,2,4_a,4_b$ & $0,0,0$ & 0 \\
+        $4_a,2,4_b,1$ & $1,0,3$ & 4 \\
+        $4_a,4_b,2,1$ & $0,2,3$ & 5 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    A uniform shuffle gives each of the $4!=24$ labelled orders the same probability. An exact prediction for the mean can avoid tracing all 24.
+\end{frame}
+
+\begin{frame}{One Indicator per Pair}
+    Choose two records with different keys $u<v$. Define a variable $I_{uv}$ that records their relative order.
+    \[
+        I_{uv}=\begin{cases}
+         1 & \text{if the record with key }v\text{ appears first},\\
+         0 & \text{otherwise}.
+        \end{cases}
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item Swapping these two records pairs each labelled order with one in which their relative order is reversed.
+        \item Under a uniform shuffle the two orders have equal probability. The mean of the indicator is $1(1/2)+0(1/2)=1/2$.
+        \item Two equal keys contribute zero in both orders. Stable insertion moves a key only when it is strictly larger.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Adding the Contributions}
+    Let $P$ contain the unordered pairs of labelled records with unequal keys. For each pair $p$ let $I_p$ be its inversion indicator.
+    \[
+          S=\sum_{p\in P} I_p,\qquad
+          E[S]=\sum_{p\in P} E[I_p]=\frac{|P|}{2}.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Every inverted pair crosses once during insertion. Thus $S$ counts shifts.
+        \item To see why the averages add, imagine a table with one row per shuffle and one column per pair. Each cell is 0 or 1.
+        \item Summing by row or by column gives the same total. Divide by the number of rows. The argument works even when the pairs share a record.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting Unequal Pairs from Frequencies}
+    There are $\binom{n}{2}$ pairs in a batch of length $n$. If value $v$ occurs $f(v)$ times, exactly $\binom{f(v)}{2}$ pairs tie at that value.
+    \[
+          U=\frac{n(n-1)}{2}-\sum_v\frac{f(v)(f(v)-1)}{2}.
+    \]
+    \begin{center}
+    \begin{tabular}{lrrr}
+        \toprule
+        Keys & Equal pairs & $U$ & Expected shifts $U/2$ \\
+        \midrule
+        $1,2,3,4$ & 0 & 6 & 3 \\
+        $1,2,4,4$ & 1 & 5 & 2.5 \\
+        $2,2,4,4$ & 2 & 4 & 2 \\
+        $4,4,4,4$ & 6 & 0 & 0 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    The largest possible shift count for that batch is $U$, attained in descending order.
+\end{frame}
+
+\begin{frame}{Checking the Mean by Exhaustive Enumeration}
+    \centering
+    \includegraphics[width=0.91\textwidth,height=0.48\textheight,keepaspectratio]{images/growth-rates-array-costs/shift_distribution.pdf}\\
+    {\scriptsize Exact shift counts for all 12 distinct orderings of the keys $1,2,4,4$.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item Each order of values represents two labelled orders, according to which 4 came first. The 12 orders of values are equally likely.
+        \item The shifts total $0+2+6+9+8+5=30$. Their mean is $30/12=2.5$ even though every individual shift count is an integer.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{When Ties Change the Growth Rate}
+    Insertion sort performs $n-1$ outer iterations for $n\geq1$. Each iteration has constant overhead plus constant work per shift. Its expected total work for a uniform shuffle is $\Theta(n+U)$.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{lrr}
+        \toprule
+        Batch composition & Unequal pairs $U$ & Expected work \\
+        \midrule
+        All equal & 0 & $\Theta(n)$ \\
+        One exceptional record & $n-1$ & $\Theta(n)$ \\
+        Half zeros, half ones & $(n/2)^2$ & $\Theta(n^2)$ \\
+        All distinct & $n(n-1)/2$ & $\Theta(n^2)$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    The half-and-half case assumes even $n$. Every zero pairs with every one, leaving quadratic work with just two distinct values.
+\end{frame}
+
+\begin{frame}{One Random Order and a Mean over Orders}
+    A team observes four shifts on $[4,2,4,1]$ and predicts 2.5 under a uniform shuffle. The difference is $4-2.5=1.5$ shifts.
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item For the fixed input, counting the four inverted pairs gives the exact result. Repeating the sort on fresh copies always gives four.
+        \item To estimate the shuffle mean, vary the order independently while holding key frequencies fixed. Report the number of shuffles, the sample mean and its spread.
+        \item An arrival stream may be almost ordered by time of day. A uniform shuffle removes this structure. Keep the arrival-order result separate.
+    \end{itemize}
+    A prediction about real arrivals needs evidence about how the order arises.
+\end{frame}
+
+\begin{frame}{Reading a Timing Claim Critically}
+    A report says that the second sorting run finished faster. The first run sorted its input in place. The second reused the resulting sequence.
+    \begin{center}
+    \begin{tabular}{lll}
+        \toprule
+        Source of variation & Control & What to record \\
+        \midrule
+        Changed input & Restore an identical copy & Size, order and ties \\
+        Counter overhead & Separate counts from timing & Unit operation \\
+        Timer noise & Repeat after a warm-up & Median and spread \\
+        Slow cases & Keep every attempt & Limits and failures \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item The second run has zero shifts by construction. Fresh input copies make the comparison meaningful.
+        \item State the machine, software, time units and repeat count. If copying is part of the real task, report that cost separately as well.
+    \end{itemize}
+\end{frame}

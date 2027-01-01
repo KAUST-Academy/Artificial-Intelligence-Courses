@@ -1,0 +1,207 @@
+\section{Asymptotic Bounds}
+
+\begin{frame}{An Upper Bound Beyond a Threshold}
+    For nonnegative cost functions $f$ and $g$, write $f(n)=O(g(n))$ when there are constants $c>0$ and $n_0$ such that
+    \[
+         0\leq f(n)\leq c\,g(n)\qquad\text{for every integer }n\geq n_0.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item The multiplier $c$ and the threshold $n_0$ are called witnesses. Choose them once for the entire tail of the sequence.
+        \item For $f(n)=32n$, take $g(n)=n$, $c=32$ and $n_0=1$.
+        \item The same cost is also $O(n^2)$. For $n\geq 32$ we have $32n\leq n^2$, so $c=1$ and $n_0=32$ work.
+    \end{itemize}
+    An upper bound may be loose. The choice of $g$ controls how much information the bound retains.
+\end{frame}
+
+\begin{frame}{Bounding a Polynomial from Above}
+    Suppose an algorithm pays $3n^2$ for pair operations, $5n$ for a pass over the input and 8 for setup. Seek a bound $f(n)\leq 5n^2$.
+    \[
+        f(n)=3n^2+5n+8,\qquad
+        \frac{f(n)}{n^2}=3+\frac{5}{n}+\frac{8}{n^2}.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item At $n=3$ the proposed bound fails. The count is 50 and the bound is 45.
+        \item For every $n\geq 4$, the ratio is at most
+            $3+5/4+8/16=4.75$. Both fractions decrease as $n$ increases.
+        \item Hence $f(n)=O(n^2)$ with $c=5$ and $n_0=4$. This proof covers all integer sizes beyond the threshold, including those never tested.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Lower Bounds and Tight Bounds}
+    For nonnegative $f,g$, asymptotic $\Omega$ supplies a lower bound. Write $f(n)=\Omega(g(n))$ if some $c>0$ and $n_0$ satisfy
+    \[
+       f(n)\geq c\,g(n)\qquad\text{for all }n\geq n_0.
+    \]
+    A tight bound $f(n)=\Theta(g(n))$ requires positive constants $c_1,c_2$ with
+    \[
+       c_1g(n)\leq f(n)\leq c_2g(n)\qquad\text{for all }n\geq n_0.
+    \]
+    \begin{itemize}
+        \item Dropping the nonnegative terms $5n+8$ gives $f(n)\geq 3n^2$.
+        \item Combining the inequalities gives $3n^2\leq f(n)\leq 5n^2$ for $n\geq4$. Therefore $f(n)=\Theta(n^2)$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Reading the Constants on a Ratio Plot}
+    \centering
+    \includegraphics[width=0.93\textwidth,height=0.52\textheight,keepaspectratio]{images/growth-rates-array-costs/witnesses.pdf}\\
+    {\scriptsize Dividing $3n^2+5n+8$ by $n^2$ makes the two witnesses horizontal lines.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item The first three points violate the chosen upper bound. The shaded range starts at the threshold $n_0=4$.
+        \item A picture suggests witnesses. The inequality for the two decreasing fractions proves the bounds continue beyond the plotted range.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Ruling Out a Linear Upper Bound}
+    Could a sufficiently large multiplier make $3n^2+5n+8$ linear in the asymptotic sense?
+    \begin{enumerate}
+        \setlength\itemsep{0.55em}
+        \item Assume someone supplies any two witnesses $c>0$ and $n_0$ for the claim $f(n)=O(n)$.
+        \item Choose an integer $n\geq n_0$ with $n>c/3$. There are arbitrarily large integers, so both conditions can hold.
+        \item At that size $3n>c$, and multiplying by positive $n$ gives
+          \[
+              f(n)\geq 3n^2>cn.
+          \]
+    \end{enumerate}
+    Every proposed pair of witnesses fails on some input size. This rules out $O(n)$ even if the proposed threshold lies beyond all observed data.
+\end{frame}
+
+\begin{frame}{Case Choice and Bound Choice}
+    In the scan for a failed reading, the case picks a function. Each function admits upper and lower bounds.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{lrrrr}
+        \toprule
+        Case, $n\geq 1$ & Tests & Upper & Lower & Tight \\
+        \midrule
+        Best & 1 & $O(1)$ & $\Omega(1)$ & $\Theta(1)$ \\
+        Worst & $n$ & $O(n)$ & $\Omega(n)$ & $\Theta(n)$ \\
+        One uniform fault & $(n+1)/2$ & $O(n)$ & $\Omega(n)$ & $\Theta(n)$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item For the mean, $n/2\leq (n+1)/2\leq n$ gives both witnesses.
+        \item The worst-case lower bound describes the maximum cost. It is consistent with many individual inputs finishing in one test.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Adding Phases and Multiplying Repetitions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Two successive phases}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Check $n$ sorted readings once, then compare each adjacent pair once.
+            \item The tests total $n+(n-1)=2n-1$ for $n\geq1$.
+            \item This lies between $n$ and $2n$, giving $\Theta(n)$.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{One full scan per query}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item For each of $q$ requested values, count its occurrences among all $n$ readings.
+            \item The tests total $qn$, giving $\Theta(qn)$.
+            \item If $q=10$, the cost grows linearly in $n$. If $q=n$, it grows quadratically.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.8em}
+    A bound in terms of $n$ alone needs a stated relationship between $q$ and $n$.
+\end{frame}
+
+\begin{frame}{Counting Doublings with a Logarithm}
+    A threshold detector checks the positive values $1,2,4,8,\ldots$ up to and including a limit $n$. Each value is twice its predecessor.
+    \begin{center}
+    \begin{tabular}{rll}
+        \toprule
+        Limit & Values checked & Count \\
+        \midrule
+        7 & $1,2,4$ & 3 \\
+        8 & $1,2,4,8$ & 4 \\
+        15 & $1,2,4,8$ & 4 \\
+        16 & $1,2,4,8,16$ & 5 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item For $n\geq 1$, the final value $2^k$ satisfies $2^k\leq n<2^{k+1}$, so $k=\lfloor\log_2 n\rfloor$.
+        \item Counting from exponent zero gives $1+\lfloor\log_2 n\rfloor$ checks. Doubling $n$ adds exactly one check.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Growth Rates at Three Sizes}
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{llrrr}
+        \toprule
+        Growth & Work model & $n=4$ & $n=8$ & $n=16$ \\
+        \midrule
+        Constant & $1$ & 1 & 1 & 1 \\
+        Logarithmic & $\log_2 n$ & 2 & 3 & 4 \\
+        Linear & $n$ & 4 & 8 & 16 \\
+        Linear times log & $n\log_2 n$ & 8 & 24 & 64 \\
+        Quadratic & $n^2$ & 16 & 64 & 256 \\
+        Exponential & $2^n$ & 16 & 256 & 65,536 \\
+        \bottomrule
+    \end{tabular}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item A process that visits every subset has $2^n$ candidates because each of $n$ items has two choices, present or absent.
+        \item Changing a fixed logarithm base above one only changes a constant factor, since $\log_b n=\log_2 n/\log_2 b$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Comparing Growth by Ratios}
+    For positive functions a ratio tending to zero means the numerator eventually falls below any fixed positive multiple of the denominator.
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item On powers of two, put $n=2^k$. The ratio of $n\log_2 n$ to $n^2$ becomes $k/2^k$.
+        \item From $k\geq 2$, increasing $k$ by one multiplies that ratio by $(k+1)/(2k)\leq 3/4$. It therefore tends to zero.
+        \item For intermediate sizes $2^k\leq n<2^{k+1}$, the ratio is at most $(k+1)/2^k$, which also tends to zero.
+    \end{itemize}
+    Thus the linear-times-log cost eventually wins against the quadratic one for any fixed positive multipliers. Their crossover depends on the multipliers.
+\end{frame}
+
+\begin{frame}{The Doubling-Ratio Table}
+    For $T(n)>0$ let $D(n)=T(2n)/T(n)$. A common multiplicative factor cancels.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{lrrrr}
+        \toprule
+        $T(n)$ & $D(n)$ & $8$ to $16$ & $16$ to $32$ & $32$ to $64$ \\
+        \midrule
+        $\log_2 n$ & $1+1/\log_2 n$ & 1.33 & 1.25 & 1.20 \\
+        $n$ & $2$ & 2 & 2 & 2 \\
+        $n\log_2 n$ & $2+2/\log_2 n$ & 2.67 & 2.50 & 2.40 \\
+        $n^2$ & $4$ & 4 & 4 & 4 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item The ratio for $n\log_2 n$ approaches 2 slowly. At $n=32$, doubling still costs a factor of 2.4.
+        \item For $2^n$ the ratio equals $2^n$ itself. Even the factor grows with size.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Fixed Cost Can Hide Quadratic Growth}
+    Suppose a procedure performs 256 setup operations and then $n^2$ tests. Giving both operations the same cost yields
+    \[
+        D(n)=\frac{256+4n^2}{256+n^2}
+             =4-\frac{768}{256+n^2}.
+    \]
+    \begin{center}
+    \begin{tabular}{rrrr}
+        \toprule
+        $n$ & $T(n)$ & $T(2n)$ & Ratio \\
+        \midrule
+        8 & 320 & 512 & 1.60 \\
+        16 & 512 & 1,280 & 2.50 \\
+        32 & 1,280 & 4,352 & 3.40 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    The middle ratio also fits $n\log_2 n$ at $n=16$. Testing several sizes and identifying the setup work can separate those explanations.
+\end{frame}

@@ -1,0 +1,248 @@
+\section{Counting Sort and Radix Sort}
+
+\begin{frame}{A Range of Keys That Fits in Memory}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Suppose $n$ records have integer keys in $[L,U]$.
+        A key $x$ maps to index $x-L$ of a counter array of length
+        $K=U-L+1$.
+        \item The length depends on the distance between the endpoints.
+        A few distinct values can still require many counters.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Keys & Distinct values & $K$ & Bytes at 4 per counter \\
+            \midrule
+            $-2,0,1,-2$ & 3 & 4 & 16 \\
+            $100,102,101,100$ & 3 & 3 & 12 \\
+            $0,1,10^8,1$ & 3 & 100,000,001 & 400,000,004 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Subtracting $L$ removes an unused prefix. Every gap between
+    occupied indices still requires counter space.}
+\end{frame}
+
+\begin{frame}{Counting Occurrences and Locating Each Group}
+    \begin{itemize}\setlength\itemsep{0.3em}
+        \item Use keys 0 through 3 on six records. The letters retain
+        identity within a key.
+        \[
+            [2_a,\ 0_a,\ 2_b,\ 3_a,\ 0_b,\ 2_c].
+        \]
+        \item Count each key and add the frequencies of all smaller keys
+        to obtain the first output position for that group.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            Key $x$ & 0 & 1 & 2 & 3 \\
+            \midrule
+            Frequency $F[x]$ & 2 & 0 & 3 & 1 \\
+            Start $S[x]=\sum_{y<x}F[y]$ & 0 & 2 & 2 & 5 \\
+            Output interval & $[0,2)$ & $[2,2)$ & $[2,5)$ & $[5,6)$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Key 1 has no records. Its empty interval gives the next
+    occupied group the same starting position.}
+\end{frame}
+
+\begin{frame}{A Stable Scatter into the Output}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.49\textheight,keepaspectratio]{images/quicksort-sorting-bounds/stable_scatter.pdf}\par
+    {\scriptsize The row for each arrival shows its destination. Records with the same key move to increasing positions.\par}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item Read records from left to right. Place the record at the
+        current free position for its key, then advance that position.
+        \item For key 2, the free position starts at 2. The three records
+        land in slots 2, 3 and 4, in their original arrival order.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting Sort with Start Positions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.50\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{$n$ records $z$ in $A$ with $k(z)\in[0,K)$}
+            \KwOut{stably sorted array $B$}
+            allocate $B[0:n]$ and $S[0:K]$\;
+            fill $F[0:K]$ with zeros\;
+            \ForEach{record $z$ in $A$}{
+                $F[k(z)]\leftarrow F[k(z)]+1$\;
+            }
+            $s\leftarrow 0$\;
+            \For{$x=0,\ldots,K-1$}{
+                $S[x]\leftarrow s$, $s\leftarrow s+F[x]$\;
+            }
+            \ForEach{record $z$ in input order}{
+                $x\leftarrow k(z)$, $B[S[x]]\leftarrow z$\;
+                $S[x]\leftarrow S[x]+1$\;
+            }
+            \Return{$B$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.4em}
+            \item At the start of the prefix loop's iteration for $x$,
+            $s$ counts all keys smaller than $x$.
+            \item Save $s$ before adding $F[x]$ so that $S[x]$ points to
+            the first slot in the group.
+            \item During the scatter, after $t$ records of key $x$,
+            its free position is the initial start plus $t$.
+            \item The intervals are disjoint and together hold $n$ records.
+            Every write lands in its own interval.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{When Counting Sort Is Linear in the Input Size}
+    \begin{center}
+        \begin{tabular}{@{}llr@{}}
+            \toprule
+            Phase & Unit counted & Count \\
+            \midrule
+            Initialise & Counter cleared & $K$ \\
+            Count keys & Record read & $n$ \\
+            Find starts & Counter visited & $K$ \\
+            Scatter & Record placed & $n$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item With constant-time indexing, updates and record moves,
+        time is $\Theta(n+K)$. The output and two arrays of counters
+        together need $\Theta(n+K)$ additional slots.
+        \item If $K=O(n)$ the total is $\Theta(n)$. With $K=n^2$,
+        initialisation alone costs $\Theta(n^2)$.
+        \item For bare integers, repeating each key by its count avoids a
+        separate record output. A histogram alone loses any attached payload.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sorting by One Digit at a Time}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item A key with many possible values can be processed in smaller
+        pieces. In base $b\geq2$, each digit has only $b$ possible values.
+        Use nonnegative keys padded to the same length.
+        \item Least significant digit (LSD) radix sort starts at the units
+        position and applies a stable sort on each successive digit.
+        For digit $j$ counted from zero, use
+        \[
+            d_j(x)=\lfloor x/b^j\rfloor\bmod b.
+        \]
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Decimal key & $d_0$ & $d_1$ & $d_2$ \\
+            \midrule
+            321 & 1 & 2 & 3 \\
+            014 & 4 & 1 & 0 \\
+            221 & 1 & 2 & 2 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+\end{frame}
+
+\begin{frame}{The Order After Each Stable Pass}
+    \centering
+    \includegraphics[width=0.93\textwidth,height=0.47\textheight,keepaspectratio]{images/quicksort-sorting-bounds/radix_passes.pdf}\par
+    {\scriptsize The highlighted digit is the key for the completed pass. The final row is ordered by all three digits.\par}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item After the units pass, 321 and 221 still appear in that order.
+        Their tens digits also tie. The hundreds digit finally separates them.
+        \item Within each hundreds group the last two digits stay in
+        ascending order because the hundreds pass is stable.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Failure When a Pass Reverses Ties}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Stage & Sequence & Observation \\
+            \midrule
+            Input & $12,\ 21,\ 11$ & Two keys have tens digit 1 \\
+            Stable units pass & $21,\ 11,\ 12$ & Units are ordered \\
+            Unstable tens pass & $12,\ 11,\ 21$ & Tens are ordered, keys are not \\
+            Stable tens pass instead & $11,\ 12,\ 21$ & Both positions are ordered \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item After $j$ passes the records are ordered by their last $j$ digits.
+        This is true for the first pass by the digit sort's contract.
+        \item Sorting on digit $j$ groups records by the new digit.
+        Stability preserves the order of the lower $j$ digits inside each
+        group. Induction gives the full order after all passes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost of a Larger Radix}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item For $d$ digits and base $b$, stable counting passes take
+        $\Theta(d(n+b))$ time with constant-time digit access.
+        Reusing the output buffer and counters needs $\Theta(n+b)$ extra slots.
+        \item Consider $n=4096$ unsigned 32-bit keys. A digit of $r$
+        bits gives $b=2^r$ counters per histogram and $d=\lceil32/r\rceil$ passes.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            Bits per digit & $b$ & Passes & $d(n+b)$ \\
+            \midrule
+            4 & 16 & 8 & 32,896 \\
+            8 & 256 & 4 & 17,408 \\
+            16 & 65,536 & 2 & 139,264 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Fewer passes can cost more when the counter array grows.
+    The expression compares work scales. Actual time depends on the implementation.}
+\end{frame}
+
+\begin{frame}{Choosing a Sort for a Workload}
+    \centering
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        Requirement & Candidate & Reason to reconsider \\
+        \midrule
+        Short, nearly sorted runs & Insertion sort & Numerous inversions \\
+        Stable, general keys & Merge sort & Insufficient buffer space \\
+        Many repeated keys & Three-way quicksort & Mandatory stability \\
+        Tight memory, worst-case limit & In-place heapsort & Original tie order matters \\
+        Narrow integer range & Counting sort & A distant outlier \\
+        Fixed-width integer keys & Stable radix sort & Many passes or large base \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item For 4,096 records with integer keys from 0 to 255, stable counting
+        sort can use a small table and retain arrival order.
+        \item Change one key to $10^8$. A dense histogram now needs
+        100,000,001 counters. A stable merge uses storage proportional to
+        the record count regardless of that outlier.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Evidence for a Sorting Recommendation}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item \textbf{Control the inputs.} Use fresh copies of the same
+        records. Report size, key range, ties, input order and pivot policy.
+        Include both ordered and shuffled copies.
+        \item \textbf{Verify the contract.} Check order and record preservation.
+        Use tagged duplicates to check stability when promised. Keep failed
+        checks visible in the report.
+        \item \textbf{Count comparable work.} Distinguish key classifications,
+        binary tests, writes and counter initialisation. A count of zero key
+        comparisons says little about a dense histogram's cost.
+        \item \textbf{Time clean runs.} Keep instrumentation outside the timed
+        algorithm. Report setup, repetitions, median, spread and peak extra
+        storage. Include workload-specific preprocessing in the decision.
+    \end{itemize}
+    \takeaway{A defensible recommendation names the constraint that decides
+    the choice and one change to the workload that would reverse it.}
+\end{frame}

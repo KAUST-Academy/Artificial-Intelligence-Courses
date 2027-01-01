@@ -1,0 +1,136 @@
+\section{Naive Matching}
+
+\begin{frame}{Testing Every Shift}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Naive-Match}$(T, n, P, m)$}{
+                \For{$s \leftarrow 0$ \KwTo $n - m$}{
+                    $k \leftarrow 0$\;
+                    \While{$k < m$ \textbf{and} $T[s + k] = P[k]$}{
+                        $k \leftarrow k + 1$\;
+                    }
+                    \lIf{$k = m$}{report $s$}
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.5em}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}ccl@{}}
+            \toprule
+            Shift & Comparisons & Result \\
+            \midrule
+            0 & 5 & valid \\
+            1 & 1 & mismatch at $k = 0$ \\
+            2 & 5 & valid \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize \str{ABABA} in \str{ABABABA}: 11 comparisons.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Inner invariant.} Before each test, $T[s : s + k] = P[0 : k]$. When the loop ends with $k = m$, the shift is valid. When it ends with $k < m$, one character differs, and the shift is not valid.
+            \item \textbf{Outer loop.} Every possible shift is tested, so no occurrence is missed.
+            \item The order of the two tests matters. For $k = m$ the character $P[m]$ does not exist.
+            \item If $m > n$, then $n - m < 0$, and the outer loop does not run.
+            \item \textbf{Memory.} Three integers. Nothing is prepared.
+            \item A shift costs $k + 1$ comparisons if it fails at $k$, and $m$ if it is valid.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Worst Case}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/search-exact-string-matching/worst_case.pdf}\\[0.1em]
+        {\scriptsize Counted for $n = 1{,}000$. Lower curve: mean of 20 random patterns. The vertical axis is logarithmic.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Upper bound.} There are $n - m + 1$ shifts with at most $m$ comparisons each.
+            \item \textbf{The bound is reached.} Let $T = \str{AAA...A}$ and $P = \str{AA...A}$. Every shift is valid and costs $m$. With $P = \str{A...AB}$ no shift is valid, and each one costs $m$ as well.
+            \item The worst case is therefore
+            \[ \Theta\bigl( (n - m + 1)\, m \bigr) . \]
+            \item For $n = 1{,}000$ the product is largest at $m = 500$: $501 \times 500 = 250{,}500$ comparisons. With $m = n/2$ the cost is $\Theta(n^2)$.
+            \item For $m = 1$ and for $m = n$ it is only $n$. A very long pattern has few shifts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Usual Case Is Much Better}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Model.} All characters of the text and of the pattern are independent, and each of $d \geq 2$ letters is equally likely.
+            \item Comparison number $k + 1$ at a shift takes place only if the first $k$ characters agree. This has probability $d^{-k}$.
+            \item The expected number of comparisons at one shift is the sum of these probabilities:
+            \[ \sum_{k=0}^{m-1} d^{-k} = \frac{1 - d^{-m}}{1 - d^{-1}} < \frac{d}{d - 1} \leq 2 . \]
+            \item So the expected total is below $2\,(n - m + 1)$: \textbf{linear}, for patterns of any length.
+        \end{itemize}
+        \column{0.42\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}rr@{}}
+            \toprule
+            Letters $d$ & Bound $d/(d-1)$ \\
+            \midrule
+            2 & 2.00 \\
+            4 & 1.33 \\
+            26 & 1.04 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Expected comparisons for each shift.\par}
+        \vspace{0.6em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Measured} for $d = 4$, $n = 1{,}000$ and $m = 26$: 1.34 for each shift.
+            \item Real text is not random. Common letters and repeated phrases raise the count a little.
+            \item Long runs are the danger: blank lines, zero bytes, or repeats in a genome.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the Naive Method Forgets}
+    \centering
+    \begin{tikzpicture}
+        \node[note, anchor=east] at (-0.5,0) {text};
+        \foreach \c [count=\i from 0] in {A,B,A,A,B,A,C,A,B} {\node[chr] at (0.52*\i,0) {\c}; \node[idx] at (0.52*\i,0.42) {\i};}
+        \node[note, anchor=east] at (-0.5,-0.8) {shift 0};
+        \foreach \c [count=\i from 0] in {A,B,A,A,B,A} {\node[good] at (0.52*\i,-0.8) {\c};}
+        \node[bad] at (3.12,-0.8) {B};
+        \node[note, anchor=west] at (5.4,-0.8) {7 comparisons: 6 agree, then B meets C};
+        \node[note, anchor=east] at (-0.5,-1.5) {shift 1};
+        \node[bad] at (0.52,-1.5) {A};
+        \foreach \c [count=\i from 2] in {B,A,A,B,A,B} {\node[mute] at (0.52*\i,-1.5) {\c};}
+        \node[note, anchor=west] at (5.4,-1.5) {reads $T[1]$ again};
+        \node[note, anchor=east] at (-0.5,-2.2) {shift 2};
+        \node[good] at (1.04,-2.2) {A};
+        \node[bad] at (1.56,-2.2) {B};
+        \foreach \c [count=\i from 4] in {A,A,B,A,B} {\node[mute] at (0.52*\i,-2.2) {\c};}
+        \node[note, anchor=west] at (5.4,-2.2) {reads $T[2]$ and $T[3]$ again};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The pattern \str{ABAABAB} at the first three shifts.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item After shift 0 we know $T[0:6] = \str{ABAABA}$, because these characters agreed with the pattern. Shifts 1 and 2 read them again to learn the same thing.
+        \item There are two ways to spend less:
+    \end{points}
+    \vspace{0.2em}
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{5.9cm}L{6.9cm}@{}}
+        \toprule
+        Compare one \textbf{number} for each window & \textbf{Reuse} what the last comparisons have shown \\
+        \midrule
+        Rabin and Karp: a fingerprint that is updated in constant time & Knuth, Morris and Pratt: a table that says how much of the match survives \\
+        \bottomrule
+    \end{tabular}}
+\end{frame}

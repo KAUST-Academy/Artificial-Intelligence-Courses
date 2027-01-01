@@ -1,0 +1,78 @@
+\section{Graphs as Models}
+
+\begin{frame}{Two Familiar Networks}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \textbf{Walkways between buildings}\\[0.5em]
+        \begin{tikzpicture}[x=1.25cm,y=1.0cm]
+            \node[vtx] (A) at (0,1) {A}; \node[vtx] (B) at (1,2) {B}; \node[vtx] (C) at (1,0) {C};
+            \node[vtx] (D) at (2,2) {D}; \node[vtx] (E) at (2,0) {E}; \node[vtx] (F) at (3,1.4) {F};
+            \node[vtx] (G) at (3,-0.1) {G}; \node[vtx] (H) at (4,0.7) {H};
+            \foreach \a/\b in {A/B,A/C,B/D,C/D,C/E,D/F,E/F,E/G,F/H,G/H} {\draw[und] (\a) -- (\b);}
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Undirected: 8 vertices, 10 edges. A walkway can be used both ways.\par}
+        \column{0.48\textwidth}
+        \centering
+        \textbf{Links between web pages}\\[0.5em]
+        \begin{tikzpicture}[x=1.4cm,y=1.0cm]
+            \node[vtx] (A) at (0,2) {A}; \node[vtx] (B) at (1.4,2) {B}; \node[vtx] (C) at (0,0) {C};
+            \node[vtx] (D) at (1.4,0) {D}; \node[vtx] (E) at (2.9,0) {E}; \node[vtx] (F) at (2.9,2) {F};
+            \draw[dir] (A) -- (B); \draw[dir] (A) to[bend left=14] (C); \draw[dir] (B) -- (C); \draw[dir] (B) -- (D);
+            \draw[dir] (C) to[bend left=14] (A); \draw[dir] (D) -- (C); \draw[dir] (E) -- (D);
+            \draw[dir] (E) to[bend left=14] (F); \draw[dir] (F) to[bend left=14] (E);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Directed: 6 vertices, 9 edges. A link leads one way.\par}
+    \end{columns}
+    \vspace{0.5em}
+    \begin{points}[0.4em]
+        \item The left graph will show the layers of a breadth-first search, and the right one the four kinds of edges of a depth-first search.
+        \item \textbf{Questions} a traversal answers: which vertices can be reached from A, over how few edges, is there a cycle, and in which order can tasks be done?
+    \end{points}
+\end{frame}
+
+\begin{frame}{Modelling Is a List of Decisions}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{2.6cm}L{4.9cm}L{5.5cm}@{}}
+        \toprule
+        Decision & Example: flights & Consequence \\
+        \midrule
+        What is a vertex? & an airport, or a city with several airports & changes $V$ and the meaning of a path \\
+        What is an edge? & at least one flight on the route & the number of flights is lost, or a weight \\
+        Directed or not? & needed for an itinerary & lists store an undirected edge twice \\
+        Duplicates & ten airlines on one route & one edge, unless the count is needed \\
+        Self-loops & a route from an airport to itself & often an error, and a cycle of length 1 \\
+        Isolated vertices & an airport without routes & missing from every list of edges \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item Record the number of vertices and edges before and after each cleaning step. They explain many later surprises.
+        \item A traversal answers a question about the \textbf{model}. Whether the answer holds for the real network depends on these decisions.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Sizes and Conventions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item $V$ and $E$ stand for the sets and, inside $\Theta(\cdot)$, for their sizes. An input has \textbf{two} sizes, and a cost is stated in both.
+            \item Without duplicates and self-loops:
+            \[ 0 \leq E \leq \frac{V(V-1)}{2} \quad \text{(undirected)}, \]
+            \[ 0 \leq E \leq V(V-1) \quad \text{(directed)} . \]
+            \item A graph is \textbf{sparse} if $E$ is much smaller than $V^2$, and \textbf{dense} if $E$ is close to it. Road maps and web links are sparse.
+            \item $\Theta(V + E)$ covers both parts: many vertices without edges, and many edges on few vertices.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Degree sum.} An undirected edge adds 1 to the degree of each of its two ends:
+            \[ \sum_{v \in V} \deg(v) = 2E . \]
+            In the map of buildings: $2 + 2 + 3 + 3 + 3 + 3 + 2 + 2 = 20 = 2 \times 10$.
+            \item In a directed graph each edge has one start, so the out-degrees add up to $E$. So do the in-degrees.
+            \item \textbf{Order of neighbours.} We always visit neighbours in alphabetical order. Another order can give other trees, other times and other edge classes. Statements that we \textbf{prove} hold for every order.
+        \end{itemize}
+    \end{columns}
+\end{frame}

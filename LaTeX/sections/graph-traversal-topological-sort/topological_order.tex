@@ -1,0 +1,248 @@
+\section{Topological Order}
+
+\begin{frame}{Orders That Respect Requirements}
+    \centering
+    \begin{tikzpicture}[x=1cm,y=1cm]
+        \node[crs] (cal) at (0,1.5) {Calculus}; \node[crs] (prb) at (3.1,1.5) {Probability};
+        \node[crs] (lin) at (3.1,0.5) {Linear Algebra}; \node[crs] (prg) at (0,0) {Programming}; \node[crs] (dis) at (0,-0.9) {Discrete Maths};
+        \node[crs] (str) at (3.1,-0.5) {Data Structures}; \node[crs] (lrn) at (6.4,0.5) {Machine Learning}; \node[crs] (vis) at (9.6,0.5) {Vision};
+        \draw[dir] (cal) -- (prb); \draw[dir] (prb) -- (lrn); \draw[dir] (lin) -- (lrn); \draw[dir] (prg) -- (str); \draw[dir] (dis) -- (str); \draw[dir] (str) -- (lrn); \draw[dir] (lrn) -- (vis);
+        \draw[dir] (lin) to[out=-18,in=-145] (vis);
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize Eight courses and eight requirements. An arrow leads from a course to one that needs it.\par}
+    \vspace{0.4em}
+    \begin{points}[0.45em]
+        \item A \textbf{directed acyclic graph} (DAG) is a directed graph without cycles.
+        \item A \textbf{topological order} lists all vertices so that every edge $u \rightarrow v$ leads from an earlier to a later position.
+        \item \textbf{With a cycle there is none.} Each vertex of the cycle would have to stand before the next one, and so before itself.
+        \item \textbf{Uses:} the order of building the files of a program, of computing the cells of a spreadsheet, and of evaluating the operations of a neural network.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Reverse Finish Order}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Topological-Order}$(G)$}{
+                $L \leftarrow$ empty list\;
+                run \opn{DFS}$(G)$\;
+                \Indp when a back edge is found:\;
+                \Indp \Return{the cycle}\;
+                \Indm when a vertex finishes:\;
+                \Indp append it to $L$\;
+                \Indm \Indm
+                reverse $L$\;
+                \Return{$L$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The finish order is collected during the search. Sorting by $f$ afterwards is not needed.
+            \item Time $\Theta(V + E)$, extra memory $\Theta(V)$.
+        \end{itemize}
+        \column{0.52\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lcL{2.9cm}@{}}
+            \toprule
+            Course & $d/f$ & Discovered from \\
+            \midrule
+            Calculus & 1/8 & root \\
+            Probability & 2/7 & Calculus \\
+            Machine Learning & 3/6 & Probability \\
+            Vision & 4/5 & Machine Learning \\
+            Discrete Maths & 9/12 & root \\
+            Data Structures & 10/11 & Discrete Maths \\
+            Linear Algebra & 13/14 & root \\
+            Programming & 15/16 & root \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Order of the vertices and of all neighbours: Calculus, Discrete Maths, Machine Learning, Linear Algebra, Probability, Programming, Data Structures, Vision.\par}
+        \vspace{0.4em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item \textbf{By falling finish time:} Programming, Linear Algebra, Discrete Maths, Data Structures, Calculus, Probability, Machine Learning, Vision.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{All Edges Lead to the Right}
+    \centering
+    \begin{tikzpicture}[x=1.62cm,y=1cm]
+        \foreach \n/\l/\t [count=\i from 0] in {prg/Programming/16,lin/Linear/14,dis/Discrete/12,str/Structures/11,cal/Calculus/8,prb/Probability/7,lrn/Learning/6,vis/Vision/5} {
+            \node[crs] (\n) at (\i,0) {\l}; \node[note, text=KAred] at (\i,-0.5) {\t};}
+        \draw[dir] (prg.north) to[out=32,in=148] (str.north);
+        \draw[dir] (lin.north) to[out=32,in=148] (lrn.north);
+        \draw[dir] (lin.north) to[out=38,in=142] (vis.north);
+        \draw[dir] (dis) -- (str); \draw[dir] (cal) -- (prb); \draw[dir] (prb) -- (lrn); \draw[dir] (lrn) -- (vis);
+        \draw[dir] (str.north) to[out=28,in=158] (lrn.north west);
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The same graph on one line, by falling finish time (red).\par}
+    \vspace{0.4em}
+    \begin{points}[0.5em]
+        \item \textbf{Theorem.} In a graph without cycles, the order by falling finish time is a topological order.
+        \item \textbf{Proof.} Let $u \rightarrow v$ be any edge. We have to show $f[v] < f[u]$. Look at $v$ when the edge is examined. At this moment $u$ is active.
+        \begin{itemize}\small
+            \item $v$ is undiscovered: it is visited now and finishes before $u$ does. So $f[v] < f[u]$.
+            \item $v$ is finished: $f[v]$ lies in the past, and $f[u]$ in the future. So $f[v] < f[u]$.
+            \item $v$ is active: then $u \rightarrow v$ is a back edge, and the graph has a cycle. This is excluded.
+        \end{itemize}
+        \item \textbf{Discovery order does not work.} By $d$, Machine Learning (3) stands before Data Structures (10).
+    \end{points}
+\end{frame}
+
+\begin{frame}{Removing Vertices Without Requirements}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Kahn}$(G)$}{
+                count the in-degree of every vertex\;
+                $Q \leftarrow$ queue of all vertices with in-degree 0\;
+                $L \leftarrow$ empty list\;
+                \While{$Q$ is not empty}{
+                    $u \leftarrow \opn{Dequeue}(Q)$;\ \ append $u$ to $L$\;
+                    \For{each neighbour $v$ of $u$}{
+                        $\fld{in}[v] \leftarrow \fld{in}[v] - 1$\;
+                        \lIf{$\fld{in}[v] = 0$}{\opn{Enqueue}$(Q, v)$}
+                    }
+                }
+                \lIf{$L$ has fewer than $V$ vertices}{\Return{cycle}}
+                \Return{$L$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item $\fld{in}[v]$ counts the requirements of $v$ that are still open. At 0 the vertex can be placed.
+            \item \textbf{Correct.} $v$ enters $Q$ only after all vertices with an edge to $v$ have been placed. So they stand before $v$.
+            \item \textbf{A start exists.} In a finite graph without cycles some vertex has in-degree 0. Otherwise one could walk backwards along edges forever, and some vertex would repeat, which closes a cycle.
+            \item \textbf{Cycle.} Vertices on a cycle never reach in-degree 0, and neither do those behind it. Then $L$ stays short.
+            \item \textbf{Cost.} Each vertex enters $Q$ once, and each edge lowers one counter: $\Theta(V + E)$ with lists.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Queue on the Course Graph}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{@{}cL{2.5cm}L{4.15cm}l@{}}
+        \toprule
+        Round & Placed & Counters that fall & Queue afterwards \\
+        \midrule
+        1 & Calculus & Probability $1 \rightarrow 0$ & Discrete, Linear, Programming, Prob. \\
+        2 & Discrete Maths & Structures $2 \rightarrow 1$ & Linear, Programming, Prob. \\
+        3 & Linear Algebra & Learning $3 \rightarrow 2$, Vision $2 \rightarrow 1$ & Programming, Prob. \\
+        4 & Programming & Structures $1 \rightarrow 0$ & Prob., Structures \\
+        5 & Probability & Learning $2 \rightarrow 1$ & Structures \\
+        6 & Data Structures & Learning $1 \rightarrow 0$ & Learning \\
+        7 & Machine Learning & Vision $1 \rightarrow 0$ & Vision \\
+        8 & Vision & none & empty \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.45em]
+        \item The result differs from the reverse finish order, and both are correct. This graph has 120 topological orders, found by testing all $8! = 40{,}320$ arrangements.
+        \item \textbf{Testing an order:} every vertex occurs exactly once, and for every edge the start stands before the end. Never compare with one expected list.
+        \item At the start, four courses have no open requirement. They could be taken \textbf{at the same time}.
+    \end{points}
+\end{frame}
+
+\begin{frame}{When the Order Is Unique}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Claim.} A graph without cycles has exactly one topological order if and only if, in some topological order, every two vertices that stand next to each other are joined by an edge.
+            \item If two neighbours in the list have no edge between them, they can be exchanged. The result is a second valid order.
+            \item If all neighbours are joined, the edges form a path through all vertices. Every valid order has to follow it.
+            \item \textbf{In the program:} the order is unique exactly when the queue never holds more than one vertex.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{3.7cm}c@{}}
+            \toprule
+            Graph with $V$ vertices & Orders \\
+            \midrule
+            path through all vertices & 1 \\
+            the course graph, $V = 8$ & 120 \\
+            no edges & $V!$ \\
+            one cycle or more & 0 \\
+            \bottomrule
+        \end{tabular}}\\[1.2em]
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item To get the \textbf{same} order in every run, fix a rule for ties. With a priority queue instead of the queue, the smallest name that is ready comes first.
+            \item The priority queue costs $O(\log V)$ for each operation, so the total becomes $O(E + V \log V)$.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Wrong Requirement}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1cm,y=1cm]
+            \node[crs] (prg) at (0,1.9) {Programming}; \node[crs] (str) at (3.4,1.9) {Data Structures};
+            \node[crs] (lrn) at (3.4,0) {Machine Learning}; \node[crs] (vis) at (0,0) {Vision};
+            \draw[bck] (vis) -- node[note, left, text=KAred] {added} (prg); \draw[dir] (prg) -- (str); \draw[dir] (str) -- (lrn); \draw[dir] (lrn) -- (vis);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The four courses of the cycle after adding Vision $\rightarrow$ Programming.\par}
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{2.9cm}L{3.6cm}@{}}
+            \toprule
+            Method & Report \\
+            \midrule
+            depth-first search & Structures $\rightarrow$ Learning \\
+            counting in-degrees & 4 of 8 courses placed \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The search discovers Machine Learning first, over Probability. So its back edge is Structures $\rightarrow$ Learning, which is a correct requirement.
+            \item \textbf{The back edge need not be the mistake.} It is the place where the search closed the circle. Show the user the whole cycle:
+            \begin{center}\footnotesize Learning, Vision, Programming, Structures, Learning\end{center}
+            \item The other method places Calculus, Discrete Maths, Linear Algebra and Probability. The rest contains the cycle, and in other graphs also vertices \textbf{behind} the cycle.
+            \item A program that returns the short list without a message is wrong: four courses would silently disappear.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Breadth-First or Depth-First Search}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{@{}L{4.3cm}L{4.1cm}L{4.5cm}@{}}
+        \toprule
+        & Breadth-first & Depth-first \\
+        \midrule
+        Next vertex & found first (queue) & found last (stack) \\
+        Time with lists & $O(V + E)$ from one source & $\Theta(V + E)$ for the whole graph \\
+        What can be reached & yes & yes \\
+        Smallest number of edges & yes & no \\
+        Cycle in a directed graph & no, use Kahn & by a back edge, with the cycle \\
+        Topological order & no, use Kahn & by reverse finish order \\
+        Large memory & for wide graphs & for deep graphs \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item The growth is the same. \textbf{The question decides}, because each search stores different facts: distances on one side, nested times on the other.
+        \item For reachability and for the components of an undirected graph both are suitable. Take the one that is easier to get right.
+        \item \textbf{Kahn is a different algorithm.} It uses a queue too, but it starts with all vertices of in-degree 0 and adds a vertex when its last requirement is placed. It computes no distances from a source.
+    \end{points}
+\end{frame}

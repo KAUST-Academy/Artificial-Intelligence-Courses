@@ -1,0 +1,230 @@
+\section{Stacks}
+
+\begin{frame}{Last In, First Out}
+    \centering
+    \begin{tikzpicture}[x=1.95cm]
+        \foreach \i/\op/\a/\b/\c in {0/push 5/5//, 1/push 8/5/8/, 2/push 3/5/8/3, 3/pop: 3/5/8/, 4/push 6/5/8/6, 5/pop: 6/5/8/, 6/pop: 8/5//} {
+            \draw[thick, black!60] (\i-0.24,2.3) -- (\i-0.24,0) -- (\i+0.24,0) -- (\i+0.24,2.3);
+            \node[font=\ttfamily\small\frenchspacing] at (\i,-0.35) {\op};
+            \ifx\a\empty\else\node[slot, minimum width=0.82cm] at (\i,0.4) {\a};\fi
+            \ifx\b\empty\else\node[slot, minimum width=0.82cm] at (\i,1.1) {\b};\fi
+            \ifx\c\empty\else\node[slot, minimum width=0.82cm] at (\i,1.8) {\c};\fi
+        }
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Seven operations on an empty stack. Each picture shows the stack after the operation below it.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item \textbf{push}$(v)$ puts $v$ on top. \textbf{pop} removes the top element and returns it. \textbf{top} returns it and leaves it there.
+        \item The element 5 was pushed first and is still there. It can leave only after everything above it has left.
+        \item The rule fits tasks in which the most recent open item has to be finished first: undoing edits, returning from function calls, closing brackets.
+        \item Pop on an empty stack is an error of the caller. The structure reports it and does not invent a value.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Linked Stack}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \node[refn] (h) at (-1.55,0) {top};
+            \lnode{a}{0}{0}{3}
+            \lnode{b}{1.95}{0}{8}
+            \lnode{c}{3.9}{0}{5}
+            \draw[ptr] (h) -- (a.west);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[link] (b-n.center) -- (c.west);
+            \nilcell{c}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The stack after push 5, push 8, push 3.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The top of the stack is the \textbf{head} of the list. Push is an insertion at the head, and pop a removal there.
+            \item One field, $\fld{top}$, is enough. No tail is kept, so there is no tail to lose.
+            \item With the top at the far end of a singly linked list, each pop would walk the list to find the new last node.
+        \end{itemize}
+        \end{minipage}
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Push}$(S, v)$}{
+                $x \leftarrow$ new node with value $v$\;
+                $x.\fld{next} \leftarrow S.\fld{top}$\;
+                $S.\fld{top} \leftarrow x$\;
+            }
+            \BlankLine
+            \Op{\opn{Pop}$(S)$}{
+                \If{$S.\fld{top} = \nil$}{
+                    \textbf{error} ``the stack is empty''\;
+                }
+                $v \leftarrow S.\fld{top}.\fld{value}$\;
+                $S.\fld{top} \leftarrow S.\fld{top}.\fld{next}$\;
+                \Return{$v$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \item Push: two link writes. Pop: one. Both are $\Theta(1)$ in every case.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Same Contract on an Array}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}
+            \foreach \i/\v in {0/5,1/8,2/3} {\node[slot] (s\i) at (0.8*\i,0) {\v};}
+            \foreach \i in {3,4,5} {\node[hole] (s\i) at (0.8*\i,0) {};}
+            \foreach \i in {0,...,5} {\node[note] at (0.8*\i,-0.52) {\i};}
+            \node[refn] (t) at (1.6,1.0) {size - 1};
+            \draw[ptr] (t) -- (s2);
+            \node[refn, text=KAred] (u) at (3.1,1.0) {size};
+            \draw[ptr, KAred] (u) -- ([xshift=1mm]s3.north);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The top is the last used slot. The next push writes to slot \texttt{size}.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{push}: write to slot $\fld{size}$, add 1 to $\fld{size}$.
+            \item \textbf{pop}: subtract 1 from $\fld{size}$, return that slot.
+            \item Nothing shifts, because only the end changes.
+        \end{itemize}
+        \end{minipage}
+        \column{0.49\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{1.85cm}L{2.0cm}L{2.05cm}@{}}
+            \toprule
+            & Linked & Array, doubling \\
+            \midrule
+            push, usual & 2 link writes & 1 slot write \\
+            push, worst & 2 link writes & $n$ copies, 1 slot write \\
+            $n$ pushes & $\Theta(n)$ & $\Theta(n)$ in total \\
+            pop & 1 link write & 1 index read \\
+            memory & 48 bytes per element & 8 to about 16 bytes \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Memory for the structure alone, in 64-bit CPython. The array figure assumes that the stack has not shrunk.\par}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Both keep the contract. The array is the usual choice.
+            \item The linked stack is preferred when \textbf{each single} push has to be fast, since it never copies.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Checking Brackets with a Stack}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \KwIn{a text}
+            \KwOut{whether its brackets are nested correctly}
+            $S \leftarrow$ empty stack\;
+            \ForEach{character $c$ of the text}{
+                \uIf{$c$ is an opening bracket}{\opn{Push}$(S, c)$\;}
+                \ElseIf{$c$ is a closing bracket}{
+                    \lIf{$S$ is empty}{\Return{false}}
+                    $o \leftarrow$ \opn{Pop}$(S)$\;
+                    \lIf{$o$ does not pair with $c$}{\Return{false}}
+                }
+            }
+            \Return{whether $S$ is empty}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The pairs are \texttt{( )}, \texttt{[ ]} and \texttt{\{ \}}. Other characters are ignored.
+            \item A closing bracket must match the \textbf{most recent} bracket that is still open. This is the last-in, first-out rule.
+            \item There are three ways to fail:
+        \end{itemize}
+        \vspace{0.2em}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \begin{tabular}{@{}lL{4.6cm}@{}}
+            \toprule
+            Text & Found \\
+            \midrule
+            \texttt{f(a))} & a closing bracket, stack empty \\
+            \texttt{f(a]} & a pair of different kinds \\
+            \texttt{f(a[0]} & the text ends, \texttt{(} still open \\
+            \bottomrule
+        \end{tabular}}\\[0.5em]
+        \begin{itemize}\small
+            \item \textbf{Cost.} Each character is read once, and each bracket is pushed and popped at most once: $\Theta(n)$ in the worst case.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Trace with a Mismatch}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}cclll@{}}
+        \toprule
+        Position & Read & Action & Stack after, top on the right & Opened at \\
+        \midrule
+        0 & \texttt{(} & push & \texttt{(} & 0 \\
+        1 & \texttt{[} & push & \texttt{( [} & 0, 1 \\
+        2 & \texttt{]} & pop \texttt{[}, a pair & \texttt{(} & 0 \\
+        3 & \texttt{\{} & push & \texttt{( \{} & 0, 3 \\
+        4 & \texttt{)} & pop \texttt{\{}, \textcolor{KAred}{no pair} & \texttt{(} & 0 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The text \texttt{([]\{)\}} is rejected at position 4.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item Counting is not enough. The text has one opening and one closing bracket of each kind, and it is still wrong.
+        \item With the position stored next to each bracket, the message can name both places: ``\texttt{)} at 4 does not close \texttt{\{} at 3''.
+        \item In ordinary prose an unmatched bracket need not be an error. The text may be a fragment, as in ``1)'' at the start of a list. The algorithm reports the facts, and a reader judges them.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Why the Stack Gives the Right Answer}
+    \begin{points}[0.5em]
+        \item \textbf{Definition.} A text is \textbf{balanced} if, after all characters other than brackets are deleted, repeated deletion of neighbouring pairs such as \texttt{()} leaves nothing.
+        \item \textbf{Invariant.} After each character, until the text is rejected, the stack (from bottom to top) is what remains of the part read so far when all neighbouring pairs are deleted, and it holds only opening brackets.
+        \item \textbf{Opening bracket.} It is added at the right end of what remains. No new pair appears, because its left neighbour is also an opening bracket. Push does the same.
+        \item \textbf{Closing bracket.} Its left neighbour is the top of the stack. If they pair, both are deleted: pop. If they do not, or if the stack is empty, the closing bracket can never be deleted, so the text is not balanced.
+        \item \textbf{End.} The text is balanced exactly when nothing remains, which means that the stack is empty.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{The stack stores what is still open. Its largest size is the nesting depth of the text.}
+\end{frame}
+
+\begin{frame}{The Stack Behind Function Calls}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[fr/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, minimum width=2.1cm, minimum height=0.6cm, font=\ttfamily\scriptsize}]
+            \foreach \x/\cap/\list in {0/{deepest call}/{{sum([5,8,3])},{sum([8,3])},{sum([3])},{sum([])}}, 2.55/{two returns later}/{{sum([5,8,3])},{sum([8,3])}}} {
+                \foreach \l [count=\i] in \list {
+                    \node[fr] at (\x,0.62*\i) {\l};}
+                \node[note] at (\x,0) {\cap};
+            }
+            \node[note, anchor=west, text=KAred] at (3.75,1.24) {returns $8 + 3$};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Calls of a recursive function that adds the first element to the sum of the rest. The newest call is on top.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A call pushes a \textbf{frame} with its parameters, its local variables and the place to return to. A return pops it.
+            \item The call made last returns first. A stack is the structure that fits.
+            \item The depth of the stack is memory in use: $n + 1$ frames here. By default CPython stops at a depth of 1,000 and reports an error.
+            \item Every recursive algorithm can be written as a loop with its own stack. The stack then lives in ordinary memory, and the loop decides what to store.
+        \end{itemize}
+    \end{columns}
+\end{frame}

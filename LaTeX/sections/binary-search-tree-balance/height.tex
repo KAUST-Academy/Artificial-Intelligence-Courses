@@ -1,0 +1,120 @@
+\section{Height and Query Cost}
+
+\begin{frame}{Counting Edges and Counting Levels}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item The depth of a node counts edges from the root. The root has depth zero.
+        \item Let $h$ count \textbf{occupied levels}. An empty tree has $h=0$. A nonempty tree has $h=1+\max(h_L,h_R)$ for its two subtree heights.
+        \item A successful search at depth $d$ visits $d+1$ nodes. A search that misses can visit at most $h$ real nodes before reaching an empty link.
+    \end{itemize}
+    \begin{center}
+    \begin{tabular}{lrrr}
+        \toprule
+        Shape & Levels $h$ & Deepest real depth & Maximum visits \\
+        \midrule
+        Singleton & 1 & 0 & 1 \\
+        Original eight keys & 4 & 3 & 4 \\
+        Eight-key chain & 8 & 7 & 8 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+\end{frame}
+
+\begin{frame}{What a Height Bound Buys}
+    \begin{center}
+    \begin{tabular}{lll}
+        \toprule
+        Operation & Path followed & Worst upper bound \\
+        \midrule
+        Search or insert & One descent & $O(h+1)$ \\
+        Minimum or maximum & Left or right spine & $O(h+1)$ \\
+        Successor of a node & Descent or climb & $O(h+1)$ \\
+        Delete by key & Search, possibly descend further & $O(h+1)$ \\
+        List all keys & Visit every node & $O(n+1)$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item With constant-time comparison and link access, finding a deepest key takes exactly $h$ node visits. A hit at the root takes one.
+        \item Finding a successor for two-child deletion extends a descent. It does not start a new scan through every subtree.
+        \item If a key comparison can inspect up to $L$ characters, the search costs $O((h+1)L)$ for $L\geq1$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Smallest Possible Height}
+    A binary tree has at most $2^j$ nodes at depth $j$. Each node contributes at most two children to the next depth.
+    \[
+        n\leq \sum_{j=0}^{h-1}2^j=2^h-1
+        \quad\Longrightarrow\quad
+        \lceil\log_2(n+1)\rceil\leq h\leq n.
+    \]
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Filling each level before starting the next attains the lower bound. Assign the sorted keys in inorder to make the shape a search tree.
+        \item Every occupied level has at least one node. A chain attains the upper bound.
+        \item For 255 keys the possible heights range from 8 to 255 levels. A logarithmic minimum says nothing about which shape an insertion order will create.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost of Building a Chain}
+    Insert $n$ distinct keys in increasing order into an initially empty, unbalanced tree.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.39\textwidth}
+        \centering
+        \begin{tabular}{rrr}
+            \toprule
+            Insert & Visits & Levels after \\
+            \midrule
+            10 & 0 & 1 \\
+            20 & 1 & 2 \\
+            30 & 2 & 3 \\
+            40 & 3 & 4 \\
+            50 & 4 & 5 \\
+            \bottomrule
+        \end{tabular}
+        \column{0.57\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.4em}
+            \item Each incoming key exceeds every key encountered. It extends the rightmost path by one.
+            \item Creating the root visits no stored key. Insertion number $i$ visits $i-1$ real nodes.
+            \item Construction therefore visits $n(n-1)/2$ nodes in total. Writing the new links still takes only linear work.
+        \end{itemize}
+    \end{columns}
+    \takeaway{Building a search tree by inserting a sorted file one key at a time can cost quadratic work before the first query.}
+\end{frame}
+
+\begin{frame}{From Insertion Depth to Mean Lookup Cost}
+    \begin{center}
+    \begin{tabular}{lrrrrrrrr}
+        \toprule
+        Insertion order & 40 & 20 & 70 & 10 & 30 & 50 & 80 & 55 \\
+        \midrule
+        Nodes visited to insert & 0 & 1 & 1 & 2 & 2 & 2 & 2 & 3 \\
+        Visits to find the key & 1 & 2 & 2 & 3 & 3 & 3 & 3 & 4 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Inserting a new leaf leaves earlier nodes at their old depths. This argument assumes no rotations or deletions.
+        \item The total insertion cost is 13 visits. A lookup of each key retraces its insertion path and visits the new node once more, giving $13+8=21$ visits.
+        \item With equally likely hits the mean is $21/8=2.625$. A workload concentrated on the root would give a much smaller mean.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One Airport Index, Three Insertion Orders}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.45\textheight,keepaspectratio]{images/binary-search-tree-balance/airport_cost.pdf}\par
+    {\scriptsize Kaggle Airports v1. First 255 distinct uppercase three-letter codes in file order, sorted and shuffled with Python seed 42. One successful search per code.\par}
+    \begin{itemize}\small\setlength\itemsep{0.38em}
+        \item All three indexes give identical inorder output. Their total visit counts are 16,595, 32,640 and 2,245 respectively.
+        \item The sorted chain gives $(255+1)/2=128$ visits per hit. File order also produces long paths.
+        \item The shuffled height of 15 is one observation. A different random permutation can give a different height.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing a Construction Policy}
+    \begin{itemize}\setlength\itemsep{0.55em}
+        \item \textbf{All keys known.} Sort them once. Build directly from the middle element of each range and split the remaining indices on either side. Each node is created once after sorting.
+        \item \textbf{A fixed batch in uncertain order.} A uniform shuffle prevents a particular file order from dictating the shape. It still has a positive probability of producing a chain.
+        \item \textbf{A changing index.} Even an initially perfect tree can acquire a long right branch when new maxima arrive.
+        \item \textbf{A guaranteed query budget.} Require an invariant that limits the longest path after every update. Count the cost of restoring it as part of the update.
+    \end{itemize}
+    \takeaway{For a static collection, a sorted array already offers logarithmic lookup. Frequent ordered updates are a reason to pay for balancing.}
+\end{frame}

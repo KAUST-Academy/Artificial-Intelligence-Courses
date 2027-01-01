@@ -1,0 +1,228 @@
+\section{Placing Four Queens}
+\begin{frame}{An Empty Row with No Legal Square}
+\begin{columns}[T,onlytextwidth]
+\column{.38\textwidth}
+\begin{center}
+\large
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{c|cccc}
+ &0&1&2&3\\\hline
+0&Q&.&.&.\\
+1&.&.&Q&.\\
+2&?&?&?&?\\
+3&.&.&.&.
+\end{tabular}
+\end{center}
+\column{.58\textwidth}
+\begin{points}
+\item Place four queens so that no two share a row, column or diagonal. Four distinct rows force one queen per row.
+\item Row 2 is empty. Columns 0 and 2 are occupied. Both remaining squares touch a diagonal from row 1.
+\item Moving directly to row 3 cannot help. We need a different choice in a row we have already filled.
+\end{points}
+\end{columns}
+\takeaway{Backtracking restores a previous partial answer and tries the next alternative there.}
+\end{frame}
+
+\begin{frame}{A Search Tree Made of Choices}
+\begin{points}
+\item A node records a valid prefix. Its children extend that prefix by one legal choice. The root is the empty placement.
+\item Depth-first search (DFS) follows one child to completion before trying a sibling. A recursive call stores where to resume.
+\item Generate children on demand. The entire tree need never exist in memory.
+\item A leaf can be a complete solution or a dead end. The placement length distinguishes the two.
+\end{points}
+\takeaway{Every move increases the row number. A path has at most four moves, even when many other paths remain unexplored.}
+\end{frame}
+
+\begin{frame}{One Entry per Occupied Row}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Prefix $q$ & Occupied squares & Next row $r$\\\midrule
+$[\,]$ & none & 0\\
+$[0]$ & $(0,0)$ & 1\\
+$[0,2]$ & $(0,0),(1,2)$ & 2\\
+$[0,3,1]$ & $(0,0),(1,3),(2,1)$ & 3\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Use zero-based coordinates. Entry $q[i]$ gives the column of the queen in row $i$. The next row is the length of $q$.
+\item Distinct columns make a complete placement a permutation of $0,1,2,3$. The diagonal tests still have work to do.
+\item Prefixes $[0,2]$ and $[0,3,1]$ belong to different branches.
+\end{points}
+\end{frame}
+
+\begin{frame}{Three Ways to Attack the New Queen}
+For a proposed square $(r,c)$ and a previous queen $(i,q[i])$, with $i<r$:
+\begin{center}
+\begin{tabular}{lll}\toprule
+Attack & Test & Quantity shared\\\midrule
+Column & $c=q[i]$ & column number\\
+One diagonal & $r-c=i-q[i]$ & row minus column\\
+Other diagonal & $r+c=i+q[i]$ & row plus column\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item A diagonal changes the column by one for each row. Its horizontal displacement has magnitude $r-i$.
+\item Thus $|c-q[i]|=r-i$ combines the two diagonal tests. A row test is unnecessary because each call starts a fresh row.
+\end{points}
+\end{frame}
+
+\begin{frame}{Testing a Candidate Against the Prefix}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{legal prefix $q$, candidate column $c$}
+$r\leftarrow |q|$\;
+\For{each $i$ from $0$ through $r-1$}{
+  \lIf{$c=q[i]$}{\Return{false}}
+  \lIf{$|c-q[i]|=r-i$}{\Return{false}}
+}
+\Return{true}\;
+\end{algorithm}
+\end{center}
+\column{.46\textwidth}
+\begin{points}
+\item Call this test \textsc{Safe}. It reads the prefix without changing it.
+\item The empty prefix allows every column. A conflict with just one occupied square rules out the candidate.
+\item A passing candidate takes $r$ checks of previous queens. A rejection may stop sooner.
+\end{points}
+\end{columns}
+\takeaway{The caller already knows that previous queens are mutually safe. Only attacks involving the new square need checking.}
+\end{frame}
+
+\begin{frame}{Choose, Explore and Undo}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{board size $n$, shared list $q$}
+\If{$|q|=n$}{
+  emit a copy of $q$\;
+  \Return{}\;
+}
+\For{$c\leftarrow 0$ \KwTo $n-1$}{
+  \If{\textsc{Safe}$(q,c)$}{
+    append $c$ to $q$\;
+    \textsc{Place}$(n,q)$\;
+    remove the last entry of $q$\;
+  }
+}
+\end{algorithm}
+\end{center}
+\column{.46\textwidth}
+\begin{points}
+\item Start \textsc{Place} with $q=[\,]$. Each call owns its own loop variable $c$.
+\item On return from the child, the parent's chosen column is still at the end of the shared list.
+\item Remove that column exactly once. A rejected candidate appended nothing and needs no removal.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the Caller Can Rely On}
+\begin{points}
+\item \textbf{Entry.} The list describes mutually safe queens in consecutive rows starting at zero.
+\item \textbf{Exit.} Its contents equal the entry contents, in the same order. Prove this by induction on $n-|q|$.
+\item With no rows remaining, copying the list leaves it unchanged. With rows remaining, a failed test also leaves it unchanged.
+\item For a passing test, append one column. The child has one fewer row and restores this longer list. Removing its last entry gives the entry list again.
+\end{points}
+\takeaway{The restoration proof applies to each iteration, including the iteration that emits a solution below it.}
+\end{frame}
+
+\begin{frame}{Rolling Back a Dead End}
+\begin{center}
+\includegraphics[width=.85\linewidth,height=.46\textheight,keepaspectratio]{images/recursive-backtracking-pruning/rollback.pdf}
+\par{\scriptsize Crosses mark rejected squares in the next row. The green queen replaces the removed choice.\par}
+\end{center}
+\begin{points}
+\item The call for $[0,2]$ returns without adding anything. Its parent removes 2, leaving the queen at $(0,0)$ untouched.
+\item The parent resumes with column 3. From $[0,3]$ the only legal column for row 2 is 1.
+\end{points}
+\end{frame}
+
+\begin{frame}{A Failure Two Calls Deeper}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Active prefix & Observation & Next action\\\midrule
+$[0,3,1]$ & Only column 2 is unused, attacked from $(2,1)$ & Return\\
+$[0,3]$ & Remove 1, columns 2 and 3 fail & Return\\
+$[0]$ & Remove 3, no columns remain & Return\\
+$[\,]$ & Remove 0, try 1 & Enter $[1]$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item At $[0,3]$, column 2 at row 2 lies on the main diagonal from $(0,0)$. Column 3 is occupied.
+\item Each caller removes its own choice. One dead end can therefore trigger several returns.
+\end{points}
+\end{frame}
+
+\begin{frame}{The First Complete Placement}
+\begin{center}
+\begin{tabular}{rrrrl}\toprule
+Row $r$ & Column $c$ & $r-c$ & $r+c$ & Prefix after placement\\\midrule
+0&1&$-1$&1&$[1]$\\
+1&3&$-2$&4&$[1,3]$\\
+2&0&2&2&$[1,3,0]$\\
+3&2&1&5&$[1,3,0,2]$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Each of the three numeric columns for $c$, $r-c$ and $r+c$ has four distinct entries. That certifies the placement.
+\item Reflection maps every column $c$ to $3-c$, giving $[2,0,3,1]$. Counting both orientations treats the board as fixed.
+\end{points}
+\end{frame}
+
+\begin{frame}{Why Every Legal Board Appears Once}
+\begin{enumerate}\setlength\itemsep{.55em}
+\item Fix any complete legal board. Its first column is tried by the root.
+\item If its first $r$ rows have been reached, its next column passes every test against that prefix. The loop tries it once.
+\item Induction reaches the complete board. No two paths give that same board because the first differing choice would change a row.
+\item Conversely, \textsc{Safe} preserves legality on every extension, so every emitted board is valid.
+\end{enumerate}
+\takeaway{This proof depends on trying every legal child. Stopping at the first solution answers a different question.}
+\end{frame}
+
+\begin{frame}{Why Store a Copy?}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\textbf{Keep a reference}
+\begin{points}
+\item Both solutions refer to the same mutable $q$.
+\item The final return restores the empty prefix. Both saved references now show $[\,]$.
+\end{points}
+\column{.49\textwidth}
+\textbf{Keep a snapshot}
+\begin{points}
+\item Each complete board copies $n$ column numbers. Subsequent removals affect only the working list.
+\item To count solutions, increment one integer at completion and skip the copies.
+\end{points}
+\end{columns}
+\takeaway{Working storage and the storage occupied by returned solutions answer different cost questions.}
+\end{frame}
+
+\begin{frame}{Counting the Work on Four Rows}
+\begin{center}
+\begin{tabular}{lrrrrr}\toprule
+Rows already filled & 0 & 1 & 2 & 3 & 4\\\midrule
+Legal prefixes entered & 1 & 4 & 6 & 4 & 2\\
+Candidate columns tested & 4 & 16 & 24 & 16 & 0\\
+Candidates rejected & 0 & 10 & 20 & 14 & 0\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item There are 17 calls including the root. Each of the 15 incomplete prefixes tries four columns, giving 60 tests.
+\item Of those tests, 16 start a child and 44 fail. Counting calls alone misses the work of rejecting candidates.
+\item Without restrictions there are $4^4=256$ complete assignments. Distinct columns leave $4!=24$, and the diagonal tests leave two.
+\end{points}
+\end{frame}
+
+\begin{frame}{Changing the Cost of a Safety Test}
+\begin{points}
+\item Keep occupied columns, differences and sums in three Boolean arrays. Shift $r-c$ by $n-1$ to cover indices $0$ through $2n-2$.
+\item A candidate checks three entries in constant time. Mark all three before descending and clear all three on return.
+\item No earlier queen needs a cleared mark, because the new queen could only claim previously free entries.
+\item With $P$ incomplete legal prefixes, testing all $n$ columns costs $\Theta(nP)$ with these arrays, plus initialisation and output.
+\end{points}
+\takeaway{The arrays accelerate a test. With the same column order, the recursion still visits exactly the same prefixes.}
+\end{frame}

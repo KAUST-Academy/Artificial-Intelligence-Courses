@@ -1,0 +1,83 @@
+\section{Choosing a Matcher}
+
+\begin{frame}{The Same Search with Three Methods}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.42\textheight,keepaspectratio]{images/search-exact-string-matching/matcher_counts.pdf}\\[0.1em]
+    {\scriptsize $n = 10{,}000$ and $m = 20$. The random texts contain the pattern once. Modulus 1,000,003. The table is included.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Random letters.} All three methods need little more than one operation for each character. Nothing is gained by preparation.
+        \item \textbf{Long run, last character wrong.} The naive method needs 199,620 comparisons. Rabin-Karp rejects every shift by its fingerprint.
+        \item \textbf{Every shift valid.} Rabin-Karp verifies all 9,981 shifts in full, so it does the naive work and its own updates. Only the third method stays near $n$.
+        \item The units differ. An update costs more time than a comparison of characters.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Costs Side by Side}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{3.1cm}L{2.9cm}L{3.6cm}L{2.9cm}@{}}
+        \toprule
+        & Naive & Rabin-Karp & Knuth-Morris-Pratt \\
+        \midrule
+        Preparation & none & $\Theta(m)$ & $\Theta(m)$ \\
+        Search, worst case & $\Theta((n-m+1)\,m)$ & $\Theta((n-m+1)\,m)$ & $\Theta(n)$ \\
+        Search, usual case & $\Theta(n - m + 1)$, random letters & $O(n)$ for few hits and $q \geq m$ & $\Theta(n)$ \\
+        Extra memory & $\Theta(1)$ & $\Theta(1)$ & $\Theta(m)$ \\
+        Old text needed & yes & the last $m$ characters & no \\
+        Several patterns & one search each & one pass for patterns of equal length & one table and one search each \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item \textbf{Repeated searches.} For $r$ texts of length $n$ and one pattern, the table costs $\Theta(m)$ once, and the total is $\Theta(m + r\,n)$.
+        \item \textbf{Streams.} A matcher that never goes back can read from a sensor or a network connection. It has to keep $q$ and the table, and no old text. Rabin-Karp needs a buffer with the last $m$ characters.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Small Tests That Expose Common Mistakes}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{5.4cm}L{3.5cm}L{1.5cm}L{2.2cm}@{}}
+        \toprule
+        Mistake & Test & Correct & The faulty program \\
+        \midrule
+        the last shift $n - m$ is left out & \str{A} in \str{A} & 0 & nothing \\
+        continue at $s + m$ after a match & \str{AA} in \str{AAA} & 0, 1 & 0 \\
+        $q \leftarrow 0$ after a match & \str{AA} in \str{AAA} & 0, 1 & 0 \\
+        $q \leftarrow 0$ after a mismatch & \str{AAB} in \str{AAAB} & 1 & nothing \\
+        no verification of a fingerprint & \str{926} in \str{3141592653}, modulus 13 & 5 & 3, 5, 7 \\
+        no test for $m > n$ before the first window & \str{ABAB} in \str{ABA} & nothing & reads outside the text \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item Every test has at most ten characters, so the correct answer can be found by hand.
+        \item An ordinary sentence exposes none of the first four mistakes reliably. Its words rarely overlap themselves, and a pattern seldom stands at the very end.
+        \item \textbf{Random tests} find what nobody thought of: thousands of texts with at most 14 letters over the alphabet \str{A}, \str{B}, compared with the definition.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Which Matcher for Which Task}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.6cm}L{2.9cm}L{5.3cm}@{}}
+        \toprule
+        Task & Choice & Reason \\
+        \midrule
+        A name of 8 letters in one page of text & naive & mismatches come early, and there is nothing to prepare \\
+        \addlinespace[0.15em]
+        A repetitive pattern in a long record with long runs & Knuth-Morris-Pratt & the worst case can occur, and the bound $2n$ holds for every input \\
+        \addlinespace[0.15em]
+        500 product codes of 12 characters in one text & Rabin-Karp & one pass with a table of 500 fingerprints \\
+        \addlinespace[0.15em]
+        Text from strangers, with a response time to keep & Knuth-Morris-Pratt & no input can make it slow \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item \textbf{In a program} use the library first. In CPython, \texttt{str.find} uses different methods for short and for long inputs, and its method for long inputs is linear in the worst case.
+        \item Your own matcher is justified when you need something the library does not give: all overlapping starts from a stream, a count of comparisons, or many patterns at once.
+        \item Whatever is used, test it against the definition on short random strings over \textbf{two} letters. They contain far more overlaps and repeats than ordinary text.
+    \end{points}
+\end{frame}

@@ -1,0 +1,224 @@
+\section{Queues}
+
+\begin{frame}{First In, First Out}
+    \centering
+    \begin{tikzpicture}
+        \foreach \y/\op/\list in {0/{enqueue 5, 8, 3}/{5,8,3}, -0.95/{dequeue: 5}/{8,3}, -1.9/{enqueue 6}/{8,3,6}, -2.85/{dequeue: 8}/{3,6}} {
+            \node[font=\ttfamily\small\frenchspacing, anchor=east] at (-0.9,\y) {\op};
+            \foreach \v [count=\i] in \list {\node[slot] at (0.8*\i-0.5,\y) {\v};}
+        }
+        \node[note] at (0.3,0.6) {front};
+        \draw[flow] (-0.15,0.6) -- (-0.75,0.6);
+        \node[note, anchor=west] at (3.2,0) {new elements join on the right};
+        \node[note, anchor=west] at (3.2,-0.95) {the oldest element leaves on the left};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The queue after each request. The front is on the left.\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item \textbf{enqueue}$(v)$ adds $v$ at the back. \textbf{dequeue} removes the front element and returns it. \textbf{front} returns it and leaves it there.
+        \item An element leaves after everything that arrived before it, so no element waits forever while others are served.
+        \item The rule fits work that is handled in order of arrival: print jobs, messages, requests to a server.
+        \item The two ends have different tasks. The implementation must make \textbf{both} of them fast.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Linked Queue}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \node[refn] (h) at (0,1.1) {head};
+            \node[refn] (t) at (3.9,1.1) {tail};
+            \lnode{a}{0}{0}{8}
+            \lnode{b}{1.95}{0}{3}
+            \lnode{c}{3.9}{0}{6}
+            \draw[ptr] (h) -- (a);
+            \draw[ptr] (t) -- (c);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[link] (b-n.center) -- (c.west);
+            \nilcell{c}
+            \node[note] at (0.1,-0.62) {dequeue here};
+            \node[note] at (4.1,-0.62) {enqueue here};
+        \end{tikzpicture}\\[0.4em]
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The front is the \textbf{head}, and the back is the \textbf{tail}. A singly linked list is cheap at exactly these places: remove at the head, insert at either end.
+            \item With the front at the tail, each dequeue would need the predecessor of the last node, which costs $\max(0, n - 2)$ steps.
+            \item Both operations are $\Theta(1)$ in every case. No element moves, and the queue can grow without a resize.
+        \end{itemize}
+        \end{minipage}
+        \column{0.45\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Enqueue}$(Q, v)$}{
+                $x \leftarrow$ new node, value $v$, next \nil\;
+                \lIf{$Q.\fld{head} = \nil$}{$Q.\fld{head} \leftarrow x$}
+                \lElse{$Q.\fld{tail}.\fld{next} \leftarrow x$}
+                $Q.\fld{tail} \leftarrow x$\;
+            }
+            \BlankLine
+            \Op{\opn{Dequeue}$(Q)$}{
+                \If{$Q.\fld{head} = \nil$}{
+                    \textbf{error} ``the queue is empty''\;
+                }
+                $v \leftarrow Q.\fld{head}.\fld{value}$\;
+                $Q.\fld{head} \leftarrow Q.\fld{head}.\fld{next}$\;
+                \lIf{$Q.\fld{head} = \nil$}{$Q.\fld{tail} \leftarrow \nil$}
+                \Return{$v$}\;
+            }
+        \end{algorithm}
+        \end{center}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{An Array That Shifts}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/linked-lists-stacks-queues/queue_drain.pdf}\\[0.1em]
+        {\scriptsize Counted while $n$ elements are removed from a full queue. Both axes are logarithmic. The two lower lines nearly coincide.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Keep the front in slot 0 and shift after each dequeue. A queue of $n$ elements then needs
+            \[ (n-1) + (n-2) + \cdots + 1 + 0 = \tfrac{n(n-1)}{2} \]
+            moves until it is empty: 1,279,200 for $n = 1{,}600$.
+            \item The linked queue needs $n + 1$ reference writes and the circular buffer $n$ reads.
+            \item Doubling $n$ multiplies the upper line by about 4 and the lower ones by 2.
+            \item \texttt{pop(0)} on a Python list shifts in this way. \texttt{collections.deque} is made for both ends.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Circular Buffer}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \vspace{0.1em}
+        \begin{tikzpicture}
+            \foreach \i/\v/\f in {0/70/KAUSTblue!20, 1//white, 2//white, 3/58/KAUSTblue!20, 4/63/KAUSTblue!20} {
+                \pgfmathsetmacro{\aa}{90-72*\i+36}
+                \pgfmathsetmacro{\bb}{90-72*\i-36}
+                \pgfmathsetmacro{\mm}{90-72*\i}
+                \filldraw[fill=\f, draw=black!60, thick] (\aa:0.85) -- (\aa:1.65) arc (\aa:\bb:1.65) -- (\bb:0.85) arc (\bb:\aa:0.85);
+                \node[font=\sffamily\small] at (\mm:1.25) {\v};
+                \node[note] at (\mm:1.9) {\i};
+            }
+            \draw[->, >=latex, semithick, KAred] (200:0.55) arc (200:20:0.55);
+            \node[refn] (f) at (-2.35,-1.75) {front};
+            \draw[ptr] (f) -- (-145:1.72);
+            \node[refn, text=KAred] (n) at (2.35,1.55) {free slot};
+            \draw[ptr, KAred] (n) -- (30:1.72);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Capacity 5, front 3, size 3. The queue is 58, 63, 70.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Leave the elements where they are and move the \textbf{front}. Slots that become free at the start are used again after the end of the array.
+            \item Two fields describe the queue: $\fld{front}$, the slot of the oldest element, and $\fld{size}$.
+            \item With capacity $C$, element number $j$ of the queue (from 0) is in slot
+            \[ (\fld{front} + j) \bmod C . \]
+            Here $x \bmod C$ is the remainder of $x$ divided by $C$, a number from 0 to $C - 1$.
+            \item The next free slot is $(\fld{front} + \fld{size}) \bmod C$. In the picture: $(3 + 3) \bmod 5 = 1$.
+            \item The array itself is straight. Only the arithmetic on the indices is circular.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Wraparound, Step by Step}
+    \centering
+    \begin{tikzpicture}
+        \foreach \y/\op/\fr/\sz/\list in {
+            0/{enqueue 12, 31, 47, 58}/0/4/{12,31,47,58,-},
+            -0.82/{dequeue three times}/3/1/{-,-,-,58,-},
+            -1.64/{enqueue 63}/3/2/{-,-,-,58,63},
+            -2.46/{enqueue 70}/3/3/{70,-,-,58,63},
+            -3.28/{dequeue: 58}/4/2/{70,-,-,-,63}} {
+            \node[font=\ttfamily\small\frenchspacing, anchor=east] at (-0.7,\y) {\op};
+            \foreach \v [count=\i from 0] in \list {
+                \ifx\v\dash\node[hole] at (0.8*\i,\y) {};\else\node[slot] at (0.8*\i,\y) {\v};\fi}
+            \draw[KAred, very thick] (0.8*\fr-0.4,\y-0.33) rectangle (0.8*\fr+0.4,\y+0.33);
+            \node[font=\sffamily\small] at (4.3,\y) {\fr};
+            \node[font=\sffamily\small] at (5.4,\y) {\sz};
+        }
+        \foreach \i in {0,...,4} {\node[note] at (0.8*\i,0.55) {\i};}
+        \node[note] at (4.3,0.55) {front};
+        \node[note] at (5.4,0.55) {size};
+        \node[note, anchor=west] at (6.2,-1.64) {$(3+1) \bmod 5 = 4$};
+        \node[note, anchor=west, text=KAred] at (6.2,-2.46) {$(3+2) \bmod 5 = 0$: wraps};
+        \node[note, anchor=west] at (6.2,-3.28) {front: $(3+1) \bmod 5 = 4$};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Capacity 5. The red frame marks the front slot. Slots outside the queue are drawn empty.\par}
+    \vspace{0.2em}
+    \begin{points}[0.3em]
+        \item After ``enqueue 70'' the queue reads 58, 63, 70, although 70 stands in slot 0. The order is given by $\fld{front}$ and the remainder.
+        \item Every operation reads or writes one slot and does one addition and one remainder: $\Theta(1)$. Nothing shifts.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Operations of a Circular Buffer}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Enqueue}$(Q, v)$}{
+                \If{$Q.\fld{size} = C$}{
+                    \textbf{error} ``the buffer is full''\;
+                }
+                $i \leftarrow (Q.\fld{front} + Q.\fld{size}) \bmod C$\;
+                $Q.\fld{slot}[i] \leftarrow v$\;
+                $Q.\fld{size} \leftarrow Q.\fld{size} + 1$\;
+            }
+            \BlankLine
+            \Op{\opn{Dequeue}$(Q)$}{
+                \If{$Q.\fld{size} = 0$}{
+                    \textbf{error} ``the queue is empty''\;
+                }
+                $v \leftarrow Q.\fld{slot}[Q.\fld{front}]$\;
+                $Q.\fld{slot}[Q.\fld{front}] \leftarrow \nil$\;
+                $Q.\fld{front} \leftarrow (Q.\fld{front} + 1) \bmod C$\;
+                $Q.\fld{size} \leftarrow Q.\fld{size} - 1$\;
+                \Return{$v$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Full or empty?} Some versions store the front and the next free slot. The two are equal when the buffer is empty and also when it is full. Storing $\fld{size}$ tells the cases apart.
+            \item \textbf{Invariants.} $0 \leq \fld{front} < C$ and $0 \leq \fld{size} \leq C$. The queue is in the slots $(\fld{front} + j) \bmod C$ for $0 \leq j < \fld{size}$.
+            \item Writing \nil{} into the freed slot drops the reference, so that Python can free the element.
+            \item A full buffer has three policies: refuse, overwrite the oldest element, or grow. The contract has to say which.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Growing a Circular Buffer}
+    \centering
+    \begin{tikzpicture}
+        \foreach \v [count=\i from 0] in {70,81,92,58,63} {\node[slot] (o\i) at (0.8*\i,0) {\v};}
+        \foreach \i in {0,...,4} {\node[note] at (0.8*\i,0.52) {\i};}
+        \draw[KAred, very thick] (o3.south west) rectangle (o3.north east);
+        \node[note, anchor=east] at (-0.6,0) {full, front 3};
+        \foreach \v [count=\i from 0] in {58,63,70,81,92} {\node[slot] (g\i) at (0.8*\i,-1.5) {\v};}
+        \foreach \i in {5,...,9} {\node[hole] (g\i) at (0.8*\i,-1.5) {};}
+        \draw[KAred, very thick] (g0.south west) rectangle (g0.north east);
+        \node[note, anchor=east] at (-0.6,-1.5) {copied in queue order, front 0};
+        \draw[flow, KAred] (o3.south) -- (g0.north);
+        \draw[flow, KAred] (o4.south) -- (g1.north);
+        \draw[flow] (o0.south) -- (g2.north);
+        \draw[flow] (o1.south) -- (g3.north);
+        \draw[flow] (o2.south) -- (g4.north);
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize From capacity 5 to capacity 10. Element $j$ moves from slot $(3 + j) \bmod 5$ to slot $j$.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Mistake.} Copying slot $i$ to slot $i$ keeps 58 in slot 3 and 63 in slot 4. With $C = 10$ the element after 63 is expected in slot 5, which is empty. The order is lost because the remainder depends on $C$.
+        \item \textbf{Cost.} One resize copies $n$ elements. With doubling, $n$ enqueues copy fewer than $2n$ elements in total, so the average per enqueue is constant.
+        \item A single enqueue can still cost $\Theta(n)$. If that is not acceptable, use linked nodes or reserve the capacity in advance.
+    \end{points}
+\end{frame}

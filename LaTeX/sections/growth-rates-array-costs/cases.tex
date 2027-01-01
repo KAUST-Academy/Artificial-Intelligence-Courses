@@ -1,0 +1,134 @@
+\section{Input Size and Cases}
+
+\begin{frame}{Finding the First Invalid Reading}
+    A sensor sends a batch of counts. A negative value marks a failed reading.
+    The receiver must return the first faulty index, or the batch length if all readings are valid.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrrrrrrr}
+        \toprule
+        Batch & $A[0]$ & $A[1]$ & $A[2]$ & $A[3]$ & $A[4]$ & Result & Tests \\
+        \midrule
+        A & \textcolor{KAred}{$-1$} & 8 & 6 & 2 & 4 & 0 & 1 \\
+        B & 3 & 8 & \textcolor{KAred}{$-1$} & 2 & 4 & 2 & 3 \\
+        C & 3 & 8 & 6 & 2 & 4 & 5 & 5 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Each batch contains five records. One scan finishes after the first test.
+        \item A receiver that must keep up even on a fault-free day needs a budget for the whole batch.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Operation Behind a Count}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{counts $A[0:n]$}
+            \KwOut{first faulty index, or $n$}
+            \For{$i=0,\ldots,n-1$}{
+                \If{$A[i]<0$}{
+                    \Return{$i$}\;
+                }
+            }
+            \Return{$n$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Count one test each time the scan evaluates $A[i]<0$.
+            \item A fault at index $j$ costs $j+1$ tests. There are $j$ valid readings before it.
+            \item If the scan falls through the loop, it has tested every entry once.
+            \item The empty batch returns 0 with zero tests. Returning the answer still takes time.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    A test count predicts one part of the running time. A full cost model also charges for indexing, loop control and returning the answer.
+\end{frame}
+
+\begin{frame}{Choosing a Size for the Input}
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item With fixed-width counts the natural size is the number of readings $n$. One machine word holds each reading.
+        \item Suppose each entry is a string of digits and the task is to check that all characters are digits. Testing an entry now takes up to its entire length.
+    \end{itemize}
+    \begin{center}
+    \begin{tabular}{lrr}
+        \toprule
+        Records & Count $n$ & Total characters $L$ \\
+        \midrule
+        \texttt{8}, \texttt{32}, \texttt{5} & 3 & 4 \\
+        \texttt{1450}, \texttt{3001}, \texttt{0059} & 3 & 12 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    On valid input a full character scan makes $L$ digit tests. The record count alone cannot bound that work if the strings can be arbitrarily long.
+\end{frame}
+
+\begin{frame}{From One Input to a Family of Inputs}
+    Let $C(x)$ count tests on an input $x$. Write $S_n$ for all batches of size $n$ with fixed-width entries.
+    \[
+        B(n)=\min_{x\in S_n} C(x)
+        \qquad\qquad
+        W(n)=\max_{x\in S_n} C(x).
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Best case.} A fault in the first position attains $B(n)=1$ for $n\geq 1$. Every nonempty batch must pay for the first test.
+        \item \textbf{Worst case.} No scan makes more than $n$ tests. A fault-free batch attains $W(n)=n$. A fault in the final position also attains it.
+        \item A worst-case proof needs both a bound valid for every input and an input that reaches the claimed maximum.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Probability Model for Average Cost}
+    For a fixed size $n$, give each possible input $x$ a probability $p(x)$. The average cost is the weighted sum
+    \[
+       E[C]=\sum_{x\in S_n}p(x)C(x),\qquad \sum_{x\in S_n}p(x)=1.
+    \]
+    Suppose a batch has exactly one faulty reading, equally likely at any position.
+    \begin{center}
+    \begin{tabular}{lrrrr}
+        \toprule
+        Fault index & 0 & 1 & 2 & 3 \\
+        Tests & 1 & 2 & 3 & 4 \\
+        Probability & $1/4$ & $1/4$ & $1/4$ & $1/4$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Four readings give $E[C]=2.5$ tests. In general the arithmetic sum gives
+    $\frac{1}{n}\sum_{i=1}^{n}i=(n+1)/2$ for $n\geq 1$.
+\end{frame}
+
+\begin{frame}{A Different Fault Rate Changes the Prediction}
+    Two receivers use the same scan on batches of eight. Whenever a fault occurs, its position is uniform and the batch contains exactly one fault.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrrl}
+        \toprule
+        Receiver & Fault-free & One fault & Expected tests \\
+        \midrule
+        A & $0$ & $1$ & $(1+8)/2=4.5$ \\
+        B & $1/4$ & $3/4$ & $8/4+3(4.5)/4=5.375$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item For receiver B, one quarter of the batches force all eight tests simply because the data are valid.
+        \item Both receivers still have the same range of possible costs, from one test to eight. The endpoints alone leave the mean undetermined.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Change of Scale Can Reverse the Ranking}
+    Two hypothetical procedures solve the same problem. Each charges the same unit of work, with predicted totals $32n$ and $n^2$.
+    \begin{center}
+        \includegraphics[width=0.89\textwidth,height=0.48\textheight,keepaspectratio]{images/growth-rates-array-costs/crossover.pdf}\\
+        {\scriptsize The two counts coincide at $n=32$. The quadratic curve is lower for smaller positive inputs.\par}
+    \end{center}
+    At $n=8$ the totals are 256 and 64. At $n=64$ they are 2,048 and 4,096. A choice for small batches can be expensive on a longer stream.
+\end{frame}

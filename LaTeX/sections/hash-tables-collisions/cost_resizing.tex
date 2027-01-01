@@ -1,0 +1,137 @@
+\section{Cost, Load and Resizing}
+
+\begin{frame}{Expected Cost and Worst Cost}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{4.2cm}L{2.6cm}L{2.6cm}L{2.9cm}@{}}
+        \toprule
+        Search for one of $n$ keys & Expected, load bounded & Worst case & Keys in order? \\
+        \midrule
+        unsorted array & $\Theta(n)$ & $\Theta(n)$ & no \\
+        sorted array, binary search & $\Theta(\log n)$ & $\Theta(\log n)$ & yes \\
+        hash table, chaining & $\Theta(1)$ & $\Theta(n)$ & no \\
+        hash table, open addressing & $\Theta(1)$ & $\Theta(n)$ * & no \\
+        \bottomrule
+    \end{tabular}}\\[0.2em]
+    {\scriptsize * Without tombstones. With them the worst case is $\Theta(m)$. Hashing and comparing two keys are assumed to take constant time.\par}
+    \vspace{0.3em}
+    \begin{points}[0.3em]
+        \item \textbf{Chaining.} The expected cost follows from a universal family, for \textbf{every} set of keys. The mean is over the draw of the function.
+        \item \textbf{Open addressing.} The expected cost follows from a model of the probe paths, and the load includes tombstones. A universal family alone does not give this result.
+        \item \textbf{Bounded load} means that $\alpha$ stays below a fixed limit, for example 0.5, for every $n$. In a table that never grows, $\alpha = n/m$ grows with $n$, and the cost of chaining is $\Theta(n)$.
+        \item The worst case needs unlucky or hostile keys. For a string, the computation of $h(k)$ grows with the length.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A New Capacity Gives New Slots}
+    \centering
+    \begin{tikzpicture}
+        \foreach \i in {0,...,6} {\node[hole, minimum width=0.66cm] (o\i) at (0.66*\i,0) {}; \node[note] at (0.66*\i,0.5) {\i};}
+        \foreach \i/\v in {2/2,3/9,4/16} {\node[slot, minimum width=0.66cm] (o\i) at (0.66*\i,0) {\v};}
+        \node[note, anchor=west] at (4.6,0) {$m = 7$, linear probing};
+        \foreach \i in {0,...,16} {\node[hole, minimum width=0.66cm] (n\i) at (0.66*\i,-1.7) {}; \node[note] at (0.66*\i,-2.2) {\i};}
+        \foreach \i/\v in {2/2,9/9,16/16} {\node[slot, minimum width=0.66cm] (n\i) at (0.66*\i,-1.7) {\v};}
+        \draw[jump] (o2.south) -- (n2.north);
+        \draw[jump] (o3.south) -- (n9.north);
+        \draw[jump] (o4.south) -- (n16.north);
+        \node[note, anchor=west] at (8.4,-0.6) {$m = 17$, reinserted};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize $9 \bmod 17 = 9$ and $16 \bmod 17 = 16$. The three keys no longer collide.\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item \textbf{Resizing} creates a larger array and \textbf{reinserts} every pair with the new capacity. Copying slot $i$ to slot $i$ is wrong: 9 would stay in slot 3, and a search at $m = 17$ starts at the empty slot 9.
+        \item Keys that collided may be separated, and keys that did not collide may meet now.
+        \item Tombstones are not reinserted. A resize removes all of them.
+        \item For chaining the nodes can be used again. Each one is linked into the chain of its new slot.
+    \end{points}
+\end{frame}
+
+\begin{frame}{When to Grow, and What It Costs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}rrrr@{}}
+            \toprule
+            Insertion & Capacity & Reinserted & Total \\
+            \midrule
+            4th & 7 to 17 & 3 & 3 \\
+            9th & 17 to 37 & 8 & 11 \\
+            19th & 37 to 79 & 18 & 29 \\
+            40th & 79 to 163 & 39 & 68 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Load limit $1/2$. The table grows before the insertion that would pass the limit. The capacities are primes, each at least twice the last.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item The 40 insertions cause 68 reinsertions, fewer than two for each.
+        \end{itemize}
+        \end{minipage}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Rule.} Before an insertion, test whether $(n + 1)/m$ would exceed the limit. Count tombstones too.
+            \item \textbf{Claim.} If the capacity at least doubles, $n$ insertions cause fewer than $2n$ reinsertions.
+            \item \textbf{Proof.} The pairs moved at least double from one resize to the next, and the last resize moved fewer than $n$. The sum is less than
+            \[ n + \frac{n}{2} + \frac{n}{4} + \cdots = 2n . \]
+            \item With insertions only and bounded load, an insertion costs \textbf{expected amortised} $\Theta(1)$. This is no worst-case bound: all keys may share one slot.
+            \item Adding a \textbf{fixed} number of slots each time gives $\Theta(n^2)$ reinsertions.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Load Limit Is a Trade}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \setlength{\tabcolsep}{5pt}\begin{tabular}{@{}crrr@{}}
+            \toprule
+            Load & Slots for & Linear probing: & Double hashing: \\
+            limit & 1,000 keys & probes, miss & probes, miss \\
+            \midrule
+            0.25 & 4,000 & 1.4 & 1.3 \\
+            0.50 & 2,000 & 2.5 & 2.0 \\
+            0.75 & 1,334 & 8.5 & 4.0 \\
+            0.90 & 1,112 & 50.5 & 10.0 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Values of the two formulas when the limit is reached.\par}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A low limit buys few probes with many empty slots. Below 0.5 more memory saves little.
+            \item A high limit saves memory, and misses become slow. Linear probing should not get there.
+            \item A workload with many \textbf{misses}, such as a check for new words, needs a lower limit than one with hits only.
+            \item \textbf{CPython} uses open addressing for its dictionary, with capacities that are powers of two. The table is rebuilt when two thirds of its slots have been used.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    \takeaway{Just after a resize the load is about half the limit. The cost at the limit is reached only shortly before the next one.}
+\end{frame}
+
+\begin{frame}{When a Hash Table Is the Wrong Choice}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.9cm}L{3.3cm}L{4.8cm}@{}}
+        \toprule
+        Request & Suitable structure & Reason \\
+        \midrule
+        count how often each word occurs & hash table & only lookups and updates by key \\
+        all dates from 3 to 9 March & sorted array & neighbours in the order are neighbours in memory \\
+        the smallest key, again and again & a structure that keeps an order & a hash table has to read every slot \\
+        256 byte values & direct addressing & every key can own a slot \\
+        an answer within a guaranteed time & sorted array & $\Theta(\log n)$ holds in the worst case \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.4em]
+        \item Hashing destroys the order of the keys on purpose, because neighbouring keys should go to distant slots.
+        \item Finding all keys in a range takes $\Theta(n + m)$ in a table with chains, for any size of the answer.
+        \item With a handful of keys, a scan over a small array is hard to beat. Measure before replacing it.
+    \end{points}
+\end{frame}

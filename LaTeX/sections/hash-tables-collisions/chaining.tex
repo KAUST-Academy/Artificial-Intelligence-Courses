@@ -1,0 +1,161 @@
+\section{Chaining}
+
+\begin{frame}{Each Slot Holds a Linked List}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \foreach \i in {0,...,6} {\node[celln, minimum width=0.7cm] (t\i) at (0,-0.56*\i) {}; \node[note, anchor=east] at (-0.45,-0.56*\i) {\i};}
+            \foreach \i in {0,1,3,4,6} {\draw[semithick, black!50] (t\i.south west) -- (t\i.north east);}
+            \lnode{a}{1.6}{-1.12}{16}
+            \lnode{b}{3.25}{-1.12}{9}
+            \lnode{c}{4.9}{-1.12}{2}
+            \lnode{d}{1.6}{-2.8}{5}
+            \draw[link] (t2.center) -- (a.west);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[link] (b-n.center) -- (c.west);
+            \draw[link] (t5.center) -- (d.west);
+            \nilcell{c}
+            \nilcell{d}
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize The keys 2, 9, 16 and 5, inserted in this order, with $h(k) = k \bmod 7$. Values are not drawn.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Chaining} stores all pairs with the same hash value in one linked list, the \textbf{chain} of the slot. The slot holds the head of the chain.
+            \item A search computes the slot and walks along one chain. The other chains are never touched.
+            \item Each node stores the key \textbf{and} the value. Keys in one chain have the same hash value, so only the stored key can tell them apart.
+            \item A table with chaining is never full. The load factor may be larger than 1, and the chains then become longer.
+            \item \textbf{Memory.} One reference for each slot, and one node for each pair.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Insert, Search and Delete with Chains}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Search}$(T, k)$}{
+                $p \leftarrow T[h(k)]$\;
+                \While{$p \neq \nil$ and $p.\fld{key} \neq k$}{
+                    $p \leftarrow p.\fld{next}$\;
+                }
+                \Return{$p$}\;
+            }
+            \BlankLine
+            \Op{\opn{Insert}$(T, k, v)$}{
+                $p \leftarrow$ \opn{Search}$(T, k)$\;
+                \uIf{$p \neq \nil$}{
+                    $p.\fld{value} \leftarrow v$\;
+                }
+                \Else{
+                    insert $(k, v)$ at the head of chain $T[h(k)]$\;
+                    $T.\fld{size} \leftarrow T.\fld{size} + 1$\;
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Insert starts with a search.} Without it, an update would store the key a second time. The older value would come back when the newer node is deleted.
+            \item A new pair goes to the head, where insertion takes two link writes.
+            \item \textbf{Delete} walks along the chain with a second variable one step behind, and then links past the node.
+            \item \textbf{Invariant.} Every stored key $k$ occurs exactly once, and it is in chain $h(k)$.
+            \item The cost of all three operations is the computation of $h(k)$ and a walk along one chain.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Tracing 2, 9 and 16 with Chaining}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}lclcl@{}}
+        \toprule
+        Operation & Slot & Chain before & Key comparisons & Chain after, or result \\
+        \midrule
+        insert 2 & $2 \bmod 7 = 2$ & empty & 0 & 2 \\
+        insert 9 & $9 \bmod 7 = 2$ & 2 & 1 & 9, 2 \\
+        insert 16 & $16 \bmod 7 = 2$ & 9, 2 & 2 & 16, 9, 2 \\
+        \midrule
+        search 2 & 2 & 16, 9, 2 & 3 & hit, the last node \\
+        search 23 & $23 \bmod 7 = 2$ & 16, 9, 2 & 3 & miss, after the whole chain \\
+        search 5 & $5 \bmod 7 = 5$ & empty & 0 & miss, without a comparison \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item A miss reads its chain to the end. How long that is depends on the \textbf{slot} of the missing key, as the last two rows show.
+        \item A hit stops at its node. The key inserted last is found first.
+        \item The load is only $3/7 \approx 0.43$, and one chain holds everything. The load is an average over the slots. It does not limit the longest chain.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Deleting 9 from Its Chain}
+    \centering
+    \begin{tikzpicture}
+        \node[note, anchor=east] at (-0.45,0) {slot 2};
+        \node[celln, minimum width=0.7cm] (t) at (0,0) {};
+        \lnode{a}{1.9}{0}{16}
+        \lnode[draw=black!35, fill=black!6, text=black!45]{b}{4.1}{0}{9}
+        \lnode{c}{6.3}{0}{2}
+        \node[font=\ttfamily\small, text=KAUSTblue] (pr) at (1.9,0.95) {prev};
+        \node[font=\ttfamily\small, text=KAUSTblue] (p) at (4.1,0.95) {p};
+        \draw[flow, KAUSTblue] (pr) -- (a);
+        \draw[flow, KAUSTblue] (p) -- (b);
+        \draw[link] (t.center) -- (a.west);
+        \draw[link, black!35, densely dashed] (a-n.center) -- (b.west);
+        \draw[link, black!35, densely dashed] (b-n.center) -- (c.west);
+        \draw[link, KAred, thick] (a-n.center) .. controls +(0.5,-0.95) and +(-0.5,-0.95) .. (c.south);
+        \nilcell{c}
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize One link write takes the node with key 9 out of the chain of slot 2.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item The walk compares 16 and then 9. The variable $\fld{prev}$ follows one node behind, because the link to change belongs to the node before.
+        \item If the key is in the \textbf{first} node, there is no node before it, and the slot itself is written: $T[h(k)] \leftarrow p.\fld{next}$.
+        \item If the walk reaches \nil, the key is not stored. The operation reports this and changes nothing, not even the size.
+        \item Afterwards 16 and 2 are still found, and a search for 9 meets 16 and 2 and reports a miss.
+        \item \textbf{Cost.} The walk decides. A successful deletion needs 1 comparison in the best case and the whole chain in the worst. In an empty slot there is nothing to compare.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Expected Cost of a Search with Chains}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.57\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Assumption.} For two different keys, $P\bigl(h(x) = h(y)\bigr) = 1/m$. This is the model of equally likely, independent slots.
+            \item \textbf{Miss.} Let $X_i = 1$ if stored key $i$ is in the chain of the missing key $k$, and 0 otherwise. The number of nodes met is $X_1 + \cdots + X_n$, and
+            \[ E\Bigl[\sum_{i=1}^{n} X_i\Bigr] = \sum_{i=1}^{n} E[X_i] = n \cdot \frac{1}{m} = \alpha . \]
+            \item \textbf{Hit.} The key itself is met, and every key that was inserted later and shares its chain. Averaged over the stored keys:
+            \[ 1 + \frac{1}{n} \sum_{i=1}^{n} \frac{n - i}{m} = 1 + \frac{n-1}{2m} \approx 1 + \frac{\alpha}{2} . \]
+        \end{itemize}
+        \column{0.4\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item If $h$ is computed in constant time, both take $\Theta(1 + \alpha)$.
+            \item If the table grows with $n$ so that $\alpha$ stays below a constant, the expected cost is $\Theta(1)$.
+            \item For a universal family the equality becomes $\leq 1/m$, and the results become upper bounds.
+            \item \textbf{Check.} The 2,000 words in 1,009 slots give $1 + 1999/2018 = 1.99$ nodes for a hit. The fold needed 1.98 on average, and the sum of the codes 3.07.
+        \end{itemize}
+        \vspace{0.2em}
+        \takeaway{The expectation does not use independence of the $X_i$. Linearity is enough.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Worst Case of Chaining}
+    \begin{points}[0.5em]
+        \item If all $n$ keys fall into one slot, the table is one linked list. A miss compares $n$ keys: $\Theta(n)$.
+        \item Building such a table with the search before each insertion compares
+        \[ 0 + 1 + 2 + \cdots + (n-1) = \frac{n(n-1)}{2} \]
+        keys. For $n = 10{,}000$ this is 49,995,000 comparisons.
+        \item \textbf{What failed is the assumption.} The cost $\Theta(1 + \alpha)$ holds when the slots behave like random ones. Keys that follow the pattern of the function break the assumption at any load.
+        \item \textbf{What to report.} Give the load factor, the longest chain and the number of empty slots. The longest chain shows a bad hash function that the average can hide.
+    \end{points}
+    \vspace{0.2em}
+    \caveat{``A hash table finds a key in $\Theta(1)$'' is an expected cost at bounded load. The worst case is $\Theta(n)$.}
+\end{frame}

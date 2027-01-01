@@ -1,0 +1,187 @@
+\section{Inserting One Record}
+
+\begin{frame}{One New Record Joins an Ordered Group}
+    The first three tickets are already in service order. A delayed message has key 3.
+    \[
+        [\,2_C,\ 4_A,\ 4_B\mid 3_E\,]
+    \]
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item Save $3_E$. The last occupied place can now receive another record.
+        \item Move $4_B$ right, then move $4_A$ right. Both records have later times than E.
+        \item Stop at $2_C$. Since the group was ordered, every record up to C
+        belongs before E.
+    \end{itemize}
+    \[
+        [\,2_C,\ \textcolor{KAred}{3_E},\ 4_A,\ 4_B\,].
+    \]
+    \takeaway{Only a suffix of the ordered group moves. Its records keep their relative order.}
+\end{frame}
+
+\begin{frame}{The Gap Is a Position We May Overwrite}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}lccccr@{}}
+        \toprule
+        Action & 0 & 1 & 2 & 3 & Saved \\
+        \midrule
+        Save E & $2_C$ & $4_A$ & $4_B$ & \cellcolor{KAred!10}$3_E$ & $3_E$ \\
+        Copy B & $2_C$ & $4_A$ & \cellcolor{KAred!10}$4_B$ & $4_B$ & $3_E$ \\
+        Copy A & $2_C$ & \cellcolor{KAred!10}$4_A$ & $4_A$ & $4_B$ & $3_E$ \\
+        Place E & $2_C$ & $3_E$ & $4_A$ & $4_B$ & empty \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item A shaded cell still holds bits. Ignore that cell when counting which records remain.
+        \item Just after copying B, two cells display B. The one at position 2 is
+        the gap. The saved E is still part of the collection.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why the Copy Direction Matters}
+    To open position 1, move the records at positions 1 and 2 one place to the right.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+            \textbf{Start at the right}\\[0.6em]
+            \begin{tabular}{cccc}
+                $2_C$ & $4_A$ & $4_B$ & $\square$\\
+                $2_C$ & $4_A$ & $\square$ & $4_B$\\
+                $2_C$ & $\square$ & $4_A$ & $4_B$
+            \end{tabular}
+        \end{center}
+        The record displaced by each copy has already been saved or moved.
+        \column{0.48\textwidth}
+        \begin{center}
+            \textbf{Start at the left}\\[0.6em]
+            \begin{tabular}{cccc}
+                $2_C$ & $4_A$ & $4_B$ & $\square$\\
+                $2_C$ & $4_A$ & \textcolor{KAred}{$4_A$} & $\square$\\
+                $2_C$ & $\square$ & $4_A$ & \textcolor{KAred}{$4_A$}
+            \end{tabular}
+        \end{center}
+        The first copy destroys the only B. The next copy reads A again.
+    \end{columns}
+    \vspace{0.7em}
+    \caveat{A check of the numeric keys misses this error because both tickets carry 4.}
+\end{frame}
+
+\begin{frame}{The Insertion Procedure}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.50\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{$A[0:i]$ ordered, $0\leq i<n$}
+            \KwOut{$A[0:i+1]$ in stable order}
+            $x\gets A[i]$\;
+            $j\gets i$\;
+            \While{$j>0$ \textbf{and} $k(A[j-1])>k(x)$}{
+                $A[j]\gets A[j-1]$\;
+                $j\gets j-1$\;
+            }
+            $A[j]\gets x$\;
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.55em}
+            \item $x$ holds the entire incoming record. The function $k$ reads its key.
+            \item $j$ tracks the gap. Each shift moves the gap one place to the left.
+            \item Evaluate the guard from left to right. If $j=0$, stop immediately.
+            \item At exit $j$ is the position where $x$ belongs.
+        \end{itemize}
+    \end{columns}
+    \takeaway{The procedure changes only the positions from the final $j$ through $i$.}
+\end{frame}
+
+\begin{frame}{Two Ways to Stop}
+    Compare the guard on three prefixes with the same incoming record $3_E$.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}llcl@{}}
+            \toprule
+            Ordered prefix & Shifted right & Final $j$ & Reason to stop \\
+            \midrule
+            $[4_A,5_B]$ & B, A & 0 & No predecessor \\
+            $[2_C,4_A]$ & A & 1 & $2<3$ \\
+            $[2_C,3_F]$ & None & 2 & $3=3$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item At the left edge there is no key to compare with $x$. Checking the
+        index first prevents an invalid read.
+        \item Inside the array, a smaller or equal predecessor ends the search.
+        Equality leaves the older record F first.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{From One Insertion to a Complete Sort}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$ of length $n$}
+            \KwOut{the same array in stable order}
+            $i\gets 1$\;
+            \While{$i<n$}{
+                $\mathrm{Insert}(A,i)$\;
+                $i\gets i+1$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.51\textwidth}
+        \begin{itemize}\setlength\itemsep{0.45em}
+            \item A prefix containing just one record is already ordered.
+            \item Each call extends the boundary by one position. The call works
+            on the same array throughout.
+            \item For $n=0$ or $n=1$, the first guard fails. Neither case reads a record.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    \takeaway{For a nonempty input there are exactly $n-1$ insertions, regardless of key order.}
+\end{frame}
+
+\begin{frame}{A Growing Prefix on Four Tickets}
+    \centering
+    \includegraphics[width=0.88\textwidth,height=0.56\textheight,keepaspectratio]{images/correctness-insertion-sort/prefixes.pdf}\par
+    {\scriptsize Blue cells are the ordered prefix. The grey suffix is untouched.\par}
+    \begin{itemize}
+        \item Pass 1 moves A behind C. Pass 2 extends the prefix without moving A.
+        \item Pass 3 brings D to the front. The boundary reaches 4 and the input is exhausted.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Inside the Final Insertion}
+    \centering
+    \includegraphics[width=0.84\textwidth,height=0.59\textheight,keepaspectratio]{images/correctness-insertion-sort/gaps.pdf}\par
+    {\scriptsize The saved ticket stays fixed while the gap moves from position 3 to position 0.\par}
+    \begin{itemize}
+        \item B moves first, then A, then C. Reading the result from left to right
+        still gives C before A before B.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A One-Symbol Change Breaks Stability}
+    Suppose the guard allows a shift when the predecessor's key equals the incoming key.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}lcc@{}}
+        \toprule
+        Input $[4_A,4_B,4_C]$ & Shift on $>$ & Shift on $\geq$ \\
+        \midrule
+        After inserting B & $[4_A,4_B,4_C]$ & $[4_B,4_A,4_C]$ \\
+        After inserting C & $[4_A,4_B,4_C]$ & $[4_C,4_B,4_A]$ \\
+        Total shifts & 0 & 3 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Both versions return nondecreasing keys and preserve all records.
+        \item The second version places every new arrival ahead of its peers.
+        With just two tied records the contract already fails.
+    \end{itemize}
+\end{frame}

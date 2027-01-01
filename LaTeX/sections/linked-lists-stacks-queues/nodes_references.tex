@@ -1,0 +1,166 @@
+\section{Nodes and References}
+
+\begin{frame}{A Node Holds a Value and a Link}
+    \centering
+    \vspace{0.2em}
+    \begin{tikzpicture}
+        \node[refn] (h) at (-1.9,0) {head};
+        \lnode{a}{0}{0}{31}
+        \lnode{b}{2.6}{0}{47}
+        \lnode{c}{5.2}{0}{58}
+        \draw[ptr] (h) -- (a.west);
+        \draw[link] (a-n.center) -- (b.west);
+        \draw[link] (b-n.center) -- (c.west);
+        \nilcell{c}
+        \node[note] at (0,-0.65) {value};
+        \node[note] at (0.72,0.6) {next};
+        \node[note, anchor=west] at (6.2,0) {\nil: no next node};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize A singly linked list with three nodes. The stroke in the last link cell is the empty reference.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item A \textbf{node} is an object with two fields: $\fld{value}$, the element, and $\fld{next}$, a reference to the following node. A constructor sets both.
+        \item \nil{} is the reference to no object (\texttt{None} in Python). A next field with \nil{} marks the last node.
+        \item A \textbf{singly linked list} is the chain reached from $\fld{head}$ by following next. An empty list has $\fld{head} = \nil$.
+        \item The chain is the order. The nodes may lie anywhere in memory, and a node does not know its position or its predecessor.
+        \item The chain has to end. If some next field led back to an earlier node, a loop over the list would never stop.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Order by Position and Order by Reference}
+    \centering
+    \begin{tikzpicture}
+        \foreach \i/\v/\ad in {0/31/200,1/47/208,2/58/216,3/63/224} {
+            \node[slot] (a\i) at (0.8*\i,0) {\v};
+            \node[note, anchor=north] at (0.8*\i,-0.36) {\ad};}
+        \node[note, anchor=north west] at (-0.4,-0.8) {array that starts at address 200};
+        \begin{scope}[xshift=5.0cm]
+            \foreach \i/\v/\n/\ad in {0/58/432/400,1/31/448/416,2/63/\nil/432,3/47/400/448} {
+                \node[slot, minimum width=0.85cm] (v\i) at (2.15*\i,0) {\v};
+                \node[slot, fill=white, minimum width=0.95cm, font=\sffamily\scriptsize, anchor=west] (w\i) at ([xshift=-0.4pt]v\i.east) {\n};
+                \node[note, anchor=north] at (v\i.south) {\ad};}
+            \node[note, anchor=north west] at (-0.4,-0.8) {four nodes; head holds address 416};
+            \draw[ptr, KAred] (w1.north) .. controls +(0,0.75) and +(0,0.75) .. ([xshift=-2mm]v3.north);
+            \draw[ptr, KAred] (w3.north) .. controls +(0,1.35) and +(0,1.35) .. ([xshift=-1mm]v0.north);
+            \draw[ptr, KAred] (w0.north) .. controls +(0,0.75) and +(0,0.75) .. ([xshift=-2mm]v2.north);
+        \end{scope}
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The sequence 31, 47, 58, 63 in both layouts. The addresses are made up for this example.\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item \textbf{Array.} Slot $i$ lies at address $200 + 8i$. One multiplication and one addition reach any element: $200 + 8 \times 2 = 216$ holds 58.
+        \item \textbf{Linked list.} The address of 58 is written in one place only, the next field of the node before it. Element $i$ is reached by $i$ steps from the head.
+        \item Nothing has to move when the sequence changes. A new node can be placed in any free memory, and two references put it into the order.
+    \end{points}
+\end{frame}
+
+\begin{frame}{An Assignment Copies a Reference}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \node[refn] (h) at (0,1.2) {head};
+            \node[refn] (p) at (1.95,1.2) {p};
+            \lnode{a}{0}{0}{31}
+            \lnode{b}{1.95}{0}{47}
+            \lnode{c}{3.9}{0}{58}
+            \draw[ptr] (h) -- (a);
+            \draw[ptr] (p) -- (b);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[link] (b-n.center) -- (c.west);
+            \nilcell{c}
+            \node[note, anchor=west] at (-0.4,-0.65) {after $p \leftarrow \fld{head}.\fld{next}$};
+            \begin{scope}[yshift=-2.7cm]
+                \node[refn] (h) at (0,1.2) {head};
+                \node[refn] (p) at (3.9,1.2) {p};
+                \lnode{a}{0}{0}{31}
+                \lnode{b}{1.95}{0}{47}
+                \lnode{c}{3.9}{0}{58}
+                \draw[ptr] (h) -- (a);
+                \draw[ptr, KAred] (p) -- (c);
+                \draw[link] (a-n.center) -- (b.west);
+                \draw[link] (b-n.center) -- (c.west);
+                \nilcell{c}
+                \node[note, anchor=west] at (-0.4,-0.65) {after $p \leftarrow p.\fld{next}$: only the variable changed};
+            \end{scope}
+        \end{tikzpicture}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A variable holds a reference to a node. The assignment $p \leftarrow q$ makes both name the \textbf{same} node. No node is copied.
+            \item $p \leftarrow p.\fld{next}$ moves the variable along the list. The list stays as it was.
+            \item $p.\fld{next} \leftarrow q$ changes the node. Every variable that reaches this node sees the change.
+            \item Before each line of pseudocode ask which one it is: a variable on the left moves a finger, a field on the left changes the structure.
+            \item A node that no variable and no field refers to cannot be reached any more. Python frees its memory.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Walking Along a List}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \KwIn{$\fld{head}$ of a list, a value $v$}
+            \KwOut{the first node with value $v$, or \nil}
+            $p \leftarrow \fld{head}$\;
+            \While{$p \neq \nil$ and $p.\fld{value} \neq v$}{
+                $p \leftarrow p.\fld{next}$\;
+            }
+            \Return{$p$}\;
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \centering
+        {\small
+        \begin{tabular}{@{}crcc@{}}
+            \toprule
+            Test & $p.\fld{value}$ & equals 58? & steps so far \\
+            \midrule
+            1 & 31 & no & 0 \\
+            2 & 47 & no & 1 \\
+            3 & 58 & yes & 2 \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize Search for 58 in the list 31, 47, 58, 63.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Invariant.} Before each test, no node in front of $p$ has the value $v$. It holds at the start, because nothing is in front of the head.
+            \item \textbf{Result.} The loop ends at a node with the value $v$, or at \nil{} after every node has been checked.
+            \item \textbf{Termination.} Each round moves one node closer to the end of a finite chain.
+            \item \textbf{Cost} for $n$ nodes: one comparison in the best case, $n$ in the worst case and for every missing value. For a present value, with each position equally likely, the mean is $(n+1)/2$.
+            \item The order of the two tests matters. \nil{} has no value, so $p \neq \nil$ comes first.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the Links Cost in Memory}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}L{4.3cm}r@{}}
+            \toprule
+            Structure for 1,000 elements & Bytes \\
+            \midrule
+            Python list, created with 1,000 slots & 8,056 \\
+            Python list, grown by 1,000 appends & 8,856 \\
+            1,000 nodes of 48 bytes each & 48,000 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Reported by \texttt{sys.getsizeof} in CPython 3.14, 64 bit, for a node class with fixed fields (\texttt{\_\_slots\_\_}). The elements themselves are not counted.\par}
+        \column{0.46\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A Python list is an array of references, 8 bytes each, plus 56 bytes for the list object.
+            \item Appending leaves some free slots at the end, here 100. They pay for the next appends.
+            \item A node needs its own reference to the value, the link, and the bookkeeping that Python adds to every object.
+            \item Both grow in proportion to $n$: $\Theta(n)$ space. The factor of about six does not show in the notation and does show in a report.
+        \end{itemize}
+    \end{columns}
+\end{frame}

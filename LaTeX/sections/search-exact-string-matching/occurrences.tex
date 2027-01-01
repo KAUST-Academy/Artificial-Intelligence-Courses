@@ -1,0 +1,88 @@
+\section{Exact Occurrences of a Pattern}
+
+\begin{frame}{Text, Pattern and Shift}
+    \centering
+    \begin{tikzpicture}
+        \node[note, anchor=east] at (-0.5,0) {text $T$, $n = 7$};
+        \foreach \c [count=\i from 0] in {A,B,A,B,A,B,A} {\node[chr] at (0.52*\i,0) {\c}; \node[idx] at (0.52*\i,0.42) {\i};}
+        \node[note, anchor=east] at (-0.5,-0.9) {shift $s = 0$};
+        \foreach \c [count=\i from 0] in {A,B,A,B,A} {\node[good] at (0.52*\i,-0.9) {\c};}
+        \node[note, anchor=west] at (4.0,-0.9) {valid: all 5 characters agree};
+        \node[note, anchor=east] at (-0.5,-1.6) {shift $s = 1$};
+        \foreach \c [count=\i from 1] in {A,B,A,B,A} {\node[mute] at (0.52*\i,-1.6) {\c};}
+        \node[bad] at (0.52,-1.6) {A};
+        \node[note, anchor=west] at (4.0,-1.6) {A meets B};
+        \node[note, anchor=east] at (-0.5,-2.3) {shift $s = 2$};
+        \foreach \c [count=\i from 2] in {A,B,A,B,A} {\node[good] at (0.52*\i,-2.3) {\c};}
+        \node[note, anchor=west] at (4.0,-2.3) {valid, and it overlaps the first one};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The pattern $P = \str{ABABA}$ with $m = 5$ has three possible shifts in this text.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item The text is $T[0], \ldots, T[n-1]$ and the pattern is $P[0], \ldots, P[m-1]$, with $m \geq 1$. We write $T[i:j]$ for the characters from $i$ up to, but excluding, $j$.
+        \item A \textbf{shift} $s$ is \textbf{valid} if $T[s : s + m] = P$. The possible shifts are $0, 1, \ldots, n - m$. There are $\max(0,\, n - m + 1)$ of them, so none if $m > n$.
+        \item \textbf{Problem.} Report \textbf{every} valid shift. Here the answer is 0 and 2.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Overlaps Are Part of the Answer}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \foreach \c [count=\i from 0] in {A,B,A,B,A,B,A} {\node[chr] at (0.62*\i,0) {\c}; \node[idx] at (0.62*\i,-0.42) {\i};}
+            \draw[KAUSTblue, very thick] (-0.28,0.42) -- (2.76,0.42);
+            \node[note, text=KAUSTblue] at (0.5,0.66) {start 0};
+            \draw[KAred, very thick] (0.96,0.95) -- (4.0,0.95);
+            \node[note, text=KAred] at (3.5,1.19) {start 2};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The two occurrences share the characters at 2, 3 and 4.\par}
+        \vspace{0.8em}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}L{4.1cm}l@{}}
+            \toprule
+            Method on \str{ABABABA} & Starts found \\
+            \midrule
+            test every shift & 0, 2 \\
+            jump $m$ characters after a match & 0 \\
+            Python, \texttt{text.count(pattern)} & count is 1 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item After a match at $s$, the next one can start at $s + 1$. A program that continues at $s + m$ loses every overlapping occurrence.
+            \item The Python method \texttt{count} is documented to count occurrences that do \textbf{not} overlap. It solves a different problem.
+            \item Two occurrences can overlap only if the pattern ends with a string that it also starts with. Here this is \str{ABA}.
+            \item This property of the pattern can be found before the text is read. It will make fast matching possible.
+        \end{itemize}
+        \vspace{0.3em}
+        \takeaway{A matcher and its test need the same contract. State whether overlaps are reported.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Cases the Contract Must Cover}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{4.3cm}L{3.6cm}L{4.9cm}@{}}
+        \toprule
+        Case & Example & Correct result \\
+        \midrule
+        pattern longer than the text & \str{ABAB} in \str{ABA} & an empty list, and no character is compared \\
+        pattern equals the text & \str{ABA} in \str{ABA} & 0 \\
+        pattern at the very end & \str{BA} in \str{ABBA} & 2, the last shift $n - m$ \\
+        pattern of one character & \str{B} in \str{ABBA} & 1, 2 \\
+        pattern does not occur & \str{C} in \str{ABBA} & an empty list \\
+        every shift is valid & \str{AAA} in \str{AAAAA} & 0, 1, 2 \\
+        upper and lower case & \str{the} in \str{The theme} & 4 only, since \str{T} and \str{t} differ \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.4em]
+        \item \textbf{Exact} means equal character by character. Whether \str{The} and \str{the} count as the same word is decided before the search, by changing the text and the pattern.
+        \item An index counts characters. If the text is stored as bytes in UTF-8, a letter outside ASCII takes more than one byte, and the two ways of counting give different positions.
+        \item The independent check for all methods is the definition: test $T[s : s + m] = P$ for every $s$.
+    \end{points}
+\end{frame}

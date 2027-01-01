@@ -1,0 +1,286 @@
+\section{Breadth-First Search}
+
+\begin{frame}{Layers Around the Source}
+    \centering
+    \begin{tikzpicture}[x=2.1cm,y=1.05cm]
+        \foreach \x/\l in {0/0,1/1,2/2,3/3,4/4} {\draw[black!15, line width=0.95cm] (\x,-0.45) -- (\x,1.45); \node[note] at (\x,-0.95) {distance \l};}
+        \node[hot] (A) at (0,0.5) {A}; \node[vtx] (B) at (1,1) {B}; \node[vtx] (C) at (1,0) {C};
+        \node[vtx] (D) at (2,1) {D}; \node[vtx] (E) at (2,0) {E}; \node[vtx] (F) at (3,1) {F}; \node[vtx] (G) at (3,0) {G};
+        \node[vtx] (H) at (4,0.5) {H};
+        \draw[tre] (A) -- (B); \draw[tre] (A) -- (C); \draw[tre] (B) -- (D); \draw[tre] (C) -- (E); \draw[tre] (D) -- (F); \draw[tre] (E) -- (G); \draw[tre] (F) -- (H);
+        \draw[und] (C) -- (D); \draw[und] (E) -- (F); \draw[und] (G) -- (H);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The eight buildings, drawn by their distance from A. Blue arrows: the edge over which a vertex was found.\par}
+    \vspace{0.4em}
+    \begin{points}[0.45em]
+        \item The \textbf{distance} $\delta(s, v)$ is the smallest number of edges on a path from $s$ to $v$. It is $\infty$ if there is no path.
+        \item \textbf{Breadth-first search (BFS)} finds all vertices at distance 1, then all at distance 2, and so on.
+        \item \textbf{In an undirected graph} every edge connects two vertices of the same layer or of neighbouring layers. An edge that skips a layer would be a shortcut, and the far vertex would belong to an earlier layer.
+        \item The blue edges form the \textbf{breadth-first tree}. It has $V - 1 = 7$ edges, since each vertex except A is found once.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Algorithm with a Queue}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{BFS}$(G, s)$}{
+                \For{each vertex $v$ of $G$}{
+                    $\fld{dist}[v] \leftarrow \infty$;\ \ $\fld{parent}[v] \leftarrow \nil$\;
+                }
+                $\fld{dist}[s] \leftarrow 0$\;
+                $Q \leftarrow$ empty queue;\ \ \opn{Enqueue}$(Q, s)$\;
+                \While{$Q$ is not empty}{
+                    $u \leftarrow \opn{Dequeue}(Q)$\;
+                    \For{each neighbour $v$ of $u$}{
+                        \If{$\fld{dist}[v] = \infty$}{
+                            $\fld{dist}[v] \leftarrow \fld{dist}[u] + 1$\;
+                            $\fld{parent}[v] \leftarrow u$\;
+                            \opn{Enqueue}$(Q, v)$\;
+                        }
+                    }
+                }
+                \Return{$\fld{dist}$, $\fld{parent}$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Three states.} Not found: the distance is $\infty$. Found and waiting in $Q$. Finished: taken from $Q$, with all neighbours examined.
+            \item The distance doubles as the \textbf{mark}. A separate set of visited vertices is not needed.
+            \item A vertex is marked at the moment it is \textbf{found}, before it enters the queue. So it enters at most once.
+            \item The queue is first in, first out. Vertices leave in the order in which they were found, and this keeps the layers apart.
+            \item With a list as the queue, removing the first element costs $\Theta(n)$. Use a double-ended queue, in Python \texttt{collections.deque}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Queue on the Map of Buildings}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}cL{2.4cm}L{3.5cm}L{2.9cm}l@{}}
+        \toprule
+        Dequeued & Neighbours & Found now & Queue afterwards & Distances in $Q$ \\
+        \midrule
+        A (0) & B, C & B, C with distance 1 & B, C & 1, 1 \\
+        B (1) & A, D & D with distance 2 & C, D & 1, 2 \\
+        C (1) & A, D, E & E with distance 2 & D, E & 2, 2 \\
+        D (2) & B, C, F & F with distance 3 & E, F & 2, 3 \\
+        E (2) & C, F, G & G with distance 3 & F, G & 3, 3 \\
+        F (3) & D, E, H & H with distance 4 & G, H & 3, 4 \\
+        G (3) & E, H & none & H & 4 \\
+        H (4) & F, G & none & empty & \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item At C the neighbour D is already marked. Its parent stays B, although C is an equally good parent. The distances are unique, and the tree is not.
+        \item The last column never falls, and it never contains more than two different values. This is the observation behind the proof.
+        \item The traversal examines 20 neighbour entries: $2E$, each edge from both sides.
+    \end{points}
+\end{frame}
+
+\begin{frame}{When to Set the Mark}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \centering
+        \textbf{Mark when a vertex leaves the queue}
+        \vspace{0.4em}
+
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}cL{1.9cm}l@{}}
+            \toprule
+            Dequeued & Added & Queue afterwards \\
+            \midrule
+            A & B, C & B, C \\
+            B & D & C, D \\
+            C & D, E & D, D, E \\
+            D & F & D, E, F \\
+            D & skipped & E, F \\
+            E & F, G & F, F, G \\
+            F & H & F, G, H \\
+            F & skipped & G, H \\
+            G & H & H, H \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Both copies of H are then removed, and the second is skipped.\par}
+        \column{0.45\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item With the late mark, D, F and H enter the queue twice. The queue receives 11 vertices instead of 8.
+            \item The queue can now grow to the number of \textbf{edges}. In a graph in which all pairs are joined, $\Theta(V^2)$ copies wait.
+            \item \textbf{Without the skip} a copy examines its neighbours again. The search still ends, after 14 removals, because marked neighbours are never added. If that test is dropped \textbf{too}, neighbours enter again and again, and on a graph with a cycle the loop never ends.
+            \item \textbf{Rule.} Mark a vertex together with the operation that adds it to the queue.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Layer Invariant}
+    \begin{points}[0.5em]
+        \item \textbf{Invariant.} At the start of every round of the while loop, with queue $v_1, v_2, \ldots, v_r$ from front to back:
+        \[ \fld{dist}[v_1] \leq \fld{dist}[v_2] \leq \cdots \leq \fld{dist}[v_r] \leq \fld{dist}[v_1] + 1 . \]
+        \item \textbf{Before the first round} the queue holds only $s$, and nothing has to be shown.
+        \item \textbf{Removing} $u = v_1$. If $v_2$ exists, then $\fld{dist}[v_1] \leq \fld{dist}[v_2]$. So $\fld{dist}[v_r] \leq \fld{dist}[v_1] + 1 \leq \fld{dist}[v_2] + 1$, and the statement holds for the new front. If $r = 1$, the queue is now empty.
+        \item \textbf{Adding} a neighbour $v$ of $u$. It gets $\fld{dist}[u] + 1$. This is at least as large as all values in the queue, so the order is kept. If $v_2$ exists, it is at most $\fld{dist}[v_2] + 1$, so the spread is at most 1. If the queue was empty, all its entries are neighbours of $u$ with the same value, and the spread is 0.
+        \item \textbf{Consequence.} Vertices leave the queue in order of their distance values. All vertices with value $k$ leave before the first with value $k + 1$.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{The queue never holds more than two layers: the rest of one and the beginning of the next.}
+\end{frame}
+
+\begin{frame}{Why the Distances Are the Smallest}
+    \begin{points}[0.5em]
+        \item \textbf{Theorem.} When \opn{BFS}$(G, s)$ ends, $\fld{dist}[v] = \delta(s, v)$ for every vertex $v$.
+        \item \textbf{Never too small.} A finite $\fld{dist}[v] = k$ is set by following $k$ edges from $s$: one for each parent. So a path with $k$ edges exists, and $\fld{dist}[v] \geq \delta(s, v)$.
+        \item \textbf{Never too large.} Induction on $k = \delta(s, v)$. For $k = 0$ the vertex is $s$, with value 0.
+        \item \textbf{Step.} Let $\delta(s, v) = k \geq 1$, and let $u$ be the vertex before $v$ on a shortest path. Then $\delta(s, u) = k - 1$, and by induction $\fld{dist}[u] = k - 1$. So $u$ enters the queue and is removed at some time. Its neighbour $v$ is examined:
+        \begin{itemize}\small
+            \item If $v$ is not yet found, it gets the value $(k - 1) + 1 = k$.
+            \item If $v$ was found before, its parent left the queue before $u$. By the layer invariant the parent's value is at most $k - 1$, so $\fld{dist}[v] \leq k$.
+        \end{itemize}
+        \item \textbf{No path.} If $\delta(s, v) = \infty$, the first part shows that no finite value can be set.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Recovering a Shortest Path}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Path}$(\fld{dist}, \fld{parent}, v)$}{
+                \lIf{$\fld{dist}[v] = \infty$}{\Return{no path}}
+                $L \leftarrow$ empty list\;
+                \While{$v \neq \nil$}{
+                    append $v$ to $L$\;
+                    $v \leftarrow \fld{parent}[v]$\;
+                }
+                reverse $L$\;
+                \Return{$L$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lcccccccc@{}}
+            \toprule
+            $v$ & A & B & C & D & E & F & G & H \\
+            \midrule
+            parent & \nil & A & A & B & C & D & E & F \\
+            dist & 0 & 1 & 1 & 2 & 2 & 3 & 3 & 4 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{From H:} H, F, D, B, A. Reversed: A, B, D, F, H with 4 edges.
+            \item The walk takes $\Theta(\fld{dist}[v] + 1)$ steps, because every parent is one layer closer to $s$.
+            \item A, C, E, G, H also has 4 edges. Breadth-first search returns \textbf{one} shortest path, chosen by the order of the neighbours.
+            \item \textbf{Check a result} without trusting the program: every step of the path is an edge, the first vertex is $s$, the last is $v$, and the number of steps equals the distance.
+            \item One run gives the paths from $s$ to \textbf{all} vertices. The parents need $\Theta(V)$ memory for all of them together.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Vertices That Cannot Be Reached}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1.2cm,y=1.0cm]
+            \node[hot] (A) at (0,1) {A}; \node[vtx] (B) at (1,1.7) {B}; \node[vtx] (C) at (1,0.3) {C};
+            \draw[und] (A) -- (B); \draw[und] (A) -- (C); \draw[und] (B) -- (C);
+            \node[dim] (D) at (2.4,1.5) {D}; \node[dim] (E) at (3.4,1.5) {E}; \draw[und] (D) -- (E);
+            \node[dim] (F) at (2.9,0.3) {F};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Six vertices in three components. The source is A.\par}
+        \vspace{0.5em}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Components}$(G)$}{
+                set $\fld{dist}$ and $\fld{parent}$ once for all vertices;\ \ $c \leftarrow 0$\;
+                \For{each vertex $v$ of $G$}{
+                    \If{$v$ has no component}{
+                        $c \leftarrow c + 1$\;
+                        search from $v$ with these \textbf{shared} arrays; every vertex found gets the number $c$\;
+                    }
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item D, E and F keep the distance $\infty$. Code that uses distances must expect it.
+            \item Never replace $\infty$ by 0 before taking a minimum.
+            \item \textbf{All components} of an undirected graph: start a search at every vertex that no search has found.
+            \item Here the searches start at A, D and F. Each one fills one component.
+            \item \textbf{The marks are set up once and shared.} So each list is read once, and all searches together take $\Theta(V + E)$. A full call of \opn{BFS} for each start would reset $V$ entries every time: $\Theta(V^2)$ for $V$ isolated vertices.
+            \item In a \textbf{directed} graph, ``A reaches B'' does not imply that B reaches A. The sets found can overlap.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cost of Breadth-First Search}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.6cm}L{3.5cm}L{3.5cm}@{}}
+        \toprule
+        Work & Lists & Matrix \\
+        \midrule
+        set distances and parents & $\Theta(V)$ & $\Theta(V)$ \\
+        enqueue and dequeue & $O(V)$, at most once each & $O(V)$ \\
+        examine neighbours & $O(E)$ over the whole run & $O(V^2)$, $V$ cells for each vertex \\
+        \midrule
+        total & $O(V + E)$ & $O(V^2)$ \\
+        if all vertices are reached & $\Theta(V + E)$ & $\Theta(V^2)$ \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item The third row adds up the degrees of the vertices that are removed from the queue. No vertex is removed twice, so the sum is at most $2E$, or $E$ in a directed graph.
+        \item The marks are what makes this argument possible. Without them a list could be read many times.
+        \item \textbf{Extra memory:} $\Theta(V)$ for distances, parents and the queue.
+        \item \textbf{One target.} If only the distance to $v$ is wanted, stop when $v$ is found. This helps when $v$ is close, and the worst case stays the same.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Fewest Edges and Least Time}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}[x=1.5cm,y=1.1cm]
+            \node[hot] (A) at (0,0) {A}; \node[vtx] (B) at (1,1.2) {B}; \node[vtx] (C) at (2.2,1.2) {C}; \node[hot] (D) at (3.2,0) {D};
+            \draw[und] (A) -- node[note, left] {2 min} (B); \draw[und] (B) -- node[note, above] {3 min} (C);
+            \draw[und] (C) -- node[note, right] {2 min} (D); \draw[und] (A) -- node[note, below] {15 min} (D);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Walking times between four buildings.\par}
+        \vspace{0.7em}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lcc@{}}
+            \toprule
+            Path & Edges & Minutes \\
+            \midrule
+            A, D & 1 & 15 \\
+            A, B, C, D & 3 & 7 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item Breadth-first search counts \textbf{edges}. It returns A, D, and this is the right answer to ``how few walkways?''.
+            \item It is the wrong tool for ``how few minutes?''. A path with more edges can take less time.
+            \item The proof used that every edge adds the same amount, 1. This is what fails when edges have different weights.
+            \item \textbf{Questions that it does answer:} the smallest number of flights, moves in a puzzle, or links between two pages.
+            \item Before a search, state what ``short'' means: edges, metres, minutes or money. The model must contain the quantity that is to be small.
+        \end{itemize}
+    \end{columns}
+\end{frame}

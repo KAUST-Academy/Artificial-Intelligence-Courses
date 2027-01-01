@@ -1,0 +1,175 @@
+\section{Negative Weights and Bellman-Ford}
+\begin{frame}{One Negative Edge Breaks the Promise}
+\begin{center}
+\large $S\xrightarrow{2}A \qquad S\xrightarrow{5}B\xrightarrow{-6}A$
+\end{center}
+\begin{points}
+\item Think of an edge as a payment and a negative edge as a rebate. No cycle exists here.
+\item Dijkstra settles A at 2 before B at 5. A later offer from B totals $5-6=-1$, which the settled version discards.
+\item On the best route to A, the prefix to B is more expensive than the complete route. The last inequality in the proof fails.
+\end{points}
+\takeaway{A topological pass in the order S, B, A still works. Negative edges and cycles pose different questions.}
+\end{frame}
+
+\begin{frame}{Can We Add a Constant to Every Weight?}
+\begin{center}
+\begin{tabular}{lrrr}\toprule
+Route & Original cost & Add 6 per edge & New cost\\\midrule
+$S,A$ & 2 & 6 & 8\\
+$S,B,A$ & $-1$ & 12 & 11\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item An offset $c$ changes a walk with $k$ edges by $kc$. Comparing walks of different lengths can reverse the decision.
+\item Multiplication by a positive constant preserves the order, but it also preserves every negative sign.
+\item To handle signed costs on a general graph, allow labels to improve over several passes.
+\end{points}
+\end{frame}
+
+\begin{frame}{Why Count Edges on a Route?}
+\begin{points}
+\item Suppose no negative cycle is reachable from $s$. Any repeated vertex on a walk encloses a closed part of nonnegative cost.
+\item Remove that part. Endpoints stay the same and cost cannot rise. Repeating the operation leaves a simple path.
+\item A simple path on $V$ vertices has at most $V-1$ edges. That gives a finite budget for propagating exact distances.
+\end{points}
+\takeaway{A zero-cost cycle can give infinitely many cheapest walks. One simple representative still suffices for path recovery.}
+\end{frame}
+
+\begin{frame}{A Recurrence for a Limited Number of Edges}
+\begin{points}
+\item Let $D_j(v)$ be the minimum cost of a walk to $v$ with \textbf{at most} $j$ edges. Set $D_0(s)=0$ and $D_0(v)=\infty$ elsewhere.
+\item Either an old answer suffices or a final edge comes from a walk allowed one fewer edge:
+\[
+D_j(v)=\min\left(D_{j-1}(v),\min_{(u,v)\in E}
+          \{D_{j-1}(u)+w(u,v)\}\right).
+\]
+\item A minimum over no offers is infinity. Separate old and new arrays implement this equation exactly.
+\end{points}
+\takeaway{Writing improvements immediately can propagate information faster. Then a pass may already use paths longer than its pass number.}
+\end{frame}
+
+\begin{frame}{Bellman-Ford with an Early Stop}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+initialise $d,p$ from $s$\;
+\For{$j\leftarrow 1$ \KwTo $V-1$}{
+    $\mathit{changed}\leftarrow$ false\;
+    \For{each edge $(u,v)$}{
+        \lIf{\textsc{Relax}$(u,v)$}{$\mathit{changed}\leftarrow$ true}
+    }
+    \lIf{$\mathit{changed}=$ false}{\Return{$d,p$}}
+}
+\For{each edge $(u,v)$}{
+    \If{$d[u]\neq\infty$ \textbf{and} $d[u]+w(u,v)<d[v]$}{
+        \Return{reachable negative cycle}\;
+    }
+}
+\Return{$d,p$}\;
+\end{algorithm}
+\end{center}
+\column{.44\textwidth}
+\begin{points}
+\item Process the whole edge list even after one successful update.
+\item Without a change, all edge inequalities hold simultaneously. No further pass can improve a label.
+\item The last scan tests for a strict improvement from a reachable tail.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{An Edge Order That Delays the Answer}
+Scan $B\to T$ of cost 3, $A\to B$ of cost $-2$, $S\to A$ of cost 4 and $S\to T$ of cost 9, in that order.
+\begin{center}
+\begin{tabular}{lrrrrl}\toprule
+Pass & S & A & B & T & Last improvement\\\midrule
+0 & 0 & $\infty$ & $\infty$ & $\infty$ & none\\
+1 & 0 & 4 & $\infty$ & 9 & direct to T\\
+2 & 0 & 4 & 2 & 9 & B through A\\
+3 & 0 & 4 & 2 & 5 & T through B\\
+Test & 0 & 4 & 2 & 5 & none\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item During pass 2 the edge leaving B is scanned before B receives its first finite label.
+\item Processing $S,A,B,T$ in forward path order would deliver cost 5 in one pass.
+\end{points}
+\end{frame}
+
+\begin{frame}{What Each Pass Guarantees}
+\begin{points}
+\item Assume no reachable negative cycle. Fix a shortest path $s=v_0,v_1,\ldots,v_k$.
+\item \textbf{Claim.} After pass $j\leq k$, $d[v_j]$ is exact. The case $j=0$ is initialisation.
+\item At the start of pass $j$, the predecessor $v_{j-1}$ has an exact label by induction. It stays exact until its edge is scanned.
+\item Relaxing that edge makes $d[v_j]$ exact. Earlier progress in the same pass only helps.
+\end{points}
+\takeaway{Apply the claim to one simple shortest path per reachable vertex. All are complete after at most $V-1$ passes.}
+\end{frame}
+
+\begin{frame}{A Cycle That Reduces Cost Every Time}
+\begin{center}
+\includegraphics[width=.72\linewidth,height=.37\textheight,keepaspectratio]{images/shortest-paths-spanning-trees/cycle.pdf}
+\par{\scriptsize The two directed edges between A and B form a cycle of cost $-2$.\par}
+\end{center}
+\begin{points}
+\item Enter A for 4. Take $A\to B$ for 1 and $B\to A$ for $-3$. Each full turn lowers the cost by 2.
+\item From B the exit to T costs 2. With $k$ complete turns the total to T is $7-2k$. No finite minimum exists.
+\item S cannot be reached from this cycle. Its own distance remains zero.
+\end{points}
+\end{frame}
+
+\begin{frame}{Why the Extra Pass Detects a Negative Cycle}
+\begin{points}
+\item \textbf{If an improvement is possible}, the guarantee after $V-1$ passes has failed. Without a reachable negative cycle that guarantee was proved, so one must exist.
+\item \textbf{Conversely}, every vertex on a reachable cycle has a finite label by then. A simple path to it suffices for reachability even when its optimum is unbounded.
+\item If no cycle edge could improve, summing $d[v]\leq d[u]+w(u,v)$ around the cycle would cancel all the labels and give
+\[
+0\leq \sum_{(u,v)\text{ on cycle}}w(u,v).
+\]
+\end{points}
+\takeaway{A negative total contradicts this inequality. At least one edge must still offer a decrease.}
+\end{frame}
+
+\begin{frame}{Which Destinations Have No Finite Answer?}
+\begin{center}
+\begin{tabular}{lll}\toprule
+From S to cycle & From cycle to T & Effect of this cycle on T\\\midrule
+No & either & none\\
+Yes & no & none\\
+Yes & yes & unbounded below\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item A disconnected negative cycle cannot change the answer from S. Never add a weight to a finite machine sentinel standing for infinity.
+\item To flag affected vertices, collect heads of all still-improvable reachable edges after the standard passes. Traverse outgoing edges from these heads.
+\item Each reachable negative cycle supplies a head. Unaffected vertices already have exact labels, so a decrease cannot start or end in their region.
+\end{points}
+\end{frame}
+
+\begin{frame}{Charging for Repeated Scans}
+\begin{points}
+\item Initialisation costs $\Theta(V)$. For $E\geq1$, each full scan costs $\Theta(E)$. The general upper bound is $O(V+VE)$, including graphs with no edges.
+\item Without a reachable negative cycle, a shortest simple path uses at most $\min(V-1,E)$ edges. At most one more scan confirms that no label improves.
+\item Scan a directed chain backwards from its far end. Each pass advances one edge. Extra edges of sufficiently large positive weight cannot improve these paths.
+\item The chain forces $V-1$ passes, giving worst-case time $\Theta(VE)$ when $E\geq V-1$ and $V\geq2$.
+\end{points}
+\takeaway{A lower bound $\Omega(g)$ means the cost is at least $c\,g$ for a fixed $c>0$ on sufficiently large inputs of the stated family. The reverse chain supplies such a family for repeated scans.}
+\end{frame}
+
+\begin{frame}{Choose by the Edge Conditions}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Method & Sufficient conditions & Time with lists or edge array\\\midrule
+BFS & unit costs & $\Theta(V+E)$ for full traversal\\
+Topological pass & directed, acyclic & $\Theta(V+E)$\\
+Dijkstra, indexed heap & nonnegative weights & $O((V+E)\log V)$ for $V\geq2$\\
+Bellman-Ford & signed weights & $O(V+VE)$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item A timetable ordered strictly by time can allow credits and still admit a topological pass.
+\item Road lengths can include zero-length connections. Dijkstra still applies.
+\item With rebates and cycles, decide whether infinitely improving walks are meaningful before choosing how to report them.
+\end{points}
+\end{frame}

@@ -1,0 +1,117 @@
+\section{Repeated Questions}
+\begin{frame}{Two Histories, One Question}
+\begin{center}
+\begin{tabular}{lcll}\toprule
+Items by position & Target & Decisions about positions 2 and 3 & Still needed\\\midrule
+$(2,3,3,5)$ & 8 & take position 2, skip position 3 & 5\\
+$(2,3,3,5)$ & 8 & skip position 2, take position 3 & 5\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item In either case, positions 1 and 4 remain available. Choosing position 4 finishes either answer.
+\item Both histories ask the same feasibility question, even though the eventual lists of indices differ.
+\item Dynamic programming (DP) records a subproblem's answer so every caller asking that question can use it.
+\end{points}
+\end{frame}
+
+\begin{frame}{A State Needs a Precise Meaning}
+\begin{points}
+\item Fix nonnegative integer weights $a_1,\ldots,a_n$ and integer target $T\geq 0$. Select each position at most once.
+\item Decide from right to left. After decisions about positions $n$ down to $i+1$, only the first $i$ positions remain available.
+\item Define $F(i,s)$ to mean that some subset of positions $1$ through $i$ sums to \emph{exactly} $s$. The original question is $F(n,T)$.
+\end{points}
+\takeaway{Here $s$ is the amount still required from the prefix. Storing the sum already selected instead would change the base cases.}
+\end{frame}
+
+\begin{frame}{Why the Amount Alone Is Insufficient}
+\begin{center}
+\begin{tabular}{llll}\toprule
+State & Available weights & Answer & Reason\\\midrule
+$F(1,3)$ & 2 & false & only 0 and 2 possible\\
+$F(2,3)$ & 2, 3 & true & take position 2\\
+$F(2,6)$ & 2, 3 & false & even both give only 5\\
+$F(3,6)$ & 2, 3, 3 & true & take positions 2 and 3\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Saving an answer under the key 3 alone can mix a false answer with a true one. The prefix length belongs in the key.
+\item For a fixed input the pair $(i,s)$ determines all legal completions. Replacing the weights requires a fresh cache.
+\end{points}
+\end{frame}
+
+\begin{frame}{Splitting on the Last Available Item}
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\textbf{Skip position $i$}
+\begin{points}
+\item All chosen positions are smaller than $i$. The full amount $s$ must come from those positions.
+\item Ask $F(i-1,s)$.
+\end{points}
+\column{.49\textwidth}
+\textbf{Take position $i$}
+\begin{points}
+\item This is possible only when $a_i\leq s$, since the other weights cannot subtract anything.
+\item Ask $F(i-1,s-a_i)$. Removing position $i$ prevents taking it twice.
+\end{points}
+\end{columns}
+\takeaway{For $i>0$, $F(i,s)=F(i-1,s)$ \textbf{or} $\big(a_i\leq s$ \textbf{and} $F(i-1,s-a_i)\big)$. Evaluate the guard before indexing.}
+\end{frame}
+
+\begin{frame}{Boundaries with No Choices Left}
+\begin{points}
+\item $F(0,0)$ is true because the empty subset weighs zero. For $s>0$, $F(0,s)$ is false.
+\item $F(i,0)$ is true at every row. The empty subset remains available regardless of how many zero weights exist.
+\item When $a_i=0$, both dependencies are the same cell in row $i-1$. Feasibility stays unchanged even though there may be more witnesses.
+\item When $a_i>T$, the entire row simply copies its predecessor.
+\end{points}
+\takeaway{The table ranges over $0\leq i\leq n$ and $0\leq s\leq T$. A guard against negative indices is essential in a language where they wrap around.}
+\end{frame}
+
+\begin{frame}{Seeing the Overlap}
+\begin{center}
+\includegraphics[width=.85\linewidth,height=.48\textheight,keepaspectratio]{images/dynamic-programming-witnesses/dependencies.pdf}
+\par{\scriptsize Each arrow points to a required subproblem. The diagram expands the branch that skips position 4.\par}
+\end{center}
+\begin{points}
+\item For $(2,3,3,5)$, skipping 5 leaves $F(3,8)$. Taking exactly one of the two threes leaves $F(1,5)$ in either order.
+\item A recursive tree can ask that false question twice. A shared node needs one evaluation even when the answer is false.
+\end{points}
+\end{frame}
+
+\begin{frame}{Memoisation on Demand}
+\begin{columns}[T,onlytextwidth]
+\column{.54\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{prefix $i$, amount $s$, shared cache $M$}
+\lIf{$(i,s)\in M$}{\Return{$M[i,s]$}}
+\eIf{$i=0$}{
+  $b\leftarrow (s=0)$\;
+}{
+  $b\leftarrow$\textsc{Can}$(i-1,s)$\;
+  \If{$b=$ false \textbf{and} $a_i\leq s$}{
+    $b\leftarrow$\textsc{Can}$(i-1,s-a_i)$\;
+  }
+}
+$M[i,s]\leftarrow b$\;
+\Return{$b$}\;
+\end{algorithm}
+\end{center}
+\column{.42\textwidth}
+\begin{points}
+\item Start \textsc{Can}$(n,T)$ with an empty cache. A successful skip makes the take query unnecessary.
+\item Test membership separately from the stored Boolean. A known false answer is useful.
+\item Every dependency reduces $i$. A state finishes before another branch can need its cached answer.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What Memoisation Saves}
+\begin{points}
+\item Let $U$ count distinct states reached. Each uncached state makes at most two recursive calls. The total number of calls is at most $1+2U$.
+\item With expected constant-time dictionary access, this gives expected $O(U)$ time and $O(U+n+1)$ space including the active stack.
+\item At most $(n+1)(T+1)$ pairs are available. With every weight greater than $T$, only the skip chain of $n+1$ states is reached.
+\item A dense cache initialised in advance pays for its whole rectangle even when very few states are visited.
+\end{points}
+\end{frame}

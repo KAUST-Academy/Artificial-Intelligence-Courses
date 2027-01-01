@@ -1,0 +1,202 @@
+\section{Heap Order and Array Positions}
+
+\begin{frame}{Choosing the Next Job}
+    Three jobs are waiting for a processor. A larger priority key means a job should start sooner. The processor takes one job at a time.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lrrl}
+        \toprule
+        Job & Arrival position & Priority & Status \\
+        \midrule
+        A & 0 & 44 & Oldest \\
+        B & 1 & 90 & Highest priority \\
+        C & 2 & 72 & Latest \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item A first-in, first-out queue chooses A. A maximum-priority queue chooses B.
+        \item If a fourth job with key 81 arrives while B runs, the next choice is the new job. The order of removal depends on which jobs are waiting at each decision.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Operations on a Priority Queue}
+    A priority queue stores records with comparable keys. A maximum-priority queue selects a record with a largest key among those present.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lll}
+        \toprule
+        Operation & Result & Change in size \\
+        \midrule
+        Push a record & Record joins the queue & $+1$ \\
+        Peek at the maximum & Return a maximum record & $0$ \\
+        Extract the maximum & Return and remove a maximum record & $-1$ \\
+        Change a priority & Update one specified record & $0$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Peek and extract require a nonempty queue. An empty queue reports failure.
+        \item Equal keys permit several answers unless the contract includes a tie rule. A minimum-priority queue reverses the ordering.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Two Ways to Pay for the Maximum}
+    Suppose the array has a spare slot. The entries are distinct, and an extraction may reorder those left behind.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Unordered array}
+        \[
+            [44,90,72,81]
+        \]
+        \begin{itemize}\small
+            \item Push 65 by appending once.
+            \item With no extra index, finding the maximum requires scanning the entries.
+            \item Replace the winner with the last entry and shorten the array.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Array in ascending order}
+        \[
+            [44,72,81,90]
+        \]
+        \begin{itemize}\small
+            \item Push 65 by moving three entries right to make space.
+            \item The last entry gives the maximum directly.
+            \item Removing it leaves the others in order.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    One design pays linear cost to extract, the other can pay linear cost to push. A binary heap keeps just enough order to shorten both operations.
+\end{frame}
+
+\begin{frame}{The Shape of a Complete Binary Tree}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}[
+            level distance=0.91cm,
+            level 1/.style={sibling distance=3.1cm},
+            level 2/.style={sibling distance=1.55cm},
+            level 3/.style={sibling distance=0.775cm},
+            hp/.style={circle,draw=KAUSTblue,fill=KAUSTblue!8,minimum size=0.53cm,
+                       inner sep=0pt,font=\small},
+            vacancy/.style={hp,dashed,draw=KAred,fill=white,text=KAred}]
+            \node[hp]{0}
+            child{node[hp]{1}
+                child{node[hp]{3} child{node[hp]{7}} child{node[hp]{8}}}
+                child{node[hp]{4} child{node[hp]{9}} child{node[vacancy]{10}}}}
+            child{node[hp]{2} child{node[hp]{5}} child{node[hp]{6}}};
+        \end{tikzpicture}\par
+        {\scriptsize Circles show positions. The dashed position is the next vacancy.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A complete binary tree fills every level above the last. Its last level fills from left to right with no gaps.
+            \item Number the positions from zero in level order, left to right within a level.
+            \item For ten entries, the only place to add a leaf is position 10. The only leaf that can disappear without leaving a gap is position 9.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Max-Heap and Its Array}
+    \centering
+    \begin{tikzpicture}[
+        level distance=0.77cm,
+        level 1/.style={sibling distance=5.5cm},
+        level 2/.style={sibling distance=2.75cm},
+        level 3/.style={sibling distance=1.375cm},
+        hkey/.style={circle,draw=KAUSTblue,fill=KAUSTblue!8,minimum size=0.57cm,
+                     inner sep=0pt,font=\small},
+        selected/.style={draw=KAred,fill=KAred!9,text=KAred}]
+        \node[hkey]{90}
+        child{node[hkey]{72}
+            child{node[hkey]{44} child{node[hkey]{18}} child{node[hkey]{22}}}
+            child{node[hkey,selected]{65} child{node[hkey]{51}} child[missing]}}
+        child{node[hkey]{81} child{node[hkey]{39}} child{node[hkey]{53}}};
+        \foreach \idx/\val in {0/90,1/72,2/81,3/44,4/65,5/39,6/53,7/18,8/22,9/51}{
+            \node[font=\scriptsize,text=black!65] at (\idx-4.5,-3.0) {\idx};
+            \node[draw=KAUSTblue,fill=KAUSTblue!8,minimum width=0.93cm,
+                  minimum height=0.56cm,font=\small] at (\idx-4.5,-3.5) {\val};
+        }
+        \node[selected,minimum width=0.93cm,minimum height=0.56cm,font=\small]
+            at (-0.5,-3.5) {65};
+    \end{tikzpicture}\par
+    {\scriptsize Each parent key is at least as large as each child key. The node with key 65 occupies index 4.\par}
+    \begin{itemize}\small
+        \item The array holds the keys in level order. The indices encode the edges, so the representation needs no separate links between nodes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Finding Relatives by Index}
+    The root occupies position 0. The child positions occur in pairs after it, first the two for parent 0, then the two for parent 1, and so on.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{rrrr}
+        \toprule
+        Parent $i$ & Left $2i+1$ & Right $2i+2$ & Children present for $m=10$ \\
+        \midrule
+        0 & 1 & 2 & 2 \\
+        1 & 3 & 4 & 2 \\
+        4 & 9 & 10 & 1 \\
+        5 & 11 & 12 & 0 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item A computed child index must lie in $[0,m)$ before it can be read. Here $m$ is the number of active entries.
+        \item Inverting either child formula gives $\lfloor(j-1)/2\rfloor$ for the parent of $j>0$. For example, positions 7 and 8 both have parent 3. The root has no parent.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The First Leaf and the Last Parent}
+    An index $i$ has a child exactly when its left child exists. The condition $2i+1<m$ holds for the first $\lfloor m/2\rfloor$ positions.
+    \[
+        \underbrace{[0,\lfloor m/2\rfloor)}_{\text{internal nodes}}
+        \qquad
+        \underbrace{[\lfloor m/2\rfloor,m)}_{\text{leaves}}
+    \]
+    \begin{center}
+    \begin{tabular}{rlll}
+        \toprule
+        Size & Internal indices & Leaf indices & Last parent \\
+        \midrule
+        1 & none & 0 & none \\
+        9 & 0 through 3 & 4 through 8 & 3 \\
+        10 & 0 through 4 & 5 through 9 & 4 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    For $m\geq2$ the last parent is at $\lfloor m/2\rfloor-1$. Only an even, positive size can leave a parent with just one child.
+\end{frame}
+
+\begin{frame}{Height from the Occupied Positions}
+    Measure depth in edges from the root. A full level at depth $d$ has $2^d$ nodes and starts after $1+2+\cdots+2^{d-1}=2^d-1$ earlier positions.
+    \begin{center}
+    \begin{tabular}{rlll}
+        \toprule
+        Depth & Possible positions & Occupied for $m=10$ & Count \\
+        \midrule
+        0 & $[0,1)$ & 0 & 1 \\
+        1 & $[1,3)$ & 1, 2 & 2 \\
+        2 & $[3,7)$ & 3, 4, 5, 6 & 4 \\
+        3 & $[7,15)$ & 7, 8, 9 & 3 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    The last occupied position is $m-1$. For $m>0$ its depth $h$ satisfies
+    $2^h\leq m<2^{h+1}$. The tree height is therefore $\lfloor\log_2 m\rfloor$.
+\end{frame}
+
+\begin{frame}{Heap Order and Sorted Iteration}
+    A binary max-heap combines the complete shape with one local rule. For every nonroot position $j$, the parent key is at least $A[j]$.
+    \[
+        [90,\ \textcolor{KAred}{72},\ \textcolor{KAred}{81},\
+          44,\ 65,\ 39,\ 53,\ 18,\ 22,\ 51]
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item Follow the parent edges from any node to the root. The keys never decrease along this route. A maximum is therefore always at index 0.
+        \item Siblings may appear in either order. Reading from left to right encounters 72 before 81. Even the second largest key need not be at index 1.
+        \item In a min-heap each parent key is at most each child key. The same path argument puts a minimum at index 0.
+    \end{itemize}
+\end{frame}

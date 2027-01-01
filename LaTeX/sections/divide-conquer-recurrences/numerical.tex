@@ -1,0 +1,202 @@
+\section{Numerical Search and Euclid's Algorithm}
+
+\begin{frame}{Finding a Square That Fits}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item With $N$ identical tiles, what is the largest integer side
+        length $s$ of a complete square? Unused tiles are allowed.
+        \item The answer is the integer square root. Its exact contract is
+        \[
+            s^2\leq N<(s+1)^2,\qquad N,s\ \text{nonnegative integers}.
+        \]
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lrrrrrr@{}}
+            \toprule
+            Side length & 0 & 1 & 2 & 3 & 4 & 5 \\
+            Tiles required & 0 & 1 & 4 & 9 & 16 & 25 \\
+            Fits $N=15$ & yes & yes & yes & yes & no & no \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Feasibility changes at one boundary. A comparison of $m^2$
+    with $N$ rules out every candidate on one side of $m$.}
+\end{frame}
+
+\begin{frame}{Binary Search on a Numerical Predicate}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{nonnegative integer $N$}
+            \KwOut{largest integer $s$ with $s^2\leq N$}
+            $u\leftarrow 0$, $v\leftarrow N+1$\;
+            \While{$v-u>1$}{
+                $m\leftarrow u+\lfloor(v-u)/2\rfloor$\;
+                \eIf{$m^2\leq N$}{
+                    $u\leftarrow m$\;
+                }{
+                    $v\leftarrow m$\;
+                }
+            }
+            \Return{$u$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.4em}
+            \item Maintain $u^2\leq N<v^2$. Initially zero fits and
+            $N+1$ is too large, including when $N=0$.
+            \item While the gap is at least two, the midpoint lies strictly
+            between the endpoints. Each update preserves feasibility on
+            the left and infeasibility on the right.
+            \item At termination $v=u+1$. The invariant now states the
+            required contract exactly.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Tracing the Boundary for 27 Tiles}
+    \centering
+    \begin{tabular}{@{}rrrrl@{}}
+        \toprule
+        $u$ & $v$ & $m$ & $m^2$ & Update \\
+        \midrule
+        0 & 28 & 14 & 196 & Set $v=14$ \\
+        0 & 14 & 7 & 49 & Set $v=7$ \\
+        0 & 7 & 3 & 9 & Set $u=3$ \\
+        3 & 7 & 5 & 25 & Set $u=5$ \\
+        5 & 7 & 6 & 36 & Set $v=6$ \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item The endpoints 5 and 6 are consecutive. The square uses 25
+        tiles, leaving two unused. A sixth row and column would require 36.
+        \item A candidate equal to the exact square root must stay feasible.
+        Replacing $\leq$ with $<$ gives the wrong result at $N=25$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checking the Integer Boundary}
+    \begin{center}
+        \begin{tabular}{@{}lrrl@{}}
+            \toprule
+            Case & $N$ & $s$ & Certificate \\
+            \midrule
+            Empty budget & 0 & 0 & $0\leq0<1$ \\
+            One tile & 1 & 1 & $1\leq1<4$ \\
+            Below a square & 24 & 4 & $16\leq24<25$ \\
+            Exact square & 25 & 5 & $25\leq25<36$ \\
+            Above a square & 26 & 5 & $25\leq26<36$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item A gap of width $w$ falls to at most $\lceil w/2\rceil$.
+        The search uses at most $\lceil\log_2(N+1)\rceil$ midpoint tests.
+        \item An integer with many digits makes squaring more expensive.
+        This bound counts tests and assumes exact integer arithmetic.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Largest Common Group Size}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Two batches contain 84 and 30 parts. We need the same number
+        of parts per group, with no leftovers in either batch.
+        \item A positive integer $d$ divides $a$ if $a=kd$ for some
+        integer $k$. The \textbf{greatest common divisor} (GCD) of $a,b$
+        is the largest positive $d$ dividing both, provided at least one
+        input is nonzero.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            Divisors of 30 & $1,2,3,5,6,10,15,30$ \\
+            Those also dividing 84 & $1,2,3,6$ \\
+            Groups of six & $84=14\cdot6$ and $30=5\cdot6$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Euclid's algorithm finds the same answer by replacing a
+    pair of numbers with a smaller pair that has the same common divisors.}
+\end{frame}
+
+\begin{frame}{Why Taking the Remainder Works}
+    \begin{block}{Division with remainder}
+        For integers $a\geq0$ and $b>0$, write $a=qb+r$ with integer
+        quotient $q$ and $0\leq r<b$. The remainder $r$ is $a\bmod b$.
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item If $d$ divides both $a$ and $b$, then it also divides
+        $r=a-qb$, a difference of multiples of $d$.
+        \item If $d$ divides $b$ and $r$, then it divides $a=qb+r$.
+        The two pairs therefore have exactly the same common divisors.
+        \[
+            \gcd(a,b)=\gcd(b,a\bmod b).
+        \]
+        \item When the second input becomes zero, every positive divisor
+        of the first also divides zero. Thus $\gcd(a,0)=a$ for $a>0$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Euclid's Algorithm with Two Variables}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{nonnegative integers $a,b$}
+            \KwOut{greatest common divisor}
+            \While{$b>0$}{
+                $r\leftarrow a\bmod b$\;
+                $a\leftarrow b$\;
+                $b\leftarrow r$\;
+            }
+            \Return{$a$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.50\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.4em}
+            \item Compute the remainder before replacing $a$. Otherwise
+            both operands could be equal when the remainder is taken.
+            \item The second operand strictly decreases and stays
+            nonnegative. No remainder is taken with divisor zero.
+            \item If $a<b$, the first step exchanges the inputs because
+            $a\bmod b=a$.
+            \item For the special input $(0,0)$, use the programming
+            convention that the returned value is zero.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Trace with Uneven Decreases}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.49\textheight,keepaspectratio]{images/divide-conquer-recurrences/remainders.pdf}\par
+    {\scriptsize The new second operand is the remainder in each row. When it reaches zero the first operand is the answer.\par}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item The first remainder, 24, exceeds half of 30. The second
+        remainder, 6, is only a quarter of 24.
+        \item The number of divisions satisfies $D(a,b)=1+D(b,a\bmod b)$
+        for $b>0$, with $D(a,0)=0$. The shrink factor varies with the pair,
+        so the fixed split of the master method does not apply.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Halving Bound Every Two Divisions}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Let $b>0$ be the current second operand and let
+        $r=a\bmod b$. If $r\leq b/2$, one division already halves the
+        second operand or finishes the computation.
+        \item If $r>b/2$, then $r<b<2r$. Dividing $b$ by $r$ gives
+        quotient one, and the new remainder satisfies
+        \[
+            b\bmod r=b-r<b/2.
+        \]
+        \item At most two divisions reduce the second operand by at least
+        half. Starting with $b\geq1$, at most
+        $2(\lfloor\log_2 b\rfloor+1)$ divisions suffice.
+        \item For $b=30$ this upper bound is ten, while $(84,30)$ uses
+        three. The bound covers every nonnegative first operand.
+    \end{itemize}
+\end{frame}

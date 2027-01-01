@@ -1,0 +1,241 @@
+\section{Edge Cases and Invariants}
+
+\begin{frame}{A Tail Reference Makes Appending Cheap}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}
+            \node[refn] (h) at (0,1.15) {head};
+            \node[refn] (t) at (1.95,1.15) {tail};
+            \lnode{a}{0}{0}{31}
+            \lnode{b}{1.95}{0}{47}
+            \lnode[newn]{x}{3.9}{0}{58}
+            \draw[ptr] (h) -- (a);
+            \draw[ptr, black!40, densely dashed] (t) -- (b);
+            \draw[ptr, KAred] (t) -- ([xshift=-1mm]x.north);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[newlink] (b-n.center) -- (x.west);
+            \nilcell{x}
+            \node[note, text=KAred] at (3.0,0.28) {1};
+            \node[note, text=KAred] at (3.0,0.95) {2};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Appending 58: arrow 1 links the node, arrow 2 moves the tail. The new node was created with $\fld{next} = \nil$.\par}
+        \vspace{0.3em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item Without $\fld{tail}$ an append walks $n - 1$ steps. With it, the append needs three link writes and no step: $\fld{next}$ of the new node, and the two arrows above.
+            \item The list object now has three fields: $\fld{head}$, $\fld{tail}$ and $\fld{size}$.
+            \item Every other operation now has to keep the tail right. An insertion at the head of an empty list sets it, and an insertion after the last node moves it.
+        \end{itemize}
+        \end{minipage}
+        \column{0.44\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Append}$(L, v)$}{
+                $x \leftarrow$ new node with value $v$\;
+                $x.\fld{next} \leftarrow \nil$\;
+                \uIf{$L.\fld{head} = \nil$}{
+                    $L.\fld{head} \leftarrow x$\;
+                }
+                \Else{
+                    $L.\fld{tail}.\fld{next} \leftarrow x$\;
+                }
+                $L.\fld{tail} \leftarrow x$\;
+                $L.\fld{size} \leftarrow L.\fld{size} + 1$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \item In an empty list there is no last node to link from. The first branch covers this case.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Four Invariants of the List Object}
+    \begin{points}[0.35em]
+        \item A \textbf{representation invariant} is a statement about the fields that is true before and after every operation. For a list with head, tail and size:
+    \end{points}
+    \vspace{0.1em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}cL{6.6cm}L{5.6cm}@{}}
+        \toprule
+        & Invariant & What breaks it \\
+        \midrule
+        1 & $\fld{head} = \nil$ exactly when $\fld{tail} = \nil$ & removing the only node and updating just the head \\
+        2 & when the list is not empty, the walk from $\fld{head}$ ends at the node $\fld{tail}$ & removing the last node, or appending, without moving the tail \\
+        3 & $\fld{tail}.\fld{next} = \nil$ when the list is not empty & moving the tail before the new node is complete \\
+        4 & $\fld{size}$ is the number of nodes on the walk & an early return that skips the counter \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.3em]
+        \item An operation may break an invariant for a moment, between two of its lines. It must hold again when the operation returns.
+        \item A check walks the list once, in $\Theta(n)$. It is too slow for daily use and right for testing: run it after every operation of a short test.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Losing the Tail}
+    \centering
+    \begin{tikzpicture}
+        \node[refn] (h) at (-0.5,1.2) {head};
+        \node[refn] (t) at (0.75,1.2) {tail};
+        \lnode{a}{0}{0}{31}
+        \draw[ptr] (h) -- ([xshift=-1.5mm]a.north);
+        \draw[ptr] (t) -- ([xshift=1mm]a.north east);
+        \nilcell{a}
+        \node[note] at (0.2,-0.72) {one element};
+        \begin{scope}[xshift=4.6cm]
+            \node[refn] (h) at (-0.9,1.2) {head = \nil};
+            \node[refn] (t) at (0.75,1.2) {tail};
+            \lnode[oldn]{a}{0}{0}{31}
+            \draw[ptr, KAred] (t) -- ([xshift=1mm]a.north east);
+            \draw[semithick, black!35] (a-n.south west) -- (a-n.north east);
+            \node[note] at (0.2,-0.72) {after a removal that\\changes only the head};
+        \end{scope}
+        \begin{scope}[xshift=8.9cm]
+            \node[refn] (h) at (-0.9,1.2) {head = \nil};
+            \lnode[oldn]{a}{0}{0}{31}
+            \lnode[newn]{x}{2.0}{0}{47}
+            \node[refn] (t) at (2.0,1.2) {tail};
+            \draw[ptr, KAred] (t) -- (x);
+            \draw[oldlink] (a-n.center) -- (x.west);
+            \nilcell{x}
+            \node[note] at (1.1,-0.72) {after an append that\\tests the tail};
+        \end{scope}
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize A list with one element, then a faulty removal, then an append of 47 by a variant that tests $\fld{tail}$ instead of $\fld{head}$.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Removal.} $L.\fld{head} \leftarrow L.\fld{head}.\fld{next}$ gives \nil, which is right. The tail still refers to the removed node, and invariant 1 is broken.
+        \item \textbf{Nothing fails yet.} The list looks empty, and a walk from the head prints nothing.
+        \item \textbf{Append.} If this variant decides by $\fld{tail} \neq \nil$, it links 47 behind the removed node. The head stays \nil, so 47 is stored and can never be found.
+        \item The error shows one operation later than its cause. Testing the invariants after \textbf{each} operation finds the cause.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Removing the First Node Correctly}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Remove-First}$(L)$}{
+                \If{$L.\fld{head} = \nil$}{
+                    \textbf{error} ``the list is empty''\;
+                }
+                $v \leftarrow L.\fld{head}.\fld{value}$\;
+                $L.\fld{head} \leftarrow L.\fld{head}.\fld{next}$\;
+                \If{$L.\fld{head} = \nil$}{
+                    $L.\fld{tail} \leftarrow \nil$\;
+                }
+                $L.\fld{size} \leftarrow L.\fld{size} - 1$\;
+                \Return{$v$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The second test asks whether the list \textbf{has become} empty. It comes after the head has moved.
+            \item One or two link writes and no step: $\Theta(1)$.
+        \end{itemize}
+        \vspace{0.3em}
+        \centering
+        {\small
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Before & head after & tail after & size \\
+            \midrule
+            empty & error & error & 0 \\
+            31 & \nil & \nil & 0 \\
+            31, 47 & 47 & 47 & 1 \\
+            31, 47, 58 & 47 & 58 & 2 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Four lists that cover every branch.\par}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \item \textbf{Test set.} For each operation try an empty list, one element, two elements and a longer list. Most mistakes with links show in the first two.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why the Invariants Survive}
+    \begin{points}[0.5em]
+        \item \textbf{Claim.} If the four invariants hold before \opn{Remove-First} on a list that is not empty, they hold after it.
+        \item \textbf{One node.} Then head and tail are the same node, by invariant 2, and its next field is \nil, by invariant 3. The head becomes \nil, the test succeeds, and the tail becomes \nil. Invariant 1 holds, 2 and 3 say nothing about an empty list, and the size falls from 1 to 0.
+        \item \textbf{Two or more nodes.} The head moves to the second node, which exists. The walk from there is the old walk without its first node, so it still ends at the tail, whose next field was not changed. The walk is one node shorter, and the size falls by 1.
+        \item \textbf{Induction.} An empty list satisfies all four. If every operation preserves them, they hold after any sequence of operations.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{The proof has two cases because the program has two: a list that becomes empty, and a list that does not. A test set needs the same cases.}
+\end{frame}
+
+\begin{frame}{Removing the Last Node}
+    \centering
+    \begin{tikzpicture}
+        \node[refn] (h) at (0,1.1) {head};
+        \node[refn] (t) at (5.85,1.1) {tail};
+        \lnode{a}{0}{0}{31}
+        \lnode{b}{1.95}{0}{47}
+        \lnode{c}{3.9}{0}{58}
+        \lnode[oldn]{d}{5.85}{0}{63}
+        \node[refn, text=KAred] (p) at (3.9,1.1) {new tail};
+        \draw[ptr] (h) -- (a);
+        \draw[ptr] (t) -- (d);
+        \draw[ptr, KAred] (p) -- (c);
+        \draw[link] (a-n.center) -- (b.west);
+        \draw[link] (b-n.center) -- (c.west);
+        \draw[oldlink] (c-n.center) -- (d.west);
+        \draw[semithick, black!35] (d-n.south west) -- (d-n.north east);
+        \draw[flow, densely dotted] (0.1,-0.5) .. controls +(1.0,-0.5) and +(-1.0,-0.5) .. node[note, below] {$n - 2$ steps, $n \geq 2$} (3.8,-0.5);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The tail is known. The node in front of it is not.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item After the removal the tail must refer to node 58, and 58 needs $\fld{next} = \nil$. No field of node 63 leads back to 58.
+        \item The only way is a walk from the head: $\max(0, n - 2)$ steps, $\Theta(n)$. The tail reference does not help.
+        \item This is why a linked queue removes at the \textbf{head} and inserts at the \textbf{tail}. The other way round, every removal would walk the whole queue.
+        \item A workload that removes at both ends needs a second link in each node.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Doubly Linked Lists}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        \vspace{0.5em}
+        \begin{tikzpicture}[dn/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, minimum width=1.0cm, minimum height=0.72cm, font=\sffamily\small}]
+            \node[dn] (a) at (0,0) {31};
+            \node[dn, draw=black!35, fill=black!6, text=black!45] (b) at (2.4,0) {47};
+            \node[dn] (c) at (4.8,0) {58};
+            \node[refn] at (2.4,0.75) {x};
+            \draw[ptr, black!35, densely dashed] ([yshift=1.2mm]a.east) -- ([yshift=1.2mm]b.west);
+            \draw[ptr, black!35, densely dashed] ([yshift=-1.2mm]b.west) -- ([yshift=-1.2mm]a.east);
+            \draw[ptr, black!35, densely dashed] ([yshift=1.2mm]b.east) -- ([yshift=1.2mm]c.west);
+            \draw[ptr, black!35, densely dashed] ([yshift=-1.2mm]c.west) -- ([yshift=-1.2mm]b.east);
+            \draw[ptr, KAred] (a.north) .. controls +(0.6,1.25) and +(-0.6,1.25) .. node[note, above, text=KAred] {next} (c.north);
+            \draw[ptr, KAred] (c.south) .. controls +(-0.6,-1.05) and +(0.6,-1.05) .. node[note, below, text=KAred] {prev} (a.south);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Removing node $x$ with two writes: one next field and one prev field.\par}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Each node has a second field, $\fld{prev}$. A reference to a node is now enough to remove it:
+        \end{itemize}
+        \vspace{0.5em}
+        {\small \[ \begin{aligned} x.\fld{prev}.\fld{next} &\leftarrow x.\fld{next} \\ x.\fld{next}.\fld{prev} &\leftarrow x.\fld{prev} \end{aligned} \]}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item At either end one neighbour is missing, and head or tail is written in its place. Two sentinels remove these branches.
+            \item New invariant: $x.\fld{next}.\fld{prev} = x$ for every node with a successor.
+            \item \textbf{Price.} One more reference in each node, and up to four writes for each insertion.
+            \item Removal at both ends takes $\Theta(1)$.
+        \end{itemize}
+    \end{columns}
+\end{frame}

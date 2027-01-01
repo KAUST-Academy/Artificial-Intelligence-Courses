@@ -1,0 +1,142 @@
+\section{Choosing a Procedure}
+
+\begin{frame}{A Small Amount of Disorder}
+    Suppose a logging service usually receives events in order. A delayed record
+    can arrive up to three positions after its correct place.
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item State a precise assumption for the cost model. Each incoming record
+        has at most three strictly larger predecessors.
+        \item Pass $i$ then shifts at most $\min(i,3)$ records. With $n=100$ the
+        first two passes contribute at most $1+2$ shifts.
+        \item The other 97 passes contribute at most $97\cdot3=291$ shifts.
+        Thus $S\leq294$. The general bound $C\leq S+n-1$ gives $C\leq294+99=393$.
+    \end{itemize}
+    \caveat{A bound on network delay in seconds does not supply this assumption. Many events can fit in one second.}
+\end{frame}
+
+\begin{frame}{One Late Record Can Still Be Expensive}
+    After $n-1$ arrivals the prefix is ordered. A final ticket has the earliest time of all.
+    \[
+         [\,2,\ 3,\ \ldots,\ n\mid 1\,]\quad\longrightarrow\quad
+         [\,1,\ 2,\ 3,\ \ldots,\ n\,]
+    \]
+    \begin{itemize}\setlength\itemsep{0.55em}
+        \item Across the first $n-1$ arrivals there are zero shifts.
+        The final insertion alone needs $n-1$.
+        \item With $n=1000$ the total is just 999 shifts, but all 999 occur
+        while the final ticket waits.
+        \item A limit of 50 shifts per arrival fails here even though the average
+        over all arrivals is less than one shift.
+    \end{itemize}
+    \takeaway{A total work budget and a deadline on a single operation answer different questions.}
+\end{frame}
+
+\begin{frame}{An Alternative That Scans for the Minimum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$ of length $n$}
+            \KwOut{ordered sequence $B$}
+            mark every position unused\;
+            $B\gets$ empty sequence\;
+            \While{there is an unused position}{
+                scan unused positions from the left\;
+                choose the first minimum key\;
+                append that record to $B$\;
+                mark its position used\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\setlength\itemsep{0.5em}
+            \item On the four tickets, the first scan chooses D. The second chooses C.
+            A wins the remaining tie.
+            \item During a scan, replace the candidate only on a strictly smaller key.
+            This keeps the earliest unused record on equality.
+            \item The output grows by one and the unused set shrinks by one on every pass.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Trade Between Comparisons and Record Writes}
+    On a scan with $m$ unused positions, the first key sets the candidate.
+    The remaining $m-1$ keys each require one comparison.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lrrl@{}}
+            \toprule
+            Eight records & Comparisons & Record writes & Extra storage \\
+            \midrule
+            Insertion, ordered & 7 & 7 & One record and indices \\
+            Insertion, strictly decreasing & 28 & 35 & One record and indices \\
+            Scan for minima, either order & 28 & 8 & Output and used flags \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item The scan pays $7+6+\cdots+1=28$ comparisons even on an ordered input.
+        It writes each selected record once to a preallocated output.
+        \item The ledger excludes flag accesses and memory allocation. Include
+        these costs before making a claim about elapsed time.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Budget Can Reverse the Decision}
+    Consider the strictly decreasing eight-record case. Assign one unit to a key
+    comparison and four to a record write. Ignore flag and index work for this estimate.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.32}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            Procedure & Strictly decreasing & Already ordered \\
+            \midrule
+            Insertion & $28+4(35)=168$ & $7+4(7)=35$ \\
+            Scan for minima & $28+4(8)=60$ & $28+4(8)=60$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item The estimate favours scanning on decreasing keys and insertion on ordered keys.
+        \item If a second output array is unaffordable, the scanning procedure as
+        specified is infeasible, whatever its score.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sorting Again After a Change}
+    The desk corrects the key of one record in an otherwise sorted array.
+    \[
+        [1_D,\,2_C,\,4_A,\,4_B]\longrightarrow[1_D,\,2_C,\,4_A,\,\textcolor{KAred}{2_B}].
+    \]
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item The final record changed, so the first three still satisfy the
+        insertion precondition. One insertion shifts A and stops at C.
+        \item This gives $[1_D,2_C,2_B,4_A]$. For this pair, current order agrees
+        with receipt order.
+        \item If a correction creates a tie between records previously ordered by
+        different keys, their current positions may disagree with receipt order.
+        Store the original receipt position to resolve such ties.
+    \end{itemize}
+    \takeaway{Stability protects the order in the input presented to the sort. It cannot recover an earlier order that was discarded.}
+\end{frame}
+
+\begin{frame}{Defending the Desk's Choice}
+    \begin{center}
+        \renewcommand{\arraystretch}{1.28}
+        \begin{tabular}{@{}L{0.27\textwidth}L{0.31\textwidth}L{0.31\textwidth}@{}}
+            \toprule
+            Requirement & Evidence & Decision \\
+            \midrule
+            Preserve equal-time arrivals & Shift only larger keys & Accept stable insertion \\
+            Reuse the same array & One saved record and a few indices & No output array needed \\
+            Handle a short late suffix & A shift for each larger predecessor & Check the delay in positions \\
+            Guarantee a fixed limit on shifts per arrival & The earliest key may arrive last & Require a bound on the backlog \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    Before release, collect a trace of late arrivals. For each insertion, record
+    the number of earlier messages with a larger key. The largest count tests
+    the per-arrival budget on that trace.
+\end{frame}

@@ -1,0 +1,111 @@
+\section{Random Pivots and Expected Cost}
+
+\begin{frame}{Uniform Sampling of the Pivot}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Fix any input of $n$ distinct keys. In each active range,
+        choose a fresh uniform random index and move that record to the
+        front before partitioning.
+        \item If $k$ is the number of smaller keys, each value
+        $0,1,\ldots,n-1$ now has probability $1/n$ at the first split.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}llll@{}}
+            \toprule
+            Seven keys & Possible $k$ & Larger child size & Probability \\
+            \midrule
+            Extreme & 0 or 6 & 6 & $2/7$ \\
+            Near an end & 1 or 5 & 5 & $2/7$ \\
+            Near the middle & 2 or 4 & 4 & $2/7$ \\
+            Median & 3 & 3 & $1/7$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{The expectation is over pivot choices. The input can even
+    arrive in sorted order.}
+\end{frame}
+
+\begin{frame}{An Expected Cost Recurrence}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Write $E_n$ for the expected number of classifications on
+        $n$ distinct keys, with $E_0=E_1=0$. Condition on the first rank.
+        \[
+            E_n=n-1+\frac{1}{n}
+                \sum_{k=0}^{n-1}(E_k+E_{n-1-k})
+               =n-1+\frac{2}{n}\sum_{k=0}^{n-1} E_k .
+        \]
+        \item Both sums visit the same sizes in opposite orders. The pivot
+        choices within each subproblem remain uniform.
+        \item For two keys $E_2=1$. For three keys the median costs 2
+        classifications and either extreme costs 3. Thus
+        $E_3=(2+3+3)/3=8/3$.
+        \item Substituting the average child size into a nonlinear cost
+        would miss the extra work of the extreme splits.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The First Pivot Inside a Rank Interval}
+    \centering
+    \includegraphics[width=0.91\textwidth,height=0.37\textheight,keepaspectratio]{images/quicksort-sorting-bounds/pair_event.pdf}\par
+    {\scriptsize In sorted rank order, keys 2 and 6 share a five-key interval. Only the two endpoints cause this pair to be compared.\par}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item A pivot outside the interval sends both keys to the same
+        child. A pivot strictly inside separates them permanently.
+        \item If either endpoint is the first pivot from the interval,
+        partitioning compares it with the other endpoint.
+        \item All five keys have the same chance to be chosen first within
+        the interval. The pair is compared with probability $2/5$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summing the Pair Probabilities}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item For sorted ranks $i<j$, let $X_{ij}$ be 1 if the keys
+        are compared and 0 otherwise. The probability of comparison is
+        $2/(j-i+1)$.
+        \item The total is the sum of these indicators. Linearity of
+        expectation works even though the comparisons depend on one another.
+        \item Group the pairs by interval length $s=j-i+1$.
+        Exactly $n-s+1$ rank intervals have length $s$.
+        \[
+            E_n=\sum_{s=2}^{n}(n-s+1)\frac{2}{s}
+                =2(n+1)\sum_{s=2}^{n}\frac1s-2(n-1).
+        \]
+        \item With $H_n=\sum_{s=1}^n 1/s$, we have $E_n=2(n+1)H_n-4n$.
+        Since $H_n\sim\ln n$, the leading term is
+        $2n\ln n\approx 1.39\,n\log_2 n$, compared with $n\log_2 n$
+        for balanced splits.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Small Probability of Quadratic Work}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item A run has the maximum number of classifications if every
+        pivot is an extreme. At size $s\geq2$, either endpoint produces
+        that outcome with total probability $2/s$.
+        \[
+            \Pr(\text{all extreme})=
+            \frac{2}{n}\cdot\frac{2}{n-1}\cdots\frac{2}{2}
+            =\frac{2^{n-1}}{n!}.
+        \]
+        \item Here $n!$ is the product of integers from 1 through $n$.
+        For seven distinct keys the probability is $64/5040$, about
+        $1.27\%$. The run takes 21 classifications.
+        \item The expected count at seven is about 13.49. It describes
+        the mean over many pivot choices. A single run has an integer cost.
+    \end{itemize}
+    \takeaway{Uniform random pivots give expected $\Theta(n\log n)$ work
+    on distinct keys. The worst case remains $\Theta(n^2)$.}
+\end{frame}
+
+\begin{frame}{Reporting Variation Without Changing the Input}
+    \centering
+    \includegraphics[width=0.89\textwidth,height=0.44\textheight,keepaspectratio]{images/quicksort-sorting-bounds/pivot_distribution.pdf}\par
+    {\scriptsize Exact distribution on seven distinct keys, obtained by enumerating all $7!$ orders of pivot priority. The dashed line marks the mean.\par}
+    \begin{itemize}\small\setlength\itemsep{0.3em}
+        \item A uniform random priority order chooses the first remaining
+        key in each range. Each child's relative priority order is again uniform.
+        \item To estimate this distribution by sampling, hold the input
+        fixed, vary the random seed and report the spread and trial count.
+        A minimum time alone hides expensive runs.
+    \end{itemize}
+\end{frame}

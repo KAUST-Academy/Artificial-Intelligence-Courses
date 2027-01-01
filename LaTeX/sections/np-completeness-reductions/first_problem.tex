@@ -1,0 +1,55 @@
+\section{The First NP-Complete Problem}
+
+\begin{frame}{Satisfiability}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A \textbf{Boolean variable} is true or false. A formula joins variables with $\wedge$ (\textbf{and}), $\vee$ (\textbf{or}) and $\neg$ (\textbf{not}).
+            \item \textbf{Satisfiability (SAT).} Is there an assignment of the variables that makes the formula true?
+            \item A \textbf{literal} is $x$ or $\neg x$. A \textbf{clause} is a disjunction of literals.
+            \item \textbf{3-SAT.} The formula is a conjunction of clauses, and each clause has exactly three literals.
+            \item \textbf{SAT is in NP.} The certificate is the assignment. Insert the values and evaluate the formula once.
+            \item \textbf{Search:} $n$ variables have $2^n$ assignments.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \[ (a \vee b \vee c) \wedge (\neg a \vee \neg b \vee c) \wedge (a \vee \neg b \vee \neg c) \]}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}cccccl@{}}
+            \toprule
+            $a$ & $b$ & $c$ & & Clauses & Result \\
+            \midrule
+            0 & 0 & 0 & & 0, 1, 1 & false \\
+            0 & 1 & 1 & & 1, 1, 0 & false \\
+            1 & 1 & 0 & & 1, 0, 1 & false \\
+            1 & 0 & 0 & & 1, 1, 1 & \textbf{true} \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Four of the eight assignments. The last one is a certificate.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item Programs that solve SAT are used to check circuits and schedules. Many large formulas from practice are solved quickly. This does not contradict a hard worst case.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cook-Levin Theorem and a Chain of Reductions}
+    \centering
+    \begin{tikzpicture}
+        \node[box, draw=black!60, fill=black!5] (n) at (0,0) {every problem\\[-0.1em]in NP}; \node[box] (s) at (2.95,0) {SAT}; \node[box] (t) at (5.25,0) {3-SAT}; \node[box] (c) at (7.7,0) {CLIQUE}; \node[box, draw=KAred, fill=KAred!10] (v) at (10.85,0) {VERTEX-COVER};
+        \draw[flow] (n) -- (s); \draw[flow] (s) -- (t); \draw[flow] (t) -- (c); \draw[flow] (c) -- (v);
+        \node[note] at (1.75,-0.75) {Cook 1971\\Levin 1973}; \node[note] at (6.2,-0.72) {Karp 1972: 21 problems}; \node[note, text=KAred] at (9.0,-0.72) {proved here};
+    \end{tikzpicture}\\[0.3em]
+    \begin{points}[0.45em]
+        \item \textbf{Theorem} (Cook, Levin). SAT is NP-complete.
+        \item \textbf{Idea.} A verifier runs for a polynomial number of steps. Write its whole run on $(x, y)$ as a formula, with one variable for each bit of memory at each step. The bits of $y$ stay free. The formula can be satisfied exactly if some $y$ is accepted. Its length is polynomial in $|x|$.
+        \item \textbf{SAT $\red$ 3-SAT.} Use a new variable for the result of each part of the formula, and describe each part by short clauses. Fill up clauses that are too short: $(p \vee q)$ becomes $(p \vee q \vee z) \wedge (p \vee q \vee \neg z)$.
+        \item \textbf{3-SAT $\red$ CLIQUE.} One vertex for each literal in each of the $m$ clauses. Join two vertices if and only if they lie in different clauses and are not complementary, like $x$ and $\neg x$. A clique with $m$ vertices chooses one true literal in each clause.
+        \item The first step is the difficult one, since it treats all problems in NP at once. After it, \textbf{one reduction for each new problem} is enough. We use the result that CLIQUE is NP-complete.
+    \end{points}
+\end{frame}

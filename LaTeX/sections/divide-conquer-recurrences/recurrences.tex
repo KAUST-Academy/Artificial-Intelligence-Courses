@@ -1,0 +1,162 @@
+\section{Solving Cost Recurrences}
+
+\begin{frame}{One Child or Two}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Decision & Binary search & Recursive merge sort \\
+            \midrule
+            Smaller inputs followed & One range & Both halves \\
+            Local work & One probe & Merge all records \\
+            Work at size $n$ & $\Theta(1)$ & $\Theta(n)$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Count only writes to merge outputs. Write $W(n)$ for this
+        count on $n$ records. Exclude copies made at the base case,
+        so $W(0)=W(1)=0$.
+        \item For $n\geq 2$ the two calls sort disjoint ranges.
+        The parent writes each record once into its output.
+        \[
+            W(n)=W(\lfloor n/2\rfloor)+W(\lceil n/2\rceil)+n.
+        \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting Work in a Recursion Tree}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.55\textheight,keepaspectratio]{images/divide-conquer-recurrences/work_tree.pdf}\par
+    {\scriptsize Each circle shows local output writes. The leaves represent single records and contribute zero merge writes.\par}
+    \begin{itemize}\small\setlength\itemsep{0.25em}
+        \item A parent accounts only for its own merge. Counting the
+        complete cost of each subtree at every node would charge children repeatedly.
+        \item For $n=8$ the three merge levels each cost 8. The total is 24 writes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost at Each Depth}
+    \begin{itemize}
+        \item Suppose $n=2^h$ for an integer $h\geq 2$. Set the root depth
+        to zero. Every split creates two equally sized children.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}llll@{}}
+            \toprule
+            Depth & Calls & Records per call & Merge writes at depth \\
+            \midrule
+            $0$ & $1$ & $n$ & $n$ \\
+            $1$ & $2$ & $n/2$ & $n$ \\
+            $j<h$ & $2^j$ & $n/2^j$ & $2^j(n/2^j)=n$ \\
+            $h$ & $n$ & 1 & 0 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Leaves occur where $n/2^h=1$, so $h=\log_2 n$.
+        \item Exactly $h$ depths merge records. Hence $W(n)=nh=n\log_2 n$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Expanding the Recurrence Algebraically}
+    \begin{itemize}
+        \item For powers of two, replace both child terms by the same cost.
+        Expand one level at a time while keeping the number of copies visible.
+    \end{itemize}
+    \[
+        \begin{aligned}
+            W(n)&=2W(n/2)+n\\
+                &=2\bigl(2W(n/4)+n/2\bigr)+n=4W(n/4)+2n\\
+                &=8W(n/8)+3n\\
+                &=2^k W(n/2^k)+kn \quad (0\leq k\leq\log_2 n).
+        \end{aligned}
+    \]
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item The third line requires at least eight records. At the stopping
+        point $k=\log_2 n$, the unresolved term becomes $nW(1)=0$.
+        \item With one extra write per leaf, the same expansion gives
+        $n+n\log_2 n$. The base case changes the exact count.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Substitution as an Inductive Proof}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item \textbf{Claim.} For every power of two $n\geq1$, the merge
+        write count is exactly $n\log_2 n$. Substitution checks a proposed
+        expression inside the recurrence.
+        \item \textbf{Base.} The prediction $1\log_2 1=0$ agrees with the
+        single-record case.
+        \item \textbf{Step.} Assume the formula for $n/2$. Then
+        \[
+            \begin{aligned}
+                W(n)&=2W(n/2)+n\\
+                    &=2(n/2)\log_2(n/2)+n\\
+                    &=n(\log_2 n-1)+n=n\log_2 n.
+            \end{aligned}
+        \]
+        \item The inductive hypothesis applies to a smaller input.
+        Substituting the formula on the left as well would assume the claim.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing a Constant That Closes the Bound}
+    \begin{itemize}\setlength\itemsep{0.3em}
+        \item Suppose a time model gives $T(1)=d>0$ and
+        $T(n)\leq 2T(n/2)+cn$ for powers of two, with $c>0$.
+        \item The guess $T(n)\leq Cn\log_2 n$ fails at $n=1$ for any $C$.
+        Include a linear term to pay for the leaves.
+        \[
+            T(n)\leq Cn\log_2 n+dn.
+        \]
+        \item At $n=1$, $T(1)=d\leq C\cdot 1\cdot\log_2 1+d\cdot 1=d$.
+        \item Assuming this bound for $n/2$ gives
+        \[
+            T(n)\leq Cn(\log_2 n-1)+dn+cn
+              =Cn\log_2 n+dn+(c-C)n.
+        \]
+        \item Choosing $C\geq c$ makes the extra term nonpositive.
+        The result proves an upper bound. Counting mandatory writes
+        supplies a matching lower bound for this implementation.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Unequal Halves at Seven Records}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Depth & Sizes of calls at this depth & Merge writes \\
+            \midrule
+            0 & 7 & 7 \\
+            1 & 3, 4 & $3+4=7$ \\
+            2 & 1, 2, 2, 2 & $0+2+2+2=6$ \\
+            3 & 1, 1, 1, 1, 1, 1 & 0 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item The left child covers three records. Its first child is already
+        a leaf at depth 2, so only six records reach depth 3.
+        \item Thus $W(7)=20$. Charging
+        $7\lceil\log_2 7\rceil=21$ gives an upper bound with one spare write.
+        \item The bottom-up schedule can group the same seven records
+        differently. This tree describes the recursive split.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Bound for Every Positive Input Size}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item After $j$ balanced splits, each surviving range has size
+        $\lfloor n/2^j\rfloor$ or $\lceil n/2^j\rceil$. Halving either
+        rounded size stays within the next pair of bounds.
+        \item For $j<\lfloor\log_2 n\rfloor$, even the smallest range has at
+        least two records. Every record contributes a write at that depth.
+        \item At $j=\lceil\log_2 n\rceil$, even the largest range has size
+        at most one. No depth can charge more than $n$ writes.
+        \[
+            n\lfloor\log_2 n\rfloor\ \leq\ W(n)\
+            \leq\ n\lceil\log_2 n\rceil .
+        \]
+        \item The gap between the bounds is at most $n$. Both grow as
+        $\Theta(n\log n)$, giving the same tight bound for $W(n)$.
+    \end{itemize}
+\end{frame}

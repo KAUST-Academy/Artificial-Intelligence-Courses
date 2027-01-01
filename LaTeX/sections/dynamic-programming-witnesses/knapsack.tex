@@ -1,0 +1,125 @@
+\section{The 0/1 Knapsack}
+\begin{frame}{When Unused Capacity Is Allowed}
+\begin{columns}[T,onlytextwidth]
+\column{.37\textwidth}
+\begin{center}
+\begin{tabular}{rrr}\toprule
+Item & Weight & Value\\\midrule
+1 & 10 & 60\\
+2 & 20 & 100\\
+3 & 30 & 120\\\bottomrule
+\end{tabular}
+\end{center}
+\column{.59\textwidth}
+\begin{points}
+\item Pack a bag of capacity $W=50$. Each item must be taken whole or left behind. The goal is maximum total value.
+\item All three weigh 60. Taking items 1 and 2 weighs 30 and gives 160, leaving space for only 20 more.
+\item A legal packing can leave unused space. Filling the bag exactly is optional.
+\end{points}
+\end{columns}
+\takeaway{The state must distinguish the available capacity from the value earned. We optimise one subject to the other.}
+\end{frame}
+
+\begin{frame}{Defining the Value of a Prefix}
+\begin{points}
+\item Assume positive integer weights $w_i$, nonnegative values $v_i$ and nonnegative integer capacity $W$.
+\item Let $K[i,c]$ be the largest value achievable using the first $i$ items with total weight \emph{at most} $c$.
+\item With no items the empty packing has value 0 at every capacity. With no capacity, positive weights force an empty packing.
+\item Increasing capacity can never decrease the best value. Every previously feasible packing remains available.
+\end{points}
+\takeaway{At capacity 15 and with just item 1, the answer is 60 even though no packing weighs exactly 15.}
+\end{frame}
+
+\begin{frame}{The Take-or-Skip Recurrence}
+\[
+K[i,c]=
+\begin{cases}
+K[i-1,c] & w_i>c,\\
+\max\{K[i-1,c],\ v_i+K[i-1,c-w_i]\} & w_i\leq c.
+\end{cases}
+\]
+\begin{points}
+\item If item $i$ is excluded, the best available value comes from the same capacity one row above.
+\item If it fits and is taken, collect $v_i$ and leave $c-w_i$ for the earlier items. Both alternatives decrease $i$.
+\item An optimal packing that takes $i$ must have an optimal remainder. Replacing a weaker remainder by a better feasible one would improve the original packing.
+\end{points}
+\end{frame}
+
+\begin{frame}{Working Through the First Two Rows}
+\begin{center}
+\begin{tabular}{lrrrrrr}\toprule
+Available items & 0 & 10 & 20 & 30 & 40 & 50\\\midrule
+None & 0 & 0 & 0 & 0 & 0 & 0\\
+1 & 0 & 60 & 60 & 60 & 60 & 60\\
+1 and 2 & 0 & 60 & 100 & 160 & 160 & 160\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item At capacity 20, taking item 2 gives $100+K[1,0]=100$. Skipping it gives only 60.
+\item At capacity 30, taking it gives $100+K[1,10]=160$. No extra item remains to improve this value at 40 or 50.
+\item Only every tenth capacity is shown. The ordinary table includes all integer columns from 0 through 50.
+\end{points}
+\end{frame}
+
+\begin{frame}{The Choice at Capacity Fifty}
+\begin{center}
+\begin{tabular}{rrrr}\toprule
+Capacity $c$ & Skip item 3 & Take item 3 & $K[3,c]$\\\midrule
+20 & 100 & infeasible & 100\\
+30 & 160 & $120+0$ & 160\\
+40 & 160 & $120+60$ & 180\\
+50 & 160 & $120+100$ & 220\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item At 30, the most valuable individual item loses to the pair of smaller items. At 40 it belongs in the best packing.
+\item At 50 the best remainder after taking item 3 uses 20 units. It earns 100 from item 2.
+\end{points}
+\end{frame}
+
+\begin{frame}{Recovering the Packing Worth 220}
+\begin{center}
+\includegraphics[width=.84\linewidth,height=.48\textheight,keepaspectratio]{images/dynamic-programming-witnesses/packing.pdf}
+\par{\scriptsize Highlighted cells follow the optimal choices upward. Columns show selected capacities.\par}
+\end{center}
+\begin{points}
+\item $220>160$ forces item 3. Move to row 2 at capacity 20. There $100>60$ forces item 2. Skip item 1 at capacity zero.
+\item Check the packing directly. Its weight is $30+20=50$ and its value is $120+100=220$.
+\end{points}
+\end{frame}
+
+\begin{frame}{A Backtrace with Deterministic Ties}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{completed table $K$, capacity $W$}
+$c\leftarrow W$, $I\leftarrow [\,]$\;
+\For{each $i$ from $n$ down to $1$}{
+  \If{$K[i,c]>K[i-1,c]$}{
+    append $i$ to $I$\;
+    $c\leftarrow c-w_i$\;
+  }
+}
+reverse $I$\;
+\Return{$I$}\;
+\end{algorithm}
+\end{center}
+\column{.47\textwidth}
+\begin{points}
+\item A strict improvement must come from taking the item. Equality means the skip choice also attains the optimum.
+\item Throughout, the value already chosen plus the residual table value equals $K[n,W]$.
+\item At row zero no value remains. The recorded items realise the optimum in at most $n$ steps.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Feasible and Optimal Are Separate Claims}
+\begin{points}
+\item A list of distinct items with total weight at most $W$ and value 220 proves that the optimum is \emph{at least} 220.
+\item For these three items, the feasible pairs earn 160, 180 and 220. No singleton exceeds 120 and the triple is too heavy.
+\item For larger inputs, verify the boundaries and recurrence throughout the table. They establish an upper bound on every feasible packing.
+\item A one-row maximum update can overwrite an earlier value many times. The first-discovery rule for Boolean sums would preserve a possibly inferior choice.
+\end{points}
+\end{frame}

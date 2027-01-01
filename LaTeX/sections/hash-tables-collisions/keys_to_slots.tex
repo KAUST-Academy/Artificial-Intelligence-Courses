@@ -1,0 +1,140 @@
+\section{From Keys to Slots}
+
+\begin{frame}{Finding a Record by Its Key}
+    \begin{points}[0.5em]
+        \item A university stores 50,000 student records. A request gives a student number, and the record has to be found.
+    \end{points}
+    \vspace{0.2em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{4.2cm}L{3.7cm}L{4.9cm}@{}}
+        \toprule
+        Storage & One lookup, worst case & Adding a record \\
+        \midrule
+        unsorted array & 50,000 comparisons & write at the end \\
+        sorted array & 16 comparisons & move up to 50,000 records \\
+        array indexed by the key & 1 read & write one slot \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.45em]
+        \item The sorted array needs 16 comparisons because $2^{15} = 32{,}768 < 50{,}000 < 65{,}536 = 2^{16}$.
+        \item The last row finds the place by \textbf{calculation}. Nothing is searched, so the number of records does not matter.
+        \item A student number has more than five digits, and a name is not a number at all. We need a calculation that turns any key into a small index.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Dictionary Contract}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{2.0cm}L{4.75cm}@{}}
+            \toprule
+            Operation & Result \\
+            \midrule
+            insert\,$(k, v)$ & the pair is stored; if $k$ is present, its value becomes $v$ (an \textbf{update}) \\
+            search\,$(k)$ & the value of $k$, or ``not found'' \\
+            delete\,$(k)$ & the pair with key $k$ is removed \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize Keys are distinct. The abstract data type is called a dictionary, or a map.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item A search that finds its key is a \textbf{hit}. A search for a missing key is a \textbf{miss}. Their costs differ, so we count them separately.
+        \end{itemize}
+        \end{minipage}
+        \column{0.43\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The contract promises \textbf{no order}: no smallest key, no next key. This is what makes a fast implementation possible.
+            \item We count two events:
+            \begin{itemize}\small
+                \item a \textbf{probe}: one slot, or one node of a chain, is inspected;
+                \item a \textbf{key comparison}: a stored key is compared with $k$.
+            \end{itemize}
+            \item An empty slot costs a probe and no comparison. For long string keys the comparisons are the expensive part.
+            \item Computing the index costs constant time for a number. For a string it takes one step for each character.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Direct Addressing}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \foreach \i/\v in {0/,1/,2/A,3/,4/,5/B,6/,7/,8/C,9/} {
+                \ifx\v\empty\node[hole, minimum width=0.62cm] (s\i) at (0.62*\i,0) {};\else\node[slot, minimum width=0.62cm] (s\i) at (0.62*\i,0) {\v};\fi
+                \node[note] at (0.62*\i,-0.52) {\i};}
+            \foreach \i in {2,5,8} {\node[font=\sffamily\small, text=KAred] (k\i) at (0.62*\i,1.25) {key \i}; \draw[jump] (k\i) -- (s\i);}
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Keys 2, 5 and 8 with records A, B and C. The key is the index.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Insert, search and delete are one array access each: $\Theta(1)$ in the worst case.
+            \item Two keys never meet, because every key owns a slot.
+        \end{itemize}
+        \end{minipage}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The array needs a slot for every \textbf{possible} key, used or not.
+            \item \textbf{Good case.} The keys are the 256 values of a byte. An array of 256 counters is small and fast.
+            \item \textbf{Bad case.} The keys are ten-digit numbers, and 50,000 are in use. With 8 bytes for each slot, the array takes
+            \[ 10^{10} \times 8 \text{ bytes} = 80 \text{ GB}, \]
+            and one slot in 200,000 is used.
+            \item \textbf{Goal.} Keep the calculated index, and make the array about as large as the number of \textbf{stored} keys.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Hash Function Shrinks the Key Space}
+    \centering
+    \begin{tikzpicture}
+        \foreach \k/\y in {2/1.5, 9/0.75, 16/0, 5/-0.75} {\node[font=\sffamily\small] (k\k) at (0,\y) {\k};}
+        \node[note] at (0,2.05) {keys};
+        \node[stage, minimum width=2.6cm] (h) at (3.3,0.4) {$h(k) = k \bmod 7$};
+        \foreach \i in {0,...,6} {\node[hole, minimum width=1.0cm, minimum height=0.44cm] (s\i) at (7.2,1.7-0.44*\i) {}; \node[note, anchor=east] at (6.6,1.7-0.44*\i) {\i};}
+        \node[note] at (7.2,2.1) {slots};
+        \foreach \k in {2,9,16,5} {\draw[flow] (k\k.east) -- (h.west);}
+        \draw[jump] (h.east) -- (6.25,0.82);
+        \draw[flow] (h.east) -- (6.25,-0.5);
+        \node[note, anchor=west, text=KAred] at (7.9,0.82) {2, 9 and 16 all want slot 2};
+        \node[note, anchor=west] at (7.9,-0.5) {5};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Four keys and a table with seven slots.\par}
+    \vspace{0.2em}
+    \begin{points}[0.35em]
+        \item A \textbf{hash function} $h$ maps every key to an index from 0 to $m - 1$, where $m$ is the \textbf{capacity}, the number of slots. The array with its hash function is a \textbf{hash table}.
+        \item It has to be \textbf{deterministic}: the same key always gives the same slot. It should be quick to compute and use all slots about equally.
+        \item A \textbf{collision} occurs when two different keys have the same hash value: $h(2) = h(9) = h(16) = 2$.
+        \item The \textbf{load factor} $\alpha = n / m$ compares the number $n$ of stored keys with the number of slots.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Collisions Come Early}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{images/hash-tables-collisions/birthday.pdf}\\[0.1em]
+        {\scriptsize Keys placed independently, every slot equally likely. Exact values from the formula.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{They are certain} when there are more keys than slots: with $n > m$, two keys share a slot.
+            \item \textbf{They are likely} long before that. Key number $i + 1$ misses the $i$ used slots with probability $1 - i/m$, so
+            \[ P(\text{no collision}) = \prod_{i=0}^{n-1} \Bigl( 1 - \frac{i}{m} \Bigr). \]
+            \item With 101 slots, 13 keys have a collision with probability above $1/2$, at a load of 0.13. With 25 keys it is 0.96.
+            \item With 365 slots the number is 23 (the birthday problem).
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{A hash table needs a rule for collisions. A better function makes them rarer and cannot remove them.}
+\end{frame}

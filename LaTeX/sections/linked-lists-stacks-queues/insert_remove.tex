@@ -1,0 +1,272 @@
+\section{Inserting and Removing}
+
+\begin{frame}{Inserting at the Head}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}
+            \node[refn] (h) at (1.9,1.15) {head};
+            \lnode[newn]{x}{0}{0}{12}
+            \lnode{a}{1.9}{0}{31}
+            \lnode{b}{3.8}{0}{47}
+            \lnode{c}{5.7}{0}{58}
+            \draw[ptr] (h) -- (a);
+            \draw[newlink] (x-n.center) -- (a.west);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[link] (b-n.center) -- (c.west);
+            \nilcell{c}
+            \node[note, anchor=west] at (-0.4,-0.62) {1. the new node refers to the old first node};
+            \begin{scope}[yshift=-2.6cm]
+                \node[refn] (h) at (0,1.15) {head};
+                \lnode[newn]{x}{0}{0}{12}
+                \lnode{a}{1.9}{0}{31}
+                \lnode{b}{3.8}{0}{47}
+                \lnode{c}{5.7}{0}{58}
+                \draw[ptr, KAred] (h) -- (x);
+                \draw[link] (x-n.center) -- (a.west);
+                \draw[link] (a-n.center) -- (b.west);
+                \draw[link] (b-n.center) -- (c.west);
+                \nilcell{c}
+                \node[note, anchor=west] at (-0.4,-0.62) {2. head refers to the new node};
+            \end{scope}
+        \end{tikzpicture}
+        \column{0.44\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Insert-First}$(L, v)$}{
+                $x \leftarrow$ new node with value $v$\;
+                $x.\fld{next} \leftarrow L.\fld{head}$\;
+                $L.\fld{head} \leftarrow x$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Two link writes and no step, whatever the length of the list: $\Theta(1)$.
+            \item On an empty list the same lines give $x.\fld{next} = \nil$ and $L.\fld{head} = x$, which is correct.
+            \item In an array the same request moves all $n$ elements.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Order of the Two Assignments}
+    \centering
+    \begin{tikzpicture}
+        \node[refn] (h) at (0,1.15) {head};
+        \lnode[newn]{x}{0}{0}{12}
+        \lnode[oldn]{a}{2.6}{0}{31}
+        \lnode[oldn]{b}{4.5}{0}{47}
+        \lnode[oldn]{c}{6.4}{0}{58}
+        \draw[ptr, KAred] (h) -- (x);
+        \draw[newlink] (x-n.center) .. controls +(0.9,0.1) and +(0.9,1.3) .. ([xshift=2mm]x.north);
+        \draw[oldlink] (a-n.center) -- (b.west);
+        \draw[oldlink] (b-n.center) -- (c.west);
+        \draw[semithick, black!35] (c-n.south west) -- (c-n.north east);
+        \node[note, anchor=west] at (2.2,0.75) {no reference leads here any more};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The list after the two lines were exchanged.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item With $L.\fld{head} \leftarrow x$ first, the only reference to node 31 is overwritten. The next line then reads the \textbf{new} head: $x.\fld{next} \leftarrow L.\fld{head}$ makes the node refer to itself.
+        \item Three elements are lost, and a walk along the list never ends. Python reports neither.
+        \item \textbf{Rule.} Before overwriting a reference, make sure that the node it names can still be reached: store it in a variable or in the new node.
+        \item The same rule orders the assignments of every operation on linked structures.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Splice After a Known Node}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        \vspace{0.1em}
+        \begin{tikzpicture}
+            \node[refn] (p) at (1.95,1.1) {p};
+            \lnode{a}{0}{0}{31}
+            \lnode{b}{1.95}{0}{47}
+            \lnode{c}{5.1}{0}{63}
+            \draw[ptr] (p) -- (b);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[link] (b-n.center) -- (c.west);
+            \nilcell{c}
+            \node[note, anchor=west] at (-0.4,-0.62) {before};
+            \begin{scope}[yshift=-2.35cm]
+                \node[refn] (p) at (1.95,1.1) {p};
+                \lnode{a}{0}{0}{31}
+                \lnode{b}{1.95}{0}{47}
+                \lnode{c}{5.1}{0}{63}
+                \lnode[newn]{x}{3.45}{-1.25}{58}
+                \draw[ptr] (p) -- (b);
+                \draw[link] (a-n.center) -- (b.west);
+                \draw[oldlink] (b-n.center) -- (c.west);
+                \draw[newlink] (b-n.center) -- (x.north);
+                \draw[newlink] (x-n.center) -- (c.south);
+                \nilcell{c}
+                \node[note, anchor=west] at (-0.4,-0.62) {after};
+                \node[note, text=KAred] at (2.5,-0.82) {2};
+                \node[note, text=KAred] at (4.85,-0.82) {1};
+            \end{scope}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize Inserting 58 after the node that $p$ refers to. The numbers give the order of the writes.\par}
+        \column{0.44\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Insert-After}$(p, v)$}{
+                $x \leftarrow$ new node with value $v$\;
+                $x.\fld{next} \leftarrow p.\fld{next}$\;
+                $p.\fld{next} \leftarrow x$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Two link writes: $\Theta(1)$, and no other node is touched.
+            \item The operation needs the node \textbf{before} the gap. A reference to node 63 would not help, because 63 does not know its predecessor.
+            \item The third kind of place, before the head, has no node in front of it. It needs \opn{Insert-First}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Reference in Hand or Search First}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{images/linked-lists-stacks-queues/position_cost.pdf}\\[0.1em]
+        {\scriptsize One insertion into 1,000 elements, at position 1 or later.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item To insert at position $i$ of an array, $n - i$ elements move.
+            \item In the list, two writes do the work. For $i \geq 1$, finding node $i - 1$ takes $i - 1$ steps when only the head is known. Position 0 is the front and needs no search.
+            \item Averaged over all positions, both cost about $n/2$. The list wins only when the place is \textbf{already known}, or close to the head.
+            \item Known places occur often: the front of a queue, the top of a stack, the node that a loop is visiting.
+        \end{itemize}
+        \vspace{0.2em}
+        \takeaway{``Insertion into a linked list is $\Theta(1)$'' is a statement about the splice. State whether the search is included.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Removing the Node After a Known Node}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}
+            \node[refn] (p) at (1.95,1.1) {p};
+            \node[refn] (q) at (3.9,1.1) {q};
+            \lnode{a}{0}{0}{31}
+            \lnode{b}{1.95}{0}{47}
+            \lnode[oldn]{x}{3.9}{0}{58}
+            \lnode{c}{5.85}{0}{63}
+            \draw[ptr] (p) -- (b);
+            \draw[ptr, black!45] (q) -- (x);
+            \draw[link] (a-n.center) -- (b.west);
+            \draw[oldlink] (b-n.center) -- (x.west);
+            \draw[oldlink] (x-n.center) -- (c.west);
+            \draw[newlink] (b-n.center) .. controls +(0.3,-1.25) and +(-0.3,-1.25) .. (c.south);
+            \nilcell{c}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Removing 58. One link write takes the node out of the chain.\par}
+        \column{0.44\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Remove-After}$(p)$}{
+                \If{$p.\fld{next} = \nil$}{
+                    \textbf{error} ``nothing to remove''\;
+                }
+                $q \leftarrow p.\fld{next}$\;
+                $p.\fld{next} \leftarrow q.\fld{next}$\;
+                \Return{$q.\fld{value}$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item $q$ keeps the node reachable until its value has been returned.
+            \item The removed node still refers to 63. This is harmless, since nothing leads to it.
+            \item If 58 is the last node, $q.\fld{next}$ is \nil{} and $p$ becomes the last node. The line covers that case too.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Removing a Value: Two Variables Walk}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Remove-Value}$(L, v)$}{
+                $\fld{prev} \leftarrow \nil$;\ \ $p \leftarrow L.\fld{head}$\;
+                \While{$p \neq \nil$ and $p.\fld{value} \neq v$}{
+                    $\fld{prev} \leftarrow p$\;
+                    $p \leftarrow p.\fld{next}$\;
+                }
+                \uIf{$p = \nil$}{\Return{false}\;}
+                \uElseIf{$\fld{prev} = \nil$}{$L.\fld{head} \leftarrow p.\fld{next}$\;}
+                \Else{$\fld{prev}.\fld{next} \leftarrow p.\fld{next}$\;}
+                \Return{true}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item A search stops \textbf{at} the node, and the write belongs to the node \textbf{before} it. So a second variable follows one step behind.
+            \item \textbf{Invariant.} $\fld{prev}$ is the node in front of $p$, or \nil{} when $p$ is the head.
+        \end{itemize}
+        \vspace{0.3em}
+        \centering
+        {\small
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Remove from 31, 47, 58 & $\fld{prev}$ & $p$ & write \\
+            \midrule
+            31 (first) & \nil & 31 & head \\
+            47 (middle) & 31 & 47 & 31.next \\
+            58 (last) & 47 & 58 & 47.next \\
+            70 (missing) & 58 & \nil & none \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize The state when the loop ends, for the four kinds of place.\par}
+        \vspace{0.2em}
+        \begin{itemize}\small
+            \item At most $n$ steps and one write.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Sentinel Removes the Special Case}
+    \centering
+    \begin{tikzpicture}
+        \node[refn] (h) at (-1.9,0) {head};
+        \lnode[fill=black!12]{s}{0}{0}{}
+        \lnode{a}{2.1}{0}{31}
+        \lnode{b}{4.2}{0}{47}
+        \lnode{c}{6.3}{0}{58}
+        \draw[ptr] (h) -- (s.west);
+        \draw[link] (s-n.center) -- (a.west);
+        \draw[link] (a-n.center) -- (b.west);
+        \draw[link] (b-n.center) -- (c.west);
+        \nilcell{c}
+        \node[note] at (0.2,-0.6) {sentinel};
+        \node[refn] (h2) at (8.3,0) {head};
+        \lnode[fill=black!12]{e}{10.0}{0}{}
+        \draw[ptr] (h2) -- (e.west);
+        \nilcell{e}
+        \node[note] at (10.2,-0.6) {empty list};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize A list whose first node carries no element.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item A \textbf{sentinel} is a node that is always present and holds no element. Every real node now has a node in front of it.
+        \item Insertion and removal at the front become \opn{Insert-After} and \opn{Remove-After} of the sentinel. The branch $\fld{prev} = \nil$ disappears.
+        \item \textbf{Price.} One extra node for each list, and every walk has to start at $\fld{head}.\fld{next}$. With many short lists the extra nodes add up.
+        \item The sentinel changes no growth rate. It removes a branch in which mistakes are easily made.
+    \end{points}
+\end{frame}

@@ -1,0 +1,132 @@
+\section{Fractional Knapsack}
+
+\begin{frame}{Two Versions of One Problem}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}cccc@{}}
+            \toprule
+            Item & Weight $w$ & Value $v$ & Density $v / w$ \\
+            \midrule
+            1 & 10 & 60 & 6 \\
+            2 & 20 & 100 & 5 \\
+            3 & 30 & 120 & 4 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Capacity $W = 50$. All items together weigh 60.\par}
+        \vspace{0.8em}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Fractional-Knapsack}$(w, v, n, W)$}{
+                sort the items by falling density $v_i / w_i$\;
+                $\fld{room} \leftarrow W$;\ \ $\fld{total} \leftarrow 0$\;
+                \For{$i \leftarrow 1$ \KwTo $n$}{
+                    $a \leftarrow \min(w_i, \fld{room})$\;
+                    $\fld{total} \leftarrow \fld{total} + a \cdot v_i / w_i$\;
+                    $\fld{room} \leftarrow \fld{room} - a$\;
+                }
+                \Return{$\fld{total}$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{0/1 knapsack.} Each item is packed whole or left out. Think of sealed boxes.
+            \item \textbf{Fractional knapsack.} Any amount from 0 to $w_i$ of item $i$ may be packed, for a proportional part of its value. Think of rice, sand or metal powder.
+            \item \textbf{Density} is the value of one unit of weight. All values and weights are positive.
+            \item \textbf{Density rule.} Fill the bag with the item of the largest density, then with the next one, until the bag is full.
+            \item At most one item is cut. It is the last one that is packed.
+            \item \textbf{Cost:} $O(n \log n)$ for the sorting, then $\Theta(n)$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Packings of the Same Bag}
+    \centering
+    \begin{tikzpicture}[x=1cm,y=0.056cm]
+        \foreach \x/\t/\v in {0/{by density, fractions allowed}/240,4.4/{by density, whole items}/160,8.8/{best whole items}/220} {
+            \node[note] at (\x+0.9,61) {\t}; \node[note, font=\sffamily\small\bfseries] at (\x+0.9,-6) {value \v};}
+        \foreach \x in {0,4.4,8.8} {\foreach \y in {0,10,...,50} {\node[idx, anchor=east] at (\x-0.08,\y) {\y}; \draw[black!50] (\x-0.06,\y) -- (\x,\y);}}
+        \path[draw=black!60, fill=KAUSTblue!35] (0,0) rectangle node[font=\sffamily\scriptsize] {item 1} (1.8,10);
+        \path[draw=black!60, fill=KAUSTcyan!30] (0,10) rectangle node[font=\sffamily\scriptsize] {item 2} (1.8,30);
+        \path[draw=black!60, fill=KAred!18] (0,30) rectangle node[font=\sffamily\scriptsize, align=center] {2/3 of item 3} (1.8,50);
+        \path[draw=black!60, fill=KAUSTblue!35] (4.4,0) rectangle node[font=\sffamily\scriptsize] {item 1} (6.2,10);
+        \path[draw=black!60, fill=KAUSTcyan!30] (4.4,10) rectangle node[font=\sffamily\scriptsize] {item 2} (6.2,30);
+        \path[draw=black!40, densely dashed] (4.4,30) rectangle node[font=\sffamily\scriptsize, text=black!60] {20 empty} (6.2,50);
+        \path[draw=black!60, fill=KAUSTcyan!30] (8.8,0) rectangle node[font=\sffamily\scriptsize] {item 2} (10.6,20);
+        \path[draw=black!60, fill=KAred!18] (8.8,20) rectangle node[font=\sffamily\scriptsize] {item 3} (10.6,50);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Weight is the vertical axis. The capacity is 50.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Fractions:} $60 + 100 + \frac{2}{3} \cdot 120 = 240$. The bag is full.
+        \item \textbf{Whole items by the same rule:} items 1 and 2 give 160. Item 3 does not fit, and 20 units stay empty.
+        \item \textbf{Best whole items:} items 2 and 3 give 220. Item 1, with the largest density, is not in it.
+        \item The fractional optimum is an \textbf{upper bound}: every whole packing is also allowed there.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Density Rule Is Safe for Fractions}
+    \begin{points}[0.5em]
+        \item \textbf{Claim.} Let item 1 have the largest density, and let $a = \min(w_1, W)$. Some optimal packing contains the amount $a$ of item 1.
+        \item \textbf{Proof.} Take an optimal packing with the amounts $x_1, \ldots, x_n$. If it has free room, add more of any item that is left. So we may assume that it is full, or that it contains everything.
+        \item If $x_1 = a$, we are done. Otherwise $x_1 < a$, and the bag holds some other item $j$ with $x_j > 0$.
+        \item \textbf{Exchange.} Take out a small amount $\varepsilon = \min(a - x_1,\, x_j)$ of item $j$, and put in the same amount of item 1. The weight does not change. The value changes by
+        \[ \varepsilon \, \frac{v_1}{w_1} - \varepsilon \, \frac{v_j}{w_j} = \varepsilon \Bigl( \frac{v_1}{w_1} - \frac{v_j}{w_j} \Bigr) \geq 0 . \]
+        \item After each exchange either $x_1 = a$, or item $j$ has left the bag. So at most $n - 1$ exchanges are needed.
+        \item \textbf{The rest} is the same problem with the other items and the capacity $W - a$. Induction on $n$ completes the proof.\hfill$\square$
+    \end{points}
+\end{frame}
+
+\begin{frame}{Where the Proof Breaks for Whole Items}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item The exchange moves the \textbf{same weight} out and in. For whole items there is usually no such pair.
+            \item In the best bag, items 2 and 3 fill all 50 units. Item 1 weighs 10. To make room for it, a whole item of 20 or 30 has to leave.
+            \item That exchange loses $100 - 60 = 40$ or $120 - 60 = 60$.
+            \item \textbf{The greedy choice costs room.} Its weight decides which other items still fit, and the density does not show this.
+            \item So the two options ``take'' and ``leave'' must both be followed. One exact method is the table for the 0/1 knapsack, with $\Theta(n\,W)$ cells.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}L{2.1cm}L{1.6cm}L{1.7cm}@{}}
+            \toprule
+            & Fractional & 0/1 \\
+            \midrule
+            Density rule & optimal & can fail \\
+            An exact method & sort and fill & table over capacities \\
+            Time & $O(n \log n)$ & $\Theta(n\,W)$ \\
+            Example & 240 & 220 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.9em}
+
+        \takeaway{A small change of the rules, ``no cutting'', turns a problem for a sort into a problem for a table.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Small Repair with a Guarantee}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/greedy-algorithms-decision-problems/whole_items.pdf}\\[0.1em]
+        {\scriptsize Density rule for whole items against the best value. Weights and values from 1 to 50, capacity one third of the total weight and at least 50.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Typical inputs.} With many small items the loss is small. The mean is 97\% or more in all sizes tested.
+            \item \textbf{Bad inputs.} Let $W > 2$, and take two items with $(w, v) = (1, 2)$ and $(W, W)$. The rule packs the first one and gets 2. The best value is $W$.
+            \item \textbf{Repair.} Compare the greedy bag with the best single item that fits, and take the better one.
+            \item \textbf{Guarantee.} First remove items heavier than $W$. If all others fit, the bag is optimal. If not, stop at the first item that does not fit. The packed items and this one together are worth at least the fractional optimum, hence at least the best value. So one of the two parts is worth at least \textbf{half} of it.
+        \end{itemize}
+    \end{columns}
+\end{frame}

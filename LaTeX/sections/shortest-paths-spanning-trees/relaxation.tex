@@ -1,0 +1,143 @@
+\section{Route Costs and Relaxation}
+\begin{frame}{Which Route Gets a Parcel There First?}
+\begin{center}
+\includegraphics[width=.66\linewidth,height=.37\textheight,keepaspectratio]{images/shortest-paths-spanning-trees/routes.pdf}
+\par{\scriptsize Each arrow gives travel time in minutes. All trips start at S.\par}
+\end{center}
+\begin{points}
+\item A breadth-first search (BFS) minimises the number of links. It can return $S,A,T$ in two hops at a cost of $6+7=13$.
+\item The three-hop route $S,B,C,T$ costs $2+5+2=9$. Can one further stop reduce the time again?
+\item We want a cheapest route to \emph{each} destination, so the work on one route can serve another.
+\end{points}
+\end{frame}
+
+\begin{frame}{What the Distance Means}
+\begin{points}
+\item In a directed graph $G=(V,E)$, an edge $(u,v)$ has weight $w(u,v)$. Reverse travel needs its own edge. In cost bounds $V$ and $E$ denote the respective counts.
+\item A walk $v_0,\ldots,v_k$ costs $\sum_{j=1}^k w(v_{j-1},v_j)$. An empty walk at the source costs zero.
+\item Write $\delta(s,v)$ for the infimum of costs from $s$ to $v$. A finite minimum is attained by some path in a finite graph.
+\end{points}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Situation & Distance & Required result\\\midrule
+No walk & $+\infty$ & Unreachable\\
+Finite minimum & Real number & Cost and one path\\
+Arbitrarily cheap walks & $-\infty$ & Report unbounded cost\\\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Why a Cheapest Route Has Cheapest Prefixes}
+\begin{center}
+\large $s \ \xrightarrow{\quad a\quad}\ u \ \xrightarrow{\quad b\quad}\ t$
+\end{center}
+\begin{points}
+\item Suppose a shortest path to $t$ has prefix cost $a$ and remaining cost $b$.
+\item If a cheaper walk to $u$ cost $a'<a$, joining it to the same suffix would cost $a'+b<a+b$. This contradicts minimality.
+\item Hence a shortest path entering $v$ from $u$ satisfies
+\[
+\delta(s,v)=\delta(s,u)+w(u,v).
+\]
+\end{points}
+\takeaway{For any edge from a reachable vertex with finite distance, taking the edge gives an upper bound on the cost of reaching its head.}
+\end{frame}
+
+\begin{frame}{Change One Label at a Time}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\KwIn{edge $(u,v)$ and labels $d$}
+\If{$d[u]\neq\infty$}{
+    $a\leftarrow d[u]+w(u,v)$\;
+    \If{$a<d[v]$}{
+        $d[v]\leftarrow a$\;
+        $p[v]\leftarrow u$\;
+        \Return{true}\;
+    }
+}
+\Return{false}\;
+\end{algorithm}
+\end{center}
+\column{.50\textwidth}
+\begin{points}
+\item Initialise $d[s]=0$, all other labels to $\infty$ and every predecessor $p[v]$ to nil.
+\item \textsc{Relax} tries the route through $u$. A strict improvement replaces both the label and its last edge.
+\item Return whether anything changed. Equal costs keep the existing predecessor.
+\end{points}
+\end{columns}
+\takeaway{For $d[B]=2$, $d[A]=6$ and $w(B,A)=1$, the new label at A is 3 and the new predecessor is B.}
+\end{frame}
+
+\begin{frame}{A Trace of Successful Relaxations}
+\begin{center}
+\includegraphics[width=.8\linewidth,height=.46\textheight,keepaspectratio]{images/shortest-paths-spanning-trees/labels.pdf}
+\par{\scriptsize Each row follows one successful update. Shading marks the new entry.\par}
+\end{center}
+\begin{points}
+\item The route into C first uses B. The route through A then lowers the cost from 7 to 5.
+\item The last edge into T changes from $A\to T$ to $C\to T$. Its label falls from 10 to 7.
+\end{points}
+\end{frame}
+
+\begin{frame}{Two Facts That Survive Every Update}
+\begin{points}
+\item \textbf{Upper bound.} Each finite label is the cost of a walk that was available when the label was assigned. The initial zero uses the empty walk.
+\item Extending a known walk by one edge proves the same fact for a new label. Hence $d[v]\geq\delta(s,v)$ throughout.
+\item \textbf{Persistence.} Relaxation only lowers a label. Once it equals a finite shortest distance, the upper-bound property prevents further change.
+\end{points}
+\takeaway{If $d[u]$ is exact and $(u,v)$ is the next edge of a shortest path, relaxing it makes $d[v]$ exact. This is true even with negative weights.}
+\end{frame}
+
+\begin{frame}{Read the Predecessors in Reverse}
+\begin{center}
+\begin{tabular}{lrrrrr}\toprule
+Vertex & S & A & B & C & T\\\midrule
+Final distance & 0 & 3 & 2 & 5 & 7\\
+Predecessor & nil & B & S & A & C\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Check for an infinite label first. For a finite optimum, start at T and follow $T,C,A,B,S$. Reverse once.
+\item Check each edge in the forward direction. The total is $2+1+2+2=7$. The route to S itself contains one vertex.
+\item A simple path needs at most $V-1$ edges. A repeated vertex in a predecessor chain calls for investigation before reporting a route.
+\end{points}
+\end{frame}
+
+\begin{frame}{A Certificate for All Finite Distances}
+\begin{points}
+\item Check $d[s]=0$. For every finite label, check a predecessor path back to $s$ with equality $d[v]=d[p[v]]+w(p[v],v)$ on each step.
+\item Next check every edge with a finite tail:
+\[
+d[v]\leq d[u]+w(u,v).
+\]
+\item Along any walk from $s$ these inequalities add to give $d[v]\leq$ the walk cost. The witness supplies the opposite bound.
+\item An infinite label cannot be reachable. On a path to it the first edge from a finite to an infinite label would fail the check.
+\end{points}
+\end{frame}
+
+\begin{frame}{An Order That Works Even with Negative Edges}
+\begin{points}
+\item In a directed acyclic graph (DAG), every edge goes forward in a topological order. A cycle would make such an order impossible.
+\item Process the vertices in this order. For each vertex relax every outgoing edge. An unreachable vertex offers no finite route.
+\end{points}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Order & Outgoing weights & Label when processed\\\midrule
+S & A: 6,\ B: 2 & 0\\
+B & A: 1,\ C: 5 & 2\\
+A & C: 2,\ T: 7 & 3\\
+C & T: 2 & 5\\
+T & none & 7\\\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Why One Topological Pass Suffices}
+\begin{points}
+\item Induct over the order. Every predecessor of $v$ has already sent its best offer. The source needs only its initial zero because no path can return to it.
+\item If $v$ is reachable and differs from the source, a last edge of a shortest path has already been relaxed from an exact label. Otherwise $d[v]$ remains infinite.
+\item Replacing $w(A,C)=2$ by $-4$ changes the labels at C and T to $-1$ and 1. The vertex order stays valid.
+\end{points}
+\takeaway{Topological ordering, initialisation and one scan of all lists take $\Theta(V+E)$ time. The signs of the weights play no role in the proof.}
+\end{frame}

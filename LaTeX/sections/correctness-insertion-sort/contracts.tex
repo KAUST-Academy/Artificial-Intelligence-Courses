@@ -1,0 +1,161 @@
+\section{A Contract for Sorting}
+
+\begin{frame}{Two Arrivals at the Same Minute}
+    Four check-in messages reach a desk in the order shown. Network delays can
+    change the order in which messages arrive.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{clcl}
+        \toprule
+        Receipt position & Ticket & Check-in minute & Destination \\
+        \midrule
+        0 & A & 4 & North \\
+        1 & C & 2 & East \\
+        2 & B & 4 & South \\
+        3 & D & 1 & West \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    The desk serves the earliest check-in first. It breaks a tie by receipt order.
+    D goes first, then C. Of the two minute-4 tickets, A arrived before B.
+    \takeaway{The promised service order is D, C, A, B. Each destination must travel with its ticket.}
+\end{frame}
+
+\begin{frame}{The Problem and the Procedure}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{The problem}
+        \begin{itemize}\setlength\itemsep{0.55em}
+            \item Input consists of any finite sequence of check-in records.
+            \item Output must satisfy the service rule for every allowed input.
+            \item One particular sequence, such as the four tickets, is an \textbf{instance}.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \textbf{An algorithm}
+        \begin{itemize}\setlength\itemsep{0.55em}
+            \item An algorithm specifies executable steps for solving the problem.
+            \item One candidate repeatedly finds the first remaining record of minimum time and removes it.
+            \item Another maintains a sorted group and inserts each new record into it.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.7em}
+    \takeaway{Two procedures can produce the same order while inspecting very different numbers of records.}
+\end{frame}
+
+\begin{frame}{Keys, Records and Comparisons}
+    Write $4_A$ for the whole record of ticket A. Its \textbf{key} is the integer 4.
+    The letter identifies the record and plays no part in a key comparison.
+    \[
+       [4_A,\,2_C,\,4_B,\,1_D]\quad\longrightarrow\quad [1_D,\,2_C,\,4_A,\,4_B].
+    \]
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item A comparison asks whether one key exceeds another.
+        For the two fours, both strict comparisons are false.
+        \item Assume a consistent ordering. If $x\leq y$ and $y\leq z$, then $x\leq z$.
+        This transitivity lets one comparison settle several positions.
+        \item If a check-in time is missing, a policy must specify how to treat it.
+        Here every record has a valid integer time.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Conditions on the Output}
+    Let $A$ be the input and $B$ the result. Write $k(r)$ for the key of record $r$.
+    \begin{enumerate}\setlength\itemsep{0.6em}
+        \item \textbf{Order.} Every adjacent pair is nondecreasing:
+        \[
+             k(B[j-1])\leq k(B[j])\qquad (1\leq j<n).
+        \]
+        \item \textbf{Preservation.} The output is a permutation of the input.
+        Each original record occurs exactly as often as before.
+        \item \textbf{Stability.} If two input records have equal keys, the earlier
+        record in the input precedes the other in the output.
+    \end{enumerate}
+    \vspace{0.35em}
+    \takeaway{The precondition describes legal inputs. These three postconditions describe an acceptable result.}
+\end{frame}
+
+\begin{frame}{Outputs That Pass Only Part of the Contract}
+    For input $[4_A,2_C,4_B,1_D]$, check each proposed result.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Output & Ordered & Records preserved & Equal pair in order \\
+            \midrule
+            $[1_D,2_C,4_A,4_B]$ & Yes & Yes & Yes \\
+            $[1_D,2_C,4_B,4_A]$ & Yes & Yes & \textcolor{KAred}{No} \\
+            $[1_D,4_A,2_C,4_B]$ & \textcolor{KAred}{No} & Yes & Yes \\
+            $[1_D,2_C,4_A,4_A]$ & Yes & \textcolor{KAred}{No} & B missing \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item A check of the minutes alone accepts three rows.
+        \item The length and the sum of the keys also agree in the last row. A lost
+        record can have the same key as the one that replaced it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Positions and Half-Open Ranges}
+    \begin{center}
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{rcccc}
+            Position & 0 & 1 & 2 & 3 \\
+            \midrule
+            Input & \cellcolor{KAUSTblue!14}$4_A$ &
+            \cellcolor{KAUSTblue!14}$2_C$ & $4_B$ & $1_D$ \\
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Positions start at zero. A sequence of length $n$ ends at position $n-1$ when it is nonempty.
+        \item $A[l:r]$ denotes positions from $l$ up to, but excluding, $r$.
+        The shaded prefix $A[0:2]$ has length two. $A[2:2]$ is empty.
+        \item $A[0:i]$ and $A[i:n]$ together cover the sequence once.
+        Position $i$ belongs to the second part when $i<n$.
+    \end{itemize}
+    \takeaway{A boundary can equal $n$ even though there is no record at position $n$.}
+\end{frame}
+
+\begin{frame}{Operations on a Sequence}
+    A sequence is an \textbf{abstract data type}. Its contract describes the
+    operations and their effects. Storage is a separate decision.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Operation & Requirement & Effect \\
+            \midrule
+            Read position $j$ & $0\leq j<n$ & Return the record at $j$ \\
+            Replace at $j$ & $0\leq j<n$ & Change one position, keep length \\
+            Insert before $j$ & $0\leq j\leq n$ & Add one record, increase length \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Use an array of $n$ positions. Sorting can read or replace any valid position.
+        \item To grow a sorted prefix inside that array, take the next record out
+        temporarily. Its position supplies the space for the insertion.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Tests That Expose Different Mistakes}
+    \begin{center}
+        \renewcommand{\arraystretch}{1.27}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Input & Expected result & What the case probes \\
+            \midrule
+            $[\,]$ & $[\,]$ & Reading an absent first key \\
+            $[3]$ & $[3]$ & Stopping without an insertion \\
+            $[2,1]$ & $[1,2]$ & Reaching the left boundary \\
+            $[2_A,2_B]$ & $[2_A,2_B]$ & Crossing equal keys \\
+            $[1,3,2]$ & $[1,2,3]$ & Stopping inside a prefix \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item A single wrong result refutes a claim about every legal input.
+        \item Passing these cases leaves larger sizes open. A proof must explain
+        why the steps work for an arbitrary prefix length.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,183 @@
+\section{Enumerating Subsets}
+\begin{frame}{Which Jobs Fit Exactly?}
+\begin{points}
+\item Three independent jobs take 5, 3 and 2 minutes. Choose a subset that fills exactly five minutes. Each job may be used at most once.
+\item Taking the first job works. Skipping it also works if we take both remaining jobs. Changing their execution order gives the same subset.
+\item Label jobs by \textbf{position}. Two separate jobs of the same duration can be selected independently.
+\end{points}
+\takeaway{For $n$ items with weights $a_1,\ldots,a_n$, seek indices $I\subseteq\{1,\ldots,n\}$ such that $\sum_{j\in I}a_j=T$.}
+\end{frame}
+
+\begin{frame}{Three Different Output Contracts}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Question & Output for $(5,3,2)$ and $T=5$ & When to stop\\\midrule
+Does a solution exist? & True & First success\\
+Give one witness & $\{1\}$ or $\{2,3\}$ & First saved success\\
+Give every witness & $\{1\}$ and $\{2,3\}$ & All branches resolved\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item A witness lets another person check the answer directly by verifying distinct indices and summing the selected weights.
+\item If the search returns false, there is no witness to inspect. Its justification must account for every possible choice.
+\end{points}
+\end{frame}
+
+\begin{frame}{A Binary Decision for Each Position}
+\begin{center}
+\begin{tabular}{cccccl}\toprule
+$b_1$ & $b_2$ & $b_3$ & Selected positions & Total & Status\\\midrule
+1&1&1&$\{1,2,3\}$&10&too high\\
+1&0&0&$\{1\}$&5&exact\\
+0&1&1&$\{2,3\}$&5&exact\\
+0&0&0&$\varnothing$&0&too low\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item A 1 includes an item. A 0 excludes it permanently on this path. Both decisions move to the next position.
+\item A prefix of length $i$ fixes the first $i$ decisions. It represents $2^{n-i}$ possible completions.
+\end{points}
+\end{frame}
+
+\begin{frame}{What Belongs in a Call?}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\textbf{Local values}
+\begin{points}
+\item $i$ counts positions decided. The next weight is $a_{i+1}$ when $i<n$.
+\item $s$ is the current total. A child receives a new number. Returning restores the caller's value automatically.
+\end{points}
+\column{.49\textwidth}
+\textbf{Shared objects}
+\begin{points}
+\item The weights and target are read-only throughout the search.
+\item The list $I$ of included positions changes on a take branch. Remove the appended position before exploring its sibling.
+\end{points}
+\end{columns}
+\takeaway{At entry $I\subseteq\{1,\ldots,i\}$ and $s=\sum_{j\in I}a_j$. Two calls with the same $i,s$ may have different lists.}
+\end{frame}
+
+\begin{frame}{Listing All Exact Subsets}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{decided count $i$, total $s$, list $I$}
+\If{$i=n$}{
+  \lIf{$s=T$}{emit a copy of $I$}
+  \Return{}\;
+}
+$j\leftarrow i+1$\;
+append $j$ to $I$\;
+\textsc{List}$(j,s+a_j,I)$\;
+remove the last index from $I$\;
+\textsc{List}$(j,s,I)$\;
+\end{algorithm}
+\end{center}
+\column{.46\textwidth}
+\begin{points}
+\item Start \textsc{List}$(0,0,[\,])$. Include first, then exclude. Check the sum only after all decisions.
+\item When $i=n$, return even if the sum misses. There is no item $n+1$.
+\item Every child reduces $n-i$ by one. Termination holds for negative weights and zeros too.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Full Tree for Three Jobs}
+\begin{center}
+\includegraphics[width=.85\linewidth,height=.5\textheight,keepaspectratio]{images/recursive-backtracking-pruning/full.pdf}
+\par{\scriptsize Each node shows the current total. Take the next job on the left and skip it on the right.\par}
+\end{center}
+\begin{points}
+\item The two green leaves have paths $100$ and $011$. Both produce 5 from different sets of jobs.
+\item The left child of the root already totals 5. The full search still explores all four completions under that child.
+\end{points}
+\end{frame}
+
+\begin{frame}{Tracing the Change Between Siblings}
+\begin{center}
+\begin{tabular}{llll}\toprule
+Event & Decisions & $I$ & $s$\\\midrule
+Take job 1 & $1$ & $[1]$ & 5\\
+Take job 2 & $11$ & $[1,2]$ & 8\\
+Finish both choices for job 3 & $11$ & $[1,2]$ & 8\\
+Undo job 2 and skip it & $10$ & $[1]$ & 5\\
+Take job 3 & $101$ & $[1,3]$ & 7\\
+Undo job 3 and skip it & $100$ & $[1]$ & 5\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Forgetting to remove job 2 leaves $I=[1,2]$ on the skip branch, although the local total is back at 5.
+\item Checking the sum of the returned indices catches this error even if the reported total is correct.
+\end{points}
+\end{frame}
+
+\begin{frame}{Two Branches Give Complete Coverage}
+\begin{points}
+\item Fix a call and consider all subsets extending its prefix. If no items remain, there is just one completion to check.
+\item Otherwise every completion either contains $i+1$ or omits it. The two families are disjoint and their union covers all completions.
+\item By induction on the remaining length, each child checks every member of its own family exactly once.
+\item Filtering at a leaf emits exactly the completions whose total equals $T$. The empty prefix therefore finds all witnesses without duplication.
+\end{points}
+\end{frame}
+
+\begin{frame}{Equal Weights Still Have Different Indices}
+\begin{center}
+\begin{tabular}{clll}\toprule
+Decisions & Positions & Values & Sum\\\midrule
+$1110$ & $1,2,3$ & $2,3,3$ & 8\\
+$0101$ & $2,4$ & $3,5$ & 8\\
+$0011$ & $3,4$ & $3,5$ & 8\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item For $(2,3,3,5)$, positions 2 and 3 are interchangeable in value. The first solution needs both of them.
+\item Removing repeated values before searching would lose a valid sum of three items. Storing only value lists would merge the last two witnesses.
+\end{points}
+\end{frame}
+
+\begin{frame}{An Exact Total with Decisions Left}
+\begin{points}
+\item Take weights $(5,0,0)$ and target 5. Taking the first item reaches the target immediately.
+\item An existence query can stop because it may skip every remaining item. Enumeration must still distinguish $100,101,110,111$.
+\item At target zero, the empty subset is already a witness. Requiring a nonempty subset changes the acceptance test.
+\item With no items at all, the root is a leaf. It succeeds exactly when $T=0$ under the usual contract.
+\end{points}
+\takeaway{A correct stopping rule depends on the requested output, even for the same weights and target.}
+\end{frame}
+
+\begin{frame}{Counting All Calls}
+\begin{columns}[T,onlytextwidth]
+\column{.44\textwidth}
+\begin{center}
+\begin{tabular}{rrr}\toprule
+Items & Leaves & Calls\\\midrule
+0&1&1\\
+1&2&3\\
+2&4&7\\
+3&8&15\\
+10&1,024&2,047\\\bottomrule
+\end{tabular}
+\end{center}
+\column{.52\textwidth}
+\begin{points}
+\item With $m$ decisions left, $C(0)=1$ and $C(m)=1+2C(m-1)$.
+\item Level $i$ has $2^i$ prefixes. Summing all levels gives
+\[
+C(n)=\sum_{i=0}^n2^i=2^{n+1}-1.
+\]
+\item Only $n+1$ calls lie on one active path.
+\end{points}
+\end{columns}
+\takeaway{With constant-time arithmetic and list edits, counting success at the leaves takes $\Theta(2^n)$ time and $O(n+1)$ working space.}
+\end{frame}
+
+\begin{frame}{The Price of Returning the Witnesses}
+\begin{points}
+\item For $n$ zeros and $T=0$, every one of the $2^n$ subsets succeeds. A list of all answers must represent each separately.
+\item Fix an index. Half the subsets contain it because the other $n-1$ decisions are free. Copying all index lists writes $n2^{n-1}$ entries for $n\geq 1$.
+\item This output alone takes $\Omega(n2^n)$ time. Here $\Omega(g)$ means a lower bound of $cg$ for some constant $c>0$ on sufficiently large inputs.
+\end{points}
+\takeaway{Streaming answers can reduce storage. It still takes time to write every requested entry.}
+\end{frame}

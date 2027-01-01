@@ -1,0 +1,137 @@
+\section{Deletion and Tombstones}
+
+\begin{frame}{A Word Counter in Seven Slots}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}lclll@{}}
+        \toprule
+        Word & Fold, $m = 7$ & Slots probed & Action & Counts after \\
+        \midrule
+        \texttt{to} & 4 & 4 & insert & to 1 \\
+        \texttt{be} & 3 & 3 & insert & be 1, to 1 \\
+        \texttt{or} & 6 & 6 & insert & be 1, to 1, or 1 \\
+        \texttt{not} & 4 & 4, 5 & compare with \texttt{to}, insert & be 1, to 1, not 1, or 1 \\
+        \texttt{to} & 4 & 4 & update & be 1, to 2, not 1, or 1 \\
+        \texttt{be} & 3 & 3 & update & be 2, to 2, not 1, or 1 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The words of ``to be or not to be'' with base 31 and linear probing. Counts are listed in slot order.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item The words \texttt{to} and \texttt{not} collide in slot 4. The stored key decides: \texttt{not} differs from \texttt{to}, so the path goes on to slot 5.
+        \item Six words need 7 probes and 3 key comparisons. An update never uses a new slot.
+        \item Listing the table gives the words in slot order, which is neither the order of the text nor the alphabet.
+        \item To remove a word whose count drops to 0, the table needs a \textbf{deletion}. In an array without links this is the hardest of the three operations.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Deleting 9 Hides 16}
+    \centering
+    \begin{tikzpicture}
+        \foreach \y/\op in {0/{after inserting 2, 9, 16}, -1.35/{slot 3 made empty}} {
+            \node[font=\sffamily\small, anchor=east] at (-0.8,\y) {\op};
+            \foreach \i in {0,...,6} {\node[hole] at (0.9*\i,\y) {};}
+            \node[slot] at (1.8,\y) {2};
+            \node[slot] at (3.6,\y) {16};
+        }
+        \node[slot] at (2.7,0) {9};
+        \foreach \i in {0,...,6} {\node[note] at (0.9*\i,0.52) {\i};}
+        \draw[KAred, very thick] (2.25,-1.68) rectangle (3.15,-1.02);
+        \draw[jump] (1.0,-0.62) -- (1.65,-0.98);
+        \draw[jump] (1.85,-1.01) .. controls +(0.15,0.27) and +(-0.15,0.27) .. (2.6,-1.01);
+        \node[note, anchor=east, text=KAred] at (1.0,-0.62) {search 16};
+        \node[note, anchor=west, text=KAred] at (6.2,-1.35) {slot 3 is empty: ``not found''};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Linear probing at capacity 7. The key 16 is still in slot 4.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item A search may stop at an empty slot because no slot \textbf{on the path} has been emptied since the insertion. The deletion breaks this condition.
+        \item The key 16 passed slot 3 when it was inserted, because 9 was there. Now its path is cut. The key is stored and cannot be found.
+        \item No error is reported. Later, an insertion of 16 would use slot 3, and the table would hold the key twice.
+        \item Chaining does not have this problem. Removing a node relinks the chain, and the remaining keys stay reachable.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A Tombstone Keeps the Path Open}
+    \centering
+    \begin{tikzpicture}
+        \foreach \y/\op in {0/{after deleting 9}, -1.35/{after inserting 23}} {
+            \node[font=\sffamily\small, anchor=east] at (-0.8,\y) {\op};
+            \foreach \i in {0,...,6} {\node[hole] at (0.9*\i,\y) {};}
+            \node[slot] at (1.8,\y) {2};
+            \node[slot] at (3.6,\y) {16};
+        }
+        \node[dead] at (2.7,0) {del};
+        \node[fresh] at (2.7,-1.35) {23};
+        \foreach \i in {0,...,6} {\node[note] at (0.9*\i,0.52) {\i};}
+        \node[note, anchor=west] at (6.2,0) {search 16: slots 2, 3, 4, found};
+        \node[note, anchor=west] at (6.2,-1.35) {probed 2, 3, 4, 5, stored in slot 3};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Linear probing at capacity 7. The grey slot is a tombstone.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item A \textbf{tombstone} is a third slot state: \gone. It says that a key was here and that the path goes on.
+        \item \textbf{Search} walks past a tombstone. Here 16 needs 3 probes and 2 key comparisons, since the tombstone is probed and no key is compared.
+        \item \textbf{Insert} may reuse the first tombstone on its path. It first has to follow the path to an empty slot, or through all $m$ slots if none is empty, because the key may be stored further along.
+        \item \textbf{Delete} finds the key with a search and replaces the pair by the marker.
+        \item The marker must differ from every key and from ``empty''. In Python a separate object, compared with \texttt{is}, does this.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Insertion with Tombstones}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Insert}$(T, k, v)$}{
+                $f \leftarrow$ none\;
+                \For{$i \leftarrow 0$ \KwTo $m - 1$}{
+                    $j \leftarrow (h(k) + i) \bmod m$\;
+                    \uIf{$T[j]$ is \free}{
+                        \lIf{$f$ is none}{$f \leftarrow j$}
+                        \textbf{break}\;
+                    }
+                    \uElseIf{$T[j]$ is \gone}{
+                        \lIf{$f$ is none}{$f \leftarrow j$}
+                    }
+                    \ElseIf{$T[j].\fld{key} = k$}{
+                        $T[j].\fld{value} \leftarrow v$; \Return\;
+                    }
+                }
+                \lIf{$f$ is none}{\textbf{error} ``the table is full''}
+                $T[f] \leftarrow (k, v)$; $T.\fld{size} \leftarrow T.\fld{size} + 1$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.45\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item $f$ remembers the first slot that can be used: a tombstone, or the empty slot at the end of the path.
+            \item \textbf{Mistake.} Storing at the first tombstone at once. With 9 deleted, an insertion of 16 would fill slot 3 and leave the old 16 in slot 4.
+            \item \textbf{Invariant.} For every stored key, no slot on its path before it is \free. Each key is stored once.
+            \item An insertion fills a slot and a deletion writes a tombstone. Neither creates an \free{} slot, so the invariant survives.
+            \item \textbf{Test set.} Insert, update, hit, miss, delete, search beyond the tombstone, insert again, and a full table.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Tombstones Cost Probes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.61\textheight,keepaspectratio]{images/hash-tables-collisions/tombstones.pdf}\\[0.1em]
+        {\scriptsize Linear probing, 504 keys in 1,009 slots. Each replacement deletes a random key and inserts a new one. Mean of 10 tables, 400 missing keys each.\par}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The number of stored keys never changes: $\alpha$ stays at 0.5. The cost of a miss still rises from 2.4 to 79.9 probes.
+            \item \textbf{Reason.} A miss ends only at an \textbf{empty} slot. Each replacement can use one up, and none comes back. If none is left, a miss probes all $m$ slots: $\Theta(m)$.
+            \item The load that matters is
+            \[ \frac{\text{stored keys} + \text{tombstones}}{m} . \]
+            \item \textbf{Repair.} When this value passes a limit below 1, build the table again from the stored keys. The capacity may stay the same.
+            \item After the rebuild a miss needs about 2.5 probes again.
+        \end{itemize}
+    \end{columns}
+\end{frame}

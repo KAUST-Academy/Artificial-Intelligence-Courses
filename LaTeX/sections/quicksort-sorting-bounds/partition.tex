@@ -1,0 +1,185 @@
+\section{Partitioning Around Equal Keys}
+
+\begin{frame}{When Several Keys Equal the Pivot}
+    \begin{center}
+        \begin{tabular}{@{}llll@{}}
+            \toprule
+            Input & \multicolumn{3}{l}{$[4_a,7,4_b,2,5,1,4_c]$ with pivot key 4} \\
+            \midrule
+            Rule & Left group & Finished & Right group \\
+            \midrule
+            Move equals right & $2,1$ & $4_a$ & $7,4_b,5,4_c$ \\
+            Finish equals together & $2,1$ & $4_a,4_b,4_c$ & $7,5$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Subscripts identify records. The table shows group membership only.
+        \item The first rule uses Lomuto partitioning with $<$ in place of
+        the $\leq$ test in Cormen et al., section 7.1, so ties go right.
+        \item On $n$ equal keys, always sending the other equals to one side
+        gives a one-sided chain even if the pivot index is random.
+        \item A \textbf{three-way partition} finishes every equal key
+        together. Only the strictly smaller and larger groups need sorting.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Four Regions During a Three-Way Partition}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.38\textheight,keepaspectratio]{images/quicksort-sorting-bounds/regions.pdf}\par
+    {\scriptsize At this point the next key to classify is 5. The final 7 already belongs to the greater region.\par}
+    \begin{itemize}\small\setlength\itemsep{0.3em}
+        \item Use a half-open range $[l,r)$ and save the pivot value $p$.
+        Move its record to $l$. Set $a=l$, $i=l+1$ and $b=r$.
+        \item Maintain keys $<p$ in $[l,a)$, keys $=p$ in $[a,i)$
+        and keys $>p$ in $[b,r)$. The unknown range is $[i,b)$.
+        \item The initial equal region contains the pivot alone.
+        The first and last regions are empty.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Updates That Preserve the Regions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{$A[l:r]$, key function $k$, pivot at $l$}
+            \KwOut{equal range $[a,b)$}
+            $p\leftarrow k(A[l])$\;
+            $a\leftarrow l$, $i\leftarrow l+1$, $b\leftarrow r$\;
+            \While{$i<b$}{
+                \uIf{$k(A[i])<p$}{
+                    swap $A[a]$ and $A[i]$\;
+                    $a\leftarrow a+1$, $i\leftarrow i+1$\;
+                }
+                \uElseIf{$k(A[i])>p$}{
+                    $b\leftarrow b-1$\;
+                    swap $A[i]$ and $A[b]$\;
+                }
+                \Else{$i\leftarrow i+1$\;}
+            }
+            \Return{$(a,b)$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.4em}
+            \item \textbf{Smaller.} The swap moves one equal record to $i$.
+            Both new positions are known, so advance both boundaries.
+            \item \textbf{Larger.} The swap puts a large key into its
+            final region. The incoming record can still be unknown.
+            Keep $i$ fixed.
+            \item \textbf{Equal.} Extend the equal group by one.
+            \item Each pass classifies one key. An implementation with
+            two binary tests can perform two tests in a single pass.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Trace with Three Copies of the Pivot}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.57\textheight,keepaspectratio]{images/quicksort-sorting-bounds/partition_trace.pdf}\par
+    {\scriptsize Each row shows the state after the indicated action. White cells are still unknown.\par}
+    \begin{itemize}\small\setlength\itemsep{0.2em}
+        \item Moving 7 to the right brings $4_c$ into the same index.
+        Advancing $i$ prematurely would leave that record untested.
+        \item After six classifications $i=b=5$. The equal range is $[2,5)$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Progress, Preservation and Stability}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item \textbf{Progress.} Each update reduces $b-i$ by exactly one.
+        The initial width is $r-l-1$, so the loop performs precisely that
+        many classifications.
+        \item \textbf{Preservation.} Every move exchanges two positions.
+        All original records survive. The region invariant at $i=b$
+        places each group on the correct side of the equal range.
+        \item \textbf{Stability.} Track the labels attached to key 4.
+        \[
+            4_a,\ 4_b,\ 4_c \qquad\longrightarrow\qquad 4_b,\ 4_a,\ 4_c .
+        \]
+        \item Those records are already in the finished group. No child
+        call will change their order. This in-place partition can therefore
+        produce an unstable sort.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Quicksort Around a Finished Middle}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$ and range $[l,r)$}
+            \KwOut{same range in sorted order}
+            \If{$r-l\geq 2$}{
+                $j\leftarrow\mathrm{Choose}(l,r)$\;
+                swap $A[l]$ and $A[j]$\;
+                $(a,b)\leftarrow\mathrm{Partition}(A,l,r)$\;
+                $\mathrm{QuickSort}(A,l,a)$\;
+                $\mathrm{QuickSort}(A,b,r)$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.4em}
+            \item The pivot index $j$ must lie in $[l,r)$.
+            Calling with $[0,n)$ sorts the whole array.
+            \item Empty and singleton ranges are already sorted.
+            Otherwise $b-a\geq1$, so both children are smaller.
+            \item By induction the children become sorted permutations.
+            Their keys lie strictly on opposite sides of the equal group,
+            so the complete range is sorted.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{How Many Records Leave the Recursion}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Let $u,e,v$ count smaller, equal and larger records in a range
+        of size $n=u+e+v$. With $e\geq1$, the classification cost is
+        \[
+            C(n)=n-1+C(u)+C(v)\qquad(n\geq2).
+        \]
+        \item The trace on seven keys finishes three copies of 4. Two
+        remaining ranges of length two need one classification each.
+        The total is $6+1+1=8$.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Seven records & First pass & Children combined & Total \\
+            \midrule
+            All equal & 6 & 0 & 6 \\
+            Three fours in the trace & 6 & 2 & 8 \\
+            Distinct, median at every split & 6 & 4 & 10 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Keeping the Call Stack Small}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item A direct implementation can suspend one call for every
+        level on an extreme path. The array partition itself uses only
+        constant extra space, but the call stack can grow linearly.
+        \item Recurse on the smaller child and process the larger child
+        by changing the current range inside a loop.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Child sizes & Recursive call & Continue in current call \\
+            \midrule
+            0 and 99 & Skip empty range & 99 \\
+            20 and 79 & 20 & 79 \\
+            49 and 50 & 49 & 50 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{Every nested call receives at most half its parent's records.
+    The stack now uses $O(\log n)$ space even when the work is quadratic.}
+\end{frame}

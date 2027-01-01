@@ -1,0 +1,222 @@
+\section{Linear and Binary Search}
+
+\begin{frame}{Two Questions About Stored Data}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{2.7cm}L{4.9cm}L{4.9cm}@{}}
+        \toprule
+        & Search by key & Pattern matching \\
+        \midrule
+        Given & $n$ records and a key $x$ & a text of $n$ characters and a pattern of $m$ characters \\
+        Example & Which loan has the number 45? & Where does ``binary'' occur in this book? \\
+        Answer & an index, or ``missing'' & every position at which the pattern starts \\
+        What can be prepared & the records: sort or hash them & the pattern: study it before reading the text \\
+        Unit of cost & one key comparison & one character comparison \\
+        \bottomrule
+    \end{tabular}}\\[0.8em]
+    \begin{points}[0.45em]
+        \item Both problems have a simple method that looks at everything in order. The question is what \textbf{preparation} buys, and when it pays.
+        \item The cost of preparation is always counted separately from the cost of a query. Only the sum for a given number of queries decides.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Contract of a Search}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.4em}
+        \begin{tikzpicture}
+            \foreach \v [count=\i from 0] in {31,12,47,12,8,31} {
+                \node[chr, minimum width=0.9cm, font=\sffamily\small] (c\i) at (0.9*\i,0) {\v};
+                \node[idx] at (0.9*\i,-0.45) {\i};}
+            \node[good, minimum width=0.9cm, font=\sffamily\small] at (0.9,0) {12};
+            \node[note] (q) at (0.9,1.05) {query 12: index 1};
+            \draw[flow] (q) -- (0.9,0.3);
+            \node[note] at (3.9,1.05) {query 50: $-1$};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Six records in order of arrival.\par}
+        \vspace{0.6em}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Linear-Search}$(A, n, x)$}{
+                \For{$i \leftarrow 0$ \KwTo $n - 1$}{
+                    \lIf{$A[i] = x$}{\Return{$i$}}
+                }
+                \Return{$-1$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Contract.} Return the smallest index $i$ with $A[i] = x$, or $-1$ if there is none.
+            \item ``Find 12'' alone is ambiguous here, since 12 occurs twice. Two correct programs could return different answers.
+            \item A missing key is a normal result. The caller must test for $-1$ before using it: in Python, \texttt{A[-1]} is the last element and raises no error.
+            \item \textbf{Invariant.} Before the test at $i$, none of $A[0], \ldots, A[i-1]$ equals $x$. So the first hit is the first match.
+            \item The records need no order. Nothing has to be prepared.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cost of a Scan}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item A hit at index $i$ takes $i + 1$ comparisons. A miss takes $n$.
+            \item \textbf{Uniform hits.} If the $n$ keys differ and each is asked for with probability $1/n$, the mean is
+            \[ \frac{1}{n} \sum_{i=0}^{n-1} (i + 1) = \frac{n + 1}{2} . \]
+            \item \textbf{With misses.} If a query hits with probability $h$, and hits are uniform:
+            \[ h \, \frac{n+1}{2} + (1 - h)\, n . \]
+            For $n = 1{,}000$ and $h = 0.9$ this is $450.45 + 100 = 550.45$.
+            \item All of these are $\Theta(n)$. The case decides the constant.
+        \end{itemize}
+        \column{0.44\textwidth}
+        \textbf{Keys with unequal demand}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item If key $i$ is asked for with probability $p_i$, the mean cost of a hit is $\sum_i p_i\,(i+1)$. It is smallest when the keys stand in order of \textbf{falling demand}.
+            \item \textbf{Example.} Let the demand be proportional to $1, \frac{1}{2}, \frac{1}{3}, \ldots, \frac{1}{n}$. Then every product $p_i\,(i+1)$ is the same, and the mean is $n / H_n$, where $H_n = 1 + \frac{1}{2} + \cdots + \frac{1}{n}$.
+            \item For $n = 1{,}000$: $H_n \approx 7.49$, and the mean is 133.6 comparisons instead of 500.5.
+        \end{itemize}
+        \vspace{0.3em}
+        \takeaway{An order by demand helps a scan. An order by key makes the next method possible.}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Sentinel Halves the Tests}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}
+            \foreach \v [count=\i from 0] in {31,12,47,12,8,31} {
+                \node[chr, minimum width=0.8cm, font=\sffamily\small] at (0.8*\i,0) {\v};
+                \node[idx] at (0.8*\i,-0.45) {\i};}
+            \node[bad, minimum width=0.8cm, font=\sffamily\small] at (4.8,0) {50};
+            \node[idx] at (4.8,-0.45) {6};
+            \node[note, text=KAred] at (4.3,0.6) {copy of the query};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Query 50. The array has one spare slot, $A[n]$.\par}
+        \vspace{0.6em}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Sentinel-Search}$(A, n, x)$}{
+                $A[n] \leftarrow x$;\ \ $i \leftarrow 0$\;
+                \lWhile{$A[i] \neq x$}{$i \leftarrow i + 1$}
+                \lIf{$i < n$}{\Return{$i$}}
+                \Return{$-1$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The plain loop makes \textbf{two} tests for each record: is $i < n$, and is $A[i] = x$?
+            \item A \textbf{sentinel} is an extra element that guarantees a hit. The loop must stop at $n$ at the latest, so the first test can go.
+            \item \textbf{A miss} in 1,000 records: 2,001 tests without the sentinel and 1,002 with it.
+            \item The growth is the same. Both versions are $\Theta(n)$.
+            \item \textbf{Price.} The array needs a spare slot, and the search writes to it. Two searches at the same time would disturb each other.
+            \item In Python, prefer the library scans \texttt{x in A} and \texttt{A.index(x)}. They run in compiled code.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One Comparison Removes Half of the Range}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.4\textheight,keepaspectratio]{images/search-exact-string-matching/search_intervals.pdf}\\[0.1em]
+    {\scriptsize Blue: the keys that are still in question. Red: the key that is compared. The red bar marks the boundary that is found.\par}
+    \vspace{0.2em}
+    \begin{points}[0.4em]
+        \item The records are sorted by key. Each row tests $A[\textit{mid}] < x$ and keeps one side of the range $[\textit{lo}, \textit{hi})$.
+        \item The result is the \textbf{boundary}: the first index whose key is at least $x$. Smaller keys lie to its left, and all other keys from it on.
+        \item \textbf{Query 12.} The key is met in the second row, and the search continues. It ends at index 2, the \textbf{first} of the three copies.
+        \item \textbf{Query 45.} The key is missing. The boundary 10 is the place where 45 would be inserted.
+        \item A scan that ignores the order needs 16 comparisons for 45. Here 4 find the boundary, and one test for equality finishes.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Two Boundaries Answer Many Questions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Query $x$ & first $\geq x$ & first $> x$ & copies \\
+            \midrule
+            12 & 2 & 5 & 3 \\
+            31 & 7 & 9 & 2 \\
+            45 & 10 & 10 & 0 \\
+            2 & 0 & 0 & 0 \\
+            90 & 16 & 16 & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize For the 16 sorted keys 3, 8, 12, 12, 12, 19, 25, 31, 31, 40, 47, 52, 58, 63, 70, 88.\par}
+        \vspace{0.8em}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}L{3.9cm}l@{}}
+            \toprule
+            Question & Calculation \\
+            \midrule
+            number of copies & right $-$ left \\
+            last copy, if left $<$ right & index right $-$ 1 \\
+            largest key $< x$, if left $> 0$ & index left $-$ 1 \\
+            keys in $[x, y]$, if $x \leq y$ & $\textrm{right}(y) - \textrm{left}(x)$ \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Write $\textrm{left}(x)$ for the first index with a key $\geq x$, and $\textrm{right}(x)$ for the first index with a key $> x$. If there is no such key, the value is $n$. The second search only changes the test to $A[\textit{mid}] \leq x$.
+            \item \textbf{Missing key.} Both boundaries agree. There is no copy.
+            \item \textbf{Neighbours.} For 45 the keys at 9 and 10 are 40 and 47.
+            \item \textbf{Range.} From 12 up to 47 there are $\textrm{right}(47) - \textrm{left}(12) = 11 - 2 = 9$ keys.
+            \item \textbf{Edge cases.} For $x = 90$ the boundary is $n = 16$, and $A[16]$ does not exist. For $x = 2$ it is 0, and no key is smaller. Do not read $A[-1]$.
+            \item In Python these are \texttt{bisect\_left} and \texttt{bisect\_right} of the module \texttt{bisect}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Should the Search Stop at the First Equal Key?}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \setlength{\tabcolsep}{5pt}
+        \begin{tabular}{@{}rrrrr@{}}
+            \toprule
+            & \multicolumn{2}{c}{Boundary} & \multicolumn{2}{c}{Stop if equal} \\
+            \cmidrule(lr){2-3} \cmidrule(l){4-5}
+            $n$ & hit & miss & hit & miss \\
+            \midrule
+            64 & 7.03 & 7.02 & 9.25 & 12.06 \\
+            1,024 & 11.00 & 11.00 & 17.02 & 20.00 \\
+            16,384 & 15.00 & 15.00 & 25.00 & 28.00 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Mean key comparisons over all $n$ distinct keys and over all $n + 1$ gaps.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item With duplicates, the second version may return any copy. It does not meet the contract ``first match''.
+            \item If one three-way comparison returns smaller, equal or larger, the second test is free. Then the early exit wins: about 9 comparisons for a hit at $n = 1{,}024$ instead of 11.
+        \end{itemize}
+        \end{minipage}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Boundary version.} One comparison in each round, and one test for equality at the end.
+            \item \textbf{Version with an early exit.} Test $A[\textit{mid}] = x$ first and stop if it holds. Otherwise test $A[\textit{mid}] < x$. A round now costs up to \textbf{two} comparisons.
+            \item The early exit rarely helps. Of 1,024 distinct keys it finds 256 in round 9 and 512 in round 10. One key even needs round 11.
+            \item It saves about one round on average and doubles the price of the others.
+        \end{itemize}
+    \end{columns}
+\end{frame}

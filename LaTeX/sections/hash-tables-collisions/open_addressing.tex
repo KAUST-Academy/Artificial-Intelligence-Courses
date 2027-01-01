@@ -1,0 +1,244 @@
+\section{Open Addressing}
+
+\begin{frame}{All Keys Stay in the Array}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \KwIn{a table $T$ with $m$ slots, a key $k$}
+            \KwOut{the slot of $k$, or ``not found''}
+            \For{$i \leftarrow 0$ \KwTo $m - 1$}{
+                $j \leftarrow$ slot number $i$ on the path of $k$\;
+                \lIf{$T[j]$ is \free}{\Return{``not found''}}
+                \lIf{$T[j].\fld{key} = k$}{\Return{$j$}}
+            }
+            \Return{``not found''}\;
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item The loop has a bound of $m$ rounds. In a full table no slot is empty, and a loop that waits for one would never end.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Open addressing} stores every pair in the array itself. If the first slot is taken, the key tries others in a fixed order, its \textbf{probe path}.
+            \item An insertion follows the path to the first empty slot. A search follows the \textbf{same} path.
+            \item \textbf{Why may a search stop at an empty slot?} If $k$ were stored further along, its insertion would have used this slot, provided that no slot has been emptied since.
+            \item Each slot holds at most one pair, so $\alpha \leq 1$.
+            \item No links are stored. Neighbouring probes read neighbouring memory if the path moves by one slot.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Linear Probing: 2, 9 and 16}
+    \centering
+    \begin{tikzpicture}
+        \foreach \y/\op/\pr/\list in {
+            0/{insert 2}/{slot 2}/{-,-,n2,-,-,-,-},
+            -0.95/{insert 9}/{slots 2, 3}/{-,-,2,n9,-,-,-},
+            -1.9/{insert 16}/{slots 2, 3, 4}/{-,-,2,9,n16,-,-}} {
+            \node[font=\sffamily\small, anchor=east] at (-0.8,\y) {\op};
+            \foreach \i in {0,...,6} {\node[hole] at (0.9*\i,\y) {};}
+            \node[font=\sffamily\small, anchor=west] at (6.2,\y) {\pr};
+        }
+        \node[fresh] at (1.8,0) {2};
+        \node[slot] at (1.8,-0.95) {2};
+        \node[fresh] at (2.7,-0.95) {9};
+        \node[slot] at (1.8,-1.9) {2};
+        \node[slot] at (2.7,-1.9) {9};
+        \node[fresh] at (3.6,-1.9) {16};
+        \foreach \i in {0,...,6} {\node[note] at (0.9*\i,0.52) {\i};}
+        \node[note, anchor=west] at (6.2,0.52) {probed};
+        \draw[jump] (1.85,-0.62) .. controls +(0.15,0.25) and +(-0.15,0.25) .. (2.65,-0.62);
+        \draw[jump] (1.85,-1.57) .. controls +(0.15,0.25) and +(-0.15,0.25) .. (2.6,-1.57);
+        \draw[jump] (2.8,-1.57) .. controls +(0.15,0.25) and +(-0.15,0.25) .. (3.55,-1.57);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Capacity 7 and $h(k) = k \bmod 7$. The new key is drawn in red.\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item \textbf{Linear probing} tries the next slot, and the next, and continues at slot 0 after the last: slot number $i$ on the path is $(h(k) + i) \bmod m$.
+        \item The three insertions need 1, 2 and 3 probes. Each probe of an occupied slot compares one key.
+        \item \textbf{Miss.} A search for 23 starts at slot 2, compares 2, 9 and 16, and stops at the empty slot 5: 4 probes, 3 comparisons.
+        \item A search for 3 also starts inside the run. It compares 9 and 16, although neither has the hash value 3.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Runs Grow Together}
+    \centering
+    \includegraphics[width=0.78\textwidth,height=0.27\textheight,keepaspectratio]{images/hash-tables-collisions/clustering.pdf}\\[0.1em]
+    {\scriptsize The same 71 random keys in 101 slots ($\alpha = 0.70$). Coloured slots are occupied. The longest runs have 14 and 9 slots.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item A \textbf{run} is a maximal group of neighbouring occupied slots. With linear probing, a key that hits a run of length $L$ anywhere is stored at its end.
+        \item If every slot is equally likely, the next key joins the \textbf{right} end with probability $(L + 1)/m$: from any of the $L$ slots, or from the empty slot after them. A key in the slot before the run extends it on the left. \textbf{Long runs grow faster than short ones.}
+        \item When the gap between two runs is filled, they join into one. This effect is called \textbf{primary clustering}.
+        \item \textbf{Measured} over 400 tables of this size: the longest run has 20.0 slots on average with linear probing and 10.6 with double hashing.
+        \item A miss that starts in a run has to walk to its end.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Double Hashing: 2, 9 and 16}
+    \centering
+    \begin{tikzpicture}
+        \foreach \y/\op/\pr in {
+            0/{insert 2, step 3}/{slot 2},
+            -0.95/{insert 9, step 5}/{slots 2, 0},
+            -1.9/{insert 16, step 2}/{slots 2, 4}} {
+            \node[font=\sffamily\small, anchor=east] at (-0.8,\y) {\op};
+            \foreach \i in {0,...,6} {\node[hole] at (0.9*\i,\y) {};}
+            \node[font=\sffamily\small, anchor=west] at (6.2,\y) {\pr};
+        }
+        \node[fresh] at (1.8,0) {2};
+        \node[slot] at (1.8,-0.95) {2};
+        \node[fresh] at (0,-0.95) {9};
+        \node[slot] at (1.8,-1.9) {2};
+        \node[slot] at (0,-1.9) {9};
+        \node[fresh] at (3.6,-1.9) {16};
+        \foreach \i in {0,...,6} {\node[note] at (0.9*\i,0.52) {\i};}
+        \node[note, anchor=west] at (6.2,0.52) {probed};
+        \draw[jump] (1.9,-1.57) .. controls +(0.3,0.27) and +(-0.3,0.27) .. (3.5,-1.57);
+        \node[note, anchor=west] at (8.3,-0.95) {$(2 + 5) \bmod 7 = 0$};
+        \node[note, anchor=west] at (8.3,-1.9) {$(2 + 2) \bmod 7 = 4$};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Capacity 7, $h(k) = k \bmod 7$ and step $h_2(k) = 1 + (k \bmod 5)$.\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item \textbf{Double hashing} uses a second hash function for the \textbf{step}: slot number $i$ on the path is $(h(k) + i\,h_2(k)) \bmod m$.
+        \item The keys still collide in slot 2. They leave it with different steps, $h_2(9) = 5$ and $h_2(16) = 2$, so they do not meet again. The insertions need 1, 2 and 2 probes.
+        \item \textbf{Miss.} For 23 the step is $1 + 3 = 4$: slot 2 holds 2, and slot 6 is empty. This takes 2 probes and 1 comparison.
+        \item The step must never be 0, since the path would stay in one slot. This is the reason for the ``$1 +$''.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Same Keys in Three Tables}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}lcccc@{}}
+        \toprule
+        & Chaining & Linear probing & \multicolumn{2}{c@{}}{Double hashing} \\
+        Search for & comparisons & probes / comparisons & step & probes / comparisons \\
+        \midrule
+        2, hit & 3 & 1 / 1 & 3 & 1 / 1 \\
+        9, hit & 2 & 2 / 2 & 5 & 2 / 2 \\
+        16, hit & 1 & 3 / 3 & 2 & 2 / 2 \\
+        \midrule
+        23, miss & 3 & 4 / 3 & 4 & 2 / 1 \\
+        3, miss & 0 & 3 / 2 & 4 & 1 / 0 \\
+        5, miss & 0 & 1 / 0 & 1 & 1 / 0 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The keys 2, 9 and 16 were inserted in this order at capacity 7. New nodes went to the head of the chain.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item The order of insertion matters in opposite ways. Chaining finds the newest key first. Open addressing gives the earliest key the shortest path.
+        \item The miss for 3 shows the difference best. Its own slot is free of keys with hash value 3. Linear probing still walks along the run that other keys have built.
+        \item Three keys are too few to rank the strategies. That needs many keys and a stated load.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Does the Path Reach Every Slot?}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}cclc@{}}
+            \toprule
+            $m$ & Step & Path from slot 0 & Reached \\
+            \midrule
+            7 & 3 & 0, 3, 6, 2, 5, 1, 4 & 7 of 7 \\
+            8 & 2 & 0, 2, 4, 6, 0, 2, 4, 6 & 4 of 8 \\
+            8 & 3 & 0, 3, 6, 1, 4, 7, 2, 5 & 8 of 8 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The first $m$ probes for three pairs of capacity and step.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item In the second row an insertion can fail although half of the table is empty.
+        \end{itemize}
+        \end{minipage}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Claim.} If $m$ is prime and the step $s$ satisfies $1 \leq s < m$, the first $m$ probes reach $m$ different slots.
+            \item \textbf{Proof.} Suppose that probes $i$ and $j$ with $0 \leq i < j < m$ reach the same slot. Then
+            \[ i\,s \equiv j\,s \pmod m, \]
+            so $m$ divides $(j - i)\,s$. A prime that divides a product divides one of its factors. But both $j - i$ and $s$ lie between 1 and $m - 1$. This is a contradiction.
+            \item \textbf{Another choice.} With $m = 2^p$ take only odd steps. They share no divisor with $m$.
+            \item Linear probing has step 1 and reaches every slot for any $m$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Expected Cost of a Miss}
+    \begin{points}[0.45em]
+        \item \textbf{Ideal model.} Each probe goes to a slot that is equally likely among those not yet seen. Double hashing comes close to this model.
+        \item \textbf{More than $i$ probes} are needed only if the first $i$ slots are all occupied. The first is occupied with probability $n/m$, the next with $(n-1)/(m-1) \leq n/m$, and so on:
+        \[ P(\text{more than } i \text{ probes}) \leq \alpha^i . \]
+        \item \textbf{Expected number.} The expectation of a count is the sum of these probabilities, and the geometric series gives, for $\alpha < 1$,
+        \[ \sum_{i \geq 0} P(\text{more than } i \text{ probes}) \leq 1 + \alpha + \alpha^2 + \cdots = \frac{1}{1 - \alpha} . \]
+        \item \textbf{Linear probing} does not fit the model, because its probes stay in one run. Knuth's analysis for large tables gives about
+        \[ \frac{1}{2} \Bigl( 1 + \frac{1}{(1 - \alpha)^2} \Bigr) . \]
+        \item At $\alpha = 0.9$ these are 10 and 50.5 probes. The first is an upper bound, used here as a benchmark for double hashing.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Probes Against Load}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.51\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/hash-tables-collisions/probes_load.pdf}\\[0.1em]
+        {\scriptsize Markers: mean of 20 tables with 1,009 slots and 400 missing keys each, random keys. Lines: the formulas. Chaining counts nodes. Logarithmic vertical axis.\par}
+        \column{0.46\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.2}
+        \setlength{\tabcolsep}{5pt}\begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Miss at load & 0.5 & 0.7 & 0.9 \\
+            \midrule
+            linear, measured & 2.52 & 5.85 & 40.95 \\
+            linear, formula & 2.50 & 6.06 & 50.50 \\
+            double, measured & 2.02 & 3.28 & 9.84 \\
+            double, benchmark & 2.00 & 3.33 & 10.00 \\
+            chaining, nodes & 0.51 & 0.70 & 0.89 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Up to half full, the two kinds of probing are close. Chaining counts \textbf{nodes}, which is a different unit.
+            \item Beyond 0.7 linear probing becomes much slower. From 0.5 to 0.9 a miss costs 16 times as much.
+            \item The linear formula is for very large tables. At 0.9 a table with 1,009 slots stays below it.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Comparing the Three Strategies}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{3.15cm}L{2.9cm}L{3.1cm}L{3.45cm}@{}}
+        \toprule
+        & Chaining & Linear probing & Double hashing \\
+        \midrule
+        Where a pair is stored & node in a list & next free slot & free slot on its own path \\
+        Load & may exceed 1 & best up to 0.5 to 0.7 & tolerates more \\
+        Miss at $\alpha = 0.9$ & 0.9 nodes & about 41 probes & about 10 probes \\
+        Memory access & follows references & neighbouring slots & jumps in the array \\
+        Deletion & unlink the node & tombstone & tombstone \\
+        Requirement & none on $m$ & none on $m$ & step and $m$ coprime \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.35em]
+        \item Counts do not decide everything. Linear probing often runs fast at moderate load, because the next slot is usually already in the processor's cache.
+        \item Chaining pays with memory: a reference for each slot and a node for each pair. Open addressing pays with empty slots.
+        \item \textbf{Coprime} means without a common divisor except 1. Tombstones are the policy taught here. Others exist.
+        \item For a fair comparison use the same function, the same keys and the same load, and count hits and misses separately.
+    \end{points}
+\end{frame}

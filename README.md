@@ -1,17 +1,17 @@
 # KAUST Academy Artificial Intelligence Courses
 
 Lecture slides, lab notebooks, homeworks and exams for the Artificial Intelligence courses taught at
-**KAUST Academy**. The courses start with data science and machine learning foundations and go on to
+**KAUST Academy**. The courses cover data structures and algorithms, data science, machine learning,
 computer vision, language models, reinforcement learning and AI agents.
 
 The repository is released under the [GPL-3.0 license](LICENSE).
 
 | At a glance | Total |
 |:---|:---|
-| **Courses** | 7 |
-| **Lecture decks** | 118, as PDFs with their LaTeX sources |
-| **Slides** | About 8,000 pages |
-| **Notebooks** | 345 labs, homeworks and exams |
+| **Courses** | 8 |
+| **Lecture decks** | 133, as PDFs with their LaTeX sources |
+| **Slides** | 8,763 pages |
+| **Notebooks** | 357 labs, homeworks and exams |
 
 **Jump to:** [Courses](#courses) · [Labs](#labs) · [Download](#download) · [Contributing](#contributing) · [License](#license)
 
@@ -28,6 +28,7 @@ Open a slides folder to browse a course, or expand a course below to go straight
 | Deep Learning | 12 | 609 | [Slides](Lectures/Deep_Learning) | [27 notebooks](Labs/Deep_Learning) |
 | Generative AI | 1 | 92 | [Slides](Lectures/Generative_AI) | None yet |
 | Agentic AI | 6 | 380 | [Slides](Lectures/Agentic_AI) | [7 notebooks](Labs/Agentic_AI) |
+| Data Structures and Algorithms | 15 | 743 | [Slides](Lectures/Data_Structures_and_Algorithms) | [12 notebooks](Labs/Data_Structures_and_Algorithms) |
 
 New to AI? Start with **Introduction to AI**, then **Deep Learning**. After those, pick the course that
 matches your interest.
@@ -209,6 +210,29 @@ before Natural Language Processing 23, 31 and 32, which build on agents, tool us
 
 </details>
 
+<details>
+<summary><b>Data Structures and Algorithms</b> (15 decks)</summary>
+
+| # | Deck | Pages |
+|---|---|---:|
+| 01 | [Correctness and Insertion Sort](Lectures/Data_Structures_and_Algorithms/01_Correctness_and_Insertion_Sort.pdf) | 49 |
+| 02 | [Growth Rates and Array Costs](Lectures/Data_Structures_and_Algorithms/02_Growth_Rates_and_Array_Costs.pdf) | 49 |
+| 03 | [Divide and Conquer](Lectures/Data_Structures_and_Algorithms/03_Divide_and_Conquer.pdf) | 50 |
+| 04 | [Linked Lists, Stacks and Queues](Lectures/Data_Structures_and_Algorithms/04_Linked_Lists_Stacks_and_Queues.pdf) | 50 |
+| 05 | [Hash Tables and Collisions](Lectures/Data_Structures_and_Algorithms/05_Hash_Tables_and_Collisions.pdf) | 49 |
+| 06 | [Binary Search Trees and Balancing](Lectures/Data_Structures_and_Algorithms/06_Binary_Search_Trees_and_Balancing.pdf) | 51 |
+| 07 | [Heaps, Priority Queues and Heapsort](Lectures/Data_Structures_and_Algorithms/07_Heaps_Priority_Queues_and_Heapsort.pdf) | 51 |
+| 08 | [Quicksort and Sorting Bounds](Lectures/Data_Structures_and_Algorithms/08_Quicksort_and_Sorting_Bounds.pdf) | 51 |
+| 09 | [Search and Exact String Matching](Lectures/Data_Structures_and_Algorithms/09_Search_and_Exact_String_Matching.pdf) | 48 |
+| 10 | [Graph Representation and Traversal](Lectures/Data_Structures_and_Algorithms/10_Graph_Representation_and_Traversal.pdf) | 50 |
+| 11 | [Shortest Paths and Minimum Spanning Trees](Lectures/Data_Structures_and_Algorithms/11_Shortest_Paths_and_Minimum_Spanning_Trees.pdf) | 51 |
+| 12 | [Recursive Backtracking and Pruning](Lectures/Data_Structures_and_Algorithms/12_Recursive_Backtracking_and_Pruning.pdf) | 49 |
+| 13 | [Dynamic Programming and Witnesses](Lectures/Data_Structures_and_Algorithms/13_Dynamic_Programming_and_Witnesses.pdf) | 49 |
+| 14 | [Greedy Algorithms and Decision Problems](Lectures/Data_Structures_and_Algorithms/14_Greedy_Algorithms_and_Decision_Problems.pdf) | 48 |
+| 15 | [NP-Completeness and Reductions](Lectures/Data_Structures_and_Algorithms/15_NP_Completeness_and_Reductions.pdf) | 48 |
+
+</details>
+
 If a large PDF does not preview in the browser, use GitHub's download button on the file page.
 
 ## Labs
@@ -224,6 +248,7 @@ The labs are Jupyter notebooks. You can run them in Jupyter on your own computer
 | [Natural Language Processing](Labs/Natural_Language_Processing) | 58 | Classical text processing, transformers and RAG, Arabic prompting, and research-level LLM labs such as MoE routing, GRPO and sparse autoencoders |
 | [Reinforcement Learning](Labs/Reinforcement_Learning) | 36 | Includes 15 exercise and solution pairs, in course order |
 | [Agentic AI](Labs/Agentic_AI) | 7 | The agent loop, approval gates, retrieval, multi-agent teams, a research agent, tool use with MCP, and agentic RAG |
+| [Data Structures and Algorithms](Labs/Data_Structures_and_Algorithms) | 12 | Guided CPU labs on sorting, search, trees, graphs, backtracking and dynamic programming |
 | [Homeworks](Labs/Homeworks) | 54 | 27 assignments with solutions for computer vision, NLP, machine learning and reinforcement learning |
 | [Exams](Labs/Exams) | 20 | 10 exams with solutions from 2025 and 2026 |
 | [Labs in progress](Labs/Incomplete_Labs) | 51 | Labs that still need testing or changes |
@@ -284,19 +309,19 @@ done
 | `--prefix <NN>` | Builds the decks whose names start with `NN`, in every course. |
 | `--keep-logs` | Keeps the LaTeX log and auxiliary files. |
 
-With no options, the script builds all 118 decks. It prints one line per deck, and saves the log of any
+With no options, the script builds all 133 decks. It prints one line per deck, and saves the log of any
 deck that fails in `build/logs/`. Please commit only the PDFs of the decks you changed.
 
 ### Repository layout
 
 ```text
 .
-├── Lectures/<Course>/      Built PDFs, one folder per course (118 decks)
-├── Labs/                   Labs, homeworks and exams (345 notebooks)
+├── Lectures/<Course>/      Built PDFs, one folder per course (133 decks)
+├── Labs/                   Labs, homeworks and exams (357 notebooks)
 ├── LaTeX/                  Slide sources
-│   ├── <Course>/           One main file per deck, in 7 course folders
-│   ├── sections/           Slide content, in 120 topic folders
-│   ├── images/             Figures, in 121 topic folders
+│   ├── <Course>/           One main file per deck, in 8 course folders
+│   ├── sections/           Slide content, in 135 topic folders
+│   ├── images/             Figures, in 136 topic folders (plus _scripts/ for plot generators)
 │   ├── preamble/           Packages, commands and Beamer settings shared by all decks
 │   └── style_files/        Logos and style files
 ├── build.sh                Builds the slides
@@ -308,7 +333,7 @@ Decks are named `NN_Title.tex`, and each PDF has the same name as its source.
 
 ### How a deck is structured
 
-The main file of a deck only lists its parts. The slides themselves live in `LaTeX/sections/`. All 118
+The main file of a deck only lists its parts. The slides themselves live in `LaTeX/sections/`. All 133
 decks share the same packages, style, cover and table of contents:
 
 ```latex

@@ -1,0 +1,173 @@
+\section{Rotations and Balance}
+
+\begin{frame}{A Local Change That Preserves Order}
+    \centering
+    \includegraphics[width=0.93\textwidth,height=0.49\textheight,keepaspectratio]{images/binary-search-tree-balance/rotation.pdf}\par
+    {\scriptsize A left rotation promotes 70. The shaded middle subtree moves from the left of 70 to the right of 40.\par}
+    \begin{itemize}\small
+        \item The old root 40 becomes the left child of 70. The records 50 and 55 are greater than 40 and smaller than 70, so the new position fits both constraints.
+        \item The inorder output stays $10,20,30,40,50,55,70,80$. No record changes key.
+        \item The path to 80 shortens, but the path to 10 lengthens. A rotation needs a rule for when to apply it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Middle Subtree in the General Case}
+    \centering
+    \begin{tikzpicture}[level distance=0.86cm,level 1/.style={sibling distance=2.4cm},level 2/.style={sibling distance=1.6cm},edge from parent/.style={draw,thick},key/.style={circle,draw=KAUSTblue,fill=KAUSTblue!8,minimum size=0.6cm},sub/.style={draw,rounded corners,minimum width=0.85cm},mid/.style={sub,draw=KAred,fill=KAred!8}]
+        \node[key] at (0,0) {$x$} child {node[sub] {$A$}} child {node[key] {$y$} child {node[mid] {$B$}} child {node[sub] {$C$}}};
+        \node[key] at (7,0) {$y$} child {node[key] {$x$} child {node[sub] {$A$}} child {node[mid] {$B$}}} child {node[sub] {$C$}};
+        \draw[thick,->] (2.2,-0.75) -- node[above,font=\scriptsize]{rotate left} (4.8,-0.75);
+    \end{tikzpicture}\par
+    {\scriptsize Each rectangle represents a whole subtree, possibly empty. The circles are the two nodes that exchange levels.\par}
+    \begin{itemize}
+        \item Before the rotation, inorder traversal gives $A,x,B,y,C$. In particular every key of $B$ lies strictly between $k(x)$ and $k(y)$.
+        \item After the rotation, the subtree at $x$ emits $A,x,B$. Visiting $y$ and then $C$ completes the same sequence.
+        \item The same set of keys occupies the rotated region. Every constraint from an ancestor outside it therefore continues to hold.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Writing the Links in a Safe Order}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{tree $T$, node $x$ with right child}
+            $y\leftarrow x.R$\;
+            $b\leftarrow y.L$\;
+            $x.R\leftarrow b$\;
+            \If{$b\neq\mathrm{nil}$}{
+                $b.P\leftarrow x$\;
+            }
+            $\textsc{Replace}(T,x,y)$\;
+            $y.L\leftarrow x$\;
+            $x.P\leftarrow y$\;
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item Save the middle link before overwriting it. If the middle is empty, the new right link of $x$ is empty too.
+            \item \textsc{Replace} uses the old parent of $x$ and sets the parent of $y$. Changing $x.P$ first would destroy that information.
+            \item Neither outside subtree needs a walk. The number of link changes is constant.
+            \item Exchanging left and right gives a right rotation. Rotating right at the new root reverses the change.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Local Height Rule}
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item An \textbf{Adelson-Velsky and Landis tree} (AVL tree) requires the two child heights at every node to differ by at most one.
+        \item Store the height or a balance factor. With stored heights, a node's new height is one plus the larger child height.
+        \item Insert $10,20,30$. Node 10 has child heights 0 and 2. A left rotation at 10 gives root 20 with children 10 and 30.
+        \item Insert $10,30,20$ instead. The heavy path turns. First rotate right at 30, then left at 10. The same three keys finish at the same depths.
+    \end{itemize}
+    \takeaway{Recompute the demoted node's height first. The promoted node now depends on that new height.}
+\end{frame}
+
+\begin{frame}{How Few Nodes Can an AVL Tree Hold?}
+    Let $N(h)$ be the minimum number of nodes at height $h$ levels. For $h\geq2$, a tallest child has height $h-1$ and the other has height at least $h-2$.
+    \[
+        N(0)=0,\quad N(1)=1,\quad N(h)=1+N(h-1)+N(h-2).
+    \]
+    \begin{center}
+    \begin{tabular}{lrrrrrrrr}
+        \toprule
+        Levels & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+        Fewest nodes & 1 & 2 & 4 & 7 & 12 & 20 & 33 & 54 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item The lower bound is attained by attaching minimum trees of the two indicated heights and assigning keys in inorder.
+        \item Since $N(h)+1\geq2(N(h-2)+1)$, every two extra levels at least double the minimum plus one. Thus $n+1\geq2^{\lfloor h/2\rfloor}$, giving logarithmic height.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Red-Black Rules}
+    A red-black tree stores one colour per node. Treat every missing child as a black external leaf. Only real nodes count toward $n$.
+    \begin{enumerate}\setlength\itemsep{0.35em}
+        \item Each real node is red or black. A nonempty root is black.
+        \item A red node has black children. No path contains consecutive red nodes.
+        \item From any node, every downward path to an external leaf contains the same number of black nodes, excluding the starting node and including the external leaf.
+    \end{enumerate}
+    \begin{block}{Black height}
+        Call the common count $b(x)$. For an external leaf set $b(x)=0$. A real node with two external children has black height one, whatever its own colour.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Checking Colours on Unequal Paths}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.40\textwidth}
+        \centering
+        \begin{tikzpicture}[level distance=1.05cm,level 1/.style={sibling distance=2.3cm},level 2/.style={sibling distance=1.3cm},every node/.style={circle,fill=black!85,text=white,minimum size=0.7cm,font=\small},edge from parent/.style={draw,thick}]
+            \node {20} child {node {10} child[missing] child {node[fill=KAred] {15}}} child {node {30}};
+        \end{tikzpicture}\par
+        {\scriptsize Empty links lead to black external leaves. Only 15 is red.\par}
+        \column{0.56\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.5em}
+            \item From 20 through 30, count 30 and the external leaf. This path gives two black nodes after the root.
+            \item From 20 through 10 and 15, count 10 and the external leaf. The extra red node adds a level without adding a black node.
+            \item The empty left link of 10 gives the same count. Hence $b(20)=2$.
+            \item Recolouring 15 black alone would increase the count on only some paths. The tree would fail the rule at 10.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Black Height Forces a Minimum Subtree Size}
+    Write $s(x)$ for the number of real nodes below and including $x$. We prove by induction on subtree height that $s(x)\geq 2^{b(x)}-1$.
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item \textbf{Base.} An external leaf has size zero and black height zero. The bound gives $2^0-1=0$.
+        \item \textbf{Children.} For a real node with black height $b$, a black child has black height $b-1$. A red child has black height $b$.
+        \item \textbf{Step.} Each child therefore contributes at least $2^{b-1}-1$ real nodes by induction. Adding the parent gives
+        \[
+            s(x)\geq 1+2(2^{b-1}-1)=2^b-1.
+        \]
+    \end{itemize}
+    At the root, $n\geq 2^{b(\mathrm{root})}-1$. Taking logarithms gives $b(\mathrm{root})\leq\log_2(n+1)$.
+\end{frame}
+
+\begin{frame}{From Black Height to a Search Guarantee}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item A longest root-to-external path contains $h$ real nodes. After excluding the root and including the final external leaf, there are still $h$ nodes to count.
+        \item Each red node in this sequence can be paired with the black node immediately after it. These pairs never share a black node.
+        \item Therefore at most half of these $h$ nodes are red. At least half are counted by the black height.
+    \end{itemize}
+    \[
+        h\leq 2b(\mathrm{root})\leq 2\log_2(n+1).
+    \]
+    \begin{block}{A budget for 255 keys}
+        The upper bound is 16 occupied levels. A search visits at most 16 real nodes, regardless of the insertion order, provided updates restore the rules.
+    \end{block}
+\end{frame}
+
+\begin{frame}{Repairing a Red Parent After Insertion}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.39\textheight,keepaspectratio]{images/binary-search-tree-balance/colours.pdf}\par
+    {\scriptsize Insert 10, 20, 30, then 15. The first and third panels show intermediate violations. External leaves are omitted.\par}
+    \begin{itemize}\small\setlength\itemsep{0.4em}
+        \item A new red leaf preserves the count of black nodes. A red parent creates a conflict.
+        \item For 30 the parent's sibling is an empty black leaf. The path is straight. Rotate left at 10, colour 20 black and 10 red.
+        \item For 15 the parent 10 and its sibling 30 are red. Colour both black. Colour the grandparent red, then restore the root to black.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing a Balance Policy}
+    \begin{center}
+    \small
+    \begin{tabular}{p{0.19\textwidth}p{0.31\textwidth}p{0.36\textwidth}}
+        \toprule
+        Policy & Information maintained & What limits the path \\
+        \midrule
+        Ordinary tree & Ordered child links & Input order alone can yield a chain \\
+        AVL & Subtree height or balance factor & Child heights differ by at most one \\
+        Red-black & Colour and the search links & Equal black counts and separated red nodes \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small\setlength\itemsep{0.4em}
+        \item In red-black insertion a red sibling of the parent can move the conflict up to the grandparent. Each repetition climbs two levels.
+        \item With a black sibling of the parent, straighten a bent path by rotating at the parent first. A rotation at the grandparent with recolouring then resolves the conflict.
+        \item The search and repair take $O(\log(n+1))$ time for $n\geq1$. Deleting a black node can break the black counts and requires a separate repair.
+    \end{itemize}
+\end{frame}

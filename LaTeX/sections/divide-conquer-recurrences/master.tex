@@ -1,0 +1,141 @@
+\section{The Master Method}
+
+\begin{frame}{The Shape Required by the Master Method}
+    \begin{block}{A family of recurrences}
+        \centering
+        $T(n)=aT(n/b)+f(n),\qquad T(1)=\Theta(1).$
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Each call makes a fixed number $a\geq1$ of smaller calls.
+        Each smaller input has size $n/b$ for a fixed factor $b>1$.
+        Use powers of $b$ to keep the tree levels exact.
+        \item The function $f(n)$ counts the local work outside the children,
+        including splitting and combining. Assume it is eventually positive.
+        \item For merge sort $a=2$, $b=2$ and $f(n)=\Theta(n)$.
+        Binary search follows one half, so $a=1$, $b=2$ and $f(n)=\Theta(1)$.
+    \end{itemize}
+    \src{Cormen, Leiserson, Rivest and Stein, Introduction to Algorithms,
+    fourth edition, section 4.5.}
+\end{frame}
+
+\begin{frame}{The Exponent Comes from the Leaves}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item At depth $j$ there are $a^j$ calls on inputs of size
+        $n/b^j$. The local work across that depth is $a^j f(n/b^j)$.
+        \item The leaves sit at depth $h=\log_b n$. Their number is
+        \[
+            a^h=a^{\log_b n}=n^{\log_b a}=n^p,
+            \qquad p=\log_b a.
+        \]
+        \item A constant charge per leaf therefore contributes $\Theta(n^p)$.
+        Compare $f(n)$ with $n^p$ to decide which levels account for the cost.
+        \item For example, four half-sized calls give $p=\log_2 4=2$.
+        With $n=8$ there are three splits along a path and $4^3=64$ leaves.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Patterns of Work Across Levels}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.47\textheight,keepaspectratio]{images/divide-conquer-recurrences/level_costs.pdf}\par
+    {\scriptsize With two half-sized calls and $n=32$, each panel gives total work at a depth. The scales differ. Each leaf costs one unit.\par}
+    \begin{itemize}\small\setlength\itemsep{0.25em}
+        \item If $f(n)=n^d$, depth $j$ costs $n^d(a/b^d)^j$.
+        Each level multiplies the cost by $a/b^d$.
+        \item For $a=b=2$, the multipliers for $d=0,1,2$ are respectively
+        $2,1,1/2$. A geometric sum grows towards the leaves, stays level
+        or shrinks towards the leaves.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Case 1. Work Concentrated Near the Leaves}
+    \begin{block}{A polynomial gap below the leaf term}
+        For $p=\log_b a$, if $f(n)=O(n^{p-\epsilon})$ for some fixed
+        $\epsilon>0$, then $T(n)=\Theta(n^p)$.
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Consider $T(n)=4T(n/2)+n$. The leaf exponent is 2.
+        Choosing $\epsilon=1$ gives $n^{2-1}=n$.
+        \item At depth $j$, $4^j$ calls do $n/2^j$ local work apiece.
+        Total work at that depth is $n2^j$.
+        \item For $h=\log_2 n$, the internal sum is
+        $n(1+2+\cdots+2^{h-1})=n(n-1)$. The $n^2$ leaves add
+        $\Theta(n^2)$, giving $\Theta(n^2)$ overall.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Case 2. Matching Powers}
+    \begin{block}{A logarithmic factor accumulates}
+        For $p=\log_b a$, if $f(n)=\Theta(n^p\log^k n)$ for a fixed
+        $k\geq0$, then $T(n)=\Theta(n^p\log^{k+1} n)$.
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item With $k=0$, each internal depth contributes $\Theta(n^p)$.
+        There are $\log_b n$ such depths.
+        \item Binary search has $p=0$ and constant local cost, so the
+        worst time is $\Theta(\log n)$ with constant-time array access.
+        \item Merge sort has $p=1$ and linear local cost. Its time is
+        $\Theta(n\log n)$.
+        \item For $2T(n/2)+n\log_2 n$, take $p=1$ and $k=1$.
+        At depth $j$ the cost is $n(h-j)$ for $h=\log_2 n$.
+        The internal sum is $nh(h+1)/2$, giving $\Theta(n\log^2 n)$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Case 3. Work Concentrated Near the Root}
+    \begin{block}{A polynomial gap above the leaf term}
+        For $p=\log_b a$, require $f(n)=\Omega(n^{p+\epsilon})$ for a fixed
+        $\epsilon>0$. Also require $af(n/b)\leq c f(n)$ for a fixed
+        $0<c<1$ and all sufficiently large $n$. Then $T(n)=\Theta(f(n))$.
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item For $T(n)=2T(n/2)+n^2$, the leaf exponent is $p=1$.
+        The lower bound holds with $\epsilon=1$.
+        \item Check the second condition, called \textbf{regularity}.
+        \[
+            2 f(n/2)=2(n/2)^2=n^2/2=\tfrac12 f(n).
+        \]
+        \item Take $c=1/2$. Summing the decreasing per-level costs gives
+        $\Theta(n^2)$. The root alone accounts for $n^2$ units.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Changing the Number of Calls}
+    \begin{center}
+        \begin{tabular}{@{}lllll@{}}
+            \toprule
+            Recurrence for $T(n)$ & $p$ & Test & Case & Time \\
+            \midrule
+            $T(n/2)+n$ & 0 & $f(n/2)=n/2$ & 3 & $\Theta(n)$ \\
+            $2T(n/2)+n$ & 1 & $f(n)=n^p$ & 2 & $\Theta(n\log n)$ \\
+            $4T(n/2)+n$ & 2 & $f(n)=n^{p-1}$ & 1 & $\Theta(n^2)$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item All three recurrences halve the size and do the same local
+        work. The number of calls changes the leaf exponent.
+        \item The first row describes what happens if a search copies
+        its remaining half into a new array at every step. The copied
+        lengths sum to $n/2+n/4+\cdots+1=n-1$ for powers of two.
+        \item Passing indices avoids that copying cost.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Recognising a Gap in the Three Cases}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Consider $T(n)=2T(n/2)+n/\log_2 n$ for powers of two
+        $n\geq2$, with $T(1)=1$. Here $p=1$.
+        \item The local cost grows more slowly than $n$. However, for
+        every fixed $\epsilon>0$, the ratio $n^\epsilon/\log_2 n$ grows
+        without bound. Case 1 requires a larger gap.
+        \item The logarithm has exponent $-1$, outside case 2 as stated.
+        The local work is also too small for case 3.
+        \item Use the tree directly. With $h=\log_2 n$, the internal levels sum to
+        \[
+            \sum_{j=0}^{h-1}\frac{n}{h-j}
+             =n\left(1+\frac12+\cdots+\frac1h\right).
+        \]
+        \item The harmonic sum grows as $\Theta(\log h)$, giving
+        $\Theta(n\log\log n)$ including the $n$ leaves.
+    \end{itemize}
+\end{frame}

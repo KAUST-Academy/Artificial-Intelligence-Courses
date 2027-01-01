@@ -1,0 +1,155 @@
+\section{Array Layout and Updates}
+
+\begin{frame}{The Sequence Interface}
+    An abstract data type specifies what operations mean. A sequence stores items in a particular order and assigns the first item index zero.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{lll}
+        \toprule
+        Operation on $[8,14,21,30]$ & Result or new state & Valid indices \\
+        \midrule
+        Read index 2 & $21$ & $0\leq i<n$ \\
+        Replace index 2 by 17 & $[8,14,17,30]$ & $0\leq i<n$ \\
+        Insert 17 at index 2 & $[8,14,17,21,30]$ & $0\leq i\leq n$ \\
+        Remove index 2 & $[8,14,30]$ & $0\leq i<n$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Each row starts with the original four values. Insertion accepts index $n$ because there is a position after the last item. Reading that position would be invalid.
+\end{frame}
+
+\begin{frame}{Fixed-Width Slots and Direct Access}
+    An array stores slots consecutively. Let the first slot start at byte address $b$ and let each slot occupy $w$ bytes. Slot $i$ starts at
+    \[
+                      b+iw.
+    \]
+    \begin{center}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{lrrrr}
+        \toprule
+        Index & 0 & 1 & 2 & 3 \\
+        Start address for $b=1000$, $w=8$ & 1000 & 1008 & 1016 & 1024 \\
+        Value & 8 & 14 & 21 & 30 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Checking the index, computing the address and reading one slot take constant work in a model with word-sized addresses and constant-time memory access. A slot may itself hold a reference to a larger record.
+\end{frame}
+
+\begin{frame}{The Cost of One Query Depends on Its Input}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Given an index}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item To read item 3 in $[8,14,21,30]$, use the address of slot 3.
+            \item Replacing 30 by 29 writes a single slot.
+            \item Both operations cost $\Theta(1)$ for a valid index in the fixed-width model.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \textbf{Given a value}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item To locate 29 in an unordered array, test slots one by one.
+            \item If the value is absent, every slot must be ruled out. An unread slot could contain the target.
+            \item Without an auxiliary index this takes $\Theta(n)$ tests in the worst case.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    A request to replace a value by name includes the search needed to find its index.
+\end{frame}
+
+\begin{frame}{Length and Capacity}
+    A dynamic array maintains a length $n$ and a capacity $m$. The live elements occupy exactly the prefix $[0,n)$ of an allocated block of $m$ slots.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrlllll}
+        \toprule
+        State & $n$ & 0 & 1 & 2 & 3 & 4 \\
+        \midrule
+        Empty & 0 & free & free & free & free & free \\
+        Partly full & 4 & 8 & 14 & 21 & 30 & free \\
+        Full & 5 & 8 & 14 & 21 & 30 & 35 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Here $m=5$ throughout. Free slots lie outside the sequence.
+        \item When $n<m$, appending writes slot $n$ and increases the length by one. At $n=m$ that address is outside the block.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Making Space in the Middle}
+    \centering
+    \includegraphics[width=0.91\textwidth,height=0.55\textheight,keepaspectratio]{images/growth-rates-array-costs/shift.pdf}\\
+    {\scriptsize Insert 17 at index 2 with one spare slot. Red marks the destination of each write.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Copy from the right end first so each old value survives until its move.
+        \item Moving 21 first would overwrite 30. After the two safe moves, write 17 into slot 2 and increase the length to five.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting Writes at Every Insertion Position}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{$A$, $n<m$, $0\leq i\leq n$, value $x$}
+            $j\leftarrow n$\;
+            \While{$j>i$}{
+                $A[j]\leftarrow A[j-1]$\;
+                $j\leftarrow j-1$\;
+            }
+            $A[i]\leftarrow x$\;
+            $n\leftarrow n+1$\;
+        \end{algorithm}
+        \end{center}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item At each loop test, the slots in $[j+1,n+1)$ already hold their final values.
+            \item The loop moves the $n-i$ old entries in $[i,n)$, each exactly once.
+            \item Writing $x$ adds one. Total slot writes are $n-i+1$.
+        \end{itemize}
+    \end{columns}
+    With four items and one spare slot, insertion at the front costs five slot writes. Insertion at index 4 costs one.
+\end{frame}
+
+\begin{frame}{Removing an Item While Preserving Order}
+    Remove index 1 from $[8,14,17,21,30]$. Copy the suffix one step left, taking values from left to right so each source is still intact.
+    \begin{center}
+    \begin{tabular}{lrrrrl}
+        \toprule
+        Operation & 0 & 1 & 2 & 3 & 4 \\
+        \midrule
+        Copy slot 2 into 1 & 8 & \textcolor{KAred}{17} & 17 & 21 & 30 \\
+        Copy slot 3 into 2 & 8 & 17 & \textcolor{KAred}{21} & 21 & 30 \\
+        Copy slot 4 into 3 & 8 & 17 & 21 & \textcolor{KAred}{30} & 30 \\
+        Reduce length & 8 & 17 & 21 & 30 & free \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Removing position $i$ moves $n-i-1$ entries. Clearing a vacated reference may require one extra write. Removing the last item moves no entries.
+\end{frame}
+
+\begin{frame}{A Contract That Permits Faster Removal}
+    A pool contains active identifiers $[8,14,17,21,30]$. The caller supplies the slot of the identifier to remove and accepts any order among the remaining identifiers.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{llr}
+        \toprule
+        Removal at index 1 & Final contents & Moves \\
+        \midrule
+        Preserve order & $[8,17,21,30]$ & 3 \\
+        Fill from the last slot & $[8,30,17,21]$ & 1 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item With no resizing, filling from the end takes $\Theta(1)$ time. When deleting the last slot itself, just reduce the length.
+        \item A timeline needs chronological order. Filling a gap this way would change which event follows 8, violating that requirement.
+    \end{itemize}
+\end{frame}

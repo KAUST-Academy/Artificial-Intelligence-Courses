@@ -1,0 +1,184 @@
+\section{Halving a Search Range}
+
+\begin{frame}{Two Questions About the Same Records}
+    \centering
+    \begin{tabular}{@{}lrrrrrrrr@{}}
+        \toprule
+        Hour of observation & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+        Rentals & 8 & 3 & 5 & 9 & 3 & 6 & 2 & 7 \\
+        \midrule
+        Counts in increasing order & 2 & 3 & 3 & 5 & 6 & 7 & 8 & 9 \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item In this example, how many observations fall below five rentals?
+        In the ordered row, the first 5 has index 3. Exactly three counts are smaller.
+        \item How can we put the counts in order? Splitting the original row in
+        half leaves two groups that both contribute to the answer.
+        \item A search can sometimes discard a whole group. A sort has to
+        account for every record. This difference determines how much work
+        remains after a split.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Position Between Two Groups}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Let $A$ be a nondecreasing array of length $n$ and $x$ a query.
+        Find the first position $p$ whose key is at least $x$. Use $p=n$
+        if every key is smaller. This position is the \textbf{lower bound} of $x$.
+        \item Exactly $p$ keys are smaller than $x$. Their indices are
+        $0,\ldots,p-1$.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}rlll@{}}
+            \toprule
+            $x$ & Smaller keys & Remaining keys & $p$ \\
+            \midrule
+            3 & 2 & 3, 3, 5, 6, 7, 8, 9 & 1 \\
+            4 & 2, 3, 3 & 5, 6, 7, 8, 9 & 3 \\
+            10 & 2, 3, 3, 5, 6, 7, 8, 9 & empty & 8 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{For an exact match, first check $p<n$. Test $A[p]=x$ only
+    when that index is safe to read.}
+\end{frame}
+
+\begin{frame}{The Half-Open Range Invariant}
+    \centering
+    \includegraphics[width=0.93\textwidth,height=0.38\textheight,keepaspectratio]{images/divide-conquer-recurrences/partition.pdf}\par
+    {\scriptsize With $x=3$, the middle cells still need classification. The boundary $p$ can equal either endpoint.\par}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item Keep two indices $\ell$ and $r$. The unresolved cells form the
+        half-open range $[\ell,r)$, including $\ell$ and excluding $r$.
+        \item Every key before $\ell$ is smaller than $x$. Every key at or
+        after $r$ is at least $x$. Thus $\ell\leq p\leq r$.
+        \item Initially $\ell=0$ and $r=n$. Both classified groups are empty.
+        When $\ell=r$, no unresolved cells remain and $p=\ell$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Binary Search for the First Match}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{ordered array $A$ of size $n$, key $x$}
+            \KwOut{first index of $x$, or $-1$}
+            $\ell\leftarrow 0$, $r\leftarrow n$\;
+            \While{$\ell<r$}{
+                $m\leftarrow\ell+\lfloor(r-\ell)/2\rfloor$\;
+                \eIf{$A[m]<x$}{
+                    $\ell\leftarrow m+1$\;
+                }{
+                    $r\leftarrow m$\;
+                }
+            }
+            \If{$\ell<n$ \textbf{and} $A[\ell]=x$}{
+                \Return{$\ell$}\;
+            }
+            \Return{$-1$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item If $A[m]<x$, every key through $m$ is too small.
+            Moving $\ell$ to $m+1$ preserves the invariant.
+            \item Otherwise every key from $m$ onwards is at least $x$.
+            Set $r=m$. An equal key could lie to its left.
+            \item Since $\ell\leq m<r$, either update strictly reduces
+            $r-\ell$. Even a one-cell range becomes empty.
+            \item The final test checks its two conditions from left to right
+            and stops if the first fails.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Match That Comes Too Late}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.50\textheight,keepaspectratio]{images/divide-conquer-recurrences/search_trace.pdf}\par
+    {\scriptsize Each red cell is the current probe. Outlined cells form the unresolved range just before that probe.\par}
+    \begin{itemize}\small\setlength\itemsep{0.25em}
+        \item The probe at index 2 reads 3. Returning immediately would miss the 3 at index 1.
+        \item The last probe reads 2 at index 0. The bounds meet at 1, and the
+        final equality test succeeds there.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Boundary Cases That Expose Incorrect Updates}
+    \centering
+    \begin{tabular}{@{}llcll@{}}
+        \toprule
+        Array & Query & Final $\ell$ & Result & Reason \\
+        \midrule
+        Empty & 5 & 0 & $-1$ & No array read is legal \\
+        $[7]$ & 5 & 0 & $-1$ & First key exceeds query \\
+        $[7]$ & 9 & 1 & $-1$ & Boundary lies past the end \\
+        $[7,7,7]$ & 7 & 0 & 0 & All keys qualify \\
+        $[2,4,8]$ & 5 & 2 & $-1$ & Insertion point holds 8 \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Suppose the smaller-key branch used $\ell=m$. On $[7]$ with
+        $x=9$, the next range would still be $[0,1)$, forever.
+        \item Suppose the other branch used $r=m-1$. On $[2,4]$ with
+        $x=4$, it would skip the correct boundary at index 1.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Recurrence for the Probe Count}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Count only the tests $A[m]<x$. Write $B(n)$ for the maximum
+        number of these tests on $n$ ordered keys.
+        \item After one test, the largest remaining range has
+        $\lfloor n/2\rfloor$ cells. A query smaller than every key keeps
+        that larger side at each split.
+        \item A \textbf{recurrence} gives a cost in terms of smaller costs
+        and a starting value. Here the empty range needs no probes.
+        \[
+            B(0)=0,\qquad B(n)=1+B(\lfloor n/2\rfloor)\quad(n\geq1).
+        \]
+        \item For eight keys the worst sequence of widths is
+        $8,4,2,1,0$. Four probes suffice. Testing the candidate for equality
+        costs at most one more key comparison.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Doubling the Array Adds One Probe}
+    \begin{center}
+        \begin{tabular}{@{}lrrrrrrrrr@{}}
+            \toprule
+            Keys $n$ & 0 & 1 & 2 & 3 & 4 & 7 & 8 & 16 & 1024 \\
+            Worst probes $B(n)$ & 0 & 1 & 2 & 2 & 3 & 3 & 4 & 5 & 11 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item After $k$ halvings the largest possible width is
+        $\lfloor n/2^k\rfloor$. It first becomes zero when $2^k>n$.
+        \item For $n\geq1$, the smallest such integer is
+        $\lfloor\log_2 n\rfloor+1$. Thus $B(n)=\Theta(\log n)$ as $n$ grows.
+        \item The time bound uses constant-time indexed access. If reaching
+        the middle requires scanning half the records, the number of probes
+        alone understates the cost.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{When Sorting Before Search Pays}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item Suppose a scan uses $L$ key comparisons per query on average.
+        Building an ordered copy costs $S$ comparisons. Each lookup on that
+        copy then averages $B$ comparisons, including the final test.
+        \item For $q$ queries with $L>B$, the ordered copy saves comparisons when
+        \[
+            S+qB<qL \qquad\Longleftrightarrow\qquad q>S/(L-B).
+        \]
+        \item For an illustrative budget $S=9000$, $L=510$, $B=10$,
+        eighteen queries break even. The nineteenth saves 500 comparisons.
+        \item The calculation assumes fixed data. Rebuilding after updates
+        adds to $S$. If queries need the original observation times, carry
+        those times with the keys.
+    \end{itemize}
+\end{frame}

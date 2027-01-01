@@ -1,0 +1,175 @@
+\section{Counting the Work}
+
+\begin{frame}{A Cost Model for One Insertion}
+    An operation count answers a specific question about work. Different
+    questions can give different counts for the same trace.
+    \begin{center}
+        \renewcommand{\arraystretch}{1.22}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Symbol & Count one when & Exclude \\
+            \midrule
+            $C$ & Two record keys are compared & The check $j>0$ \\
+            $S$ & A predecessor moves right by one & Placing the saved key \\
+            $W$ & An array position is written & Saving a local variable \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Every shift writes a position. The procedure also places the saved key
+        once per insertion, even when it goes back to its original place.
+        \item For $n\geq1$ this implementation makes $W=S+n-1$ array writes.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Ledger for the Four Tickets}
+    \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}cllrrr@{}}
+        \toprule
+        Pass & Incoming & Predecessors tested in order & $C$ & $S$ & $W$ \\
+        \midrule
+        1 & $2_C$ & $4_A$ & 1 & 1 & 2 \\
+        2 & $4_B$ & $4_A$ & 1 & 0 & 1 \\
+        3 & $1_D$ & $4_B,4_A,2_C$ & 3 & 3 & 4 \\
+        \midrule
+        & & Total & 5 & 4 & 7 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Only the second insertion stops on a failed key comparison.
+        The other two reach the left edge.
+        \item Three final placements account for the difference between seven writes
+        and four shifts. Copying records and comparing times have separate costs.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting a Failed Test Exactly Once}
+    Let $s_i$ denote the number of shifts needed to insert the record at position $i$.
+    At most $i$ predecessors can move.
+    \[
+       c_i=\begin{cases}
+             s_i, & s_i=i \quad\text{(the gap reaches zero)},\\
+             s_i+1, & s_i<i \quad\text{(the gap still has a predecessor)}.
+            \end{cases}
+    \]
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item Every successful key test causes exactly one shift. The only
+        remaining question is how the inner loop stops.
+        \item Let $F$ count passes ending with a failed key test. Summing gives
+        $C=S+F$, with $0\leq F\leq n-1$ for $n\geq1$.
+    \end{itemize}
+    \takeaway{There is no extra key comparison at the left boundary.}
+\end{frame}
+
+\begin{frame}{The Already Ordered Case}
+    Suppose every key is at least as large as its predecessor. An all-equal
+    sequence satisfies this condition too.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.24}
+    \begin{tabular}{@{}lccc@{}}
+        \toprule
+        Quantity & Each pass & Total for $n\geq1$ & At $n=8$ \\
+        \midrule
+        Key comparisons & 1 & $n-1$ & 7 \\
+        Shifts & 0 & 0 & 0 \\
+        Array writes & 1 & $n-1$ & 7 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Each insertion starts with a predecessor and must compare with it.
+    This input attains the smallest possible comparison count.
+    \takeaway{Zero shifts still leaves a scan of the data and one placement per pass.}
+\end{frame}
+
+\begin{frame}{A Triangle of Shifts}
+    \centering
+    \includegraphics[width=0.79\textwidth,height=0.53\textheight,keepaspectratio]{images/correctness-insertion-sort/triangle.pdf}\par
+    {\scriptsize On eight strictly decreasing keys, each square is one shift. The seven columns contain 28 squares.\par}
+    \begin{itemize}
+        \item The incoming key is smaller than every key in its prefix. Pass $i$ reaches
+        the left boundary after $i$ comparisons and $i$ shifts.
+        \item No insertion can shift more records than the prefix contains.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Summing the Worst Case}
+    For $n$ distinct keys in decreasing order, sum the column heights in both directions.
+    \[
+        \begin{aligned}
+            S &= 1 + 2 + \cdots + (n-2) + (n-1),\\
+            S &= (n-1) + (n-2) + \cdots + 2 + 1.
+        \end{aligned}
+    \]
+    Each aligned pair totals $n$. There are $n-1$ pairs, so
+    \[
+        2S=n(n-1),\qquad S=C=\frac{n(n-1)}{2}.
+    \]
+    \begin{itemize}
+        \item On 100 records this gives 4,950 comparisons. Ascending order needs 99.
+        \item Doubling the length roughly quadruples the dominant product in the decreasing case.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Inversion Is a Pair Out of Order}
+    An inversion is a pair of original positions $p<q$ with $k(A^0[p])>k(A^0[q])$.
+    \begin{center}
+        \includegraphics[width=0.76\textwidth,height=0.50\textheight,keepaspectratio]{images/correctness-insertion-sort/pair_map.pdf}\par
+        {\scriptsize Red cells mark inversions. Left, four of six pairs. Right, all six pairs.}
+    \end{center}
+    \begin{itemize}
+        \item In the ticket sequence, A precedes C with a larger key. Three more
+        inversions end at D. The A and B tie contributes none.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Each Inversion Pays for One Shift}
+    Fix a record that originally occupied position $q$. Just before its insertion,
+    the prefix contains all and only the records that originally preceded it.
+    \begin{enumerate}\setlength\itemsep{0.5em}
+        \item Among those records, exactly the ones with larger keys form a suffix
+        of the ordered prefix.
+        \item The inner loop shifts each member of this suffix once. Each shifted
+        record identifies a different inversion ending at $q$.
+        \item Every inversion has exactly one right endpoint. Summing the shift
+        counts over $q$ therefore counts each original inversion once.
+    \end{enumerate}
+    \[
+        S=\#\{(p,q):0\leq p<q<n,\ k(A^0[p])>k(A^0[q])\}.
+    \]
+    \takeaway{The formula predicts a cost directly from the input, without simulating the algorithm.}
+\end{frame}
+
+\begin{frame}{Equal Shift Counts, Different Comparisons}
+    \begin{center}
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}lcccc@{}}
+            \toprule
+            Input & Shifts per pass & Comparisons per pass & $S$ & $C$ \\
+            \midrule
+            $[2,1,3,4]$ & $1,0,0$ & $1,1,1$ & 1 & 3 \\
+            $[1,3,2,4]$ & $0,1,0$ & $1,2,1$ & 1 & 4 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item In the first row the 1 moves all the way to the left edge.
+        The index check ends the pass.
+        \item In the second row the 2 moves past 3, then compares with 1.
+        That last test leaves 1 in place.
+        \item An inversion count fixes the number of shifts exactly. A comparison
+        count also requires the number of passes ending inside the prefix.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{All Orders of Six Distinct Keys}
+    \centering
+    \includegraphics[width=0.87\textwidth,height=0.54\textheight,keepaspectratio]{images/correctness-insertion-sort/orders.pdf}\par
+    {\scriptsize Each of the $6!=720$ permutations contributes once to a bar. One order needs no shifts and one needs 15.\par}
+    \begin{itemize}
+        \item Reversing an order exchanges inverted and correctly ordered pairs.
+        An order with $s$ shifts pairs with one needing $15-s$.
+        \item The symmetry concerns this particular collection. Real arrivals may favour a small set of orders.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,102 @@
+\section{Greedy Choices}
+
+\begin{frame}{One Choice, Never Taken Back}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A \textbf{greedy algorithm} builds an answer step by step. In each step it takes the option that looks best by a fixed rule, and it never changes an earlier step.
+            \item \textbf{Example: coins.} Pay an amount with as few coins as possible. The rule: take the largest coin that fits.
+            \item With the coins 1, 5 and 10 the rule is always right. With 1, 3 and 4 it pays 6 as $4 + 1 + 1$, and $3 + 3$ is better.
+            \item The program is the same in both cases. Only the input data decide whether the rule is correct.
+            \item So every greedy rule needs a \textbf{proof}, and a failed rule needs a \textbf{counterexample}.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.2em}
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}lcc@{}}
+            \toprule
+            Amount 6 & Largest first & Fewest coins \\
+            \midrule
+            coins 1, 5, 10 & $5 + 1$ & $5 + 1$ \\
+            coins 1, 3, 4 & $4 + 1 + 1$ & $3 + 3$ \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.9em}
+
+        {\small
+        \begin{tabular}{@{}L{2.9cm}L{3.1cm}@{}}
+            \toprule
+            Method & Options that it follows \\
+            \midrule
+            backtracking & all, one by one \\
+            dynamic programming (DP) & all, each part once \\
+            greedy & one \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why the Coins 1, 5 and 10 Are Safe}
+    \begin{points}[0.55em]
+        \item \textbf{Claim.} With the coins 1, 5 and 10, every payment with the fewest coins contains a 10 as soon as the amount is at least 10.
+        \item \textbf{Few small coins.} In a payment with the fewest coins there are at most four coins of 1, since five of them can be replaced by one 5. There is at most one coin of 5, since two of them can be replaced by one 10.
+        \item \textbf{So small coins do not reach 10.} Without a 10 the payment is at most $4 \cdot 1 + 1 \cdot 5 = 9$.
+        \item An amount of 10 or more therefore needs a 10, and the largest coin is a safe choice. For the amounts 5 to 9 the same argument works with the 5.
+        \item \textbf{With the coins 1, 3 and 4} the argument breaks. No single coin replaces $3 + 3$, so an amount of 6 can be paid best without the 4.
+    \end{points}
+    \vspace{0.4em}
+    \takeaway{The proof replaces a part of a solution by something that is allowed and not worse. This idea is the heart of most greedy proofs.}
+\end{frame}
+
+\begin{frame}{What a Greedy Proof Has to Show}
+    \begin{points}[0.55em]
+        \item \textbf{Safe choice.} There is an optimal solution that contains the greedy choice. It need not be the only one.
+        \item \textbf{Smaller problem of the same kind.} After the choice, the rest is again an instance of the problem. An optimal solution of the rest completes an optimal solution of the whole.
+        \item Together they give a proof by induction: each step keeps an optimal solution within reach, until the solution is complete.
+    \end{points}
+    \vspace{0.3em}
+    \textbf{The exchange argument} proves the first part:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item Take \textbf{any} optimal solution $O$.
+        \item If $O$ contains the greedy choice $g$, nothing has to be shown.
+        \item Otherwise remove something from $O$ and put $g$ in its place.
+        \item Show that the result is still \textbf{allowed} and \textbf{not worse}. Then it is an optimal solution that contains $g$.
+    \end{enumerate}
+    \vspace{0.3em}
+    \takeaway{The proof never says that $O$ was greedy. It changes $O$ until it agrees with the greedy choice.}
+\end{frame}
+
+\begin{frame}{A First Exchange: Short Jobs First}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \begin{tikzpicture}[x=0.5cm,y=0.5cm]
+            \node[note, anchor=west] at (0,1.0) {order 6, 2, 4: finish times 6, 8, 12};
+            \foreach \s/\f/\l in {0/6/6,6/8/2,8/12/4} {\path[draw=KAred, fill=KAred!12, thick] (\s,0) rectangle node[font=\sffamily\scriptsize] {\l} (\f,-0.9);}
+            \node[note, anchor=west] at (0,-1.9) {order 2, 4, 6: finish times 2, 6, 12};
+            \foreach \s/\f/\l in {0/2/2,2/6/4,6/12/6} {\path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (\s,-2.9) rectangle node[font=\sffamily\scriptsize] {\l} (\f,-3.8);}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Three jobs on one machine. The sums of the finish times are 26 and 20.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Problem.} All jobs are ready at time 0. Choose the order with the smallest \textbf{sum of finish times}.
+            \item \textbf{Greedy rule.} Always run the shortest job that is left.
+        \end{itemize}
+        \end{minipage}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Exchange.} Suppose an order runs a long job $a$ directly before a shorter job $b$, starting at time $t$. Let their lengths be $t_a > t_b$.
+            \item Before the exchange they finish at $t + t_a$ and $t + t_a + t_b$. Afterwards they finish at $t + t_b$ and $t + t_a + t_b$.
+            \item The second finish time is the same, so no other job moves. The sum falls by $t_a - t_b > 0$.
+            \item So an order with such a pair is never optimal. An order without such a pair is sorted by length.
+            \item All sorted orders have the same sum, because they differ only in jobs of equal length. Hence the greedy order is optimal.\hfill$\square$
+        \end{itemize}
+    \end{columns}
+\end{frame}

@@ -1,0 +1,234 @@
+\section{Stable Merge Sort}
+
+\begin{frame}{Splitting an Unordered Array}
+    \centering
+    \begin{tabular}{@{}lcccc|cccc@{}}
+        \toprule
+        Original index & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+        Counts & 8 & $3_a$ & 5 & 9 & $3_b$ & 6 & 2 & 7 \\
+        \midrule
+        After sorting each half & $3_a$ & 5 & 8 & 9 & 2 & $3_b$ & 6 & 7 \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item The left and right halves are each sorted. Joining them end
+        to end would leave 9 ahead of 2.
+        \item A \textbf{run} is a contiguous sorted sequence. To merge two
+        runs, repeatedly move the smallest remaining record into the output.
+        \item The subscripts distinguish the two records with key 3.
+        Stability requires $3_a$ to precede $3_b$ because it arrived first.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Only the Two Front Keys Can Win}
+    \begin{center}
+        \begin{tabular}{@{}clll@{}}
+            \toprule
+            Step & Left remainder & Right remainder & Take \\
+            \midrule
+            1 & $3_a,5,8,9$ & $2,3_b,6,7$ & 2 from right \\
+            2 & $3_a,5,8,9$ & $3_b,6,7$ & $3_a$ from left \\
+            3 & $5,8,9$ & $3_b,6,7$ & $3_b$ from right \\
+            4 & $5,8,9$ & $6,7$ & 5 from left \\
+            5 & $8,9$ & $6,7$ & 6 from right \\
+            6 & $8,9$ & 7 & 7 from right \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item The minimum of each nonempty run sits at its front. Choosing
+        the smaller front therefore finds the minimum across both runs.
+        \item When the right run empties, append 8 and 9 directly. The entire
+        merge uses six key comparisons and writes eight output records.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Two Cursors and One Output Buffer}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{sorted runs $L,R$ of lengths $u,v$}
+            \KwOut{stable merged sequence $C$}
+            $i\leftarrow 0$, $j\leftarrow 0$, $C\leftarrow [\,]$\;
+            \While{$i<u$ \textbf{and} $j<v$}{
+                \eIf{$k(L[i])\leq k(R[j])$}{
+                    append $L[i]$ to $C$\;
+                    $i\leftarrow i+1$\;
+                }{
+                    append $R[j]$ to $C$\;
+                    $j\leftarrow j+1$\;
+                }
+            }
+            append $L[i:u]$ then $R[j:v]$ to $C$\;
+            \Return{$C$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item The cursors $i$ and $j$ count records already taken from
+            the left and right runs.
+            \item $L[i:u]$ means the cells with indices in $[i,u)$. Either
+            slice can be empty.
+            \item Let $k(x)$ be the key of record $x$. On a tie, take the left record.
+            All left records originally preceded the right records.
+            \item Advancing a cursor leaves the input in place. Removing
+            the first cell by shifting an array would add copying work.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Proof for the Merge Loop}
+    \begin{block}{Invariant}
+        Before each loop test, $C$ is the first $i+j$ records of the
+        stable sorted result. The two cursors point past exactly those records.
+    \end{block}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item \textbf{Start.} With $i=j=0$, the empty output is the correct
+        prefix of length zero.
+        \item \textbf{Step.} The smaller front is the next record in the
+        stable order, using the left front on equality. Only its cursor moves.
+        \item \textbf{Progress.} The number of unread records,
+        $(u-i)+(v-j)$, drops by one at each comparison.
+        \item \textbf{End.} Once a run empties, the other run contains all
+        remaining records in order. Appending it completes the result.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bounds on Merge Comparisons}
+    \begin{center}
+        \begin{tabular}{@{}llll@{}}
+            \toprule
+            Left & Right & Comparisons & Output writes \\
+            \midrule
+            $1,2,3,4$ & $5,6,7,8$ & 4 & 8 \\
+            $1,3,5,7$ & $2,4,6,8$ & 7 & 8 \\
+            $3_a,5,8,9$ & $2,3_b,6,7$ & 6 & 8 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item For positive lengths $u$ and $v$, at least $\min(u,v)$
+        comparisons are needed by this loop to empty either run.
+        \item Each comparison consumes one record. Once only one record
+        remains, one run must be empty. The upper bound is $u+v-1$.
+        \item Writing the whole result costs $\Theta(u+v)$ in every case,
+        even when one input run is empty.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Merge Sort on an Index Range}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$, endpoints $\ell,r$}
+            \KwOut{sorted copy of $A[\ell:r]$}
+            \If{$r-\ell\leq 1$}{
+                \Return{copy of $A[\ell:r]$}\;
+            }
+            $m\leftarrow\ell+\lfloor(r-\ell)/2\rfloor$\;
+            $L\leftarrow\mathrm{Sort}(A,\ell,m)$\;
+            $R\leftarrow\mathrm{Sort}(A,m,r)$\;
+            \Return{$\mathrm{Merge}(L,R)$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item Call this function $\mathrm{Sort}$. The first call uses
+            $[0,n)$ and passes the original array to every smaller call.
+            \item At size zero or one, return immediately. This is the
+            \textbf{base case}.
+            \item For larger ranges, both children are strictly shorter.
+            The left receives $\lfloor n/2\rfloor$ of the $n$ records in
+            the current range. The right receives $\lceil n/2\rceil$.
+            \item Each parent waits for both runs before merging.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Call Pauses While Its Children Run}
+    \centering
+    \begin{tabular}{@{}rlll@{}}
+        \toprule
+        Event & Active range & Action on $[8,3,5]$ & Result returned \\
+        \midrule
+        1 & $[0,3)$ & Split at 1 and wait for left & \\
+        2 & $[0,1)$ & One key & $[8]$ \\
+        3 & $[0,3)$ & Save $[8]$ and call right & \\
+        4 & $[1,3)$ & Split at 2 and wait for left & \\
+        5 & $[1,2)$ & One key & $[3]$ \\
+        6 & $[2,3)$ & One key & $[5]$ \\
+        7 & $[1,3)$ & Merge $[3]$ with $[5]$ & $[3,5]$ \\
+        8 & $[0,3)$ & Merge $[8]$ with $[3,5]$ & $[3,5,8]$ \\
+        \bottomrule
+    \end{tabular}\par
+    \begin{itemize}\small\setlength\itemsep{0.2em}
+        \item Each unfinished call keeps its own endpoints, midpoint and
+        any result already returned. At event 5, two parents are waiting.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{From Single Records to a Stable Order}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.54\textheight,keepaspectratio]{images/divide-conquer-recurrences/merge_levels.pdf}\par
+    {\scriptsize Read upwards. Each pair of neighbouring runs produces one longer run. The two labelled threes retain their order.\par}
+    \begin{itemize}\small\setlength\itemsep{0.25em}
+        \item Induct on the range length. Singletons and empty ranges are already stable.
+        \item Assuming the shorter ranges are stably sorted permutations, the
+        merge proof gives the same property for their union. This covers odd lengths too.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bottom-Up Merging Without Recursive Calls}
+    \begin{itemize}\setlength\itemsep{0.3em}
+        \item Start with runs of width $w=1$. At each pass, merge neighbours,
+        then double $w$. Stop once $w\geq n$.
+        \item For a pair starting at $s$, split at $\min(s+w,n)$ and stop at
+        $\min(s+2w,n)$. Advance $s$ by $2w$ to find the next pair.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}cll@{}}
+            \toprule
+            Width & Runs before the pass for $n=7$ & Lengths after \\
+            \midrule
+            1 & $[8]\ [3]\ [5]\ [9]\ [3]\ [6]\ [2]$ & $2,2,2,1$ \\
+            2 & $[3,8]\ [5,9]\ [3,6]\ [2]$ & $4,3$ \\
+            4 & $[3,5,8,9]\ [2,3,6]$ & $7$ \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{An unpaired final run can be copied unchanged. The bounds
+    keep the final read inside the array.}
+\end{frame}
+
+\begin{frame}{Space for Records and Unfinished Calls}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Recursive order}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item A depth-first execution follows one chain of calls at a
+            time. Its maximum depth grows as $\Theta(\log n)$.
+            \item On a balanced path, completed left runs held by waiting
+            parents occupy at most $n/2+n/4+\cdots<n$ records.
+            \item With temporary runs released after use, peak extra record
+            storage is $\Theta(n)$.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \textbf{Pass order}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item Allocate a second array of $n$ slots. Read from one
+            array and write a full pass into the other.
+            \item Swap their roles after every pass. Keep only the current
+            width and cursor indices as control state.
+            \item The buffer still costs $\Theta(n)$ space. The control
+            state takes constant space.
+        \end{itemize}
+    \end{columns}
+    \takeaway{Peak space counts records held simultaneously. Summing all
+    writes over the entire sort measures a different quantity.}
+\end{frame}

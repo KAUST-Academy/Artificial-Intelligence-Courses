@@ -1,0 +1,138 @@
+\section{Dynamic Arrays and Amortised Cost}
+
+\begin{frame}{Inserting into a Full Array}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.53\textheight,keepaspectratio]{images/growth-rates-array-costs/full_insert.pdf}\\
+    {\scriptsize A new block with eight slots receives the prefix, the inserted key and the suffix in their final positions.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item Copying directly to the final slots costs four old-item writes and one new-item write. No second shift is needed.
+        \item Until the new block is ready, both blocks exist. Peak storage is $4+8=12$ slots, even though only five items survive.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Rule for Growing the Block}
+    Consider only appends to an initially empty array of capacity one. Count writes of stored items, excluding allocator work and updates to length or capacity.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{block $A$, length $n$, capacity $m$, item $x$}
+            \If{$n=m$}{
+                allocate $B$ with $2m$ slots\;
+                \For{$i=0,\ldots,n-1$}{
+                    $B[i]\leftarrow A[i]$\;
+                }
+                replace $A$ by $B$ and release the old block\;
+                $m\leftarrow 2m$\;
+            }
+            $A[n]\leftarrow x$\;
+            $n\leftarrow n+1$\;
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A spare slot costs one write to fill.
+            \item A full block costs $m$ copies and one new write. The append leaves $m-1$ spare slots.
+            \item Doubling is a chosen policy for this model. Different growth policies produce different copy counts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Which Appends Trigger a Copy}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.5\textheight,keepaspectratio]{images/growth-rates-array-costs/append_cost.pdf}\\
+    {\scriptsize Each blue segment records one new item. Orange counts the items copied into a larger block.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item The ninth append writes nine slots. The next seven appends each write one.
+        \item The seventeenth append costs 17 writes. A single append can cost linear time, even when most appends cost one write.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Adding the Costs of a Sequence}
+    After 16 appends the array holds 16 items. Four resizes copied blocks of lengths 1, 2, 4 and 8.
+    \[
+        \text{Total writes}=16+(1+2+4+8)=31.
+    \]
+    \begin{center}
+    \begin{tabular}{rrrrr}
+        \toprule
+        Appends & Capacity & Copies so far & Total writes & Writes per append \\
+        \midrule
+        8 & 8 & 7 & 15 & $15/8$ \\
+        9 & 16 & 15 & 24 & $24/9$ \\
+        16 & 16 & 15 & 31 & $31/16$ \\
+        17 & 32 & 31 & 48 & $48/17$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Stopping immediately after a resize makes the average larger. A useful guarantee must also hold at these stopping points.
+\end{frame}
+
+\begin{frame}{An Amortised Bound for Every Prefix}
+    Let $n\geq1$ be the total number of appends and let $m$ be the final capacity. Doubling makes $m$ the smallest power of two at least $n$.
+    \begin{enumerate}
+        \setlength\itemsep{0.45em}
+        \item The sequence has $n$ writes of new items. The copied block lengths sum to $1+2+\cdots+m/2=m-1$ for $m\geq2$, and zero for $m=1$.
+        \item Since $n\leq m<2n$, the total number of slot writes $T_w(n)$ satisfies
+        \[
+             n\leq T_w(n)=n+m-1<3n.
+        \]
+        \item Dividing by $n$ gives an amortised cost of $\Theta(1)$ writes per append. This aggregate argument works for every sequence of appended values.
+    \end{enumerate}
+    No probability distribution on the inputs is required.
+\end{frame}
+
+\begin{frame}{The Price of Spare Capacity}
+    \centering
+    \includegraphics[width=0.97\textwidth,height=0.48\textheight,keepaspectratio]{images/growth-rates-array-costs/capacity_and_work.pdf}\\
+    {\scriptsize Left, capacity and occupied slots. Right, cumulative writes under doubling and the bound $3n$.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item At length 17 the capacity is 32. The 15 free slots permit another 15 appends before another copy.
+        \item At a resize from a full block of length $m$, holding the old and new blocks simultaneously requires $3m$ slots. A memory budget must cover that peak.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Growing by One Slot at a Time}
+    Suppose every full block is replaced by one exactly one slot larger. Begin with capacity one and copy every live item at a resize.
+    \[
+        T_w(n)=n+\sum_{j=1}^{n-1}j=n+\frac{n(n-1)}{2}.
+    \]
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lrrr}
+        \toprule
+        Policy & Writes for 8 appends & For 16 & For 32 \\
+        \midrule
+        Add one slot & 36 & 136 & 528 \\
+        Double capacity & 15 & 31 & 63 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Exact growth avoids idle slots after each append but costs $\Theta(n^2)$ writes overall. The amortised write cost rises to $\Theta(n)$ per append.
+\end{frame}
+
+\begin{frame}{Choosing Storage for a Stream of Readings}
+    A receiver appends counts in arrival order. A display reads any recorded position by index. The receiver has a strict upper limit on writes during one arrival.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lll}
+        \toprule
+        Policy & Append cost in writes & Limitation \\
+        \midrule
+        Reserve $M$ slots & 1 while $n<M$ & Requires a capacity limit \\
+        Double on demand & 1 or $n+1$ & Occasional long delay \\
+        Grow by one when full & $n+1$ at a resize & Repeated copying \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item All three allow constant-time indexed reads. With a known batch limit and enough memory, reserving that many slots keeps each arrival within one write.
+        \item With an unknown limit and flexible arrival times, doubling bounds the total copying cost. Record the largest single cost alongside the amortised result.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,154 @@
+\section{Checking a Certificate}
+
+\begin{frame}{Finding Is One Task, Checking Another}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Somebody claims: ``Yes, there is a tour of length at most 14.'' How can we be convinced?
+            \item They show the tour A, B, C, D. We add $2 + 3 + 4 + 5 = 14$ and compare.
+            \item The tour is a \textbf{certificate}: extra information that proves the answer yes.
+            \item A \textbf{verifier} is an algorithm with two inputs, the instance $x$ and a proposed certificate $y$. It answers \textbf{accept} or \textbf{reject}.
+            \item \textbf{Requirement.}
+            \begin{itemize}\small
+                \item If the answer for $x$ is yes, \textbf{some} $y$ is accepted.
+                \item If the answer for $x$ is no, \textbf{every} $y$ is rejected.
+            \end{itemize}
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{1.8cm}L{1.9cm}L{2.0cm}@{}}
+            \toprule
+            Question & Certificate & Check \\
+            \midrule
+            spanning tree $\leq B$ & list of edges & connects all, $V - 1$ edges, sum \\
+            tour $\leq B$ & order of the cities & each city once, sum \\
+            subset sum $= T$ & chosen positions & distinct, sum \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.6em}
+
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The verifier does \textbf{not} search. Where $y$ comes from is not its concern.
+            \item A rejected $y$ does not prove the answer no. Another certificate may still exist.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Checklist for a Polynomial-Time Verifier}
+    \centering
+    \begin{tikzpicture}
+        \node[box, text width=2.3cm] (a) at (0,0) {1. Length\\[0.2em] is $|y|$ at most a polynomial in $|x|$?};
+        \node[box, text width=2.3cm] (b) at (3.35,0) {2. Form\\[0.2em] is $y$ an object of the right kind?};
+        \node[box, text width=2.3cm] (c) at (6.7,0) {3. Rules\\[0.2em] does it respect every condition?};
+        \node[box, text width=2.3cm] (d) at (10.05,0) {4. Bound\\[0.2em] does the value meet $B$ or $T$?};
+        \node[box, draw=KAUSTcyan!70!black, fill=KAUSTcyan!12, minimum width=1.6cm] (e) at (10.55,-1.75) {accept};
+        \node[box, draw=KAred, fill=KAred!10, minimum width=1.6cm] (r) at (3.35,-1.75) {reject};
+        \draw[flow] (a) -- node[above, note] {yes} (b); \draw[flow] (b) -- node[above, note] {yes} (c); \draw[flow] (c) -- node[above, note] {yes} (d); \draw[flow] ($(d.south)+(0.5,0)$) -- node[right, note] {yes} (e);
+        \draw[flow, KAred] (a.south) |- (r.west); \draw[flow, KAred] (b) -- node[right, note, text=KAred] {no} (r); \draw[flow, KAred] (c.south) |- (r.east);
+        \draw[flow, KAred] ($(d.south)+(-0.75,0)$) |- ($(r.east)+(0,-0.18)$);
+    \end{tikzpicture}\\[0.4em]
+    {\scriptsize Every step must run in polynomial time in $|x|$. One failed test is enough to reject.\par}
+    \vspace{0.3em}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}L{1.5cm}L{5.3cm}L{5.5cm}@{}}
+        \toprule
+        Step & Tour, certificate $y$ = order of cities & Subset sum, $y$ = list of positions \\
+        \midrule
+        Length & $n$ city numbers & at most $n$ positions \\
+        Form & numbers from 1 to $n$ & positions from 1 to $n$ \\
+        Rules & each city exactly once, marks in $\Theta(n)$ & no position twice, marks in $\Theta(n)$ \\
+        Bound & sum of $n$ edge lengths, at most $B$ & sum of the chosen numbers, equal to $T$ \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+\end{frame}
+
+\begin{frame}{A Verifier for Subset Sum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Verify-Subset-Sum}$(a, n, T, y, m)$}{
+                \lIf{$m > n$}{\Return{reject}}
+                $\fld{seen}[1 \ldots n] \leftarrow$ all false;\ \ $s \leftarrow 0$\;
+                \For{$j \leftarrow 1$ \KwTo $m$}{
+                    $i \leftarrow y[j]$\;
+                    \lIf{$i < 1$ \textbf{or} $i > n$}{\Return{reject}}
+                    \lIf{$\fld{seen}[i]$}{\Return{reject}}
+                    $\fld{seen}[i] \leftarrow$ true\;
+                    $s \leftarrow s + a[i]$\;
+                }
+                \lIf{$s = T$}{\Return{accept}}
+                \Return{reject}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.2em}
+        {\scriptsize The certificate $y$ is a list of $m$ positions.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Length, form, rules, bound:} each test of the checklist is one line of the program.
+            \item \textbf{Time.} At most $n$ rounds, each with a few comparisons and one addition. The sum never needs more than $b + \lceil \log_2 n \rceil$ bits if every number has at most $b$ bits. So the time is polynomial in $|x|$.
+            \item \textbf{Yes-answers.} If some positions add up to $T$, their list passes every test.
+            \item \textbf{No-answers.} If a list passes, its positions are distinct and their sum is $T$. So the answer is yes. For a no-instance nothing can pass.
+            \item The two directions together say that the verifier is \textbf{correct}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Certificates That Must Be Rejected}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.4cm}L{3.0cm}L{5.3cm}@{}}
+        \toprule
+        Instance & Proposed certificate & Result \\
+        \midrule
+        tour, four cities, $B = 14$ & A, B, C, D & accept: $2 + 3 + 4 + 5 = 14$ \\
+        \addlinespace[0.1em]
+        the same & A, B, D, C & reject at step 4: $2 + 7 + 4 + 6 = 19$ \\
+        \addlinespace[0.1em]
+        the same & A, B, C, C & reject at step 3: C occurs twice \\
+        \addlinespace[0.1em]
+        3, 5, 8, 13, 21 and $T = 29$ & positions 3, 5 & accept: $8 + 21 = 29$ \\
+        \addlinespace[0.1em]
+        the same with $T = 26$ & positions 4, 4 & reject at step 3: 13 is used twice \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item The second row is a correct tour that is too long. The answer to the question is still yes.
+        \item In the last row the sum is right and the certificate is wrong. Without step 3 it would be accepted.
+        \item For $T = 26$ the answer is yes all the same: positions 2, 3 and 4 give $5 + 8 + 13 = 26$.
+        \item \textbf{Most mistakes in verifiers are missing tests.} Ask for every rule of the problem: where is it checked?
+    \end{points}
+\end{frame}
+
+\begin{frame}{What a Fast Check Does Not Tell Us}
+    \begin{points}[0.55em]
+        \item \textbf{Tour and subset sum:} a certificate can be checked in polynomial time. Trying all possible certificates takes exponential time.
+        \item \textbf{Does a fast check imply a fast search?} For spanning trees a fast search exists. For tours and for subset sum with long numbers none is known, and nobody has proved that none exists.
+        \item \textbf{No-answers are different.} What would convince us that there is \textbf{no} tour of length at most 13? One tour of length 14 does not. A list of all tours does, and it is exponentially long.
+        \item \textbf{The input still counts in bits.} The verifier for subset sum adds at most $n$ numbers. This takes polynomial time in $|x|$, even if $T$ has a thousand digits. The table with $T + 1$ columns does not.
+    \end{points}
+    \vspace{0.4em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.3cm}L{3.6cm}L{4.4cm}@{}}
+        \toprule
+        Question & Check in polynomial time & Search in polynomial time \\
+        \midrule
+        spanning tree of weight $\leq B$ & yes & yes \\
+        tour of length $\leq B$ & yes & no method known \\
+        subset sum equal to $T$ & yes & no method known \\
+        \bottomrule
+    \end{tabular}}
+\end{frame}

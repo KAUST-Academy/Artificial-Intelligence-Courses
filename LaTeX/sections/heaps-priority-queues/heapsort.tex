@@ -1,0 +1,156 @@
+\section{Heapsort}
+
+\begin{frame}{Using the Vacated Slot for the Maximum}
+    To sort in ascending order, build a max-heap in the input array. The maximum belongs at the final index, which is also the last occupied leaf.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrrrrrrrrr}
+        \toprule
+        Index & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+        \midrule
+        Input & 4 & 1 & 9 & 2 & 7 & 6 & 3 & 8 & 5 \\
+        Built heap & \textcolor{KAred}{9} & 8 & 6 & 5 & 7 & 4 & 3 & 2 & 1 \\
+        Exchange ends & 1 & 8 & 6 & 5 & 7 & 4 & 3 & 2 & \textcolor{KAred}{9} \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Set the active size to eight. The sorted suffix now contains the single value 9.
+        \item The replacement 1 can move within the first eight positions. The final slot must stay untouched for the rest of the sort.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The First Two Extractions}
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrlr}
+        \toprule
+        Operation & $m$ & Active prefix $A[0:m]$ & Sorted suffix \\
+        \midrule
+        Place 9 & 8 & $[1,8,6,5,7,4,3,2]$ & $[9]$ \\
+        Exchange 1 with 8 & 8 & $[8,1,6,5,7,4,3,2]$ & $[9]$ \\
+        Exchange 1 with 7 & 8 & $[8,7,6,5,1,4,3,2]$ & $[9]$ \\
+        \midrule
+        Place 8 & 7 & $[2,7,6,5,1,4,3]$ & $[8,9]$ \\
+        Exchange 2 with 7 & 7 & $[7,2,6,5,1,4,3]$ & $[8,9]$ \\
+        Exchange 2 with 5 & 7 & $[7,5,6,2,1,4,3]$ & $[8,9]$ \\
+        \bottomrule
+    \end{tabular}
+    \begin{itemize}\small
+        \item The first repair follows indices 0, 1 and 4. The second follows 0, 1 and 3.
+        \item The physical array still contains nine keys. Only the boundary $m$ has moved.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Heapsort with an Explicit Active Size}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$ of length $n$}
+            \KwOut{$A$ in ascending order}
+            build a max-heap in $A$\;
+            $m\leftarrow n$\;
+            \While{$m>1$}{
+                exchange $A[0]$ and $A[m-1]$\;
+                $m\leftarrow m-1$\;
+                \textsc{SiftDown}$(A,0,m)$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The root becomes the first entry of the enlarged sorted suffix.
+            \item Decrementing $m$ before repair prevents the extracted key from returning to the heap.
+            \item When one key remains, it must be a minimum. Arrays of length zero or one need no exchanges.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    The indices describe two parts of one array. Copying the prefix at every step would add unnecessary work and storage.
+\end{frame}
+
+\begin{frame}{A Shrinking Heap and a Growing Sorted Suffix}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.57\textheight,keepaspectratio]{images/heaps-priority-queues/sorted_suffix.pdf}\\
+    {\scriptsize Selected loop tests. The red boundary separates the blue max-heap from the ordered suffix.\par}
+    \begin{itemize}\small
+        \item At $m=5$ the prefix contains $5,3,4,2,1$. Its root 5 belongs immediately before 6.
+        \item Each row ends with the same largest keys as the final result. At $m=1$ the whole array is sorted.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Conditions at Each Loop Test}
+    The loop invariant gives a direct proof that freezing one key per pass produces a sorted permutation.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{ll}
+        \toprule
+        Condition & Reason it survives a pass \\
+        \midrule
+        $A[0:m]$ is a max-heap & Sifting restores the only damaged path. \\
+        $A[m:n]$ is sorted & The extracted key fits before the old suffix. \\
+        Every prefix key is at most every suffix key & The extracted key was a maximum. \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item Initially the build gives a heap and the suffix is empty. The last two conditions hold vacuously.
+        \item Each pass shortens the prefix. Once it contains at most one key, all three conditions yield a sorted array. The algorithm only exchanges records, so none can disappear.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Boundary Error on Three Keys}
+    Begin with the valid max-heap $[9,6,4]$. Exchanging its ends gives $[4,6,9]$. The desired active size is now two.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{lrlr}
+        \toprule
+        Size given to repair & Children of 4 & Chosen child & Result \\
+        \midrule
+        Correct size 2 & 6 & 6 & $[6,4,9]$ \\
+        Stale size 3 & 6 and 9 & 9 & $[9,6,4]$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item With the stale size the repair undoes the exchange. That call produces a valid heap of three entries while destroying the required suffix.
+        \item Checking only the heap property misses the error. The boundary comparison between the largest active key and the first frozen key catches it.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Time and Extra Storage}
+    Bottom-up construction costs $\Theta(n)$. For $n\geq2$ the sort then makes $n-1$ root exchanges, each followed by a repair of height at most $\lfloor\log_2 m\rfloor$.
+    \[
+       \sum_{m=1}^{n-1}\lfloor\log_2 m\rfloor
+       \leq (n-1)\lfloor\log_2 n\rfloor.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.42em}
+        \item At most two key comparisons per level give an $O(n\log n)$ time guarantee. A repair that stops early uses less than the full height.
+        \item With all keys equal, every repair stops at its starting position. This version then takes $\Theta(n)$ time.
+        \item Iterative sifting, a fixed number of indices and one temporary record give $O(1)$ extra space for fixed-size records.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Equal Keys Can Change Places}
+    Two records $5_a$ and $5_b$ have the same key. Sorting compares the number only. The label records the original relative order.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{lll}
+        \toprule
+        Step & Active prefix & Sorted suffix \\
+        \midrule
+        Initial heap & $[5_a,5_b,2]$ & $[\,]$ \\
+        Place $5_a$ and repair & $[5_b,2]$ & $[5_a]$ \\
+        Place $5_b$ & $[2]$ & $[5_b,5_a]$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item The two records reverse order, so this in-place heapsort is unstable even though equal neighbours never trigger a sift exchange.
+        \item To require original order in an ascending result, compare pairs of key and original index. Storing those indices separately takes extra space when the records lack them.
+    \end{itemize}
+\end{frame}

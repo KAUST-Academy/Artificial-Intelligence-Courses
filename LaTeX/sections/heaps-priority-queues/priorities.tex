@@ -1,0 +1,197 @@
+\section{Changing Priorities and Retaining the Best Records}
+
+\begin{frame}{A Job Identifier and a Priority Serve Different Roles}
+    A job can gain urgency while it waits. A request to raise job J's priority must reach that job even if several records share its old key.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrrrrr}
+        \toprule
+        Heap index & 0 & 1 & 2 & 3 & 4 \\
+        \midrule
+        Identifier & F & J & B & T & C \\
+        Priority & 90 & 72 & 81 & 44 & 72 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Jobs J and C have the same priority. A search for 72 could identify either.
+        \item The identifier stays with a job during a swap. The index changes, and any record of the job's position must change with it.
+        \item Split the cost of a priority update into locating the job and restoring heap order.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Increasing a Key in a Max-Heap}
+    A record at position 8 changes from 22 to 86. Each of its children, if any, was already at most 22. Only its relation to its parent can fail.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{lrrrrrrrrrr}
+        \toprule
+        Index & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+        \midrule
+        Change key & 90 & 72 & 81 & 44 & 65 & 39 & 53 & 18 & \textcolor{KAred}{86} & 51 \\
+        Swap with 44 & 90 & 72 & 81 & \textcolor{KAred}{86} & 65 & 39 & 53 & 18 & 44 & 51 \\
+        Swap with 72 & 90 & \textcolor{KAred}{86} & 81 & 72 & 65 & 39 & 53 & 18 & 44 & 51 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    The test at position 1 finds parent 90. The new priority stops below it. The record moved up two levels after three parent comparisons.
+\end{frame}
+
+\begin{frame}{Decreasing a Key in a Max-Heap}
+    In a separate update, the record with priority 72 at index 1 drops to 16. Its parent 90 still dominates it. Both children now outrank it.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lrrrrrrrrrr}
+        \toprule
+        Index & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+        \midrule
+        Change key & 90 & \textcolor{KAred}{16} & 81 & 44 & 65 & 39 & 53 & 18 & 22 & 51 \\
+        Swap with 65 & 90 & 65 & 81 & 44 & \textcolor{KAred}{16} & 39 & 53 & 18 & 22 & 51 \\
+        Swap with 51 & 90 & 65 & 81 & 44 & 51 & 39 & 53 & 18 & 22 & \textcolor{KAred}{16} \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    At position 4 there is only a left child, at 9. Sifting down handles this final exchange without reading the nonexistent position 10.
+\end{frame}
+
+\begin{frame}{The Cost of Locating a Record}
+    A heap orders records by priority. An identifier has no prescribed relation to that priority. In the worst case a scan by identifier visits all $m$ records.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lll}
+        \toprule
+        Information available & Locate & Update including repair \\
+        \midrule
+        Current index & $\Theta(1)$ & $O(\log m)$ \\
+        Identifier alone & $O(m)$ & $O(m)$ \\
+        Dense identifier with position array & $\Theta(1)$ & $O(\log m)$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item Bounds here assume $m\geq 2$. A direct position array needs one slot per possible identifier. It is affordable when identifiers occupy a small integer range.
+        \item A hash table can handle sparse identifiers. Constant expected lookup and update costs give expected $O(\log m)$ overall under the hashing assumptions.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Maintaining a Position Map Through a Swap}
+    For each live identifier $u$, let $P[u]$ be the index of its record. The invariant is that the record at $P[u]$ carries identifier $u$.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{heap $A$, map $P$, indices $i,j$}
+            exchange $A[i]$ and $A[j]$\;
+            $P[A[i].\mathit{id}]\leftarrow i$\;
+            $P[A[j].\mathit{id}]\leftarrow j$\;
+        \end{algorithm}
+        \end{center}
+        \column{0.51\textwidth}
+        \begin{itemize}\small
+            \item If J at index 1 rises above F at index 0, the map must now contain $P[J]=0$ and $P[F]=1$.
+            \item Leaving the two entries stale would direct the next update for J to F instead.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.55em}
+    Insert a mapping on push. On extraction, remove the departing identifier and update the replacement's position before the first repair.
+\end{frame}
+
+\begin{frame}{A Deterministic Rule for Equal Priorities}
+    Jobs of equal urgency should leave in arrival order. Give each arrival a unique increasing number $t$ and compare the pair $(p,-t)$ in a max-heap.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.24}
+    \begin{tabular}{lrrlr}
+        \toprule
+        Job & Priority $p$ & Arrival $t$ & Comparison key & Removal order \\
+        \midrule
+        A & 7 & 0 & $(7,0)$ & 2 \\
+        B & 9 & 1 & $(9,-1)$ & 1 \\
+        C & 7 & 2 & $(7,-2)$ & 3 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Compare the first components. Only a tie requires comparing the second.
+        \item Since $0>-2$, A outranks C. The result follows from the key definition even if sifting changes their array positions.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Keeping the Busiest Hours in a Stream}
+    A counter reports the number of rentals for each hour in chronological order. Retain the $k$ busiest hours seen so far, favouring the earlier date and hour on a tie.
+    \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Give each hour a chronological index $t$. A larger pair $(\text{count},-t)$ wins. For equal counts the earlier hour has the larger second component.
+        \item Keep a \textbf{min-heap} of the retained records. Its root is the weakest current winner. A new arrival needs to beat only this threshold to qualify.
+        \item If the heap is full and a newcomer outranks the root, replace the root and sift down toward the smaller child. Otherwise retain the same winners.
+    \end{itemize}
+    For $k=3$, a root count of 9 permits a later count of 14 to enter. A later count of 9 loses the tie.
+\end{frame}
+
+\begin{frame}{A Single Pass with a Size Limit}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.51\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{stream of keys, limit $k\geq 1$}
+            $H\leftarrow$ empty min-heap\;
+            \ForEach{key $x$ in arrival order}{
+                \eIf{size of $H$ is below $k$}{
+                    push $x$ into $H$\;
+                }{
+                    \If{$x>H[0]$}{
+                        $H[0]\leftarrow x$\;
+                        sift down in min-heap order\;
+                    }
+                }
+            }
+            \Return{$H$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.45\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item With room remaining, every observed record belongs in the result.
+            \item Once full, a rejected key costs one comparison with the root. A successful replacement may descend $\lfloor\log_2 k\rfloor$ levels.
+            \item Reversing both the parent test and the preferred child converts max-heap repair to min-heap repair.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Places and a Tie at the Boundary}
+    Seven hourly counts arrive in time order. Write $12_2$ for a count of 12 at hour 2. The retained entries appear in heap array order, weakest first at the root.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{rlll}
+        \toprule
+        Hour & Arrival & Decision & Retained array \\
+        \midrule
+        0 & $12_0$ & Push & $[12_0]$ \\
+        1 & $9_1$ & Push & $[9_1,12_0]$ \\
+        2 & $12_2$ & Push & $[9_1,12_0,12_2]$ \\
+        3 & $7_3$ & Reject & $[9_1,12_0,12_2]$ \\
+        4 & $14_4$ & Replace $9_1$ & $[12_2,12_0,14_4]$ \\
+        5 & $12_5$ & Lose tie to $12_2$ & $[12_2,12_0,14_4]$ \\
+        6 & $15_6$ & Replace $12_2$ & $[12_0,15_6,14_4]$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    Of the three counts of 12, only the earliest survives. The two larger counts occupy the other places.
+\end{frame}
+
+\begin{frame}{A Guarantee for Every Stream Prefix}
+    \textbf{Invariant.} After $s$ records the heap contains the strongest $\min(s,k)$ records under the full comparison key.
+    \begin{enumerate}
+        \setlength\itemsep{0.42em}
+        \item Until the heap fills, pushing retains all records. The invariant holds from the empty prefix.
+        \item When full, a key below the threshold already has $k$ stronger rivals. Rejecting it preserves the result.
+        \item A key above the threshold displaces exactly the weakest winner. Every previously discarded key ranks below that winner.
+    \end{enumerate}
+    \begin{itemize}\small
+        \item For $n$ records the worst-case time is $O(n\log(k+1))$ with $O(k)$ storage. The expression includes $k=1$, a running maximum.
+        \item The heap gives membership. For a ranked report, the retained entries still need ordering.
+    \end{itemize}
+\end{frame}

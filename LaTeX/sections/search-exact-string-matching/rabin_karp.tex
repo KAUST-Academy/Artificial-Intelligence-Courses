@@ -1,0 +1,181 @@
+\section{Fingerprints: Rabin-Karp}
+
+\begin{frame}{A Number for Every Window}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item Read a string of $m$ characters as a number with $m$ digits in base $d$. For text, $d$ is at least the number of different character codes.
+            \item Keep only the remainder modulo $q$, the \textbf{fingerprint}:
+            \[ p = \Bigl( \sum_{k=0}^{m-1} P[k]\, d^{\,m-1-k} \Bigr) \bmod q . \]
+            \item The fingerprint $t_s$ of the window $T[s:s+m]$ is defined in the same way.
+            \item \textbf{One direction is certain.} Equal strings have equal fingerprints. So if $t_s \neq p$, the shift $s$ is not valid, and \textbf{no} character has to be compared.
+            \item \textbf{The other is not.} There are $d^m$ strings and only $q$ fingerprints. Different strings can agree.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}lrr@{}}
+            \toprule
+            String & as a number & $\bmod\ 13$ \\
+            \midrule
+            pattern \str{926} & 926 & 3 \\
+            window \str{314} & 314 & 2 \\
+            window \str{159} & 159 & 3 \\
+            window \str{926} & 926 & 3 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Digits, base $d = 10$, modulus $q = 13$.\par}
+        \vspace{0.7em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \str{314} is ruled out by one comparison of two small numbers.
+            \item \str{159} has the fingerprint of the pattern and is a different string: a \textbf{false candidate}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Window Rolls by One Character}
+    \centering
+    \begin{tikzpicture}
+        \foreach \c [count=\i from 0] in {3,1,4,1,5,9,2,6,5,3} {\node[chr, minimum width=0.72cm] at (0.72*\i,0) {\c}; \node[idx] at (0.72*\i,-0.42) {\i};}
+        \draw[KAUSTblue, very thick] (1.8,-0.32) rectangle (3.96,0.32);
+        \draw[KAred, very thick, densely dashed] (2.52,-0.4) rectangle (4.68,0.4);
+        \node[note, text=KAUSTblue] at (2.0,0.85) {$t_3 = 3$: window \str{159}};
+        \node[note, text=KAred] at (5.1,0.85) {$t_4 = 7$: window \str{592}};
+        \node[note] at (1.1,-1.0) {leaves: $T[3] = 1$};
+        \draw[flow] (1.5,-0.8) -- (2.05,-0.38);
+        \node[note] at (5.6,-1.0) {enters: $T[6] = 2$};
+        \draw[flow] (5.1,-0.8) -- (4.42,-0.38);
+    \end{tikzpicture}\\[0.4em]
+    \begin{points}[0.45em]
+        \item Remove the first digit, move the others one place to the left, and add the new digit:
+        \[ t_{s+1} = \bigl( d\,( t_s - T[s]\, h ) + T[s+m] \bigr) \bmod q , \qquad h = d^{\,m-1} \bmod q . \]
+        \item \textbf{Here:} $h = 100 \bmod 13 = 9$, and $t_4 = (10\,(3 - 1 \times 9) + 2) \bmod 13 = (-58) \bmod 13 = 7$. Check: $592 = 45 \times 13 + 7$.
+        \item The factor $h$ and the first two fingerprints are computed once, in $\Theta(m)$. Each update then takes a constant number of operations, for a window of any width.
+        \item In a language whose remainder can be negative, add $q$ before the next step.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Algorithm with Verification}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Rabin-Karp}$(T, n, P, m, d, q)$}{
+                \lIf{$m > n$}{\Return{}}
+                $h \leftarrow d^{\,m-1} \bmod q$;\ \ $p \leftarrow 0$;\ \ $t \leftarrow 0$\;
+                \For{$k \leftarrow 0$ \KwTo $m - 1$}{
+                    $p \leftarrow (d\,p + P[k]) \bmod q$\;
+                    $t \leftarrow (d\,t + T[k]) \bmod q$\;
+                }
+                \For{$s \leftarrow 0$ \KwTo $n - m$}{
+                    \If{$t = p$}{
+                        \lIf{$T[s : s + m] = P$}{report $s$}
+                    }
+                    \If{$s < n - m$}{
+                        $t \leftarrow (d\,(t - T[s]\,h) + T[s + m]) \bmod q$\;
+                    }
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Invariant.} At the start of round $s$, the variable $t$ is the fingerprint of $T[s:s+m]$.
+            \item \textbf{No false report.} A shift is reported only after its characters have been compared.
+            \item \textbf{No missed report.} At a valid shift the two strings are equal, so $t = p$, and the characters are compared.
+            \item Both statements hold for \textbf{every} $q$. The modulus influences the time and never the answer.
+            \item \textbf{The last test} prevents a read of $T[n]$, which does not exist.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Trace with Two False Candidates}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabular}{@{}cccclc@{}}
+        \toprule
+        Shift $s$ & Window & $t_s$ & $t_s = 3$? & Character comparisons & Result \\
+        \midrule
+        0 & \str{314} & 2 & no & none & \\
+        1 & \str{141} & 11 & no & none & \\
+        2 & \str{415} & 12 & no & none & \\
+        3 & \str{159} & 3 & yes & 1 meets 9: one & false \\
+        4 & \str{592} & 7 & no & none & \\
+        5 & \str{926} & 3 & yes & three agree & \textbf{report 5} \\
+        6 & \str{265} & 5 & no & none & \\
+        7 & \str{653} & 3 & yes & 6 meets 9: one & false \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Text \str{3141592653}, pattern \str{926}, base 10, modulus 13. The pattern has the fingerprint $926 \bmod 13 = 3$.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item Five of the eight windows are rejected without comparing characters with $P$. Verification costs $1 + 3 + 1 = 5$ character comparisons.
+        \item Without verification the program would report 3, 5 and 7. Two of the three answers would be wrong, and nothing would signal it.
+        \item With only 13 fingerprints false candidates are common. A useful modulus is much larger.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Expected and Worst Cost}
+    \begin{points}[0.5em]
+        \item \textbf{Fixed part.} Preprocessing takes $\Theta(m)$, and the updates take $\Theta(n - m + 1)$.
+        \item \textbf{Verification.} A hit costs at most $m$ comparisons. Let $v$ be the number of valid shifts and $f$ the number of false candidates. The total is
+        \[ O\bigl( n + (v + f)\, m \bigr) . \]
+        \item \textbf{Worst case.} In $T = \str{AAA...A}$ with $P = \str{AA...A}$ every shift is valid and is verified in full: $\Theta\bigl( (n - m + 1)\, m \bigr)$, as for the naive method.
+        \item \textbf{False candidates can fail early.} For $q = 13$ the pattern \str{1300} hits at every shift of \str{000...0}, and each verification stops after one comparison.
+        \item \textbf{Expected case.} Assume that a window that differs from the pattern has the fingerprint $p$ with probability about $1/q$. Then the expected number of false candidates is at most about $n / q$, and the expected time is
+        \[ O(n) + O\Bigl( m \Bigl( v + \frac{n}{q} \Bigr) \Bigr) . \]
+        \item For $q \geq m$ and a number of valid shifts $v$ that is bounded by a constant, this is $O(n + m)$, which is $O(n)$ because $m \leq n$.
+    \end{points}
+\end{frame}
+
+\begin{frame}{False Candidates Fall with the Modulus}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{images/search-exact-string-matching/spurious.pdf}\\[0.1em]
+        {\scriptsize Text of 20,000 random letters A, C, G, T. Mean of 20 patterns of length 8 that do not occur. Base 256, prime moduli. Both axes are logarithmic.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Measured.} The counts follow the model $(n - m + 1)/q$: about 198 for $q = 101$.
+            \item \textbf{Large,} but $d\,q$ must fit into a machine word. Reduce $T[s]\,h$ and then $t_s - T[s]\,h$ modulo $q$ \textbf{before} the product with $d$. For codes below $d$, all values then stay below $d\,q$.
+            \item \textbf{No common divisor with $d$.} For $d = 256$ and $q = 256$ the fingerprint is the code of the last character alone.
+            \item \textbf{Drawn at random.} For a fixed $q$ an opponent can prepare many false candidates. A random prime reduces this risk, but does not exclude it.
+            \item The probability $1/q$ is a model. It can fail for special texts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where Fingerprints Are Worth It}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Many patterns of one length.} Store the fingerprints of $r$ patterns in a hash table and read the text once. Each window needs one expected $\Theta(1)$ lookup, instead of $r$ separate searches.
+            \item With a bounded number of hits, the expected time is $O(n + r\,m)$. The naive method may need $r$ times its single cost.
+            \item \textbf{Repeated passages.} Put the fingerprint of every window of 50 characters of one document into a table, and roll through a second document. Equal passages meet in the table and are then verified.
+            \item \textbf{Two dimensions.} The idea extends to a small square in a large image.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.5em}
+        \begin{tikzpicture}
+            \foreach \c [count=\i from 0] in {C,A,T,G,A,C,T,A} {\node[chr] at (0.52*\i,0) {\c};}
+            \draw[KAUSTblue, very thick] (0.78,-0.32) rectangle (2.34,0.32);
+            \node[note] (f) at (1.56,-1.05) {fingerprint};
+            \draw[flow] (1.56,-0.36) -- (f);
+            \node[draw=black!60, thick, fill=KAUSTblue!8, minimum width=3.9cm, minimum height=1.25cm, font=\sffamily\scriptsize, align=center] (h) at (1.56,-2.35) {hash table of fingerprints\\[0.3em] \str{TGA}\quad \str{CCA}\quad \str{GTT}\quad \ldots};
+            \draw[flow] (f) -- (h);
+            \node[note] (v) at (1.56,-3.75) {hit: compare the characters};
+            \draw[flow] (h) -- (v);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize One pass over the text serves all patterns of length 3.\par}
+    \end{columns}
+\end{frame}

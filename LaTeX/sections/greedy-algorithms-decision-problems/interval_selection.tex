@@ -1,0 +1,191 @@
+\section{Interval Selection}
+
+\begin{frame}{One Room and Many Requests}
+    \centering
+    \begin{tikzpicture}[x=0.95cm,y=0.36cm]
+        \foreach \t in {8,...,18} {\draw[black!15] (\t,0.4) -- (\t,-8.5); \node[idx] at (\t,0.8) {\t};}
+        \foreach \n/\s/\f/\r in {A/8/11/0,B/9/10/1,C/10/12/2,D/11/13/3,E/12/14/4,F/13/15/5,G/14/16/6,H/15/18/7} {
+            \path[draw=black!55, fill=black!7] (\s,-\r-0.05) rectangle node[font=\sffamily\scriptsize] {\n} (\f,-\r-0.9);}
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Eight requests for one room. The horizontal axis is the time of day in hours.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Input:} $n$ intervals. Interval $i$ starts at $s_i$ and finishes at $f_i > s_i$. At $f_i$ the room is free again.
+        \item Two intervals are \textbf{compatible} if $s_j \geq f_i$ or $s_i \geq f_j$. So B and C are compatible.
+        \item \textbf{Problem.} Choose as \textbf{many} pairwise compatible intervals as possible. All count the same.
+        \item Testing every subset costs $2^n$ tests: 256 here, and more than a million for 20 requests.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Two Rules That Fail}
+    \centering
+    \begin{tikzpicture}[x=0.5cm,y=0.55cm]
+        \node[note, anchor=west, font=\sffamily\scriptsize\bfseries] at (0,1.0) {Earliest start};
+        \path[draw=KAred, fill=KAred!15, thick] (0,0) rectangle node[font=\sffamily\scriptsize] {0 to 10} (10,-0.8);
+        \foreach \s/\f in {1/3,4/6,7/9} {\path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (\s,-1.2) rectangle node[font=\sffamily\scriptsize] {\s{} to \f} (\f,-2.0);}
+        \begin{scope}[xshift=6.6cm]
+            \node[note, anchor=west, font=\sffamily\scriptsize\bfseries] at (0,1.0) {Shortest interval};
+            \path[draw=KAred, fill=KAred!15, thick] (4,0) rectangle node[font=\sffamily\scriptsize] {4 to 7} (7,-0.8);
+            \foreach \s/\f in {0/5,6/11} {\path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (\s,-1.2) rectangle node[font=\sffamily\scriptsize] {\s{} to \f} (\f,-2.0);}
+        \end{scope}
+    \end{tikzpicture}\\[0.4em]
+    {\scriptsize Red: what the rule takes first. Blue: an optimal choice.\par}
+    \vspace{0.5em}
+    \begin{points}[0.5em]
+        \item \textbf{Earliest start.} The interval from 0 to 10 begins first and blocks the other three. The rule selects 1, and the best answer is 3.
+        \item With more short intervals under the long one, the loss has no limit: 1 against any number $n - 1$.
+        \item \textbf{Shortest interval.} The interval from 4 to 7 has length 3 and blocks both neighbours of length 5. The rule selects 1, and the best answer is 2.
+        \item Both rules sound reasonable. \textbf{One} small input is enough to refute each of them.
+        \item What do we want from the first interval? It should leave as much room as possible for the others. So its \textbf{finish} matters.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Earliest Finish First}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Select-Intervals}$(s, f, n)$}{
+                sort the intervals so that $f_1 \leq f_2 \leq \cdots \leq f_n$\;
+                $A \leftarrow$ empty list;\ \ $\fld{free} \leftarrow -\infty$\;
+                \For{$i \leftarrow 1$ \KwTo $n$}{
+                    \If{$s_i \geq \fld{free}$}{
+                        append $i$ to $A$\;
+                        $\fld{free} \leftarrow f_i$\;
+                    }
+                }
+                \Return{$A$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \fld{free} is the time from which the room is free again.
+            \item \textbf{Cost.} Sorting takes $O(n \log n)$. The loop makes $n$ tests. If the intervals arrive sorted by finish time, the total is $\Theta(n)$.
+        \end{itemize}
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.18}
+        \begin{tabular}{@{}cccll@{}}
+            \toprule
+            & Start & Finish & Test & New \fld{free} \\
+            \midrule
+            B & 9 & 10 & take & 10 \\
+            A & 8 & 11 & $8 < 10$, skip & 10 \\
+            C & 10 & 12 & take & 12 \\
+            D & 11 & 13 & $11 < 12$, skip & 12 \\
+            E & 12 & 14 & take & 14 \\
+            F & 13 & 15 & $13 < 14$, skip & 14 \\
+            G & 14 & 16 & take & 16 \\
+            H & 15 & 18 & $15 < 16$, skip & 16 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The eight requests in order of finish time.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item The result is B, C, E, G. All 256 subsets confirm that 4 is the largest possible number.
+            \item One comparison with \fld{free} is enough. All earlier choices finish no later than the last one.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Exchange for the First Interval}
+    \centering
+    \begin{tikzpicture}[x=1.05cm,y=0.62cm]
+        \node[note, anchor=east] at (-0.2,-0.4) {optimal $O$};
+        \path[draw=KAred, fill=KAred!15, thick] (0.9,0) rectangle node[font=\sffamily\scriptsize] {$j$} (3.2,-0.8);
+        \foreach \s/\f in {3.6/5.4,5.9/8.0,8.3/10.3} {\path[draw=black!55, fill=black!7] (\s,0) rectangle (\f,-0.8);}
+        \node[note, anchor=east] at (-0.2,-1.9) {$O$ with $g$ for $j$};
+        \path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (0.2,-1.5) rectangle node[font=\sffamily\scriptsize] {$g$} (2.3,-2.3);
+        \foreach \s/\f in {3.6/5.4,5.9/8.0,8.3/10.3} {\path[draw=black!55, fill=black!7] (\s,-1.5) rectangle (\f,-2.3);}
+        \draw[KAUSTblue, densely dashed] (2.3,0.35) -- (2.3,-2.7); \node[note, text=KAUSTblue] at (2.3,-2.95) {$f_g$};
+        \draw[KAred, densely dashed] (3.2,0.35) -- (3.2,-2.7); \node[note, text=KAred] at (3.2,-2.95) {$f_j$};
+        \node[note] at (7,-2.95) {all others start at $f_j$ or later};
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Replacing the first interval of an optimal solution by the one with the earliest finish.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Claim.} Let $g$ be an interval with the earliest finish time. Some optimal solution contains $g$.
+        \item \textbf{Proof.} Let $O$ be any optimal solution and $j$ its interval with the earliest finish. If $j = g$, we are done.
+        \item Otherwise replace $j$ by $g$. By the choice of $g$ we have $f_g \leq f_j$.
+        \item Every other interval of $O$ is compatible with $j$ and finishes later, so it starts at $f_j$ or later. Hence it starts at $f_g$ or later and is compatible with $g$.
+        \item The new set is allowed and has the same number of intervals. So it is optimal and contains $g$.\hfill$\square$
+    \end{points}
+\end{frame}
+
+\begin{frame}{From the First Choice to All Choices}
+    \begin{points}[0.55em]
+        \item \textbf{The rest of the problem.} After taking $g$, only the intervals with $s_i \geq f_g$ can still be used. They form a smaller instance of the same problem.
+        \item \textbf{Claim.} The algorithm returns an optimal solution for every set of $n$ intervals.
+        \item \textbf{Induction on $n$.} For $n = 0$ the empty set is optimal. Let $n > 0$, and let $R$ be the set of intervals with $s_i \geq f_g$. $R$ does not contain $g$, so it has fewer than $n$ intervals.
+        \item By the exchange there is an optimal solution $O$ that contains $g$. All its other intervals start at $f_g$ or later: none of them can finish before $f_g$. So they lie in $R$.
+        \item After $g$ the algorithm skips exactly the intervals outside $R$, and then works on $R$ as if it started there. By the induction hypothesis it finds an optimal solution $A'$ for $R$.
+        \item $|A'| \geq |O| - 1$, so $\{g\} \cup A'$ has at least $|O|$ intervals. It is optimal.\hfill$\square$
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{The exchange handles one step. The induction applies it again to what is left.}
+\end{frame}
+
+\begin{frame}{How Often Do the Wrong Rules Fail?}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/greedy-algorithms-decision-problems/rules_compare.pdf}\\[0.1em]
+        {\scriptsize Share of random inputs on which the rule finds a largest set. 400 inputs for each size, starts from 0 to 39, lengths from 1 to 15.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Each answer was compared with the best of all subsets.
+            \item \textbf{Earliest finish} was right on all 2,000 inputs, as the proof says.
+            \item \textbf{Shortest} was right on about 96\% of them. \textbf{Fewest conflicts} counts for each interval how many others overlap it. It failed on 2 of 2,000.
+            \item A rule that fails so rarely passes a small test. \textbf{Testing cannot replace the proof.}
+            \item The reverse also holds: to refute a rule, random small inputs with an exhaustive check are a fast tool.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{All Requests in as Few Rooms as Possible}
+    \centering
+    \begin{tikzpicture}[x=0.95cm,y=0.5cm]
+        \foreach \t in {8,...,18} {\draw[black!15] (\t,0.3) -- (\t,-2.1); \node[idx] at (\t,0.65) {\t};}
+        \node[note, anchor=east] at (7.8,-0.45) {room 1}; \node[note, anchor=east] at (7.8,-1.55) {room 2};
+        \foreach \n/\s/\f in {A/8/11,D/11/13,F/13/15,H/15/18} {\path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (\s,-0.05) rectangle node[font=\sffamily\scriptsize] {\n} (\f,-0.9);}
+        \foreach \n/\s/\f in {B/9/10,C/10/12,E/12/14,G/14/16} {\path[draw=KAUSTcyan!70!black, fill=KAUSTcyan!18, thick] (\s,-1.15) rectangle node[font=\sffamily\scriptsize] {\n} (\f,-2.0);}
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize The same eight requests. No request is rejected, and two rooms are enough.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{A different question.} Every interval must be placed. Compatible intervals may share a room. Use the smallest number of rooms.
+        \item \textbf{Greedy rule.} Go through the intervals by \textbf{earliest start}. Put each one into a room that is free at its start. Open a new room only if no room is free.
+        \item \textbf{Lower bound.} If $d$ intervals contain the same moment, at least $d$ rooms are needed.
+        \item \textbf{Proof.} Suppose the rule opens room number $d$ for the interval $i$. Then $d - 1$ rooms are busy at the time $s_i$. Their intervals started at $s_i$ or earlier and have not finished. Together with $i$, $d$ intervals contain the moment $s_i$. So no plan manages with fewer rooms.\hfill$\square$
+        \item A min-heap with the finish time of each room gives $O(n \log n)$. Here earliest start is right, and for the other question it was wrong.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Values Break the Rule}
+    \centering
+    \begin{tikzpicture}[x=1.3cm,y=0.5cm]
+        \path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (0,0) rectangle node[font=\sffamily\scriptsize] {value 1} (2,-0.8);
+        \path[draw=KAUSTblue, fill=KAUSTblue!22, thick] (4,0) rectangle node[font=\sffamily\scriptsize] {value 1} (6,-0.8);
+        \path[draw=KAred, fill=KAred!15, thick] (1,-1.2) rectangle node[font=\sffamily\scriptsize] {value 5} (5,-2.0);
+        \foreach \t in {0,...,6} {\node[idx] at (\t,-2.45) {\t};}
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Blue: earliest finish first, total value 2. Red: the best choice, total value 5.\par}
+    \vspace{0.5em}
+    \begin{points}[0.5em]
+        \item Now every interval has a value, and the \textbf{sum} of the values shall be as large as possible.
+        \item The exchange breaks at one point. Replacing $j$ by $g$ keeps the number of intervals, and it can lower the total value.
+        \item \textbf{A table is one exact method.} Sort by finish time. Let $p(i)$ be the number of intervals that finish at $s_i$ or earlier, and $V(i)$ the best value with the first $i$ intervals:
+        \[ V(0) = 0, \qquad V(i) = \max\bigl( V(i - 1),\ v_i + V(p(i)) \bigr) . \]
+        \item Skip or take: both options are followed, because neither one is known to be safe.
+    \end{points}
+    \vspace{0.2em}
+    \takeaway{A greedy proof belongs to one exact problem statement. Change the objective, and it has to be checked again.}
+\end{frame}

@@ -1,0 +1,161 @@
+\section{Order and Representation}
+
+\begin{frame}{Which Departure Comes Next?}
+    A departure board holds times in minutes after opening. A late change can add or cancel a departure between two queries.
+    \begin{center}
+    \begin{tabular}{lll}
+        \toprule
+        Request & Keys currently stored & Answer \\
+        \midrule
+        Is 50 present? & $10,20,30,40,50,55,70,80$ & yes \\
+        First time at or after 52 & same keys & 55 \\
+        First time strictly after 50 & same keys & 55 \\
+        All times from 30 through 55 & same keys & $30,40,50,55$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item A dictionary indexed by time can answer the first request by exact key.
+        \item Looking up 52 and finding nothing leaves the second request unanswered.
+        \item An \textbf{ordered dictionary} also provides access to neighbouring keys and ranges. We want to preserve that order through each update.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Operations We Need}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Contract}
+        \begin{itemize}\small\setlength\itemsep{0.55em}
+            \item Search returns the value stored under a key or a missing result.
+            \item Insert stores a pair. A repeated key replaces the old value in its existing node.
+            \item Delete removes a pair if it exists.
+            \item Successor returns the next strictly larger key, if one exists.
+        \end{itemize}
+        \column{0.49\textwidth}
+        \textbf{Two departures at the same minute}
+        \begin{itemize}\small\setlength\itemsep{0.55em}
+            \item A single value for minute 50 can hold a collection of departures.
+            \item Alternatively, order pairs $(\text{minute},\text{identifier})$ by minute first and identifier second.
+            \item For a set of times, repeated insertion leaves the set unchanged. The examples draw just the distinct keys.
+        \end{itemize}
+    \end{columns}
+    \takeaway{The meaning of equality determines what an insertion must do when its search succeeds.}
+\end{frame}
+
+\begin{frame}{Three Places to Keep the Order}
+    \begin{center}
+    \begin{tabular}{llll}
+        \toprule
+        Layout & Exact search & Insert a new key & Ordered walk \\
+        \midrule
+        Sorted array & $O(\log n)$ & Up to $n$ shifts & Sequential reads \\
+        Sorted linked list & $O(n)$ & Find place, then splice & Follow next links \\
+        Search tree & Follow one path & Extend one path & Traverse subtrees \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.45em}
+        \item Assume constant-time key comparisons. The array has a spare slot and the list starts with only a head reference.
+        \item The tree stores a branching choice at every node. Its running time depends on how many such choices a query makes.
+        \item A branch can discard a large part of the index. It can also discard nothing except the current node.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Search Tree Invariant}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[level distance=0.95cm,level 1/.style={sibling distance=2.65cm},level 2/.style={sibling distance=1.35cm},every node/.style={circle,draw=KAUSTblue,thick,minimum size=0.65cm,inner sep=1pt,font=\small},edge from parent/.style={draw,->}]
+            \node {40}
+                child {node {20} child {node {10}} child {node {30}}}
+                child {node {70} child {node {50} child[missing] child {node[fill=KAUSTblue!14] {55}}} child {node {80}}};
+        \end{tikzpicture}\par
+        {\scriptsize The path to 55 turns right, left and right.\par}
+        \column{0.54\textwidth}
+        \begin{itemize}\setlength\itemsep{0.45em}
+            \item In a \textbf{binary search tree} (BST), every node $x$ separates two sets of keys.
+            \item Every key in its left subtree is smaller than $k(x)$. Every key in its right subtree is larger.
+            \item For 55 the path requires $55>40$, $55<70$ and $55>50$.
+            \item Each rule concerns \textbf{all descendants} in that subtree. These rules apply independently at every node.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Local Test Can Accept a Broken Tree}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.37\textwidth}
+        \centering
+        \begin{tikzpicture}[level distance=1.1cm,sibling distance=2cm,every node/.style={circle,draw=KAUSTblue,thick,minimum size=0.72cm},edge from parent/.style={draw,->}]
+            \node {40} child {node {20} child[missing] child {node[draw=KAred,fill=KAred!10] {45}}} child {node {70}};
+        \end{tikzpicture}\par
+        {\scriptsize Key 45 satisfies the test at 20 and fails the one at 40.\par}
+        \column{0.58\textwidth}
+        \begin{itemize}\setlength\itemsep{0.5em}
+            \item Every child is on the correct side of its immediate parent.
+            \item A lookup for 45 takes the right link from 40. It cannot reach the stored 45.
+            \item The left branch at 40 imposes an upper bound of 40. Turning right at 20 adds a lower bound of 20.
+            \item The legal interval is $(20,40)$. The old upper bound must survive the second turn.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Checking Inherited Bounds}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{node $x$, open bounds $a,b$}
+            \KwOut{whether the subtree is ordered}
+            \If{$x=\mathrm{nil}$}{\Return{true}\;}
+            \If{$k(x)\leq a$ \textbf{or} $k(x)\geq b$}{
+                \Return{false}\;
+            }
+            $u\leftarrow\textsc{Check}(x.L,a,k(x))$\;
+            $v\leftarrow\textsc{Check}(x.R,k(x),b)$\;
+            \Return{$u$ \textbf{and} $v$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item Start with $(-\infty,+\infty)$, using conceptual endpoints outside the key domain.
+            \item $L$ and $R$ denote child links. The empty reference $\mathrm{nil}$ represents an empty subtree.
+            \item Each call narrows exactly one bound. An empty subtree satisfies every inherited constraint.
+            \item On a valid tree the test visits all $n$ nodes. It assumes links form a tree. Check for cycles separately if links may be corrupt.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What the Links Occupy}
+    \begin{center}
+    \begin{tabular}{rrrrr}
+        \toprule
+        Node & Key & Left link & Right link & Parent link \\
+        \midrule
+        0 & 40 & 1 & 2 & empty \\
+        1 & 20 & 3 & 4 & 0 \\
+        2 & 70 & 5 & 6 & 0 \\
+        5 & 50 & empty & 7 & 2 \\
+        7 & 55 & empty & empty & 5 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    {\centering\scriptsize Selected rows from the eight-node tree. The tree object holds root link 0.\par}
+    \begin{itemize}\small
+        \item The numbers identify storage locations. The key at location 5 is 50. Its right child is at location 7, wherever that record is stored.
+        \item Node references can replace these indices. Write $x.P$ for a parent link. Following it avoids storing a return path during successor queries.
+        \item With $n>0$, $n-1$ of the $2n$ child links join real nodes. The remaining $n+1$ links are empty. Parent links add another $n$ fields.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Same Keys, Different Paths}
+    \centering
+    \includegraphics[width=0.85\textwidth,height=0.51\textheight,keepaspectratio]{images/binary-search-tree-balance/shape.pdf}\par
+    {\scriptsize Two insertion orders for the same seven keys. The highlighted key is 70.\par}
+    \begin{itemize}\small\setlength\itemsep{0.35em}
+        \item Inserting $40,20,60,10,30,50,70$ gives three visits for 70. Inserting in increasing order gives seven.
+        \item In both trees the smallest key is 10. The chain finds it immediately, whereas the branching tree takes three visits.
+        \item We need both a bound for the deepest search and a description of which queries occur.
+    \end{itemize}
+\end{frame}

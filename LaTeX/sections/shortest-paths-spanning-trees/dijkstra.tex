@@ -1,0 +1,152 @@
+\section{Dijkstra's Algorithm}
+\begin{frame}{When the Network Contains Cycles}
+\begin{points}
+\item Add $C\to B$ of cost 1. The loop $B,A,C,B$ rules out a topological order. All costs are still nonnegative.
+\item Separate the vertices into a settled set $S_0$ and the rest. A settled distance is promised to be final.
+\item Each tentative label records the cheapest offer so far. Which promise can we safely make next?
+\end{points}
+\begin{center}
+\begin{tabular}{lrrrr}\toprule
+After processing S & A & B & C & T\\\midrule
+Tentative cost & 6 & 2 & $\infty$ & $\infty$\\
+First edge available & yes & yes & no & no\\\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{Choose B. No extension of a route that already costs 6 can beat 2 if every additional edge is nonnegative.}
+\end{frame}
+
+\begin{frame}{One Heap Entry per Unsettled Vertex}
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+\KwIn{nonnegative weights, source $s$}
+initialise $d,p$ from $s$\;
+$Q\leftarrow$ min-heap of vertices by $d$\;
+\While{$Q$ is nonempty}{
+    $u\leftarrow$\textsc{Extract-Min}$(Q)$\;
+    \lIf{$d[u]=\infty$}{stop the loop}
+    \For{each outgoing edge $(u,v)$}{
+        \If{$v\in Q$ \textbf{and} \textsc{Relax}$(u,v)$}{
+            \textsc{Decrease-Key}$(Q,v,d[v])$\;
+        }
+    }
+}
+\Return{$d,p$}\;
+\end{algorithm}
+\end{center}
+\column{.43\textwidth}
+\begin{points}
+\item The heap stores a separate priority for each vertex. A successful relaxation updates that priority.
+\item Extraction settles a finite label. Use a position map for membership and priority changes.
+\item If the minimum is infinite, no finite path can leave the settled set for a new vertex.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the Heap Contains After Each Extraction}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Settled & Pending finite priorities in increasing order & Reason\\\midrule
+S at 0 & B: 2,\ A: 6 & initial offers\\
+B at 2 & A: 3,\ C: 7 & $2+1<6$\\
+A at 3 & C: 5,\ T: 10 & $3+2<7$\\
+C at 5 & T: 7 & $5+2<10$\\
+T at 7 & empty & complete\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item At C the extra edge back to B offers 6. The settled cost of B is 2.
+\item A route to T is known after A, but its cost can still fall. Stopping on first discovery would return 10.
+\end{points}
+\end{frame}
+
+\begin{frame}{The First Unsettled Vertex on a Shortest Path}
+\begin{points}
+\item \textbf{Invariant.} Every settled vertex $x$ has $d[x]=\delta(s,x)$, and all its outgoing offers have been processed.
+\item The first extraction is $s$. Its zero is optimal because all walks have nonnegative cost.
+\item Suppose $u$ is the next finite minimum. On a shortest path to $u$, take the first unsettled vertex $y$ and its settled predecessor $x$.
+\end{points}
+\begin{center}
+\large $\underbrace{s\longrightarrow\cdots\longrightarrow x}_{\text{settled prefix}}
+\longrightarrow \underbrace{y\longrightarrow\cdots\longrightarrow u}_{\text{suffix of nonnegative cost}}$
+\end{center}
+\takeaway{When $x$ was processed, relaxation made $d[y]$ exact. The suffix can include settled vertices. Only the first crossing matters.}
+\end{frame}
+
+\begin{frame}{Why the Minimum Label Is Final}
+\[
+\delta(s,u)\ \leq\ d[u]\ \leq\ d[y]=\delta(s,y)\ \leq\ \delta(s,u).
+\]
+\begin{enumerate}\setlength\itemsep{0.55em}
+\item The label at $u$ comes from an actual walk.
+\item Both $u$ and $y$ are unsettled and $u$ has minimum priority.
+\item Relaxing from the settled predecessor of $y$ made its label exact.
+\item The suffix from $y$ to $u$ costs at least zero. This step uses the weight restriction.
+\end{enumerate}
+\vspace{0.5em}
+\takeaway{Both ends of the chain are the same. Thus extraction is safe, even with tied priorities or zero-weight edges. Processing the outgoing edges restores the invariant.}
+\end{frame}
+
+\begin{frame}{How Much Does a Priority Change Cost?}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Action & How often & Cost each\\\midrule
+Initialise labels and build heap & once & $O(V)$\\
+Extract minimum & at most $V$ & $O(\log V)$\\
+Check an edge & at most $E$ & $O(1)$\\
+Decrease priority & at most $E$ & $O(\log V)$\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item For $V\geq2$, the total with adjacency lists is $O((V+E)\log V)$. The heap, position map and labels use $O(V)$ additional slots.
+\item Every heap swap must update two positions. Searching the heap linearly for each vertex would invalidate the bound.
+\item A dense graph also permits scanning an array for the minimum. This gives $O(V^2+E)$ time and avoids heap maintenance.
+\end{points}
+\end{frame}
+
+\begin{frame}{A Heap Without Decrease-Key}
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+initialise $d,p$ from $s$\;
+$Q\leftarrow$ heap with $(0,s)$\;
+\While{$Q$ is nonempty}{
+    $(a,u)\leftarrow$\textsc{Pop}$(Q)$\;
+    \If{$a=d[u]$}{
+        \For{each edge $(u,v)$}{
+            \If{\textsc{Relax}$(u,v)$}{
+                push $(d[v],v)$ onto $Q$\;
+            }
+        }
+    }
+}
+\end{algorithm}
+\end{center}
+\column{.46\textwidth}
+\begin{points}
+\item Leave the entry $(6,A)$ in the heap when $(3,A)$ is inserted. Pop both but scan A only at 3.
+\item Use strict improvement. Two equal offers would otherwise pass the freshness test twice.
+\item Include a tie-breaking index when vertex objects lack an order.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Price of Obsolete Entries}
+\begin{points}
+\item There is one initial push and at most one push per inspected edge. Each fresh extraction is final by the minimum-label argument.
+\item Heap space can reach $O(E+1)$. With initialisation, time is $O(V+(E+1)\log(E+2))$.
+\item On a simple directed graph $E\leq V^2$. This gives the usual $O((V+E)\log V)$ upper bound for $V\geq2$. Parallel edges require care.
+\end{points}
+\begin{center}
+\begin{tabular}{lll}\toprule
+Question & Safe stopping event & Unsafe event\\\midrule
+One destination & fresh extraction of destination & first insertion\\
+All reachable costs & heap empty & any stale entry\\
+Costs at most $R$ & remaining minimum $>R$ & first offer $>R$\\\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}

@@ -1,0 +1,213 @@
+\section{Hash Functions}
+
+\begin{frame}{The Division Method}
+    \centering
+    \includegraphics[width=0.76\textwidth,height=0.38\textheight,keepaspectratio]{images/hash-tables-collisions/modulus_choice.pdf}\\[0.1em]
+    {\scriptsize The 100 keys 0, 20, 40, \ldots, 1980 in tables with 100 and with 101 slots.\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item The \textbf{division method} uses the remainder: $h(k) = k \bmod m$. One division gives the slot.
+        \item The keys here are multiples of 20. With $m = 100$ they reach 5 slots, with 20 keys in each. With $m = 101$ every key has its own slot.
+        \item \textbf{Reason.} If $d$ divides both $m$ and every key, then it divides every remainder $k - q\,m$. Only the slots $0, d, 2d, \ldots$ are used.
+        \item A \textbf{prime} $m$ has no divisors except 1 and $m$, so a pattern of this kind is harmless unless the step is a multiple of $m$.
+        \item With $m = 2^p$ the remainder is the last $p$ bits of $k$. All other bits are ignored.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Multiplication Method}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Choose a constant $A$ with $0 < A < 1$. Multiply, keep the fractional part, and scale it to the table:
+            \[ h(k) = \bigl\lfloor m\,( k A - \lfloor k A \rfloor ) \bigr\rfloor . \]
+            \item The fractional part is at least 0 and less than 1, so the result is an index from 0 to $m - 1$.
+            \item Knuth suggests $A = (\sqrt{5} - 1)/2 \approx 0.618$. Consecutive keys are then spread widely.
+            \item \textbf{Advantage.} The choice of $m$ is free. With $m = 2^p$ the calculation needs one integer product and a shift.
+            \item The higher bits of the key also influence the slot, so keys with equal last bits \textbf{may} be separated. This is not guaranteed: 2 and 10 both get slot 1 for $m = 8$.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.3em}
+        {\small
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}crrcc@{}}
+            \toprule
+            $k$ & $k A$ & fraction & slot & $k \bmod 8$ \\
+            \midrule
+            2 & 1.236 & 0.236 & 1 & 2 \\
+            9 & 5.562 & 0.562 & 4 & 1 \\
+            16 & 9.889 & 0.889 & 7 & 0 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Three keys with $m = 8$ and $A = 0.618034$. For $k = 9$: $8 \times 0.562 = 4.496$, rounded down to 4.\par}
+        \vspace{0.8em}
+        \begin{tikzpicture}
+            \foreach \i in {0,...,7} {\node[hole, minimum width=0.72cm, minimum height=0.55cm] (s\i) at (0.72*\i,0) {}; \node[note] at (0.72*\i,-0.45) {\i};}
+            \foreach \i/\v in {1/2,4/9,7/16} {\node[slot, minimum width=0.72cm, minimum height=0.55cm] at (0.72*\i,0) {\v};}
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize The slots of the three keys.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Folding a String into a Number}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \KwIn{a string $s$, a base $b$, a capacity $m$}
+            \KwOut{a slot from 0 to $m - 1$}
+            $h \leftarrow 0$\;
+            \ForEach{character $c$ of $s$, from left to right}{
+                $h \leftarrow (b \cdot h + \opn{Code}(c)) \bmod m$\;
+            }
+            \Return{$h$}\;
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}ccrr@{}}
+            \toprule
+            $c$ & code & $31\,h + \text{code}$ & $h$ \\
+            \midrule
+            \texttt{c} & 99 & 99 & 99 \\
+            \texttt{a} & 97 & 3,166 & 35 \\
+            \texttt{b} & 98 & 1,183 & 72 \\
+            \bottomrule
+        \end{tabular}}\\[0.2em]
+        {\scriptsize The word \texttt{cab} with $b = 31$ and $m = 101$: slot 72.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A computer stores a character as a number, its \textbf{code}: 97 for \texttt{a}, 98 for \texttt{b}, 99 for \texttt{c}.
+            \item The \textbf{fold} reads the string as a number in base $b$. For three characters with codes $c_1, c_2, c_3$ it computes
+            \[ (c_1 b^2 + c_2 b + c_3) \bmod m . \]
+            \item Reducing in every round is allowed, since sums and products respect congruence. The numbers stay below $b\,m$ plus one code.
+            \item The base and the capacity should have no common divisor. With $b = 32$ and $m = 64$, the first characters of a long word would be multiplied by multiples of 64 and vanish.
+            \item \textbf{Cost.} One round for each character, so $\Theta(L)$ for a word of length $L$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Why the Order of the Characters Must Count}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/hash-tables-collisions/word_slots.pdf}\\[0.1em]
+        {\scriptsize The first 2,000 distinct words of WikiText-2 (training part, lower case, letters a to z) in 1,009 slots.\par}
+        \column{0.48\textwidth}
+        \centering
+        {\small
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Slot of, for $m = 101$ & \texttt{abc} & \texttt{bca} & \texttt{cab} \\
+            \midrule
+            sum of the codes & 92 & 92 & 92 \\
+            fold with base 31 & 0 & 81 & 72 \\
+            \bottomrule
+        \end{tabular}}\\[0.6em]
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Adding the codes ignores the order. All words with the same letters collide.
+            \item The sums are also small and close together. A word of six letters has a sum between 582 and 732, so many slots near 0 and near 1,000 are hard to reach.
+            \item \textbf{Measured.} The sum leaves 384 slots empty, and its fullest slot holds 17 words. The fold leaves 132 empty, and its fullest holds 8.
+            \item Equally likely slots would leave about 139 empty. The fold comes close to this on these words.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{What Equally Likely Slots Look Like}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{5.0cm}rrrrrrr@{}}
+        \toprule
+        Words in a slot & 0 & 1 & 2 & 3 & 4 & 5 or more & longest \\
+        \midrule
+        equally likely slots, expected & 139 & 276 & 273 & 181 & 89 & 51 & \\
+        fold with base 31, measured & 132 & 288 & 261 & 186 & 96 & 46 & 8 \\
+        sum of the codes, measured & 384 & 212 & 122 & 68 & 58 & 165 & 17 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Number of slots, for the same 2,000 words in 1,009 slots. Expected values are rounded.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item \textbf{Random does not mean even.} The load is 1.98, and still about 14\% of the slots are expected to be empty.
+        \item A slot receives each word with probability $1/m$. The expected number of slots with exactly $k$ words is
+        \[ m \binom{n}{k} \Bigl( \frac{1}{m} \Bigr)^{k} \Bigl( 1 - \frac{1}{m} \Bigr)^{n-k} . \]
+        \item \textbf{Test of a hash function.} Count the slots for your own keys and compare with this row. The fold stays near it. The sum of the codes has far too many empty and far too many crowded slots.
+    \end{points}
+\end{frame}
+
+\begin{frame}{No Fixed Function Is Safe}
+    \begin{points}[0.5em]
+        \item \textbf{Claim.} For every fixed hash function there are keys that all fall into one slot, as long as there are enough possible keys.
+        \item \textbf{Proof.} Let the possible keys number more than $(n-1)\,m$. If every slot received at most $n - 1$ of them, there would be at most $(n-1)\,m$ keys. So some slot receives at least $n$. Store these $n$ keys: they all collide.
+        \item For $k \bmod 7$ such keys are easy to write down: 2, 9, 16, 23, 30, \ldots
+        \item \textbf{Consequence.} In the worst case a search meets all $n$ keys. This holds for the remainder, for the product and for the fold.
+        \item A person who knows the function can choose such keys on purpose and slow a server down. The keys look ordinary, and only the time shows the attack.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{We cannot choose the keys. We can choose the function, and we can choose it \textbf{at random} when the table is created.}
+\end{frame}
+
+\begin{frame}{Universal Hashing}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item A set of hash functions is \textbf{universal} if, for every two different keys $x \neq y$, a function $h$ drawn uniformly from the set satisfies
+            \[ P\bigl( h(x) = h(y) \bigr) \leq \frac{1}{m} . \]
+            \item The bound is the collision probability of two keys that are thrown into random slots.
+            \item \textbf{A universal family} (Carter and Wegman, 1979). The keys are integers with $0 \leq k < p$ for a prime $p$. Draw $a$ from $1, \ldots, p - 1$ and $b$ from $0, \ldots, p - 1$, uniformly and independently:
+            \[ h_{a,b}(k) = \bigl( (a\,k + b) \bmod p \bigr) \bmod m . \]
+            \item Draw once, when the table is created, and keep $a$ and $b$. A new draw for every call would lose the stored keys.
+        \end{itemize}
+        \column{0.43\textwidth}
+        \textbf{Example:} $p = 17$, $m = 7$, keys 2 and 9
+        \vspace{0.4em}
+
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{3.9cm}r@{}}
+            \toprule
+            Functions in the family, $16 \times 17$ & 272 \\
+            Functions with $h(2) = h(9)$ & 26 \\
+            Collision probability & 0.096 \\
+            Bound $1/m$ & 0.143 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Counted over all pairs $(a, b)$.\par}
+        \vspace{0.5em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item With $k \bmod 7$ the keys 2 and 9 \textbf{always} collide.
+            \item The probability is over the draw of the function. It holds for every pair of keys, also for keys chosen by an opponent who does not know the draw.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Hash Values in Python}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \texttt{hash(key)} returns an integer. The dictionary turns this integer into a slot of its current table.
+            \item \textbf{Contract.} Keys that are equal must have equal hash values: \texttt{1 == 1.0}, so both have the hash value 1. The converse does not hold.
+            \item \textbf{Keys must not change} while they are stored. A changed key would have a new hash value and would be searched for in the wrong place. Lists are therefore refused as keys, and tuples of numbers and strings are accepted.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Strings are salted.} Python mixes a random value, drawn at the start of the program, into the hash value of a string. The idea is the same as in universal hashing: an opponent cannot prepare colliding strings.
+            \item \textbf{Consequence.} \texttt{hash("cab")} is the same throughout one run and usually differs in the next run.
+            \item Results that must be repeatable, such as probe counts in a report, need a hash function of your own, for example the fold.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.7em}
+    \caveat{These hash functions are made for tables. Passwords and signatures need cryptographic functions, for which it must be infeasible to find a collision.}
+\end{frame}

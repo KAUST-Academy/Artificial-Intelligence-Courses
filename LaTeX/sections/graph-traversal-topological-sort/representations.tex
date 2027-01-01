@@ -1,0 +1,172 @@
+\section{Two Representations}
+
+\begin{frame}{The Same Graph in Two Layouts}
+    \centering
+    \begin{tikzpicture}
+        % adjacency lists
+        \node[note] at (1.35,0.62) {adjacency lists};
+        \foreach \v/\w [count=\i from 0] in {A/{B,C},B/{A,D},C/{A,D,E},D/{B,C,F},E/{C,F,G},F/{D,E,H},G/{E,H},H/{F,G}} {
+            \node[head] (h\i) at (0,-0.48*\i) {\v};
+            \foreach \x [count=\j from 0] in \w {\node[full] (n\i\j) at (1.1+0.42*\j,-0.48*\i) {\x};}
+            \draw[dir] (h\i.east) -- (n\i0.west);
+        }
+        % adjacency matrix
+        \begin{scope}[xshift=5.2cm]
+            \node[note] at (1.47,0.95) {adjacency matrix};
+            \foreach \c [count=\j from 0] in {A,B,C,D,E,F,G,H} {\node[idx, font=\sffamily\scriptsize] at (0.42*\j,0.42) {\c}; \node[idx, font=\sffamily\scriptsize] at (-0.42,-0.42*\j) {\c};}
+            \foreach \row [count=\i from 0] in {{0,1,1,0,0,0,0,0},{1,0,0,1,0,0,0,0},{1,0,0,1,1,0,0,0},{0,1,1,0,0,1,0,0},{0,0,1,0,0,1,1,0},{0,0,0,1,1,0,0,1},{0,0,0,0,1,0,0,1},{0,0,0,0,0,1,1,0}} {
+                \foreach \x [count=\j from 0] in \row {
+                    \ifnum\x=1 \node[full] at (0.42*\j,-0.42*\i) {1};\else \node[cell, text=black!45] at (0.42*\j,-0.42*\i) {0};\fi}}
+        \end{scope}
+        \node[note, align=left, anchor=west] at (9.1,-0.35) {8 references to lists\\20 neighbour entries};
+        \node[note, align=left, anchor=west] at (9.1,-1.55) {64 cells, of which\\20 hold a 1};
+        \node[note, align=left, anchor=west] at (9.1,-2.75) {symmetric, because the\\graph is undirected};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The graph of the eight buildings. Each of the 10 edges appears twice in both layouts.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Lists:} for each vertex, one sequence with its neighbours. The length of the sequence is the degree.
+        \item \textbf{Matrix:} $M[u][v] = 1$ if there is an edge from $u$ to $v$, and 0 otherwise. Absent edges take as much space as edges.
+    \end{points}
+\end{frame}
+
+\begin{frame}{What Each Layout Stores}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}L{2.5cm}cc@{}}
+            \toprule
+            & Lists & Matrix \\
+            \midrule
+            undirected & $V + 2E$ & $V^2$ \\
+            directed & $V + E$ & $V^2$ \\
+            in $\Theta$-notation & $\Theta(V + E)$ & $\Theta(V^2)$ \\
+            \midrule
+            8 buildings & 28 & 64 \\
+            6 web pages & 15 & 36 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Entries stored. The header of each list is not counted.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item \textbf{Example.} $V = 1{,}000{,}000$ people with 200 friends each: 201 million list entries, against $10^{12}$ cells.
+        \end{itemize}
+        \end{minipage}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Weights.} In a list, store the pair (neighbour, weight). In a matrix, store the weight in the cell. An absent edge then needs a special value: $\infty$ for a distance, since 0 would be a real weight.
+            \item \textbf{Names.} Algorithms use vertices $0, \ldots, V - 1$ as indices. A dictionary from names to numbers connects the two.
+            \item \textbf{Incoming edges.} Lists of a directed graph give the outgoing edges. To ask ``who links to C?'', build the lists of the \textbf{reversed} graph once, in $\Theta(V + E)$. A matrix answers by reading a column.
+            \item \textbf{Building} either layout from a list of $E$ edges takes $\Theta(V + E)$ for lists and $\Theta(V^2 + E)$ for a matrix.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Storage Depends on the Number of Edges}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/graph-traversal-topological-sort/storage.pdf}\\[0.1em]
+        {\scriptsize Calculated for an undirected graph with 1,000 vertices, lists with $V + 2E$ entries of 8 bytes.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item With equal sizes for an entry and a cell, lists are never larger: $V + 2E \leq V^2$.
+            \item A matrix cell only has to say yes or no. With 1 byte for each cell, lists are smaller below 62,000 edges, which is 12.4\% of all pairs. At 62,000 both take 1,000,000 bytes.
+            \item With 1 \textbf{bit} for each cell the limit falls to 7,312 edges, or 1.5\%. A dense graph fits well into a bit matrix.
+            \item For a fixed average degree, lists grow in proportion to $V$, and every matrix grows with $V^2$. So for large sparse graphs the lists win, whatever the cell size is.
+            \item These are sizes of the entries alone. Each vertex also needs its own list object, even if it is isolated.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Cost of the Basic Operations}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.6cm}L{2.9cm}L{2.3cm}L{2.7cm}@{}}
+        \toprule
+        Operation & Lists & Matrix & Hash sets \\
+        \midrule
+        is there an edge $u \rightarrow v$? & $O(\deg(u))$ & $\Theta(1)$ & expected $\Theta(1)$ \\
+        visit all neighbours of $u$ & $\Theta(1 + \deg(u))$ & $\Theta(V)$ & $\Theta(1 + \deg(u))$ \\
+        visit all neighbours of all vertices & $\Theta(V + E)$ & $\Theta(V^2)$ & $\Theta(V + E)$ \\
+        add an edge, known to be new & amortised $\Theta(1)$ & $\Theta(1)$ & expected $\Theta(1)$ \\
+        remove the edge $u \rightarrow v$ & $O(\deg(u))$ & $\Theta(1)$ & expected $\Theta(1)$ \\
+        add a vertex & amortised $\Theta(1)$ & $\Theta(V^2)$ & amortised $\Theta(1)$ \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Hash sets: one set of neighbours for each vertex, at bounded load. Adding is amortised. Visiting a set costs time in proportion to its capacity, here assumed to be $\Theta(1 + \deg(u))$. For directed graphs $\deg$ is the out-degree.\par}
+    \vspace{0.4em}
+    \begin{points}[0.4em]
+        \item The second row decides for traversals. A traversal visits the neighbours of every vertex and never asks for a single edge.
+        \item The first row decides for tasks with many edge tests, such as counting triangles.
+        \item \textbf{Undirected graphs.} An edge stands in the lists of both ends. Adding or removing it changes both, and removal costs $O(\deg(u) + \deg(v))$.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Scanning Every Neighbour Once}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/graph-traversal-topological-sort/scan_cost.pdf}\\[0.1em]
+        {\scriptsize Counted in random graphs with an average degree of 8. Both axes are logarithmic.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Lists.} A traversal reads each list once. The reads add up to the degree sum: $2E$, or $E$ in a directed graph. Starting the $V$ lists adds $\Theta(V)$, also for isolated vertices.
+            \item The bound ``$V$ vertices with up to $V$ neighbours each'' gives $O(V^2)$. This is true and far too large for a sparse graph. \textbf{Add up the degrees} instead of multiplying by the largest one.
+            \item \textbf{Matrix.} Each row has $V$ cells, and all of them are read to find the few ones. The total is $V^2$ for every number of edges.
+            \item At $V = 2{,}048$: 16,384 entries against 4,194,304 cells, a factor of 256.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Lists in One Piece of Memory}
+    \centering
+    \begin{tikzpicture}
+        \node[note, anchor=east] at (-0.5,0) {first};
+        \foreach \x [count=\i from 0] in {0,2,4,7,10,13,16,18,20} {\node[cell, minimum width=0.55cm, fill=black!8] (o\i) at (0.55*\i,0) {\x};}
+        \foreach \x [count=\i from 0] in {A,B,C,D,E,F,G,H} {\node[idx] at (0.55*\i,0.4) {\x};}
+        \node[note, anchor=east] at (-0.5,-1.5) {neighbour};
+        \foreach \x [count=\i from 0] in {B,C,A,D,A,D,E,B,C,F,C,F,G,D,E,H,E,H,F,G} {\node[cell, minimum width=0.5cm] (e\i) at (0.5*\i,-1.5) {\x}; \node[idx] at (0.5*\i,-1.88) {\i};}
+        \foreach \i in {4,5,6} {\node[full, minimum width=0.5cm] at (e\i) {};}
+        \node[note] at (e4) {A}; \node[note] at (e5) {D}; \node[note] at (e6) {E};
+        \draw[bck] (o2.south) -- (e4.north west);
+        \draw[bck] (o3.south) -- (e7.north west);
+        \node[note, anchor=west] at (5.3,-0.72) {the neighbours of C: positions 4 to 6};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The graph of the eight buildings in two arrays, with $V + 1 = 9$ and $2E = 20$ entries.\par}
+    \vspace{0.3em}
+    \begin{points}[0.45em]
+        \item All lists are written one after the other into one array. A second array says where each list begins, and the next entry says where it ends. The degree is the difference.
+        \item This is the \textbf{compressed sparse row} layout. Libraries for large graphs and for sparse matrices use it.
+        \item \textbf{Gain.} No separate object for each list, and a scan reads neighbouring memory.
+        \item \textbf{Price.} Inserting one edge shifts up to $2E$ entries and can change up to $V$ starting positions. The layout suits a graph that is built once and then traversed often.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Choosing a Representation}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{5.6cm}L{2.9cm}L{4.3cm}@{}}
+        \toprule
+        Situation & Choice & Reason \\
+        \midrule
+        traversals of a large sparse graph & lists & $\Theta(V + E)$ for storage and time \\
+        few vertices, or nearly all edges present & matrix & small, simple, edge test in $\Theta(1)$ \\
+        many edge tests in a sparse graph & hash sets & both operations are fast \\
+        fixed graph with millions of edges & compressed lists & no overhead for single lists \\
+        neighbours follow from a rule, as on a grid & nothing stored & compute the neighbours when they are needed \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item The algorithms below ask for one operation only: \textbf{visit the neighbours of} $u$. They are correct for every representation. The representation decides the cost.
+        \item A maze with 1,000 by 1,000 cells has a million vertices and fewer than two million edges. A matrix would need $10^{12}$ cells. The rule ``up, down, left, right'' needs none.
+    \end{points}
+\end{frame}

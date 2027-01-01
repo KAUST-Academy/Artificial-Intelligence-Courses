@@ -1,0 +1,160 @@
+\section{Input Length and Polynomial Time}
+
+\begin{frame}{The Length of an Input Is Counted in Bits}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A program receives its input as a string of bits. The \textbf{encoding length} $|x|$ is the number of bits of the input $x$.
+            \item \textbf{A positive integer} $T$ takes $\lfloor \log_2 T \rfloor + 1$ bits in binary. The number 784 is \str{1100010000} and has 10 bits.
+            \item \textbf{A list} of $n$ numbers takes the sum of their bits, plus separators.
+            \item \textbf{A graph} takes $\Theta(V^2)$ bits as a matrix. As lists it takes $O((V + E) \log V)$ bits, since a vertex number has about $\log_2 V$ bits.
+            \item \textbf{Magnitude and length differ.} Doubling $T$ adds one bit. With $b$ bits, $T$ lies between $2^{b-1}$ and $2^b - 1$. With $2b$ bits it lies between $2^{2b-1}$ and $2^{2b} - 1$, which is roughly the square.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}rr@{}}
+            \toprule
+            Target $T$ & Bits of $T$ \\
+            \midrule
+            784 & 10 \\
+            1,000 & 10 \\
+            1,000,000 & 20 \\
+            1,000,000,000 & 30 \\
+            1,000,000,000,000 & 40 \\
+            1,000,000,000,000,000,000 & 60 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The value grows by a factor of $10^{15}$ from the second row to the last. The length grows by a factor of 6.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item Any reasonable encoding gives a length of the same kind: the lengths differ by at most a polynomial. Writing $T$ as $T$ strokes is \textbf{not} reasonable. It is exponentially longer.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Same Five Numbers, Scaled}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.6cm}L{3.5cm}L{4.4cm}@{}}
+        \toprule
+        & Small numbers & Multiplied by 1,000 \\
+        \midrule
+        Numbers & 3, 5, 8, 13, 21 & 3,000, 5,000, \ldots, 21,000 \\
+        Target $T$ & 29 & 29,000 \\
+        Bits for each number & 5 & 15 \\
+        Input length, six numbers & 30 bits & 90 bits \\
+        \midrule
+        Subsets to try, $2^n$ & 32 & 32 \\
+        Table cells, $(n + 1)(T + 1)$ & 180 & 174,006 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Subset sum with $n = 5$. Every number is written with the same number of bits.\par}
+    \vspace{0.5em}
+    \begin{points}[0.5em]
+        \item The input is \textbf{3 times} as long, and the table is almost \textbf{1,000 times} as large. The number of subsets has not changed.
+        \item Here we could divide everything by 1,000 first. With 3,001 in place of 3,000 we cannot.
+        \item Two sizes matter: the number of items $n$ and the bits $b$ of each value. The $n$ items and the target take $(n + 1)\,b$ bits.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Polynomial Time}
+    \begin{points}[0.5em]
+        \item An algorithm runs in \textbf{polynomial time} if there is a constant $k$ such that its worst-case time is $O(|x|^k)$ for every input $x$.
+        \item The length $|x|$ is the measure. A bound in $n$, $V$ or $T$ has to be translated first.
+    \end{points}
+    \vspace{0.3em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{4.9cm}L{3.0cm}L{4.8cm}@{}}
+        \toprule
+        Algorithm & Time & Polynomial in $|x|$? \\
+        \midrule
+        merge sort of $n$ numbers & $O(n \log n)$ & yes, since $n \leq |x|$ \\
+        Prim on a graph, with a heap & $O((V + E) \log V)$ & yes, since $V$ and $E$ are at most $|x|$ \\
+        all subsets of $n$ numbers & $\Theta(2^n)$ & no \\
+        table for subset sum & $\Theta(n\,T)$ & no, $b$ bits of $T$ allow $2^b$ columns \\
+        dividing $N$ by every $d \leq \sqrt{N}$ & $\Theta(\sqrt{N})$ & no, $b$ bits of $N$ allow $2^{b/2}$ divisions \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Comparisons, additions and divisions of numbers with $b$ bits are themselves polynomial in $b$.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Why this border?} Polynomials stay polynomials under sums, products and insertion.
+        \item \textbf{Its limit.} $|x|^{100}$ is polynomial and useless. A proof of polynomial time is only the first step to a fast program.
+    \end{points}
+\end{frame}
+
+\begin{frame}{What a Faster Computer Buys}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}lrrl@{}}
+        \toprule
+        Steps for size $n$ & $10^9$ steps per second & $10^{12}$ steps per second & Effect \\
+        \midrule
+        $n$ & $3.6 \times 10^{12}$ & $3.6 \times 10^{15}$ & 1,000 times larger \\
+        $n^2$ & 1,897,366 & 60,000,000 & about 32 times larger \\
+        $n^3$ & 15,326 & 153,261 & 10 times larger \\
+        $2^n$ & 41 & 51 & 10 more \\
+        $n!$ & 15 & 17 & 2 more \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The largest $n$ that can be finished in one hour.\par}
+    \vspace{0.5em}
+    \begin{points}[0.5em]
+        \item The second computer is a thousand times faster. For a polynomial the size that we can handle is \textbf{multiplied} by a constant.
+        \item For $2^n$ the faster computer only \textbf{adds} a constant: $\log_2 1{,}000 \approx 10$.
+        \item So an exponential algorithm is not rescued by better hardware. A better algorithm, a restricted input or a weaker goal is needed.
+        \item For small $n$ the exponential method can still be the faster one. At $n = 15$, $2^n$ is 32,768 and $n^4$ is 50,625.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Table Is Large When the Target Is Long}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/greedy-algorithms-decision-problems/numeric_target.pdf}\\[0.1em]
+        {\scriptsize Calculated for $n = 40$ numbers and the target $T = 2^b - 1$, all with $b$ bits. The vertical axis is logarithmic.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The DP table for subset sum has $(n + 1)(T + 1)$ cells. The largest target with $b$ bits is $T = 2^b - 1$. It needs $(n + 1)\,2^b$ cells.
+            \item \textbf{One more bit} in the target alone doubles the table, and the input grows by 1 bit. If all 41 numbers get one more bit, the input grows by 41 bits.
+            \item $n = 40$, $T = 784$: 32,185 cells. The table is tiny.
+            \item $n = 40$, $T = 10^{18}$: $4.1 \times 10^{19}$ cells. At $10^9$ cells per second this takes 1,300 years. The target has 60 bits.
+            \item The cube of the input length is larger than the table for small $b$. From $b = 25$ on it stays below.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Pseudo-Polynomial Time}
+    \begin{points}[0.5em]
+        \item An algorithm is \textbf{pseudo-polynomial} if its time is polynomial in the length of the input \textbf{and} in the largest number that occurs in it.
+        \item The tables for subset sum, $\Theta(n\,T)$, and for the 0/1 knapsack, $\Theta(n\,W)$, are of this kind. Trial division is another example.
+        \item \textbf{This is good news for small numbers.} Prices, minutes or counts are often below a million. Then the table is the right tool.
+        \item \textbf{It gives no general guarantee.} Amounts in the smallest currency unit, or measurements with 15 digits, make the same program useless.
+    \end{points}
+    \vspace{0.4em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{4.0cm}L{3.9cm}L{4.4cm}@{}}
+        \toprule
+        Subset sum with & All subsets, $2^n$ & Table, $n\,T$ \\
+        \midrule
+        20 numbers, $T \approx 10^{18}$ & about a million subsets & $2 \times 10^{19}$ cells \\
+        1,000 numbers, $T \approx 10^{6}$ & $2^{1000}$ subsets & $10^9$ cells \\
+        1,000 numbers, $T \approx 10^{18}$ & $2^{1000}$ subsets & $10^{21}$ cells \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}
+        \item In the last row both methods fail. Each of them is fast in one direction only.
+    \end{points}
+\end{frame}

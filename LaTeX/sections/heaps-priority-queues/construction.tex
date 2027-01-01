@@ -1,0 +1,134 @@
+\section{Building a Heap from a Batch}
+
+\begin{frame}{Two Construction Orders}
+    A batch arrives as a single array of keys. All nine entries are available before the first request for a maximum.
+    \[
+        A=[4,1,9,2,7,6,3,8,5].
+    \]
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Grow a prefix}
+        \begin{itemize}\small
+            \item Treat the first key as a heap. Add one key at a time and sift it up.
+            \item Each addition starts near the bottom. Some keys can travel all the way to the root.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Join smaller heaps}
+        \begin{itemize}\small
+            \item Use all nine positions from the start. The five leaves already satisfy heap order.
+            \item Sift down from each internal node, starting where the children are leaves.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.6em}
+    The second method performs just four calls to sift down. Their starting heights determine the total work.
+\end{frame}
+
+\begin{frame}{Processing Parents in Reverse Index Order}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$ of length $n$}
+            \KwOut{a max-heap in the same array}
+            $i\leftarrow\lfloor n/2\rfloor$\;
+            \While{$i>0$}{
+                $i\leftarrow i-1$\;
+                \textsc{SiftDown}$(A,i,n)$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Each child has a larger index than its parent. Descending index order puts both children before their parent.
+            \item For $n=9$, the first leaf is 4. The calls therefore start at $3,2,1,0$.
+            \item With zero or one entry there are no internal nodes. The loop performs no calls.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.5em}
+    Each repair uses the full size $n$. The decreasing index selects a subtree while the active range stays fixed.
+\end{frame}
+
+\begin{frame}{Four Repairs on Nine Keys}
+    \centering
+    \includegraphics[width=0.93\textwidth,height=0.52\textheight,keepaspectratio]{images/heaps-priority-queues/build.pdf}\\
+    {\scriptsize Red marks the root of the subtree just repaired. Each row shows the array after the entire call.\par}
+    \begin{itemize}\small
+        \item Position 3 exchanges with 7. Position 2 already holds 9 above 6 and 3.
+        \item The key 1 travels from 1 to 3 to 8. Finally 4 travels from 0 to 2 to 5. The four calls make $1+0+2+2=5$ exchanges.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{A Proof for Bottom-Up Construction}
+    \textbf{Invariant.} At the loop test, every position $j$ with $i\leq j<n$ roots a valid max-heap.
+    \begin{enumerate}
+        \setlength\itemsep{0.6em}
+        \item Initially $i=\lfloor n/2\rfloor$. Every position in the stated range is a leaf, so each subtree is a heap of one entry.
+        \item Decrement $i$. Both children of the newly selected node, if present, belonged to the former range. Their subtrees satisfy the precondition for sifting down.
+        \item The repair makes the entire selected subtree a heap. Every subtree within it is now valid, and all positions outside it are unchanged.
+    \end{enumerate}
+    When $i=0$, the invariant includes the root of any nonempty input. Exchanges preserve all original records, including duplicates.
+\end{frame}
+
+\begin{frame}{Most Repairs Start Close to a Leaf}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.49\textheight,keepaspectratio]{images/heaps-priority-queues/height_budget.pdf}\\
+    {\scriptsize A complete tree with 15 keys has eight leaves. The right panel multiplies node count by height.\par}
+    \begin{itemize}\small
+        \item A node's height is the maximum number of edges from that node to a leaf below it. A repair starting there can exchange at most that many times.
+        \item Charging all seven parents the root height gives $7\cdot3=21$. Charging each its own height gives a tighter ceiling of $4+4+3=11$ exchanges.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting Nodes That Can Descend Far Enough}
+    Count one unit for every potential downward step. A node of height three contributes once to each of the budgets for steps 1, 2 and 3.
+    \begin{itemize}
+        \setlength\itemsep{0.45em}
+        \item From index $i$, following the left child once gives $2(i+1)-1$. Following it twice gives $4(i+1)-1$.
+        \item After $t$ left edges the index is $2^t(i+1)-1$. This is the first possible descendant at that distance.
+        \item Completeness implies that a descendant at distance $t$ exists exactly when that first index is below $n$. Equivalently,
+        \[
+              2^t(i+1)\leq n.
+        \]
+    \end{itemize}
+    Exactly $\lfloor n/2^t\rfloor$ starting positions have height at least $t$. For 15 nodes the counts are 7, 3 and 1.
+\end{frame}
+
+\begin{frame}{A Linear Construction Bound}
+    Let $h_i$ be the height of position $i$ and $n>0$. Counting the same potential steps by distance gives
+    \[
+        \sum_{i=0}^{n-1}h_i
+        =\sum_{t=1}^{\lfloor\log_2 n\rfloor}
+              \left\lfloor\frac{n}{2^t}\right\rfloor
+        \leq\sum_{t=1}^{\lfloor\log_2 n\rfloor}\frac{n}{2^t}<n.
+    \]
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item The final sum is a finite geometric series starting at $n/2$. Each extra level adds half as much.
+        \item Each call costs constant setup plus constant work per level. The total is bounded by a constant times $\lfloor n/2\rfloor+\sum_i h_i$.
+        \item The loop also visits all $\lfloor n/2\rfloor$ internal positions even for a valid heap. Its running time is therefore $\Theta(n)$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{When Repeated Pushes Cost More}
+    Feed increasing keys to a max-heap. Each incoming key is the new maximum and rises the full depth of its insertion position.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.18}
+    \begin{tabular}{rrr}
+        \toprule
+        Keys & Exchanges by repeated push & Exchanges by bottom-up build \\
+        \midrule
+        15 & 34 & 11 \\
+        31 & 98 & 26 \\
+        63 & 258 & 57 \\
+        127 & 642 & 120 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item These counts use the same increasing arrays and the same larger-child rule. At least half the insertion positions have depth at least $\lfloor\log_2 n\rfloor-1$.
+        \item Repeated pushes therefore cost $\Theta(n\log n)$ in the worst case. They still serve a stream that needs a valid queue after every arrival.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,189 @@
+\section{Repairing a Heap}
+
+\begin{frame}{One New Leaf, One Suspect Edge}
+    A new job arrives with priority 94. Push it into the ten-entry max-heap by placing it at the first vacant position.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lrrrrrrrrrrr}
+        \toprule
+        Index & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 \\
+        \midrule
+        Key & 90 & 72 & 81 & 44 & \textcolor{KAred}{65} & 39 & 53 & 18 & 22 & 51 & \textcolor{KAred}{94} \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item Position 10 has parent $\lfloor(10-1)/2\rfloor=4$. The edge from 65 to 94 violates the max-heap rule.
+        \item All old edges still satisfy the rule. The new leaf has no children, so only the edge from its parent needs attention.
+        \item Exchange the two keys and test the new parent of 94. This repair is called sifting up.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Upward Repair Path}
+    \centering
+    \includegraphics[width=0.96\textwidth,height=0.49\textheight,keepaspectratio]{images/heaps-priority-queues/sift_up.pdf}\\
+    {\scriptsize The red key visits positions 10, 4, 1 and 0. Each blue entry outside this path keeps its original value.\par}
+    \begin{itemize}\small
+        \setlength\itemsep{0.45em}
+        \item The comparisons are $94>65$, $94>72$ and $94>90$. Each succeeds, giving three exchanges.
+        \item The shape has stayed complete. The new root 94 dominates both 90 and 81. The old key 65 is now a leaf at position 10.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Sifting Up After a Push}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{array $A$, changed position $i$}
+            \While{$i>0$}{
+                $p\leftarrow\lfloor(i-1)/2\rfloor$\;
+                \If{$A[p]\geq A[i]$}{
+                    \Return{$i$}\;
+                }
+                exchange $A[p]$ and $A[i]$\;
+                $i\leftarrow p$\;
+            }
+            \Return{$i$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item With spare capacity, write the new key at the old length $m$, increase $m$ by one and start at $i=m-1$.
+            \item Checking $i>0$ first protects the root. Pushing into an empty heap ends immediately.
+            \item Equal keys satisfy heap order. Stopping on equality avoids unnecessary exchanges.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    The returned index is the final position of this entry. Another queue operation may move it again.
+\end{frame}
+
+\begin{frame}{Why an Upward Exchange Is Safe}
+    Suppose a new key $x$ rises past a smaller parent key $p$. The keys moving down the path are the original ancestors of the insertion position.
+    \begin{center}
+    \begin{tabular}{lll}
+        \toprule
+        Changed relation & Reason it holds & Example \\
+        \midrule
+        $x$ above $p$ & Exchange required $x>p$ & $94>72$ \\
+        $x$ above the other child & $p$ dominated that child & $94>44$ \\
+        $p$ above its new children & They descended from $p$ & $72\geq 65,51$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item After each exchange the only possible violation is above $x$. Its depth falls by one.
+        \item At the root, or at a parent at least as large as $x$, every edge is valid. This proves termination and restoration of heap order.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Removing the Root Without Leaving a Gap}
+    Start with the original ten keys and extract 90. Saving the answer first lets the last key occupy the root.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lrrrrrrrrrr}
+        \toprule
+        Index & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+        \midrule
+        Before & 90 & 72 & 81 & 44 & 65 & 39 & 53 & 18 & 22 & 51 \\
+        Active & \textcolor{KAred}{51} & 72 & 81 & 44 & 65 & 39 & 53 & 18 & 22 & \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Reduce the active size to nine. The old last slot is outside $[0,9)$.
+        \item Both child subtrees remain heaps. The replacement 51 is smaller than both children. Moving it down must leave the new root above both.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Larger Child}
+    At the root the parent key is 51 and the two children have keys 72 and 81. There are two possible exchanges.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \textbf{Exchange with 72}\par
+        \begin{tikzpicture}[level distance=1.05cm,sibling distance=2.1cm,
+            every node/.style={circle,draw=KAUSTblue,fill=KAUSTblue!8}]
+            \node[draw=KAred]{72} child{node{51}} child{node[draw=KAred]{81}};
+        \end{tikzpicture}\par
+        {\small The right child still exceeds the root. Moving 51 further cannot repair this edge.\par}
+        \column{0.47\textwidth}
+        \centering
+        \textbf{Exchange with 81}\par
+        \begin{tikzpicture}[level distance=1.05cm,sibling distance=2.1cm,
+            every node/.style={circle,draw=KAUSTblue,fill=KAUSTblue!8}]
+            \node{81} child{node{72}} child{node[draw=KAred]{51}};
+        \end{tikzpicture}\par
+        {\small Both root edges are now correct. The only remaining trouble can lie below 51.\par}
+    \end{columns}
+    \vspace{0.7em}
+    If the children tie, either one can rise. Choosing the left one makes the trace reproducible.
+\end{frame}
+
+\begin{frame}{Sifting Down Within the Active Range}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{array $A$, index $i$, active size $m$}
+            \While{$2i+1<m$}{
+                $c\leftarrow 2i+1$\;
+                \If{$c+1<m$ \textbf{and} $A[c+1]>A[c]$}{
+                    $c\leftarrow c+1$\;
+                }
+                \If{$A[i]\geq A[c]$}{
+                    \Return{$i$}\;
+                }
+                exchange $A[i]$ and $A[c]$\;
+                $i\leftarrow c$\;
+            }
+            \Return{$i$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.45\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Start with two child subtrees that already satisfy heap order. Either may be empty.
+            \item Test that the right child exists before reading it. With one child the left one is the only candidate.
+            \item Each exchange repairs the current root and moves the possible violation one level down. The loop stops at a valid root or a leaf.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Finishing the Extraction}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.43\textheight,keepaspectratio]{images/heaps-priority-queues/sift_down.pdf}\\
+    {\scriptsize The red replacement follows the larger child at each branch, moving from 0 to 2 to 6.\par}
+    \begin{itemize}
+        \setlength\itemsep{0.35em}
+        \item At position 2 the candidate keys are 39 and 53. The larger key 53 exceeds 51, so the second exchange is required.
+        \item Position 6 is a leaf in a heap of size nine. The queue returns the saved key 90. Its new maximum is 81.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Cost and Boundary Cases}
+    With fixed-width entries and capacity already available, each exchange and each key comparison takes constant time.
+    \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lll}
+        \toprule
+        Operation & Path length & Key comparisons per level \\
+        \midrule
+        Peek & 0 & None \\
+        Sift up & At most the starting depth & At most one \\
+        Sift down & At most the starting height & At most two \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}\small
+        \item Each repair costs $O(\log m)$ for $m\geq2$. A new maximum pushed into a full last level rises from the next level to the root.
+        \item Extracting the sole entry leaves an empty heap. No child test or replacement is needed.
+        \item If a push must grow the array, copying $m$ entries can cost $\Theta(m)$ on that call. Doubling adds only constant amortised copying cost per push.
+    \end{itemize}
+\end{frame}

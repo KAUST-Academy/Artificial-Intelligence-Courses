@@ -1,0 +1,177 @@
+\section{Deletion and Replacement}
+
+\begin{frame}{What Must Survive a Deletion?}
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item Delete the record at node $z$. Every other record must remain reachable exactly once from the root.
+        \item Each real child must point back to its current parent. The root must have an empty parent.
+        \item The new inorder output must equal the old one with only $k(z)$ removed. This checks membership and order together.
+    \end{itemize}
+    \begin{center}
+    \begin{tabular}{cll}
+        \toprule
+        Children of $z$ & Candidate replacement & Remaining issue \\
+        \midrule
+        0 & Empty link & Update the owner of the link \\
+        1 & Only child & Correct its parent \\
+        2 & Inorder successor & Preserve the successor's old subtree \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+\end{frame}
+
+\begin{frame}{One Operation for the Incoming Link}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{tree $T$, node $u$, replacement $v$}
+            $p\leftarrow u.P$\;
+            \uIf{$p=\mathrm{nil}$}{
+                $T.\mathit{root}\leftarrow v$\;
+            }
+            \uElseIf{$u=p.L$}{
+                $p.L\leftarrow v$\;
+            }
+            \Else{
+                $p.R\leftarrow v$\;
+            }
+            \If{$v\neq\mathrm{nil}$}{
+                $v.P\leftarrow p$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item Call this operation $\textsc{Replace}(T,u,v)$. The link into $u$ can be the root field or either link from its parent.
+            \item Test node identity when deciding which field to change. A missing replacement has no parent field to write.
+            \item This operation leaves the children of $v$ alone. The caller must preserve any subtrees that should remain attached.
+            \item Given the references, the number of link writes is at most two.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Removing a Leaf or Promoting Its Only Child}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.49\textheight,keepaspectratio]{images/binary-search-tree-balance/simple.pdf}\par
+    {\scriptsize Independent deletions from the original eight keys. Shading identifies 20 and 55 for comparison.\par}
+    \begin{itemize}\small
+        \item \textbf{Leaf.} Replace 10 by an empty link. Node 20 loses its left child and keeps 30 on the right.
+        \item \textbf{One child.} Replace 50 by 55. Node 70 now points left to 55, whose parent becomes 70.
+        \item Every promoted key already met the restrictions imposed by the ancestors of the removed node. No key comparison is required during promotion.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing a Replacement Between Two Subtrees}
+    Remove 40 while retaining $10,20,30$ on its left and $50,55,70,80$ on its right.
+    \begin{center}
+    \begin{tabular}{rll}
+        \toprule
+        Choice & Can the other keys stay on their sides? & Reason \\
+        \midrule
+        70 & No & 50 and 55 must move left of 70 \\
+        50 & Yes & Smallest key on the right \\
+        30 & Yes & Largest key on the left \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Choose the successor $y$. Every key on the old left side is below $k(z)<k(y)$. Every remaining key on the old right side exceeds $k(y)$.
+        \item Since $y$ is a subtree minimum, it cannot have a left child. Removing it from its old position is a zero- or one-child case.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Successor Has a Right Child}
+    \centering
+    \includegraphics[width=0.92\textwidth,height=0.47\textheight,keepaspectratio]{images/binary-search-tree-balance/transplant.pdf}\par
+    {\scriptsize The successor 50 moves to the root. Its former right child 55 fills the gap below 70.\par}
+    \begin{enumerate}\small\setlength\itemsep{0.35em}
+        \item Replace 50 by 55 under 70. Keep a reference to 50 while it is detached.
+        \item Make 70 the right child of 50 and set the parent of 70 accordingly.
+        \item Replace root 40 by 50. Attach 20 as its left child and update the parent of 20.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{When the Right Child Is Already the Successor}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \centering
+        \begin{tikzpicture}[level distance=1cm,sibling distance=1.35cm,every node/.style={circle,draw=KAUSTblue,minimum size=0.66cm,inner sep=1pt},edge from parent/.style={draw,->}]
+            \node {20} child {node {10}} child {node[fill=KAUSTblue!10] {30}};
+            \node[fill=KAUSTblue!10] at (3,0) {30} child {node {10}} child[missing];
+            \draw[->,thick,KAred] (1.1,-0.32) -- (2,-0.32);
+        \end{tikzpicture}\par
+        {\scriptsize Delete 20 and replace it directly with 30.\par}
+        \column{0.53\textwidth}
+        \begin{itemize}\setlength\itemsep{0.45em}
+            \item Here $y=z.R$. It has no left child, so the old left subtree fits there.
+            \item Keep its existing right link. Assigning $y.R\leftarrow z.R$ would give $y.R=y$ and create a cycle.
+            \item The parent of 30 becomes 40. The parent of 10 becomes 30. The resulting inorder segment is $10,30$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Deletion by Successor Transplant}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{tree $T$, real node $z$ in $T$}
+            \uIf{$z.L=\mathrm{nil}$}{
+                $\textsc{Replace}(T,z,z.R)$\;
+            }
+            \uElseIf{$z.R=\mathrm{nil}$}{
+                $\textsc{Replace}(T,z,z.L)$\;
+            }
+            \Else{
+                $y\leftarrow\textsc{Minimum}(z.R)$\;
+                \If{$y.P\neq z$}{
+                    $\textsc{Replace}(T,y,y.R)$\;
+                    $y.R\leftarrow z.R$, $y.R.P\leftarrow y$\;
+                }
+                $\textsc{Replace}(T,z,y)$\;
+                $y.L\leftarrow z.L$, $y.L.P\leftarrow y$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.44\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.5em}
+            \item A request by key begins with a search. A miss leaves the tree unchanged.
+            \item The first branch includes a leaf, since its right child can also be empty.
+            \item The inner branch detaches a deeper successor before making the old right subtree its child.
+            \item Decrement the stored size once on success, regardless of the number of calls to \textsc{Replace}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{A Test That Separates Order from Membership}
+    Suppose the link from 70 to 50 is cleared during deletion of 40. The replacement root is 50, but 55 has been lost.
+    \begin{center}
+    \begin{tabular}{llll}
+        \toprule
+        Walk & Inorder output & Increasing? & Correct set? \\
+        \midrule
+        Original & $10,20,30,40,50,55,70,80$ & yes & before deletion \\
+        Faulty & $10,20,30,50,70,80$ & yes & no \\
+        Correct & $10,20,30,50,55,70,80$ & yes & yes \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Keep a reference set independent of the tree. Remove the requested key from that set and compare every entry of its sorted sequence with the walk.
+        \item Mark visited nodes to catch cycles or shared children. Verify each reverse link separately. A correct downward traversal can hide a stale parent.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Copying a Key or Moving a Node}
+    \begin{itemize}\setlength\itemsep{0.55em}
+        \item In a set containing only keys, an alternative two-child deletion copies $k(y)$ into $z$ and removes $y$ from its original position.
+        \item In a dictionary the associated value must travel with the key. Otherwise a lookup for 50 can return the old record for 40.
+        \item If a client holds a reference to node 50, copying its record into 40 removes the client's node. Transplanting preserves the original node for every surviving key.
+        \item Both methods follow the same path to the successor. With fixed-size records, that search usually matters more for the growth bound than the local changes.
+    \end{itemize}
+    \takeaway{Choose the deletion method from the contract. A client may care about node identity as well as the set of stored records.}
+\end{frame}

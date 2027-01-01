@@ -1,0 +1,151 @@
+\section{Knuth-Morris-Pratt Matching}
+
+\begin{frame}{What Survives a Mismatch}
+    \centering
+    \begin{tikzpicture}
+        \node[note, anchor=east] at (-0.5,0) {text};
+        \foreach \c [count=\i from 0] in {A,B,A,A,B,A} {\node[good] at (0.6*\i,0) {\c};}
+        \node[bad] at (3.6,0) {C};
+        \foreach \i in {7,8,9,10} {\node[mute] at (0.6*\i,0) {?};}
+        \node[note, anchor=east] at (-0.5,-0.85) {$q = 6$ agree};
+        \foreach \c [count=\i from 0] in {A,B,A,A,B,A} {\node[good] at (0.6*\i,-0.85) {\c};}
+        \node[bad] at (3.6,-0.85) {B};
+        \node[note, anchor=east] at (-0.5,-1.7) {$\pi[6] = 3$};
+        \foreach \c [count=\i from 3] in {A,B,A} {\node[good] at (0.6*\i,-1.7) {\c};}
+        \node[bad] at (3.6,-1.7) {A};
+        \foreach \c [count=\i from 7] in {B,A,B} {\node[mute] at (0.6*\i,-1.7) {\c};}
+        \node[note, anchor=east] at (-0.5,-2.55) {$\pi[3] = 1$};
+        \node[good] at (3.0,-2.55) {A};
+        \node[bad] at (3.6,-2.55) {B};
+        \foreach \c [count=\i from 7] in {A,A,B,A,B} {\node[mute] at (0.6*\i,-2.55) {\c};}
+        \node[note, anchor=west] at (7.3,-0.85) {\str{B} meets \str{C}};
+        \node[note, anchor=west] at (7.3,-1.7) {moved by $6 - 3$, \str{A} meets \str{C}};
+        \node[note, anchor=west] at (7.3,-2.55) {moved by $3 - 1$, \str{B} meets \str{C}};
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize Pattern \str{ABAABAB}. All rows are aligned at the same text character \str{C}.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item The last $q$ characters read are $P_q$. A later shift can only succeed if its first characters fit the \textbf{end} of $P_q$, so they must be a border of $P_q$.
+        \item The longest border gives the smallest move to the right: $q - \pi[q]$ places. Every shift skipped by this move has already failed.
+        \item The characters under the border are known to agree and are not read again. Only the character \str{C} meets the pattern once more, each time at a new position.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Matching Algorithm}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{KMP-Match}$(T, n, P, m)$}{
+                \lIf{$m > n$}{\Return{}}
+                $\pi \leftarrow \opn{Prefix-Function}(P, m)$\;
+                $q \leftarrow 0$\;
+                \For{$i \leftarrow 0$ \KwTo $n - 1$}{
+                    \While{$q > 0$ \textbf{and} $P[q] \neq T[i]$}{
+                        $q \leftarrow \pi[q]$\;
+                    }
+                    \lIf{$P[q] = T[i]$}{$q \leftarrow q + 1$}
+                    \If{$q = m$}{
+                        report the shift $i - m + 1$\;
+                        $q \leftarrow \pi[q]$\;
+                    }
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item $q$ counts the pattern characters that agree. Before $T[i]$ is compared, the current shift is $i - q$.
+            \item If the while loop ends because two characters agree, the next line \textbf{reuses} that result.
+            \item \textbf{After a match}, $q \leftarrow \pi[m]$. The longest border may begin the next occurrence. This line finds overlaps.
+            \item Setting $q \leftarrow 0$ instead would report \str{ABABA} in \str{ABABABA} only once.
+            \item It also keeps $q < m$ at the top of the loop, so $P[q]$ exists.
+            \item The index $i$ only grows. The text is never read backwards.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Finding \texttt{ABABA} in \texttt{ABABABA}}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.55\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.22}
+        \setlength{\tabcolsep}{5pt}\begin{tabular}{@{}cccL{2.1cm}l@{}}
+            \toprule
+            $i$ & $T[i]$ & $q$ before & Comparison & $q$ after \\
+            \midrule
+            0 & \str{A} & 0 & $P[0] = \str{A}$ & 1 \\
+            1 & \str{B} & 1 & $P[1] = \str{B}$ & 2 \\
+            2 & \str{A} & 2 & $P[2] = \str{A}$ & 3 \\
+            3 & \str{B} & 3 & $P[3] = \str{B}$ & 4 \\
+            4 & \str{A} & 4 & $P[4] = \str{A}$ & 5, \textbf{report 0} \\
+            5 & \str{B} & $\pi[5] = 3$ & $P[3] = \str{B}$ & 4 \\
+            6 & \str{A} & 4 & $P[4] = \str{A}$ & 5, \textbf{report 2} \\
+            \bottomrule
+        \end{tabular}}\\[0.4em]
+        {\scriptsize 7 comparisons for 7 characters. The naive method needed 11.\par}
+        \column{0.42\textwidth}
+        \textbf{Table of the pattern}
+        \vspace{0.4em}
+
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lccccc@{}}
+            \toprule
+            $q$ & 1 & 2 & 3 & 4 & 5 \\
+            \midrule
+            $P[q-1]$ & \str{A} & \str{B} & \str{A} & \str{B} & \str{A} \\
+            $\pi[q]$ & 0 & 0 & 1 & 2 & 3 \\
+            \bottomrule
+        \end{tabular}}
+        \vspace{0.7em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.5em}
+            \item The first match ends at $i = 4$, so it starts at $4 - 5 + 1 = 0$.
+            \item $\pi[5] = 3$ says that \str{ABA}, the end of this match, is already the beginning of the next one.
+            \item Two more characters complete it, and $6 - 5 + 1 = 2$.
+            \item The table cost 4 comparisons. They are reported separately and would be shared by further texts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Progress with Several Fallbacks}
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.42\textheight,keepaspectratio]{images/search-exact-string-matching/kmp_progress.pdf}\\[0.1em]
+    {\scriptsize The pattern \str{ABAABAB} in the text \str{ABAABACABAABAB}: 17 comparisons for 14 characters.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item The character \str{C} is compared four times: with $P[6]$, $P[3]$, $P[1]$ and $P[0]$. The value $q$ falls from 6 to 3, to 1 and to 0.
+        \item A single text character can therefore be expensive. The fall is only possible because $q$ had risen to 6 before, one step for each character.
+        \item The match is complete at $i = 13$, and the shift is $13 - 7 + 1 = 7$.
+        \item The naive method makes 25 comparisons here, because it reads the characters at 1 to 6 again at later shifts.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Why No Occurrence Is Missed}
+    \begin{points}[0.55em]
+        \item \textbf{Invariant.} After the character $T[i]$ has been processed, and before the test $q = m$, the value $q$ is the length of the \textbf{longest} beginning of $P$ that is an end of $T[0:i+1]$.
+        \item \textbf{What can be extended.} A beginning $P_{k+1}$ is an end of $T[0:i+1]$ exactly when $P_k$ is an end of $T[0:i]$ and $P[k] = T[i]$.
+        \item \textbf{Maintenance.} By the invariant the longest candidate is $P_q$. All shorter candidates are borders of $P_q$, because both are ends of the same text. The loop visits them from long to short by following $\pi$, and it stops at the first one that can be extended.
+        \item \textbf{After a match.} $P_m$ cannot be extended, since the pattern has no further character. So the longest candidate that remains is its longest border, $P_{\pi[m]}$.
+        \item \textbf{Result.} $P$ occurs with its last character at $i$ exactly when $P_m$ is an end of $T[0:i+1]$. By the invariant this is the case $q = m$. The reported shift is $i - m + 1$.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{The proof uses the claim about borders twice: once for the table and once for the text.}
+\end{frame}
+
+\begin{frame}{Linear Time by an Amortised Argument}
+    \begin{points}[0.5em]
+        \item One text character may cause many fallbacks, so ``$n$ rounds times the worst round'' gives only $O(n\,m)$. We count over the \textbf{whole run}.
+        \item \textbf{Rise.} $q$ starts at 0 and grows by at most 1 for each text character. In total it rises by at most $n$.
+        \item \textbf{Fall.} Every step $q \leftarrow \pi[q]$ lowers $q$ by at least 1, and $q$ is never negative. So there are at most $n$ such steps in the whole run.
+        \item \textbf{Comparisons.} Each text character has one last comparison, which agrees or fails at $q = 0$. If it ends the while loop, its result is reused and not counted again. Every other comparison is followed by a fallback. Together:
+        \[ \text{comparisons} \leq n + n = 2n . \]
+        \item The same argument for \opn{Prefix-Function} gives at most $2m$. For $m \leq n$ the total time is $\Theta(n + m)$ in \textbf{every} case, because each text character is read.
+        \item \textbf{The bound is nearly reached.} For $T = \str{AAA...A}$ with 10,000 characters and $P = \str{A...AB}$ with 20, the scan makes 19,981 comparisons.
+    \end{points}
+\end{frame}

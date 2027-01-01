@@ -1,0 +1,126 @@
+\section{The Comparison Lower Bound}
+
+\begin{frame}{From One Algorithm to All Comparison Sorts}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item In the \textbf{comparison model}, the only information about
+        key order comes from comparing two keys. A deterministic sort
+        chooses its next comparison using the answers so far.
+        \item Restrict attention to distinct keys. A comparison now has two
+        possible outcomes. Each outcome selects a branch of a decision tree.
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}ll@{}}
+            \toprule
+            Part of the decision tree & Meaning for a sorting algorithm \\
+            \midrule
+            Internal node & Which two original keys to compare \\
+            Root-to-leaf path & Answers for one possible run \\
+            Leaf & The required permutation of the records \\
+            Height in edges & Maximum number of comparisons \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{A pivot tree describes subproblems within one run. A decision
+    tree describes the possible runs on all orders of the input.}
+\end{frame}
+
+\begin{frame}{Six Possible Orders of Three Keys}
+    \centering
+    \begin{tikzpicture}[
+        level distance=1.05cm,
+        level 1/.style={sibling distance=6.2cm},
+        level 2/.style={sibling distance=2.9cm},
+        level 3/.style={sibling distance=1.7cm},
+        ask/.style={draw=KAUSTblue,fill=KAUSTblue!6,rounded corners=2pt,
+            minimum width=1.35cm,minimum height=0.54cm,font=\small},
+        ans/.style={draw=KAred,fill=KAred!6,rounded corners=2pt,
+            minimum width=1.25cm,minimum height=0.54cm,font=\small},
+        edge from parent/.style={draw,->,>=latex,black!65},
+        side/.style={font=\scriptsize,fill=white,inner sep=0.8pt,midway}]
+        \node[ask] {$a<b$}
+            child {node[ask] {$b<c$}
+                child {node[ans] {$abc$} edge from parent node[side] {yes}}
+                child {node[ask] {$a<c$}
+                    child {node[ans] {$acb$} edge from parent node[side,left] {yes}}
+                    child {node[ans] {$cab$} edge from parent node[side,right] {no}}
+                    edge from parent node[side] {no}}
+                edge from parent node[side] {yes}}
+            child {node[ask] {$a<c$}
+                child {node[ans] {$bac$} edge from parent node[side] {yes}}
+                child {node[ask] {$b<c$}
+                    child {node[ans] {$bca$} edge from parent node[side,left] {yes}}
+                    child {node[ans] {$cba$} edge from parent node[side,right] {no}}
+                    edge from parent node[side] {no}}
+                edge from parent node[side] {no}};
+    \end{tikzpicture}\par
+    {\scriptsize The letters name input records. A leaf such as $cab$ gives the sorted order $c<a<b$.\par}
+    \begin{itemize}\small\setlength\itemsep{0.25em}
+        \item With $a=4$, $b=7$, $c=2$, the answers are yes, no, no.
+        The output is $cab$. Two orders need two comparisons, four need three.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Counting Leaves Forces a Long Path}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item With $n$ distinct records, any of $n!$ input orders is
+        possible. Two orders that require different output permutations
+        cannot end at the same leaf of a correct decision tree.
+        \item A binary tree of height $h$ has at most $2^h$ leaves.
+        Every comparison sort in this model must therefore satisfy
+        \[
+            2^h\geq n!\qquad\Longrightarrow\qquad
+            h\geq\lceil\log_2(n!)\rceil .
+        \]
+    \end{itemize}
+    \begin{center}
+        \begin{tabular}{@{}rrrrr@{}}
+            \toprule
+            Records $n$ & 3 & 4 & 5 & 8 \\
+            Orders $n!$ & 6 & 24 & 120 & 40,320 \\
+            Minimum height from the bound & 3 & 5 & 7 & 16 \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \takeaway{For three records, two comparisons can distinguish at most
+    four orders. A depth of three is unavoidable for some input.}
+\end{frame}
+
+\begin{frame}{Turning the Factorial into a Growth Bound}
+    \begin{itemize}\setlength\itemsep{0.35em}
+        \item At least $n/2$ factors in $n!$ are at least $n/2$. For $n\geq 4$,
+        \[
+            \log_2(n!)\geq \frac{n}{2}\log_2(n/2)
+            =\frac{n}{2}(\log_2 n-1)\geq\frac{n}{4}\log_2 n .
+        \]
+        \item The asymptotic lower bound $g(n)=\Omega(f(n))$ means there
+        exist constants $c>0$ and $n_0$ with $g(n)\geq cf(n)\geq0$ for
+        every $n\geq n_0$.
+        \item For the worst comparison count $h(n)$ we have explicit
+        witnesses $c=1/4$ and $n_0=4$ for $f(n)=n\log_2 n$.
+        \item Merge sort and heapsort reach $O(n\log n)$ worst-case time.
+        Their growth rates match this lower bound in the comparison model.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Scope of the Bound}
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Situation & Claim & Reason \\
+            \midrule
+            Increasing input & Insertion sort can take linear time & One short path \\
+            All keys equal & One three-way pass suffices & Fewer orders to distinguish \\
+            Small integer keys & A key can index a counter & Access beyond comparison \\
+            \bottomrule
+        \end{tabular}
+    \end{center}
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item The tree-height proof concerns the worst input of a deterministic
+        comparison sort. It allows faster runs on particular inputs.
+        \item A general-purpose comparison sort that accepts duplicates must
+        still handle distinct keys. Those inputs suffice for the lower bound.
+        \item An integer key can reveal an array position in one operation.
+        We must account for the space and time needed to make that position
+        available.
+    \end{itemize}
+\end{frame}

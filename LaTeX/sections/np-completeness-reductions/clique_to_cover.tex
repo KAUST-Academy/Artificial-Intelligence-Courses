@@ -1,0 +1,215 @@
+\section{From CLIQUE to VERTEX-COVER}
+
+\begin{frame}{Three Kinds of Vertex Sets}
+    \centering
+    \begin{tikzpicture}[x=1.25cm,y=1.15cm]
+        \foreach \k/\t/\sa/\sb/\sc/\sd in {0/{clique: A, B, C}/cliq/cliq/cliq/vtx,1/{independent set: A, D}/cliq/vtx/vtx/cliq,2/{vertex cover: B, C}/vtx/cov/cov/vtx} {
+            \begin{scope}[xshift=\k*4.5cm]
+                \node[\sa] (a) at (0,1) {A}; \node[\sb] (b) at (1,1.7) {B}; \node[\sc] (c) at (1,0.3) {C}; \node[\sd] (d) at (2,0.3) {D};
+                \foreach \p/\q in {a/b,a/c,b/c,c/d} {\draw[edge] (\p) -- (\q);}
+                \node[note, font=\sffamily\small] at (1,-0.5) {\t};
+            \end{scope}}
+    \end{tikzpicture}\\[0.4em]
+    \begin{points}[0.5em]
+        \item \textbf{Clique:} a set $S$ in which \textbf{every} two vertices are joined by an edge.
+        \item \textbf{Independent set:} a set $S$ in which \textbf{no} two vertices are joined by an edge.
+        \item \textbf{Vertex cover:} a set $C$ that contains \textbf{at least one end of every edge}.
+        \item Sets with 0 or 1 vertex are cliques and independent sets. The set $V$ is always a vertex cover.
+        \item We look for \textbf{large} cliques, for example experts who all know each other. We look for \textbf{small} covers, for example as few cameras as possible at the crossings, so that every street is watched.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Two Decision Problems}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.4}
+    \begin{tabular}{@{}L{2.1cm}L{5.1cm}L{5.1cm}@{}}
+        \toprule
+        & CLIQUE & VERTEX-COVER \\
+        \midrule
+        Input & a graph $G = (V, E)$ with $n$ vertices and an integer $k$ with $0 \leq k \leq n$ & a graph $H = (V, F)$ with $n$ vertices and an integer $m$ with $0 \leq m \leq n$ \\
+        \addlinespace[0.15em]
+        Question & Is there a clique with at least $k$ vertices? & Is there a vertex cover with at most $m$ vertices? \\
+        \addlinespace[0.15em]
+        Certificate & the vertices of the clique & the vertices of the cover \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.5em]
+        \item \textbf{``At least $k$'' and ``exactly $k$'' are the same question.} Removing a vertex from a clique leaves a clique.
+        \item \textbf{``At most $m$'' and ``exactly $m$'' are the same question}, since $m \leq n$. Adding a vertex to a cover leaves a cover.
+        \item The bounds $0 \leq k \leq n$ belong to the input. They will guarantee that $n - k$ is a legal bound for the other problem.
+        \item \textbf{Goal:} CLIQUE $\red$ VERTEX-COVER. CLIQUE is the known hard problem, so it is the \textbf{source}.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Translation: Take the Complement}
+    \centering
+    \begin{tikzpicture}[x=1.5cm,y=1.35cm]
+        \node[cliq] (a) at (0,1) {A}; \node[cliq] (b) at (1.2,1.7) {B}; \node[cliq] (c) at (1.2,0.3) {C}; \node[vtx] (d) at (2.4,1) {D};
+        \foreach \p/\q in {a/b,a/c,b/c} {\draw[hedge] (\p) -- (\q);} \draw[edge] (c) -- (d);
+        \node[note, font=\sffamily\small] at (1.2,-0.4) {$G$ with $k = 3$\\clique $S = \{A, B, C\}$};
+        \draw[flow, very thick] (3.1,1) -- node[above, note] {exchange edges\\and missing edges} (4.7,1);
+        \begin{scope}[xshift=8.0cm]
+            \node[vtx] (a) at (0,1) {A}; \node[vtx] (b) at (1.2,1.7) {B}; \node[vtx] (c) at (1.2,0.3) {C}; \node[cov] (d) at (2.4,1) {D};
+            \draw[edge] (a) -- (d); \draw[edge] (b) -- (d);
+            \node[note, font=\sffamily\small] at (1.2,-0.4) {$\cog$ with $n - k = 1$\\cover $V \setminus S = \{D\}$};
+        \end{scope}
+    \end{tikzpicture}\\[0.4em]
+    \begin{points}[0.5em]
+        \item The \textbf{complement} $\cog$ has the same vertices as $G$. Two different vertices are joined in $\cog$ exactly if they are \textbf{not} joined in $G$.
+        \item \textbf{Translation:} $f(G, k) = (\cog,\ n - k)$. From $0 \leq k \leq n$ follows $0 \leq n - k \leq n$, so this is a legal input for VERTEX-COVER.
+        \item \textbf{In the example} A, B and C are all joined in $G$. In $\cog$ there is no edge between them, so every edge has an end outside. The set $\{D\}$ covers all edges.
+        \item \textbf{Claim.} $G$ has a clique with $k$ vertices if and only if $\cog$ has a vertex cover with $n - k$ vertices.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Bridge: Independent Sets}
+    \begin{points}[0.55em]
+        \item \textbf{Lemma 1.} $S$ is a clique in $G$ if and only if $S$ is an independent set in $\cog$.
+        \item \textbf{Proof.} Take any two different vertices of $S$. They are joined in $G$ exactly if they are not joined in $\cog$. So all pairs are joined in $G$ exactly if no pair is joined in $\cog$.\hfill$\square$
+        \item \textbf{Lemma 2.} Let $H = (V, F)$ be any graph. $S$ is an independent set in $H$ if and only if $V \setminus S$ is a vertex cover of $H$.
+        \item \textbf{Proof.} $S$ is independent \\
+        \quad $\iff$ no edge of $H$ has both ends in $S$ \\
+        \quad $\iff$ every edge of $H$ has at least one end in $V \setminus S$ \\
+        \quad $\iff$ $V \setminus S$ is a vertex cover of $H$.\hfill$\square$
+        \item \textbf{Together}, with $H = \cog$: $S$ is a clique in $G$ if and only if $V \setminus S$ is a vertex cover of $\cog$.
+    \end{points}
+    \vspace{0.4em}
+    \takeaway{The set itself is not changed. We look at the same split of $V$ from the other side.}
+\end{frame}
+
+\begin{frame}{Both Directions of the Proof}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.485\textwidth}
+        \textbf{From a clique to a cover ($\Rightarrow$)}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Let $G$ have a clique with at least $k$ vertices. Remove vertices until it has exactly $k$. Call it $S$.
+            \item By Lemma 1, $S$ is an independent set in $\cog$.
+            \item By Lemma 2, $C = V \setminus S$ is a vertex cover of $\cog$.
+            \item $|C| = n - |S| = n - k$.
+            \item So $(\cog, n - k)$ is a yes-instance of VERTEX-COVER.
+        \end{itemize}
+        \column{0.485\textwidth}
+        \textbf{From a cover to a clique ($\Leftarrow$)}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Let $\cog$ have a vertex cover $C$ with at most $n - k$ vertices. Let $S = V \setminus C$.
+            \item By Lemma 2, $S$ is an independent set in $\cog$, since $V \setminus S = C$ is a cover.
+            \item By Lemma 1, $S$ is a clique in $G$.
+            \item $|S| = n - |C| \geq n - (n - k) = k$.
+            \item So $(G, k)$ is a yes-instance of CLIQUE.\hfill$\square$
+        \end{itemize}
+    \end{columns}
+    \vspace{0.7em}
+    \begin{points}[0.45em]
+        \item The second direction also says: if $(G, k)$ is a \textbf{no}-instance, then $(\cog, n - k)$ is a \textbf{no}-instance.
+        \item The second half starts with an \textbf{arbitrary} cover of $\cog$. It would be wrong to assume that the cover came from a clique.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Every Value of k in the Example}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}cL{4.9cm}cL{5.0cm}@{}}
+        \toprule
+        $k$ & Cliques with $k$ vertices in $G$ & $n - k$ & The matching covers of $\cog$ \\
+        \midrule
+        0 & the empty set & 4 & ABCD \\
+        1 & A, \ B, \ C, \ D & 3 & BCD, \ ACD, \ ABD, \ ABC \\
+        2 & AB, \ AC, \ BC, \ CD & 2 & CD, \ BD, \ AD, \ AB \\
+        3 & ABC & 1 & D \\
+        4 & none & 0 & none \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize $G$ has the edges AB, AC, BC and CD. $\cog$ has the edges AD and BD.\par}
+    \vspace{0.6em}
+    \begin{points}[0.5em]
+        \item In every row each clique $S$ stands opposite its cover $V \setminus S$. The lists have the same length, including the last row, where both answers are no.
+        \item \textbf{Boundary cases.} For $k = 0$ the empty set is a clique, and $V$ covers everything. For $k = n$ the question is whether $G$ is complete, which means that $\cog$ has no edge and needs no cover.
+        \item An exhaustive program compared 1,487 questions on small graphs. Both answers always agreed.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Translation Takes Polynomial Time}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Clique-To-Cover}$(M, n, k)$}{
+                $N \leftarrow$ new $n \times n$ matrix, all 0\;
+                \For{$u \leftarrow 1$ \KwTo $n$}{
+                    \For{$v \leftarrow 1$ \KwTo $n$}{
+                        \If{$u \neq v$ \textbf{and} $M[u, v] = 0$}{
+                            $N[u, v] \leftarrow 1$\;
+                        }
+                    }
+                }
+                \Return{$(N, n, n - k)$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        {\scriptsize $M$ and $N$ are the adjacency matrices of $G$ and $\cog$.\par}
+        \vspace{0.5em}
+        \takeaway{The program never looks for a clique. It does not know the answer.}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Time.} Each of the $n^2$ cells needs a constant amount of work. The subtraction $n - k$ is cheap. The total is $\Theta(n^2)$.
+            \item \textbf{In the length of the input.} The matrix $M$ has $n^2$ bits, so $n^2 \leq |x|$. The time is linear in $|x|$ up to the cost of handling indices.
+            \item \textbf{With adjacency lists} the input names every vertex, so $n \leq |x|$. The time is at most polynomial: $O(|x|^2)$ cells.
+            \item \textbf{Length of the output.} $\cog$ can have many more edges than $G$, but never more than $n(n - 1)/2$.
+            \item The diagonal stays 0, since no vertex is joined to itself.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{VERTEX-COVER Is in NP}
+    \begin{points}[0.5em]
+        \item \textbf{Certificate.} A list $y$ of vertices for an instance $(H, m)$.
+        \item \textbf{Length.} At most $n$ vertex numbers, $O(n \log n)$ bits.
+        \item \textbf{Checks.} The list has at most $m$ entries. Each entry is a vertex of $H$, and none occurs twice. Mark the entries. Then look at every edge: at least one end is marked. With adjacency lists this takes $\Theta(V + E)$.
+        \item \textbf{Correctness.} A vertex cover with at most $m$ vertices passes. A list that passes is such a cover.
+    \end{points}
+    \vspace{0.4em}
+    \textbf{The result}
+    \begin{points}[0.5em]
+        \item CLIQUE is NP-complete, and CLIQUE $\red$ VERTEX-COVER. So VERTEX-COVER is \textbf{NP-hard}.
+        \item VERTEX-COVER is in NP. So VERTEX-COVER is \textbf{NP-complete}.\hfill$\square$
+        \item \textbf{By Lemma 2 alone:} $H$ has an independent set with at least $k$ vertices if and only if it has a cover with at most $n - k$. This gives a reduction from VERTEX-COVER to INDEPENDENT-SET, which is also in NP. So INDEPENDENT-SET is NP-complete as well.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Solver Travels Against the Reduction}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Decide-Clique}$(M, n, k)$}{
+                $(N, n, m) \leftarrow \opn{Clique-To-Cover}(M, n, k)$\;
+                \Return{\opn{Decide-Cover}$(N, n, m)$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \centering
+        \begin{tikzpicture}
+            \node[box, minimum width=1.7cm] (c) at (0,0) {CLIQUE}; \node[box, minimum width=1.7cm] (v) at (4.3,0) {VERTEX-\\[-0.1em]COVER};
+            \draw[flow, KAred, very thick] (c.20) -- node[above, note, text=KAred] {instances} (v.165);
+            \draw[flow, KAUSTblue, very thick] (v.195) -- node[below, note, text=KAUSTblue] {solvers} (c.340);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Instances and hardness move to the right. Solvers move to the left.\par}
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{In practice.} A program that \textbf{returns} a cover also finds cliques: call it on $\cog$ and take the vertices outside the cover. A program that only says yes or no needs further calls to recover the set.
+            \item \textbf{In theory.} If \opn{Decide-Cover} is polynomial, then so is \opn{Decide-Clique}, and then P = NP.
+            \item \textbf{The tempting mistake.} ``VERTEX-COVER reduces to a hard problem, so it is hard.'' This argument proves nothing. Spanning trees also reduce to hard problems.
+            \item \textbf{A test for the direction.} Ask: ``Whose solver do I call?'' That problem is the \textbf{target}, and it is at least as hard as the source.
+        \end{itemize}
+    \end{columns}
+\end{frame}

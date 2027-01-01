@@ -1,0 +1,108 @@
+\section{What a Collection Promises}
+
+\begin{frame}{One Request, Two Layouts}
+    \centering
+    \begin{tikzpicture}
+        \foreach \i/\v in {0/12,1/31,2/47,3/58,4/63} {\node[slot] (a\i) at (0.8*\i,0) {\v};}
+        \foreach \i/\v in {0/31,1/47,2/58,3/63} {\node[slot] (b\i) at (0.8*\i,-1.35) {\v};}
+        \node[hole] (b4) at (3.2,-1.35) {};
+        \foreach \i/\j in {1/0,2/1,3/2,4/3} {\draw[flow, KAred] (a\i.south) -- (b\j.north);}
+        \node[note, anchor=south west] at (-0.4,0.42) {array: remove the first element};
+        \node[note, anchor=north, text=KAred] at (1.6,-1.8) {4 moves, and $n-1$ for $n$ elements};
+        \begin{scope}[xshift=5.55cm]
+            \lnode[oldn]{p}{0}{0}{12}
+            \lnode{q}{1.75}{0}{31}
+            \lnode{r}{3.5}{0}{47}
+            \lnode{s}{5.25}{0}{58}
+            \lnode{t}{7.0}{0}{63}
+            \draw[oldlink] (p-n.center) -- (q.west);
+            \draw[link] (q-n.center) -- (r.west);
+            \draw[link] (r-n.center) -- (s.west);
+            \draw[link] (s-n.center) -- (t.west);
+            \nilcell{t}
+            \node[refn] (h) at (1.75,-1.35) {head};
+            \draw[ptr, KAred] (h) -- (q.south);
+            \node[note, anchor=south west] at (-0.4,0.42) {linked list: remove the first element};
+            \node[note, anchor=west, text=KAred] at (2.4,-1.35) {1 reference changes, for every $n$};
+        \end{scope}
+    \end{tikzpicture}\\[0.3em]
+    {\scriptsize The same five values, stored next to each other (left) and in separate nodes (right).\par}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item The values and the request are the same. The cost differs because the order is stored differently: by position in the array, by references in the list.
+        \item The array is better at another request. It reads element 3 in one step, and the list follows three links to reach it.
+        \item No layout wins every request. We fix the operations first, count their cost in each layout, and then choose.
+    \end{points}
+\end{frame}
+
+\begin{frame}{An Abstract Data Type Is a Contract}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item An \textbf{abstract data type} (ADT) names a set of values, the operations on them and what each operation returns. It says nothing about memory.
+            \item A \textbf{data structure} is a way to store the values, with an algorithm for each operation. It \textbf{implements} the ADT.
+            \item One ADT has several implementations. A program that uses only the operations keeps working when one is exchanged for another.
+            \item The cost of an operation belongs to the implementation. The result belongs to the contract.
+        \end{itemize}
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}
+            \node[stage, minimum width=5.6cm] (u) at (0,2.5) {program that uses the queue};
+            \node[stage, draw=KAred, fill=KAred!8, minimum width=5.6cm] (c) at (0,1.15) {contract: enqueue, dequeue, front, is-empty\\first in, first out};
+            \node[stage, minimum width=2.55cm] (i) at (-1.5,-0.45) {linked nodes\\head, tail};
+            \node[stage, minimum width=2.55cm] (j) at (1.5,-0.45) {circular buffer\\front, size};
+            \draw[flow] (u) -- node[note, right] {calls} (c);
+            \draw[flow] (i) -- (c.south -| i);
+            \draw[flow] (j) -- (c.south -| j);
+            \node[note, fill=white, inner sep=1pt] at (0,0.35) {implement};
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The contract separates the program from the storage.\par}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Three Contracts}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{1.5cm}L{5.1cm}L{6.3cm}@{}}
+        \toprule
+        ADT & Operations & What is promised \\
+        \midrule
+        List & insert after a place, remove after a place, first, next & the elements keep the order in which they were placed \\
+        Stack & push, pop, top, is-empty & pop returns the element pushed most recently: last in, first out (\textbf{LIFO}) \\
+        Queue & enqueue, dequeue, front, is-empty & dequeue returns the element that has waited longest: first in, first out (\textbf{FIFO}) \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.35em]
+        \item A stack and a queue allow \textbf{less} than a list: no access in the middle. With fewer promises to keep, every operation can be made fast.
+        \item The contract also covers the empty case. Here pop and dequeue on an empty structure report an error and change nothing.
+        \item After pushing 5, 8, 3, a stack returns 3, 8, 5. After enqueueing 5, 8, 3, a queue returns 5, 8, 3.
+    \end{points}
+\end{frame}
+
+\begin{frame}{What We Count}
+    \begin{points}[0.5em]
+        \item A cost model names the operations that are counted. We use four, each taking constant time:
+    \end{points}
+    \vspace{0.2em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}L{2.2cm}L{7.0cm}L{3.4cm}@{}}
+        \toprule
+        Unit & Meaning & Structure \\
+        \midrule
+        move & an element is written to another array slot & array \\
+        index read & a slot is read through its index & array \\
+        step & a next reference is followed & linked list \\
+        link write & a head, tail or next reference is assigned & linked list \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.35em]
+        \item Counts are the same on every computer, so a hand trace can be checked against a program.
+        \item Equal counts need not take equal time. Following a reference can be slower than reading the next array slot, because the next node may lie anywhere in memory.
+        \item \textbf{Cases.} For most operations the cost depends on the position: the best case is at the head, the worst at the far end.
+    \end{points}
+\end{frame}

@@ -1,0 +1,108 @@
+\section{Decision Questions}
+
+\begin{frame}{From ``Find the Best'' to ``Is There One?''}
+    \begin{points}[0.3em]
+        \item An \textbf{optimisation problem} asks for a best solution. A \textbf{decision problem} asks a question with the answer \textbf{yes} or \textbf{no}.
+        \item An optimisation problem becomes a decision problem by adding a \textbf{bound} $B$ to the input.
+    \end{points}
+    \vspace{0.3em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{2.8cm}L{4.2cm}L{5.7cm}@{}}
+        \toprule
+        Problem & Find the best & Decision question \\
+        \midrule
+        spanning tree & connect all vertices with the smallest total weight & Is there a spanning tree with total weight at most $B$? \\
+        \addlinespace[0.15em]
+        tour & visit every city once and return, as short as possible & Is there a tour with total length at most $B$? \\
+        \addlinespace[0.15em]
+        subset sum & find the largest sum of chosen numbers that is at most $T$ & Do some of the numbers add up to exactly $T$? \\
+        \bottomrule
+    \end{tabular}}\\[0.5em]
+    \begin{points}[0.4em]
+        \item The tour problem is known as the \textbf{travelling salesman problem} (TSP).
+        \item For a \textbf{minimum} the bound reads ``at most $B$''. For a \textbf{maximum} it reads ``at least $B$''.
+        \item An instance of the decision problem includes the bound: the input is $(G, w, B)$.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Same Network, Two Questions}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.44\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=3.1cm,y=2.3cm]
+            \node[vtx] (A) at (0,1) {A}; \node[vtx] (B) at (1,1) {B}; \node[vtx] (C) at (1,0) {C}; \node[vtx] (D) at (0,0) {D};
+            \draw[very thick, KAUSTblue] (A) -- node[above, note] {2} (B); \draw[very thick, KAUSTblue] (B) -- node[right, note] {3} (C);
+            \draw[very thick, KAUSTblue] (C) -- node[below, note] {4} (D); \draw[thick, KAred, densely dashed] (D) -- node[left, note] {5} (A);
+            \draw[semithick, black!55] (A) -- node[pos=0.28, above, note] {6} (C); \draw[semithick, black!55] (B) -- node[pos=0.28, above, note] {7} (D);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Blue: the smallest spanning tree, weight 9. Blue and red: the shortest tour, length 14.\par}
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lccc@{}}
+            \toprule
+            Bound $B$ & 8 & 9 & 14 \\
+            \midrule
+            spanning tree & no & yes & yes \\
+            tour & no & no & yes \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.53\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Spanning tree.} The greedy algorithms of Prim and Kruskal find the best tree quickly. Comparing its weight with $B$ answers the question.
+            \item \textbf{Tour.} The three different tours have the lengths 14, 19 and 21. For $n$ cities there are $(n - 1)!/2$ of them, and no efficient method is known that is always correct.
+            \item The two questions look alike: choose edges, add weights, compare with $B$.
+            \item \textbf{A lower bound.} Removing one edge of a tour leaves a spanning tree. So with positive lengths every tour is longer than the smallest spanning tree. Here $14 > 9$.
+            \item \textbf{Subset sum.} For 3, 5, 8, 13, 21 the target 29 gives yes, by $8 + 21$. The target 28 gives no.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Decision Answers Lead Back to the Optimum}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Given:} a procedure for ``Is there a tour of length at most $B$?'' in complete graphs with $n \geq 3$. The weights are nonnegative integers with the sum $M$.
+            \item \textbf{Step 1: the value.} For $B = M$ the answer is yes. A binary search from 0 to $M$ finds the smallest $B$ with a yes, in $O(\log (M + 1))$ questions. If $M = 0$, it is 0.
+            \item \textbf{Step 2: the tour.} Fix $B$ at the optimum. Forbid one edge after the other by the weight $B + 1$. If the answer becomes no, restore the old weight.
+            \item The other edges form an optimal tour. This takes one question per edge.
+        \end{itemize}
+        \vspace{0.3em}
+        \takeaway{If the decision is fast, the optimisation is fast. If the optimisation is hard, so is the decision.}
+        \column{0.48\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \begin{tabular}{@{}ccl@{}}
+            \toprule
+            Range for the optimum & $B$ & Answer \\
+            \midrule
+            0 to 27 & 13 & no \\
+            14 to 27 & 20 & yes \\
+            14 to 20 & 17 & yes \\
+            14 to 17 & 15 & yes \\
+            14 to 15 & 14 & yes \\
+            14 & & optimum 14 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Five questions for the network with the weights 2 to 7.\par}
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.15}
+        \setlength\tabcolsep{4pt}
+        \begin{tabular}{@{}lcccccc@{}}
+            \toprule
+            Forbid & AB & BC & CD & AD & AC & BD \\
+            \midrule
+            $B = 14$? & no & no & no & no & yes & yes \\
+            Edge & in & in & in & in & out & out \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The tour A, B, C, D, A remains.\par}
+    \end{columns}
+\end{frame}

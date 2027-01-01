@@ -1,0 +1,152 @@
+\section{The Prefix Function}
+
+\begin{frame}{Borders of a String}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}
+            \foreach \c [count=\i from 0] in {A,B,A,A,B,A} {\node[chr, minimum width=0.66cm] at (0.66*\i,0) {\c};}
+            \draw[KAUSTblue, very thick] (-0.3,0.45) -- (1.62,0.45);
+            \draw[KAUSTblue, very thick] (1.68,0.45) -- (3.6,0.45);
+            \node[note, text=KAUSTblue] at (1.65,0.72) {\str{ABA} at both ends: length 3};
+            \draw[KAred, very thick] (-0.3,-0.45) -- (0.3,-0.45);
+            \draw[KAred, very thick] (3.0,-0.45) -- (3.6,-0.45);
+            \node[note, text=KAred] at (1.65,-0.75) {\str{A} at both ends: length 1};
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize The two borders of \str{ABAABA} that are not empty.\par}
+        \vspace{0.6em}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            String & Borders & Longest \\
+            \midrule
+            \str{ABABA} & \str{ABA}, \str{A}, empty & 3 \\
+            \str{AAAA} & \str{AAA}, \str{AA}, \str{A}, empty & 3 \\
+            \str{ABAAB} & \str{AB}, empty & 2 \\
+            \str{ABCDE} & empty & 0 \\
+            \bottomrule
+        \end{tabular}}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item $P_q$ stands for the first $q$ characters of $P$, so $P_q = P[0:q]$.
+            \item A \textbf{border} of a string is a shorter string that is both its beginning and its end. The empty string also counts.
+            \item The two copies may overlap, as \str{ABA} does in \str{ABABA}.
+            \item The \textbf{prefix function} gives the length of the longest border of each prefix:
+            \[ \pi[q] = \max \{\, k < q : P_k \text{ is an end of } P_q \,\} . \]
+            \item The condition $k < q$ matters. Every string begins and ends with itself, and this would tell us nothing.
+            \item $\pi$ depends on the pattern alone. It can be computed once and used for many texts.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Prefix Table and Its Fallback Arrows}
+    \centering
+    \begin{tikzpicture}[st/.style={circle, draw=KAUSTblue, fill=KAUSTblue!10, thick, minimum size=0.62cm, inner sep=0pt, font=\sffamily\small}]
+        \foreach \i in {0,...,7} {\node[st] (q\i) at (1.5*\i,0) {\i};}
+        \foreach \c [count=\i from 0] in {A,B,A,A,B,A,B} {
+            \pgfmathtruncatemacro{\j}{\i+1}
+            \draw[flow] (q\i) -- node[above, font=\ttfamily\small] {\c} (q\j);}
+        \draw[jump] (q1) to[bend left=38] (q0);
+        \draw[jump] (q2) to[bend left=42] (q0);
+        \draw[jump] (q3) to[bend left=42] (q1);
+        \draw[jump] (q4) to[bend left=46] (q1);
+        \draw[jump] (q5) to[bend left=46] (q2);
+        \draw[jump] (q6) to[bend left=46] (q3);
+        \draw[jump] (q7) to[bend left=50] (q2);
+    \end{tikzpicture}\\[0.2em]
+    {\scriptsize Circle $q$: the first $q$ characters of \str{ABAABAB} agree. Red arrow: from $q$ back to $\pi[q]$.\par}
+    \vspace{0.3em}
+    {\small
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{}lccccccc@{}}
+        \toprule
+        $q$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\
+        \midrule
+        last character $P[q-1]$ & \str{A} & \str{B} & \str{A} & \str{A} & \str{B} & \str{A} & \str{B} \\
+        $\pi[q]$ & 0 & 0 & 1 & 1 & 2 & 3 & 2 \\
+        longest border & empty & empty & \str{A} & \str{A} & \str{AB} & \str{ABA} & \str{AB} \\
+        \bottomrule
+    \end{tabular}}
+    \vspace{0.1em}
+    \begin{points}[0.3em]
+        \item Every arrow points to the left, since $\pi[q] < q$. Following arrows always ends at 0.
+        \item From 6 the arrows lead to 3, then to 1, then to 0. These are the lengths of \textbf{all} borders of \str{ABAABA}.
+        \item From one $q$ to the next, $\pi$ grows by at most 1. It can fall by any amount.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Following the Arrows Finds Every Border}
+    \begin{points}[0.55em]
+        \item \textbf{Claim.} The values $\pi[q],\ \pi[\pi[q]],\ \pi[\pi[\pi[q]]],\ \ldots,\ 0$ are the lengths of all borders of $P_q$, from long to short.
+        \item \textbf{Every value is a border.} Let $k = \pi[q]$ and let $j$ be the length of a border of $P_k$. Then $P_j$ is an end of $P_k$, and $P_k$ is an end of $P_q$. So $P_j$ is an end of $P_q$, and it is a beginning of $P$ anyway.
+        \item \textbf{No border is missing.} Let $P_j$ be any border of $P_q$ with $j < k$. Both $P_j$ and $P_k$ are ends of $P_q$. The shorter of two ends of a string is an end of the longer one, so $P_j$ is a border of $P_k$. The longest such $j$ is $\pi[k]$, the next value of the sequence.
+        \item \textbf{It stops.} The values are nonnegative integers that decrease in every step.
+    \end{points}
+    \vspace{0.4em}
+    \takeaway{One number for each prefix is enough to store all its borders.}
+\end{frame}
+
+\begin{frame}{Computing the Table}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Prefix-Function}$(P, m)$}{
+                $\pi[1] \leftarrow 0$;\ \ $k \leftarrow 0$\;
+                \For{$q \leftarrow 2$ \KwTo $m$}{
+                    \While{$k > 0$ \textbf{and} $P[k] \neq P[q-1]$}{
+                        $k \leftarrow \pi[k]$\;
+                    }
+                    \lIf{$P[k] = P[q-1]$}{$k \leftarrow k + 1$}
+                    $\pi[q] \leftarrow k$\;
+                }
+                \Return{$\pi$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.4em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item $P[q-1]$ is the new last character of $P_q$. $P[k]$ is the character that follows a border of length $k$.
+            \item All values that the loop reads, $\pi[k]$ with $k < q$, are already in the table.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Idea.} Take a border of $P_q$ with length $k + 1 \geq 1$ and remove its last character. What remains is a border of $P_{q-1}$ with length $k$.
+            \item In the other direction, a border of $P_{q-1}$ with length $k$ grows to a border of $P_q$ exactly when $P[k] = P[q-1]$.
+            \item So the longest border of $P_q$ comes from the \textbf{longest border of $P_{q-1}$ that can be extended}. The loop tries the borders of $P_{q-1}$ from long to short.
+            \item \textbf{Invariant.} At the start of each round $k = \pi[q-1]$.
+            \item If no border can be extended, not even the empty one, then $\pi[q] = 0$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Building the Table for \texttt{ABAABAB}}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}cccL{8.4cm}c@{}}
+        \toprule
+        $q$ & $P[q-1]$ & $k$ before & Comparisons & $\pi[q]$ \\
+        \midrule
+        2 & \str{B} & 0 & $P[0] = \str{A}$ differs & 0 \\
+        3 & \str{A} & 0 & $P[0] = \str{A}$ agrees & 1 \\
+        4 & \str{A} & 1 & $P[1] = \str{B}$ differs, fall back to $\pi[1] = 0$; $P[0] = \str{A}$ agrees & 1 \\
+        5 & \str{B} & 1 & $P[1] = \str{B}$ agrees & 2 \\
+        6 & \str{A} & 2 & $P[2] = \str{A}$ agrees & 3 \\
+        7 & \str{B} & 3 & $P[3] = \str{A}$ differs, fall back to $\pi[3] = 1$; $P[1] = \str{B}$ agrees & 2 \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize Eight comparisons. When the loop ends because two characters agree, the following test is not counted again.\par}
+    \vspace{0.5em}
+    \begin{points}[0.45em]
+        \item \textbf{Round 7.} The border \str{ABA} of \str{ABAABA} would have to be followed by \str{B}, and \str{A} follows it. The next shorter border is \str{A}, and \str{B} follows that one. The result is \str{AB}.
+        \item A common mistake is to set $k$ to 0 after the first failure. Round 7 would then compare $P[0] = \str{A}$ with \str{B} and give 0 instead of 2.
+        \item \textbf{Check by definition.} For every $q$, compare each beginning of $P_q$ with the end of the same length.
+    \end{points}
+\end{frame}

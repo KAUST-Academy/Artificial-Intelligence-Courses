@@ -1,0 +1,72 @@
+\section{Finding Cycles}
+
+\begin{frame}{A Cycle Exists Exactly with a Back Edge}
+    \begin{points}[0.55em]
+        \item \textbf{Theorem.} A directed graph has a cycle if and only if a depth-first search of it finds a back edge.
+        \item \textbf{A back edge gives a cycle.} Let $u \rightarrow v$ be a back edge. Then $v$ is an ancestor of $u$ or $u$ itself. The tree edges lead from $v$ down to $u$, and the back edge closes the circle.
+        \item \textbf{A cycle gives a back edge.} Let $v$ be the vertex of the cycle that is discovered first, and let $u \rightarrow v$ be the edge of the cycle that leads to it.
+        \item At the time $d[v]$ all other vertices of the cycle are undiscovered. So the cycle contains a path from $v$ to $u$ on which everything after $v$ is undiscovered. By the white-path theorem $u$ becomes a descendant of $v$.
+        \item When $u \rightarrow v$ is examined, $v$ is therefore active. This edge is a back edge.
+    \end{points}
+    \vspace{0.4em}
+    \takeaway{The proof holds for every order of the vertices. The search may find another cycle in another order, but it never misses that there is one.}
+\end{frame}
+
+\begin{frame}{Returning the Cycle Itself}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Cycle-From}$(u, v, \fld{parent})$}{
+                \tcp{$u \rightarrow v$ is a back edge}
+                $L \leftarrow$ list with $v$\;
+                $x \leftarrow u$\;
+                \While{$x \neq v$}{
+                    append $x$ to $L$\;
+                    $x \leftarrow \fld{parent}[x]$\;
+                }
+                append $v$ to $L$\;
+                reverse $L$\;
+                \Return{$L$}\;
+            }
+        \end{algorithm}
+        \end{center}
+        \vspace{0.3em}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Back edge CA.} The list is A, C, B, A. Reversed: A, B, C, A.
+            \item \textbf{Check:} the edges AB, BC and CA all exist in the graph.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item ``There is a cycle'' is hard to act on. One of its edges has to go. The list does not say which.
+            \item The list is also a \textbf{proof}: anyone can check its edges without running the search.
+            \item \textbf{Two states are too few.} Remove CA and FE: no cycle is left. A search that only knows ``visited'' still reports one at DC. But C is finished, and no path leads from C to D.
+            \item The test must be: is $v$ \textbf{active}? Keep three states, or the two times.
+            \item The search can stop at the first back edge. Without a cycle it reads the whole graph, in $\Theta(V + E)$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Cycles in Undirected Graphs}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item An undirected edge between $u$ and $v$ stands in both lists. Going there and back is not a cycle.
+            \item \textbf{Test.} While $u$ is visited, a neighbour that is already discovered and is \textbf{not the parent} of $u$ proves a cycle.
+            \item A breadth-first search can use the same test, because the direction of the edge plays no part.
+            \item \textbf{Double edges.} Two edges between $u$ and $v$ form a cycle, and the test by parent misses it. Number the edges and skip only the \textbf{edge} that led to $u$. This is correct for the graph as it is. Removing duplicates first answers the question for a \textbf{different} graph.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Counting is enough} for a yes or no. Let $c$ be the number of components. A graph without cycles has exactly $E = V - c$ edges. Every further edge closes a cycle.
+            \item The map of buildings has $10 > 8 - 1$ edges, so it contains cycles.
+            \item \textbf{Short test.} A graph without cycles has fewer than $V$ edges. So at the edge number $V$ the search can stop, and it needs only $O(V)$ steps with lists.
+            \item This argument is \textbf{wrong for directed graphs}. A graph with $V(V-1)/2$ edges, all from smaller to larger numbers, has no cycle.
+        \end{itemize}
+    \end{columns}
+\end{frame}

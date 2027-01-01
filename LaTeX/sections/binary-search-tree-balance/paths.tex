@@ -1,0 +1,209 @@
+\section{Search, Insertion and Traversal}
+
+\begin{frame}{A Lookup Carries One Candidate Subtree}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{root $x$, target $q$}
+            \KwOut{matching node or $\mathrm{nil}$}
+            \While{$x\neq\mathrm{nil}$}{
+                \If{$q=k(x)$}{\Return{$x$}\;}
+                \eIf{$q<k(x)$}{
+                    $x\leftarrow x.L$\;
+                }{
+                    $x\leftarrow x.R$\;
+                }
+            }
+            \Return{$\mathrm{nil}$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.49\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.5em}
+            \item \textbf{Invariant.} If the key exists, it belongs to the subtree at $x$.
+            \item When $q<k(x)$, neither $x$ nor any key on its right can match. Only the left subtree remains possible.
+            \item The other strict inequality gives the symmetric step. Equality returns the unique match.
+            \item Every descent removes at least one candidate. An empty subtree proves absence.
+        \end{itemize}
+    \end{columns}
+    \takeaway{One node visit may include both an equality test and a less-than test. State which unit is counted.}
+\end{frame}
+
+\begin{frame}{A Hit and a Miss on the Same Path}
+    \begin{center}
+    \begin{tabular}{rlll}
+        \toprule
+        Node key & Target 55 & Target 52 & Remaining interval for 52 \\
+        \midrule
+        40 & right & right & $(40,+\infty)$ \\
+        70 & left & left & $(40,70)$ \\
+        50 & right & right & $(50,70)$ \\
+        55 & return & left & $(50,55)$ \\
+        empty & & missing & no candidate \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Both searches read four stored keys. The miss also tests an empty link.
+        \item The interval $(50,55)$ admits 52. A legal key can still be absent.
+        \item Searching for 35 instead visits $40,20,30$ and ends at an empty right link. Misses need not have the same cost.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{An Unsuccessful Search Finds an Insertion Link}
+    \centering
+    \includegraphics[width=0.94\textwidth,height=0.49\textheight,keepaspectratio]{images/binary-search-tree-balance/search.pdf}\par
+    {\scriptsize The shaded path ends at 55 before insertion. Its left link now leads to 52.\par}
+    \begin{itemize}\small
+        \item Remember the last real node and the side selected there. The empty link is exactly where a search expects the new key.
+        \item Give 52 two empty child links and parent 55. Then assign the left link of 55 to the new node.
+        \item Every ancestor constraint was tested on the way down. Other subtrees retain all their old keys and links.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Updating the Root or a Child}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.53\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \DontPrintSemicolon
+            \KwIn{tree $T$, key $q$, value $v$}
+            $p\leftarrow\mathrm{nil}$, $x\leftarrow T.\mathit{root}$\;
+            \While{$x\neq\mathrm{nil}$}{
+                \lIf{$q=k(x)$}{$x.\mathit{value}\leftarrow v$, \Return}
+                $p\leftarrow x$\;
+                \eIf{$q<k(x)$}{$x\leftarrow x.L$\;}{$x\leftarrow x.R$\;}
+            }
+            $z\leftarrow$ new leaf $(q,v)$ with parent $p$\;
+            \lIf{$p=\mathrm{nil}$}{$T.\mathit{root}\leftarrow z$}
+            \lElseIf{$q<k(p)$}{$p.L\leftarrow z$}
+            \lElse{$p.R\leftarrow z$}
+        \end{algorithm}
+        \end{center}
+        \column{0.43\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item $p$ follows one step behind $x$. When the search misses, $p$ supplies the link to write.
+            \item If the tree starts empty, the loop never runs. The root changes and the new parent is empty.
+            \item Updating an existing value stops before allocation. Only the leaf case increases the number of keys.
+            \item The search dominates the work. Linking one leaf takes constant time.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Inorder Traversal Gives a Sorted Sequence}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.43\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{subtree root $x$}
+            \If{$x\neq\mathrm{nil}$}{
+                $\textsc{List}(x.L)$\;
+                emit $k(x)$\;
+                $\textsc{List}(x.R)$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \centering
+        \begin{tabular}{ll}
+            \toprule
+            Subtree & Output \\
+            \midrule
+            20 & $10,20,30$ \\
+            50 & $50,55$ \\
+            70 & $50,55,70,80$ \\
+            \bottomrule
+        \end{tabular}
+        \column{0.53\textwidth}
+        \begin{itemize}\setlength\itemsep{0.45em}
+            \item Use the original eight keys. An empty subtree emits the empty sorted sequence.
+            \item Assume both smaller subtrees emit their keys once in increasing order.
+            \item The left output ends below the root key, and the right begins above it whenever those outputs exist.
+            \item Joining the left output, root and right output therefore preserves strict order and includes every key once.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where the Traversal Remembers Its Place}
+    \begin{center}
+    \begin{tabular}{lll}
+        \toprule
+        Action & Pending nodes, top at right & Output so far \\
+        \midrule
+        Descend left & $40,20,10$ & empty \\
+        Pop 10 & $40,20$ & 10 \\
+        Pop 20 and enter its right subtree & $40,30$ & $10,20$ \\
+        Pop 30 & $40$ & $10,20,30$ \\
+        Pop 40 and descend left from 70 & $70,50$ & $10,20,30,40$ \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \begin{itemize}
+        \item Each pending node still owes its own key and its right subtree. Pop only after finishing its left side.
+        \item Every real node enters and leaves the stack once. Total work is $\Theta(n)$ for $n\geq1$, even on a chain.
+        \item Maximum occupancy is at most the number of levels. A chain of left links attains that bound.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Next Key Can Lie Below the Node}
+    \begin{itemize}\setlength\itemsep{0.5em}
+        \item The \textbf{minimum} of a nonempty subtree is reached by repeatedly taking its left link until that link is empty. Each step discards a larger root and its entire right subtree.
+        \item A node's \textbf{successor} is the smallest key strictly greater than its own. If the node has a right subtree, take the minimum there.
+        \item Inorder traversal enters this right subtree immediately after emitting the node. Its first output is precisely that minimum.
+    \end{itemize}
+    \begin{center}
+    \begin{tabular}{rlll}
+        \toprule
+        Start & Right child & Left descents & Successor \\
+        \midrule
+        40 & 70 & $70\to50$ & 50 \\
+        50 & 55 & none & 55 \\
+        20 & 30 & none & 30 \\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+\end{frame}
+
+\begin{frame}{The Next Key Can Lie Above the Node}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \small
+            \DontPrintSemicolon
+            \KwIn{a real node $x$ with parent links}
+            \If{$x.R\neq\mathrm{nil}$}{
+                \Return{$\textsc{Minimum}(x.R)$}\;
+            }
+            $y\leftarrow x.P$\;
+            \While{$y\neq\mathrm{nil}$ \textbf{and} $x=y.R$}{
+                $x\leftarrow y$\;
+                $y\leftarrow y.P$\;
+            }
+            \Return{$y$}\;
+        \end{algorithm}
+        \end{center}
+        \column{0.48\textwidth}
+        \begin{itemize}\small\setlength\itemsep{0.45em}
+            \item With no right subtree, look for the first ancestor reached from its left side.
+            \item For 55 the first climb reaches 50 from the right. Its key has already been emitted. The next climb reaches 70 from the left, so 70 is next.
+            \item For 80 every climb comes from the right. There is no successor. The loop tests for an empty parent before reading its fields.
+        \end{itemize}
+    \end{columns}
+    \takeaway{A single successor call can climb to the root. A complete inorder walk crosses each tree edge at most twice.}
+\end{frame}
+
+\begin{frame}{Finding the First Departure in a Range}
+    For a request $[a,b]$, keep the smallest key seen so far that is at least $a$.
+    \begin{itemize}\setlength\itemsep{0.4em}
+        \item At a key below $a$, discard it and its left subtree. Move right.
+        \item At a key at least $a$, remember it and move left. Only the left side could improve the candidate.
+        \item For $[32,55]$ remember 40, pass 20 and 30, then stop at the empty link. The first answer is 40.
+        \item Follow successors to 50 and 55. Stop at 70 because it exceeds the upper endpoint.
+    \end{itemize}
+    \takeaway{With $h$ levels and $r$ reported keys, the walk costs $O(h+r+1)$. The two boundary paths cost $O(h+1)$, and each edge inside the reported range is traversed at most twice.}
+\end{frame}

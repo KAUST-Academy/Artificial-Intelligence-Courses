@@ -1,0 +1,108 @@
+\section{When Does Preparation Pay?}
+
+\begin{frame}{Counting Scans Against One Sort}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/search-exact-string-matching/break_even.pdf}\\[0.1em]
+        {\scriptsize $n = 1{,}024$ distinct keys in random order, merge sort, uniform queries. Mean costs. The dots mark the break-even points.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Scan.} 512.5 comparisons for a hit on average, 1,024 for a miss.
+            \item \textbf{Sort, then search.} 8,951 comparisons once, then 11.0 for each query on average, for a hit and for a miss.
+            \item Let $S$ be the mean cost of the sort, $L$ of a scan and $B$ of a binary search. If $L > B$, sorting is ahead when
+            \[ S + q\,B < q\,L , \qquad \text{that is,} \quad q > \frac{S}{L - B} . \]
+            \item \textbf{Hits:} $8{,}951 / 501.5 = 17.8$, so from 18 queries on. \textbf{Misses:} $8{,}951 / 1{,}013 = 8.8$, so from 9 on.
+            \item The share of missing keys changes the decision by a factor of two.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Break-Even Point Grows Slowly}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.49\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}rrrrr@{}}
+            \toprule
+            $n$ & sort $S$ & $q$, hits & $q$, misses & $2 \log_2 n$ \\
+            \midrule
+            64 & 307 & 12.1 & 5.4 & 12 \\
+            256 & 1,733 & 14.5 & 7.0 & 16 \\
+            1,024 & 8,951 & 17.8 & 8.8 & 20 \\
+            4,096 & 43,969 & 21.6 & 10.8 & 24 \\
+            16,384 & 208,691 & 25.5 & 12.7 & 28 \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Key comparisons, merge sort, mean of 5 random orders.\par}
+        \vspace{0.7em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item The table grows 256 times from top to bottom. The break-even point only doubles.
+        \end{itemize}
+        \end{minipage}
+        \column{0.48\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Reason.} A comparison sort needs about $n \log_2 n$ comparisons, and a hit saves nearly $n/2$ of them:
+            \[ q \approx \frac{n \log_2 n}{n / 2} = 2 \log_2 n . \]
+            For misses the saving is $n$, and $q \approx \log_2 n$.
+            \item The measured values lie a little lower, because merge sort needs fewer than $n \log_2 n$ comparisons.
+            \item \textbf{Rule.} For one or two questions, scan. For hundreds, sort once.
+            \item The rule counts comparisons. Moves, the copy and the speed of the library sort shift the exact point.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Updates Between the Queries}
+    \begin{points}[0.5em]
+        \item \textbf{Workload.} Records arrive while queries are answered. A sorted array has to stay sorted.
+        \item Inserting one record: a binary search finds the place in $\Theta(\log n)$ comparisons, and then up to $n$ records \textbf{shift}. The cost is $\Theta(n)$ in the worst case.
+        \item Appending to an array without order costs amortised $\Theta(1)$, and each query scans.
+    \end{points}
+    \vspace{0.2em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{@{}rrrrl@{}}
+        \toprule
+        Insertions $u$ & Queries $q$ & No order: $u + 500\,q$ & Sorted: $(10 + 500)\,u + 11\,q$ & Cheaper \\
+        \midrule
+        10 & 1,000 & 500,010 & 16,100 & sorted \\
+        100 & 100 & 50,100 & 52,100 & nearly equal \\
+        1,000 & 10 & 6,000 & 510,110 & no order \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize About 1,000 records, sorted at the start in the second case. Rough units: a comparison, a shift and an append each cost 1, and an insertion shifts 500 records on average.\par}
+    \vspace{0.3em}
+    \begin{points}[0.4em]
+        \item \textbf{Batches.} If the insertions arrive together, append all of them and sort once before the next query.
+        \item If both numbers are large, neither array is a good choice. A hash table or a search tree keeps both operations fast.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Choosing a Search Method}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{3.4cm}L{2.9cm}L{3.1cm}L{3.1cm}@{}}
+        \toprule
+        & Scan & Sorted array & Hash table \\
+        \midrule
+        Preparation & none & $\Theta(n \log n)$ & expected $\Theta(n)$ \\
+        One query, worst case & $\Theta(n)$ & $\Theta(\log n)$ & $\Theta(n)$ \\
+        One query, expected & $\Theta(n)$ & $\Theta(\log n)$ & $\Theta(1)$ at bounded load \\
+        First match, count & yes, reads all & two searches & if stored with the key \\
+        Nearest key, range & reads all & yes & no \\
+        Insert one record & amortised $\Theta(1)$ & $\Theta(n)$ & expected amortised $\Theta(1)$ \\
+        Needs & a test for equality & an order on the keys & equality and a hash function \\
+        \bottomrule
+    \end{tabular}}\\[0.4em]
+    \begin{points}[0.35em]
+        \item \textbf{Few queries, or records that change all the time:} scan. Without an order and a hash function it is the only choice.
+        \item \textbf{Many queries on fixed records, with ranges or neighbours:} sort once. Results are \textbf{sorted} positions, so store the original index with each key if it is needed.
+        \item \textbf{Many queries for exact keys, with updates:} hash table.
+    \end{points}
+\end{frame}

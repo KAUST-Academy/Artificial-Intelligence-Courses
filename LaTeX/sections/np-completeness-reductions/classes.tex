@@ -1,0 +1,155 @@
+\section{The Classes P and NP}
+
+\begin{frame}{The Class P}
+    \begin{points}[0.55em]
+        \item \textbf{Definition.} P (for \textbf{polynomial time}) is the set of all decision problems that some algorithm solves in polynomial time.
+        \item The algorithm must give the right answer for \textbf{every} input, and the bound must hold in the \textbf{worst case}.
+    \end{points}
+    \vspace{0.3em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{7.0cm}L{5.6cm}@{}}
+        \toprule
+        Question & Why it is in P \\
+        \midrule
+        Is the vertex $t$ reachable from $s$? & breadth-first search, $\Theta(V + E)$ with lists \\
+        Is there a path from $s$ to $t$ of length at most $B$? All lengths are nonnegative. & Dijkstra's algorithm, then one comparison \\
+        \addlinespace[0.15em]
+        Is there a spanning tree of weight at most $B$? & the algorithm of Prim or Kruskal \\
+        Can the graph be coloured with two colours? & breadth-first search, alternating colours \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item \textbf{To show that a problem is in P}, give an algorithm, prove it correct, and bound its time by a polynomial in $|x|$.
+        \item \textbf{To show that it is not in P}, one would have to exclude every algorithm, including all unknown ones. This is why such proofs are rare.
+    \end{points}
+\end{frame}
+
+\begin{frame}{The Class NP}
+    \begin{points}[0.5em]
+        \item \textbf{Definition.} A decision problem is in NP if it has a \textbf{verifier} $A$ that runs in polynomial time and a polynomial $p$ such that, for every input $x$:
+        \[ x \text{ is a yes-instance} \iff \text{there is a } y \text{ with } |y| \leq p(|x|) \text{ and } A(x, y) = \text{accept} . \]
+        \item \textbf{From left to right:} every yes-instance has a short certificate that is accepted.
+        \item \textbf{From right to left:} for a no-instance, every $y$ with $|y| \leq p(|x|)$ is rejected. $A$ can also reject every longer $y$ at once. So nobody can deceive the verifier.
+        \item The definition does not say how to \textbf{find} $y$. It asks only that $y$ exists and is easy to check.
+        \item \textbf{The name.} NP stands for \textbf{nondeterministic polynomial time}. An imaginary machine guesses $y$ and then checks it. NP does \textbf{not} mean ``not polynomial''.
+    \end{points}
+    \vspace{0.4em}
+    \takeaway{P: the answer can be \textbf{found} in polynomial time. NP: a yes-answer can be \textbf{checked} in polynomial time.}
+\end{frame}
+
+\begin{frame}{How to Show That a Problem Is in NP}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \textbf{Four steps}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.5em}
+            \item \textbf{Certificate.} Say what $y$ is.
+            \item \textbf{Length.} Show that $|y|$ is at most a polynomial in $|x|$.
+            \item \textbf{Checks.} List every test, and bound the time.
+            \item \textbf{Correctness.} Some $y$ passes if the answer is yes, and only then.
+        \end{enumerate}
+        \vspace{0.5em}
+        \takeaway{A search algorithm is not part of this proof.}
+        \column{0.5\textwidth}
+        \textbf{Example: TOUR}\\[0.2em]
+        {\small Input: a complete graph with $n$ vertices, integer lengths and a bound $B$. Is there a tour of length at most $B$? This is the decision question of the travelling salesman problem (TSP).\par}
+        \vspace{0.3em}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.5em}
+            \item $y$ is a list of $n$ vertices, the order of the visits.
+            \item $y$ takes $O(n \log n)$ bits, and $n \leq |x|$.
+            \item Mark each vertex and reject a repetition or a number outside $1$ to $n$. Then add the $n$ lengths, with the edge back to the start, and compare with $B$. All of it is polynomial in $|x|$.
+            \item A tour of length at most $B$ passes. A list that passes is such a tour.
+        \end{enumerate}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Certificates for Familiar Questions}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{2.9cm}L{4.5cm}L{2.3cm}L{2.7cm}@{}}
+        \toprule
+        Problem & Question & Certificate & Main check \\
+        \midrule
+        SUBSET-SUM & Do some of the numbers add up to exactly $T$? & positions & one sum \\
+        HAM-CYCLE & Is there a cycle through every vertex exactly once (a Hamiltonian cycle)? & order of the vertices & $n$ edges exist \\
+        CLIQUE & Are there $k$ vertices that are all joined to each other? & $k$ vertices & $k(k - 1)/2$ edges exist \\
+        VERTEX-COVER & Do some $k$ vertices touch every edge? & $k$ vertices & each edge is touched \\
+        3-COLOURING & Can three colours separate all neighbours? & colour of each vertex & ends of each edge differ \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item All these problems are in NP. For each of them the certificate is simply the object that the question asks for.
+        \item For none of them is a polynomial-time algorithm known.
+    \end{points}
+\end{frame}
+
+\begin{frame}{P Lies Inside NP}
+    \begin{points}[0.55em]
+        \item \textbf{Claim.} Every problem in P is in NP.
+        \item \textbf{Proof.} Let the algorithm $S$ solve the problem in polynomial time. Define the verifier $A(x, y)$: ignore $y$, run $S(x)$, and accept exactly if $S$ answers yes. $A$ is polynomial. For a yes-instance even the empty certificate is accepted, and for a no-instance nothing is accepted.\hfill$\square$
+        \item So spanning trees and shortest paths are in NP as well. \textbf{``In NP'' does not mean ``hard''.}
+    \end{points}
+    \vspace{0.3em}
+    \begin{points}[0.55em]
+        \item \textbf{Claim.} Every problem in NP can be solved in exponential time.
+        \item \textbf{Proof.} Try every string $y$ with at most $p(|x|)$ bits and run the verifier on each. There are fewer than $2^{p(|x|) + 1}$ strings. The answer is yes exactly if one of them is accepted.\hfill$\square$
+        \item So every problem in NP \textbf{can} be solved. The question is only how much time it takes.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{P $\subseteq$ NP is a theorem with a two-line proof. Whether the two classes are equal is an open question.}
+\end{frame}
+
+\begin{frame}{The Answer No Is Different}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item NP speaks about \textbf{yes-answers}. Yes and no do not play the same role.
+            \item \textbf{``Yes, this graph has a cycle through every vertex.''} Show the cycle. Everybody can check it.
+            \item \textbf{``No, it has none.''} What could be shown? A list of all orders is a proof, and it is exponentially long. No short proof is known that works for every graph.
+            \item In some cases there is a short reason, such as a vertex with only one neighbour. The definition would need one for \textbf{every} no-instance.
+            \item For problems in P the difference disappears: the algorithm decides both answers.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=1.1cm,y=1.0cm]
+            \node[vtx] (a) at (0,1) {A}; \node[vtx] (b) at (1.3,1.6) {B}; \node[vtx] (c) at (1.3,0.3) {C}; \node[vtx] (d) at (2.6,1) {D}; \node[cov] (e) at (3.9,1) {E};
+            \foreach \p/\q in {a/b,a/c,b/c,b/d,c/d,d/e} {\draw[edge] (\p) -- (\q);}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize E has one neighbour. A cycle needs two edges at every vertex, so no cycle visits E.\par}
+        \vspace{0.8em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item \textbf{A failed search is not a proof.} A program that has tried a million orders without success has not shown that the answer is no.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Open Question: Is P Equal to NP?}
+    \begin{points}[0.55em]
+        \item If a yes-answer can be \textbf{checked} quickly, can it always be \textbf{found} quickly? Nobody knows.
+        \item \textbf{If P = NP,} every problem in NP has a polynomial-time algorithm, including all the problems in the table.
+        \item \textbf{If P $\neq$ NP,} some problems in NP have no polynomial-time algorithm. Most researchers expect this. An expectation is not a proof.
+        \item The question was stated precisely in the early 1970s. It is one of the Millennium Prize Problems of the \href{https://www.claymath.org/millennium/p-vs-np/}{Clay Mathematics Institute}, and it is open.
+    \end{points}
+    \vspace{0.4em}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{@{}L{6.1cm}L{6.1cm}@{}}
+        \toprule
+        Correct & Not justified \\
+        \midrule
+        ``No polynomial-time algorithm is known.'' & ``There is no polynomial-time algorithm.'' \\
+        ``The problem is in NP.'' & ``It is in NP, so it is hard.'' \\
+        ``Unless P = NP, no such algorithm exists.'' & ``It takes $2^n$ steps.'' \\
+        \bottomrule
+    \end{tabular}}\\[0.3em]
+    {\scriptsize The third line on the left holds for NP-complete problems.\par}
+\end{frame}

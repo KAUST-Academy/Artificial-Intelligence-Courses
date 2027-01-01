@@ -1,0 +1,69 @@
+\section{Search Order and Cost}
+\begin{frame}{A Promising Choice Can Still Fail}
+\begin{points}
+\item For $(6,5,4)$ with $T=9$, choosing the largest item first leaves a gap of 3. Neither 5 nor 4 can fill it.
+\item Taking 5 and 4 instead gives 9. A search that always commits to the largest fitting item misses this answer.
+\item Trying 6 first is harmless when failure eventually returns control to the branch that skips it.
+\end{points}
+\takeaway{A heuristic ranks alternatives. Discarding an alternative requires a proof about every completion below it.}
+\end{frame}
+
+\begin{frame}{Changing Which Child Goes First}
+\begin{center}
+\begin{tabular}{lrrr}\toprule
+Target, items $1$ through $10$ & Take first & Skip first & All witnesses, either order\\\midrule
+10 & 17 & 12 & 415\\
+45 & 12 & 17 & 415\\
+28 & 14 & 67 & 1,411\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item Entries count calls with both bounds. The first two columns stop at the first exact \emph{leaf}. Item order stays fixed.
+\item At target 10 the path that skips the first nine items and takes 10 succeeds. At target 45 its complement succeeds.
+\item Exhaustive search visits the same nodes in a different sequence because the tests depend only on the prefix and fixed input.
+\end{points}
+\end{frame}
+
+\begin{frame}{Reordering Items Changes the Prefixes}
+\begin{center}
+\begin{tabular}{lrl}\toprule
+Order for target 5 & Calls & Prefixes rejected before depth 3\\\midrule
+$(5,3,2)$ & 11 & $11$ and $00$\\
+$(2,3,5)$ & 15 & none\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{points}
+\item With 5 last, every sum after two decisions is between 0 and 5. Adding the available 5 could still reach or exceed the target.
+\item With 5 first, taking both large jobs overshoots and skipping both leaves too little. Tests become informative sooner.
+\item Keep the original position alongside each reordered weight. Translate the output back to those positions.
+\end{points}
+\end{frame}
+
+\begin{frame}{Measuring How Much the Bounds Save}
+\begin{center}
+\includegraphics[width=.86\linewidth,height=.45\textheight,keepaspectratio]{images/recursive-backtracking-pruning/counts.pdf}
+\par{\scriptsize All witnesses, ten items per input. Counts include the root and every rejected call.\par}
+\end{center}
+\begin{points}
+\item Ten copies of 2 cannot make either odd target. The same proof by parity settles both at the root if we add that test.
+\item The interval tests alone visit many more prefixes near the middle. A small number of answers need not imply a small search.
+\end{points}
+\end{frame}
+
+\begin{frame}{An Exponential Family That Survives Both Tests}
+\begin{points}
+\item Take $n=2m$ copies of 2 and target $2m-1$, with $m\geq 1$. No solution exists because the target is odd.
+\item At any depth $i<m$, $s\leq 2i\leq 2m-2$. The remaining items alone total $2(2m-i)>2m-1$.
+\item Neither interval test can return before depth $m$. Both children are called at every shallower node, giving $2^m$ calls at that depth.
+\end{points}
+\takeaway{Even a search for just one answer can require $\Omega(2^{n/2})$ calls with these bounds. Every branch must ultimately fail.}
+\end{frame}
+
+\begin{frame}{What to Include in a Cost Claim}
+\begin{points}
+\item Let $C$ count calls and $Z$ count all copied indices. Building suffix sums, running the search and recording answers cost $O(n+C+Z)$ with unit-cost arithmetic.
+\item The bound uses constant work per call apart from output. Recomputing a suffix sum by scanning the remaining list changes that assumption.
+\item The call stack, suffix array and current path need $O(n+1)$ space. Retaining all answers also needs their lists and entries.
+\item A report should specify the weights, target, item order, child order, pruning rules and whether it stops on the first success.
+\end{points}
+\end{frame}

@@ -1,0 +1,83 @@
+\section{Four Kinds of Edges}
+
+\begin{frame}{Tree, Back, Forward and Cross Edges}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.45\textwidth}
+        \centering
+        \vspace{0.2em}
+        \begin{tikzpicture}[x=1.3cm,y=1.3cm, tm/.style={font=\sffamily\scriptsize, text=black!65}]
+            \node[vtx] (A) at (0.8,3) {A}; \node[vtx] (B) at (0.8,1.9) {B}; \node[vtx] (C) at (0,0.7) {C}; \node[vtx] (D) at (1.6,0.7) {D};
+            \node[vtx] (E) at (2.85,3) {E}; \node[vtx] (F) at (2.85,1.9) {F};
+            \node[tm, above=1pt of A] {1/8}; \node[tm, right=1pt of B] {2/7}; \node[tm, below=1pt of C] {3/4}; \node[tm, below=1pt of D] {5/6}; \node[tm, above=1pt of E] {9/12}; \node[tm, below=1pt of F] {10/11};
+            \draw[tre] (A) -- (B); \draw[tre] (B) -- (C); \draw[tre] (B) -- (D); \draw[tre] (E) -- (F);
+            \draw[bck] (C) to[bend left=80] node[note, left, text=KAred] {back} (A);
+            \draw[bck] (F) to[bend right=50] node[note, right, text=KAred] {back} (E);
+            \draw[dir] (A) to[bend right=14] node[note, pos=0.5, left] {forward} (C);
+            \draw[dir] (D) -- node[note, below] {cross} (C);
+            \draw[dir] (E) to[bend right=12] node[note, pos=0.5, left] {cross} (D);
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize The forest of the web pages, with all 9 edges. Tree edges are blue.\par}
+        \column{0.52\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Tree edge} $u \rightarrow v$: $v$ was discovered over this edge. Here AB, BC, BD and EF.
+            \item \textbf{Back edge:} leads to an \textbf{ancestor} of $u$ that is still active. Here CA and FE. A self-loop is also a back edge.
+            \item \textbf{Forward edge:} leads to a descendant of $u$ that was already discovered by another way. Here AC.
+            \item \textbf{Cross edge:} all others. They connect two branches or two trees, and always lead to a vertex that is already \textbf{finished}. Here DC and ED.
+            \item Every edge of a directed graph has exactly one class in a given search. Another order of the vertices can change the classes.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The State of the Target Decides}
+    \centering
+    {\small
+    \renewcommand{\arraystretch}{1.35}
+    \begin{tabular}{@{}L{3.9cm}L{1.9cm}L{4.1cm}l@{}}
+        \toprule
+        State of $v$ at $u \rightarrow v$ & Class & Order of the times & Example \\
+        \midrule
+        undiscovered & tree & $d[u] < d[v] < f[v] < f[u]$ & AB: 1, 2, 7, 8 \\
+        active & back & $d[v] \leq d[u] < f[u] \leq f[v]$ & CA: 1, 3, 4, 8 \\
+        finished, $d[u] < d[v]$ & forward & $d[u] < d[v] < f[v] < f[u]$ & AC: 1, 3, 4, 8 \\
+        finished, $d[u] > d[v]$ & cross & $d[v] < f[v] < d[u] < f[u]$ & DC: 3, 4, 5, 6 \\
+        \bottomrule
+    \end{tabular}}\\[0.6em]
+    \begin{points}[0.45em]
+        \item The class is known \textbf{during} the search. It needs the state of $v$ and, for finished vertices, one comparison of two times.
+        \item Tree and forward edges have the same order of times. The difference is whether $v$ was discovered over this very edge.
+        \item \textbf{Missing combination:} $d[u] < f[u] < d[v]$. If $v$ is undiscovered when $u \rightarrow v$ is examined, it is visited before $u$ finishes. So no edge leads from a finished vertex to one that is discovered later.
+        \item \textbf{Result.} $f[v] < f[u]$ for tree, forward and cross edges. Only for a back edge is $f[v] \geq f[u]$.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Undirected Graphs Have Two Classes}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.47\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1.25cm,y=1.05cm]
+            \node[vtx] (A) at (0,1) {A}; \node[vtx] (B) at (1,2) {B}; \node[vtx] (C) at (1,0) {C};
+            \node[vtx] (D) at (2,2) {D}; \node[vtx] (E) at (2,0) {E}; \node[vtx] (F) at (3,1.4) {F};
+            \node[vtx] (G) at (3,-0.1) {G}; \node[vtx] (H) at (4,0.7) {H};
+            \draw[tre] (A) -- (B); \draw[tre] (B) -- (D); \draw[tre] (D) -- (C); \draw[tre] (C) -- (E); \draw[tre] (E) -- (F); \draw[tre] (F) -- (H); \draw[tre] (H) -- (G);
+            \draw[bck] (C) -- (A); \draw[bck] (F) -- (D); \draw[bck] (G) -- (E);
+        \end{tikzpicture}\\[0.4em]
+        {\scriptsize Depth-first search from A in the map of buildings: 7 tree edges and 3 back edges. The tree is the path A, B, D, C, E, F, H, G.\par}
+        \vspace{0.5em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \item In the breadth-first tree H has depth 4. In this tree it has depth 6. \textbf{Depth in a depth-first tree is not a distance.}
+        \end{itemize}
+        \end{minipage}
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Theorem.} In an undirected graph every edge is a tree edge or a back edge.
+            \item \textbf{Proof.} Take an edge between $u$ and $v$ with $d[u] < d[v]$. The vertex $v$ is a neighbour of $u$, so it is discovered before $u$ finishes. By the parenthesis theorem it is a descendant of $u$.
+            \item If the edge is examined first from $u$, then $v$ is undiscovered at that moment, and it is a tree edge.
+            \item If it is examined first from $v$, then $u$ is still active, and it is a back edge.
+            \item The class is decided at the \textbf{first} examination. The list of $v$ also contains its parent, and this second look at a tree edge is no back edge.
+            \item A connected graph has $V - 1$ tree edges, and so $E - V + 1$ back edges. Here $10 - 8 + 1 = 3$.
+        \end{itemize}
+    \end{columns}
+\end{frame}

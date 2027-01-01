@@ -1,0 +1,133 @@
+\section{Kruskal and Disjoint Sets}
+\begin{frame}{A Forest Can Grow in Several Places}
+\begin{points}
+\item Kruskal considers edges in nondecreasing weight order. Start with every vertex in its own tree.
+\item If the endpoints are already connected, the edge would close a cycle. Reject it. Otherwise join the two components.
+\end{points}
+\begin{center}
+\begin{tabular}{lrrrrrrrr}\toprule
+Edge & AB & CD & EF & AC & BD & DE & CE & DF\\
+Weight & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\\midrule
+Action & join & join & join & join & skip & join & stop & \\
+Components left & 5 & 4 & 3 & 2 & 2 & 1 & &\\\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{The five accepted edges weigh 16. The first three come from separate parts of the graph.}
+\end{frame}
+
+\begin{frame}{Why the Next Accepted Edge Is Safe}
+\begin{points}
+\item Consider an accepted edge $uv$. Immediately before accepting it, take the cut around the entire current component of $u$.
+\item Every previous selection stays inside a component, so the cut respects the selected edges.
+\item A lighter crossing edge would already have been processed. Its endpoints could not have been together then because components only merge.
+\item It would therefore have been accepted, putting its endpoints together now. This contradicts crossing the current cut.
+\end{points}
+\takeaway{The accepted edge is lightest across a respecting cut. Induction preserves compatibility with an optimum until the selected forest is a tree.}
+\end{frame}
+
+\begin{frame}{Union-Find Stores a Partition}
+\begin{center}
+\includegraphics[width=.87\linewidth,height=.37\textheight,keepaspectratio]{images/shortest-paths-spanning-trees/merges.pdf}
+\par{\scriptsize Each outlined group is one component. BD leaves the partition unchanged.\par}
+\end{center}
+\begin{points}
+\item \textsc{Make-Set} creates a singleton. \textsc{Find} returns a representative shared by exactly the members of one set.
+\item \textsc{Union} joins two sets. No operation here needs to split a set.
+\item A representative link is bookkeeping. Save the chosen graph edges separately to recover the spanning tree.
+\end{points}
+\end{frame}
+
+\begin{frame}{Joining by Rank}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{center}
+\textsc{Link-Roots}$(x,y)$\par
+\begin{algorithm}[H]
+\small
+\KwIn{distinct roots $x,y$}
+\If{$r[x]<r[y]$}{swap $x$ and $y$\;}
+$p[y]\leftarrow x$\;
+\If{$r[x]=r[y]$}{
+   $r[x]\leftarrow r[x]+1$\;
+}
+\end{algorithm}
+\end{center}
+\begin{points}
+\item Start each root with $p[x]=x$ and rank $r[x]=0$.
+\item Ties favour the first argument in this trace.
+\item \textsc{Union} calls \textsc{Find} on each endpoint, then calls \textsc{Link-Roots} if the roots differ.
+\end{points}
+\column{.48\textwidth}
+\begin{points}
+\item A root of rank $k$ represents at least $2^k$ vertices. This holds for a singleton.
+\item A rank increase joins two equal ranks and doubles that minimum size. Unequal joins preserve the larger rank.
+\item Ranks strictly increase on parent links to a different node. Thus even before compression a find follows at most $\lfloor\log_2 V\rfloor$ links.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Compress the Path During a Find}
+\begin{columns}[T,onlytextwidth]
+\column{.45\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\KwIn{member $x$}
+\If{$p[x]\neq x$}{
+    $p[x]\leftarrow$\textsc{Find}$(p[x])$\;
+}
+\Return{$p[x]$}\;
+\end{algorithm}
+\end{center}
+\begin{center}
+\begin{tabular}{lrrrr}\toprule
+Node & A & B & C & D\\\midrule
+Before & A & A & A & C\\
+After & A & A & A & A\\\bottomrule
+\end{tabular}
+\end{center}
+\column{.5\textwidth}
+\begin{points}
+\item After AB and CD, both A and C have rank 1. AC links C to A and raises A to rank 2.
+\item Testing BD calls \textsc{Find}(D). Follow D to C to A, then redirect D to A on return.
+\item The representative is unchanged, so BD is skipped. Keep the ranks. They are upper bounds on height after compression.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Kruskal with Representative Tests}
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\begin{center}
+\begin{algorithm}[H]
+\small
+$F\leftarrow\emptyset$\;
+\For{each vertex $u$}{\textsc{Make-Set}$(u)$\;}
+sort edges by increasing weight\;
+\For{each $(u,v)$ in this order}{
+ $x\leftarrow$\textsc{Find}$(u)$\;
+ $y\leftarrow$\textsc{Find}$(v)$\;
+ \If{$x\neq y$}{
+    $F\leftarrow F\cup\{(u,v)\}$\;
+    \textsc{Link-Roots}$(x,y)$\;
+ }
+}
+\Return{$F$}\;
+\end{algorithm}
+\end{center}
+\column{.43\textwidth}
+\begin{points}
+\item The two \textsc{Find} calls supply the roots for \textsc{Link-Roots}. Each link removes one component, so $c$ final components mean $V-c$ selected edges.
+\item On connected input we may stop after $V-1$ selections.
+\item With a tie, either order is valid. A secondary order on endpoints makes the output repeatable.
+\end{points}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Separating Sorting from Connectivity}
+\begin{points}
+\item Initialising the sets takes $\Theta(V)$. For $E\geq1$, a comparison sort takes $O(E\log(E+1))$ time.
+\item There are two finds per edge and at most $V-1$ root links. The rank argument alone gives $O(V+E\log V)$ time for these operations when $V\geq2$.
+\item The stronger union-find bound with rank and path compression is $O((V+E)\alpha(V))$ over the sequence, where $\alpha$ is the inverse Ackermann function. This is an amortised bound.
+\end{points}
+\takeaway{For connected simple graphs with $V\geq2$, $V-1\leq E\leq V^2$. Sorting and the rank bound give $O(E\log V)$ overall. A presorted edge stream removes the sorting step.}
+\end{frame}

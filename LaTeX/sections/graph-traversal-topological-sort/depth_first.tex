@@ -1,0 +1,248 @@
+\section{Depth-First Search}
+
+\begin{frame}{The Algorithm with Two Times}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{DFS}$(G)$}{
+                \For{each vertex $u$ of $G$}{
+                    $d[u] \leftarrow \infty$;\ \ $\fld{parent}[u] \leftarrow \nil$\;
+                }
+                $\fld{time} \leftarrow 0$\;
+                \For{each vertex $u$ of $G$}{
+                    \lIf{$d[u] = \infty$}{\opn{Visit}$(G, u)$}
+                }
+            }
+        \end{algorithm}
+        \vspace{0.2em}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Visit}$(G, u)$}{
+                $\fld{time} \leftarrow \fld{time} + 1$;\ \ $d[u] \leftarrow \fld{time}$\;
+                \For{each neighbour $v$ of $u$}{
+                    \If{$d[v] = \infty$}{
+                        $\fld{parent}[v] \leftarrow u$\;
+                        \opn{Visit}$(G, v)$\;
+                    }
+                }
+                $\fld{time} \leftarrow \fld{time} + 1$;\ \ $f[u] \leftarrow \fld{time}$\;
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Depth-first search (DFS).} From the vertex found last, go on to one that is not yet found. If there is none, go back.
+            \item $d[u]$ is the \textbf{discovery time}, when its visit starts. $f[u]$ is the \textbf{finish time}, when all its neighbours have been handled.
+            \item \textbf{States.} Before $d[u]$ the vertex is undiscovered. From $d[u]$ to $f[u]$ it is \textbf{active}. After $f[u]$ it is finished.
+            \item The active vertices are the calls that have not returned. They form a path from a root to the current vertex.
+            \item The outer loop starts a new tree whenever a vertex is left. The result is a \textbf{depth-first forest}.
+            \item The times run from 1 to $2V$, and each is used once.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Times in the Graph of Web Pages}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.46\textwidth}
+        \centering
+        \vspace{0.3em}
+        \begin{tikzpicture}[x=1.55cm,y=1.35cm, tm/.style={font=\sffamily\scriptsize, text=KAred}]
+            \node[vtx] (A) at (0,2) {A}; \node[vtx] (B) at (1.4,2) {B}; \node[vtx] (C) at (0,0) {C};
+            \node[vtx] (D) at (1.4,0) {D}; \node[vtx] (E) at (2.8,0) {E}; \node[vtx] (F) at (2.8,2) {F};
+            \node[tm, above=1pt of A] {1/8}; \node[tm, above=1pt of B] {2/7}; \node[tm, below=1pt of C] {3/4};
+            \node[tm, below=1pt of D] {5/6}; \node[tm, below=1pt of E] {9/12}; \node[tm, above=1pt of F] {10/11};
+            \draw[tre] (A) -- (B); \draw[tre] (B) -- (C); \draw[tre] (B) -- (D); \draw[tre] (E) to[bend left=14] (F);
+            \draw[dir] (A) to[bend left=14] (C); \draw[dir] (C) to[bend left=14] (A); \draw[dir] (D) -- (C); \draw[dir] (E) -- (D); \draw[dir] (F) to[bend left=14] (E);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Each vertex with $d/f$. Blue: edges over which a vertex was discovered.\par}
+        \column{0.51\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.16}
+        \begin{tabular}{@{}cL{3.8cm}l@{}}
+            \toprule
+            Time & Event & Active \\
+            \midrule
+            1 & discover A & A \\
+            2 & discover B from A & A, B \\
+            3 & discover C from B & A, B, C \\
+            4 & C: A is active. Finish C & A, B \\
+            5 & discover D from B & A, B, D \\
+            6 & D: C is finished. Finish D & A, B \\
+            7 & finish B & A \\
+            8 & A: C is finished. Finish A & none \\
+            9 & new root E & E \\
+            10 & E: D finished. Discover F & E, F \\
+            11 & F: E is active. Finish F & E \\
+            12 & finish E & none \\
+            \bottomrule
+        \end{tabular}}
+    \end{columns}
+    \vspace{0.3em}
+    \begin{points}[0.35em]
+        \item E and F cannot be reached from A. The outer loop finds them with a second root.
+        \item A has an edge to C and still does not become its parent. C was discovered deeper, through B.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Visits Are Nested or Separate}
+    \centering
+    \includegraphics[width=0.8\textwidth,height=0.36\textheight,keepaspectratio]{images/graph-traversal-topological-sort/intervals.pdf}\\[0.1em]
+    {\scriptsize The interval from discovery to finish for every vertex. The row is the depth in the forest.\par}
+    \vspace{0.3em}
+    \begin{points}[0.45em]
+        \item \textbf{Parenthesis theorem.} For two vertices $u$ and $v$ with $d[u] < d[v]$, exactly one of these holds:
+        \begin{itemize}\small
+            \item $d[u] < d[v] < f[v] < f[u]$: the interval of $v$ lies inside that of $u$, and $v$ is a \textbf{descendant} of $u$ in the forest.
+            \item $d[u] < f[u] < d[v] < f[v]$: the intervals are separate, and neither vertex is a descendant of the other.
+        \end{itemize}
+        \item Intervals never overlap in part. With ``('' at each discovery and ``)'' at each finish we get a correct expression: A(B(C()D()))E(F()).
+        \item \textbf{Use.} ``Is $v$ below $u$ in the forest?'' takes two comparisons and no walk through the tree.
+    \end{points}
+\end{frame}
+
+\begin{frame}{Proof of the Parenthesis Theorem}
+    \begin{points}[0.55em]
+        \item Let $d[u] < d[v]$. There are two cases, and exactly one of them applies.
+        \item \textbf{Case 1:} $d[v] < f[u]$. When $v$ is discovered, $u$ is active. The active vertices form a path of calls, each started by the one before. So the call for $v$ was started, directly or through other calls, by the call for $u$, and $v$ is a descendant of $u$.
+        \item A call returns only after all calls that it started have returned. So $v$ finishes before $u$: $f[v] < f[u]$.
+        \item \textbf{Case 2:} $f[u] < d[v]$. Together with $d[u] < f[u]$ and $d[v] < f[v]$ this gives $d[u] < f[u] < d[v] < f[v]$.
+        \item In this case neither vertex is active while the other one is discovered. So neither is a descendant of the other.
+        \item All $2V$ times are different, so $d[v] = f[u]$ cannot occur.
+    \end{points}
+    \vspace{0.4em}
+    \takeaway{The theorem is a fact about nested calls. It holds for every graph and for every order of the neighbours.}
+\end{frame}
+
+\begin{frame}{What a Visit Will Reach}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{White-path theorem.} $v$ becomes a descendant of $u$ exactly when, at the time $d[u]$, there is a path from $u$ to $v$ on which all vertices after $u$ are undiscovered.
+            \item \textbf{Forward.} The path of tree edges from $u$ to a descendant is such a path. Its vertices are discovered after $u$.
+            \item \textbf{Backward.} Suppose some vertex of such a path does not become a descendant of $u$. Take the first one, $w$, and let $x$ be the vertex before it. Then $x$ is $u$ or a descendant of $u$, so $f[x] \leq f[u]$.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The edge $x \rightarrow w$ is examined before $x$ finishes, so $w$ is discovered before $f[x]$. It is discovered after $d[u]$. Hence
+            \[ d[u] < d[w] < f[x] \leq f[u] . \]
+            \item By the parenthesis theorem $w$ is a descendant of $u$. This contradicts the choice of $w$.
+            \item \textbf{Example.} At time 1 everything that A reaches is undiscovered: B, C and D. They become descendants of A.
+            \item At time 9, E reaches D, C, A and B as well. They are finished, so only F becomes a descendant of E.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{The Same Search with an Explicit Stack}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{center}
+        \begin{algorithm}[H]
+            \footnotesize
+            \Op{\opn{Visit-Stack}$(G, s)$}{
+                $\fld{time} \leftarrow \fld{time} + 1$;\ \ $d[s] \leftarrow \fld{time}$\;
+                $S \leftarrow$ stack with the pair $(s, 0)$\;
+                \While{$S$ is not empty}{
+                    $(u, i) \leftarrow$ top of $S$\;
+                    \eIf{$i < \fld{degree}(u)$}{
+                        replace the top by $(u, i + 1)$\;
+                        $v \leftarrow$ neighbour number $i$ of $u$\;
+                        \If{$d[v] = \infty$}{
+                            $\fld{parent}[v] \leftarrow u$\;
+                            $\fld{time} \leftarrow \fld{time} + 1$;\ \ $d[v] \leftarrow \fld{time}$\;
+                            push $(v, 0)$ on $S$\;
+                        }
+                    }{
+                        pop $S$\;
+                        $\fld{time} \leftarrow \fld{time} + 1$;\ \ $f[u] \leftarrow \fld{time}$\;
+                    }
+                }
+            }
+        \end{algorithm}
+        \end{center}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item A call that waits needs two things: its vertex $u$, and the \textbf{position} $i$ in the list of $u$ where it has to go on. The pair $(u, i)$ stores both.
+            \item The stack holds the active vertices, from the root to the current vertex. It replaces the stack of calls.
+            \item The times are the \textbf{same} as with recursion. The program for the graph of web pages gives all 12 times again, with at most 3 pairs on the stack.
+            \item The moment of the pop is the finish time. Versions that forget the position have no such moment, and cycles and orders depend on it.
+            \item In Python, an iterator over the neighbours can take the place of $i$.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Pushing All Neighbours at Once}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1.25cm,y=0.95cm]
+            \node[hot] (A) at (0,2) {A}; \node[vtx] (B) at (1.4,2) {B}; \node[vtx] (C) at (0,0.4) {C}; \node[vtx] (D) at (1.4,0.4) {D};
+            \draw[dir] (A) -- (B); \draw[dir] (A) to[bend left=14] (C); \draw[dir] (B) -- (C); \draw[dir] (B) -- (D); \draw[dir] (C) to[bend left=14] (A); \draw[dir] (D) -- (C);
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize The part of the web pages that A reaches.\par}
+        \vspace{0.5em}
+        {\small
+        \renewcommand{\arraystretch}{1.3}
+        \begin{tabular}{@{}L{3.6cm}l@{}}
+            \toprule
+            Version & Order of visits \\
+            \midrule
+            recursive, or with positions & A, B, C, D \\
+            push all, mark at the pop & A, B, C, D \\
+            push all, mark at the push & A, B, D, C \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize The neighbours are pushed in reverse, so that the first one is on top.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item Short programs push all unmarked neighbours of $u$ and take the next vertex from the top.
+            \item \textbf{Mark at the push.} C is marked when A is handled. Later B passes it over, and C is visited last, under A. This order is \textbf{not depth-first}.
+            \item \textbf{Mark at the pop,} and skip marked copies. The order is that of the recursion. The stack can hold up to one entry for each edge.
+            \item For the queue the rule was the opposite.
+            \item All three versions find the same \textbf{set} of vertices. For reachability each one is good enough.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Depth and the Limit of Recursion}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item The \textbf{depth} is the largest number of active calls of \opn{Visit}, that is, of vertices on the call stack. It can reach $V$, with $V - 1$ tree edges between them.
+            \item \textbf{Worst graph:} a path $0 \rightarrow 1 \rightarrow 2 \rightarrow \cdots$. Every call starts exactly one more.
+            \item Python stops with \texttt{RecursionError} at a limit that depends on the runtime, often 1,000. Calls that are already open use up part of it. Chains of this size are common: roads, linked pages, steps of a program.
+            \item Raising the limit moves the problem. Depending on the version, a large value can exhaust the call stack and crash the program.
+            \item \textbf{Solution:} the explicit stack. Its pairs lie in ordinary memory.
+        \end{itemize}
+        \column{0.47\textwidth}
+        \centering
+        {\small
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}L{3.1cm}cc@{}}
+            \toprule
+            Graph, $V$ vertices & Depth & Queue \\
+            \midrule
+            path from its end & $V$ & 1 \\
+            star from its centre & 2 & $V - 1$ \\
+            complete graph & $V$ & $V - 1$ \\
+            \bottomrule
+        \end{tabular}}\\[0.3em]
+        {\scriptsize Vertices on the stack of a depth-first search, and in the queue of a breadth-first search.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item The queue is large for wide graphs, and the stack for deep ones. Both need $\Theta(V)$ in the worst case.
+            \item \textbf{Time.} Every vertex is visited once and every list is read once: $\Theta(V + E)$ with lists and $\Theta(V^2)$ with a matrix. This holds in every case.
+        \end{itemize}
+        \end{minipage}
+    \end{columns}
+\end{frame}

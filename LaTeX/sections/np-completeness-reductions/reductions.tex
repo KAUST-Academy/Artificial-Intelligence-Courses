@@ -1,0 +1,178 @@
+\section{Reductions}
+
+\begin{frame}{Using One Solver for Another Problem}
+    \centering
+    \begin{tikzpicture}
+        \node[note, font=\sffamily\small] (x) at (-1.3,0) {$x$};
+        \node[box] (f) at (1.5,0) {translate\\[-0.1em]$x \mapsto f(x)$};
+        \node[box, draw=KAUSTcyan!70!black, fill=KAUSTcyan!12] (s) at (6.0,0) {solver for B};
+        \node[note, font=\sffamily\small] (o) at (9.4,0) {yes or no};
+        \draw[flow] (x) -- (f); \draw[flow] (f) -- node[above, note] {$f(x)$} (s); \draw[flow] (s) -- (o);
+        \draw[black!50, densely dashed, rounded corners=4pt] (-0.35,-0.8) rectangle (7.8,0.95);
+        \node[note, anchor=south] at (3.7,0.95) {a solver for A};
+    \end{tikzpicture}\\[0.4em]
+    \begin{points}[0.5em]
+        \item \textbf{Definition.} A \textbf{polynomial-time reduction} from problem A to problem B is a function $f$ such that
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item $f(x)$ can be computed in polynomial time in $|x|$, and
+            \item $x$ is a yes-instance of A \textbf{if and only if} $f(x)$ is a yes-instance of B.
+        \end{itemize}
+        \item We write $A \red B$ and say: ``A reduces to B''.
+        \item The translation does not answer the question. It only expresses it in the language of B.
+        \item ``If and only if'' covers both errors. A yes must not become a no, and a no must not become a yes.
+        \item \textbf{One call, same answer.} The solver for B is called once, and its answer is not changed. A method that may call a solver several times and work with the answers is a \textbf{Turing reduction}, a more general tool.
+    \end{points}
+\end{frame}
+
+\begin{frame}{What a Reduction Transfers}
+    \centering
+    \begin{tikzpicture}
+        \node[box, minimum width=2.3cm] (a) at (0,0) {problem A}; \node[box, minimum width=2.3cm] (b) at (7.2,0) {problem B};
+        \draw[flow, very thick] (a) -- node[above, note, font=\sffamily\small] {reduction $f$: $A \red B$} (b);
+        \draw[flow, KAUSTblue, thick] (b.north) to[bend right=24] node[above, note, text=KAUSTblue] {a fast algorithm for B gives one for A} (a.north);
+        \draw[flow, KAred, thick] (a.south) to[bend right=24] node[below, note, text=KAred] {if A has no fast algorithm, neither has B} (b.south);
+    \end{tikzpicture}\\[0.3em]
+    \begin{points}[0.5em]
+        \item \textbf{Theorem.} If $A \red B$ and B is in P, then A is in P.
+        \item \textbf{Proof.} To decide $x$, compute $f(x)$ and run the algorithm for B on it. The answer is right by the definition. Let $f$ take at most $q(|x|)$ steps, and let the algorithm for B take at most $r(m)$ steps on inputs of length $m$, both polynomials, with $r$ increasing. In $q(|x|)$ steps at most $q(|x|)$ bits are written, so $|f(x)| \leq q(|x|)$. The total is at most $q(|x|) + r(q(|x|))$, a polynomial.\hfill$\square$
+        \item \textbf{The same statement, read backwards:} if A is not in P, then B is not in P.
+        \item So $A \red B$ says: \textbf{B is at least as hard as A}, up to a polynomial.
+    \end{points}
+\end{frame}
+
+\begin{frame}{A First Reduction: HAM-CYCLE to TOUR}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.42\textwidth}
+        \centering
+        \begin{tikzpicture}[x=1.55cm,y=1.35cm]
+            \node[vtx] (a) at (0,1) {A}; \node[vtx] (b) at (1,1) {B}; \node[vtx] (c) at (1,0) {C}; \node[vtx] (d) at (0,0) {D};
+            \foreach \p/\q in {a/b,b/c,c/d,d/a,a/c} {\draw[hedge] (\p) -- (\q);}
+            \node[note] at (0.5,-0.55) {$G$: is there a cycle\\through all vertices?};
+            \begin{scope}[xshift=3.1cm]
+                \node[vtx] (a) at (0,1) {A}; \node[vtx] (b) at (1,1) {B}; \node[vtx] (c) at (1,0) {C}; \node[vtx] (d) at (0,0) {D};
+                \foreach \p/\q in {a/b,b/c,c/d,d/a,a/c} {\draw[hedge] (\p) -- (\q);}
+                \draw[thick, KAred, densely dashed] (b) -- (d);
+                \node[note] at (0.5,-0.55) {complete graph, $B = 4$};
+            \end{scope}
+        \end{tikzpicture}\\[0.3em]
+        {\scriptsize Blue: length 1. Red: length 2.\par}
+        \vspace{0.6em}
+        \begin{minipage}{\linewidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item \textbf{Input:} a graph $G$ with $n \geq 3$ vertices.
+            \item \textbf{Translation:} a complete graph on the same vertices. An edge of $G$ gets length 1, any other pair gets length 2. The bound is $B = n$.
+            \item \textbf{Time:} one look at each pair, $\Theta(n^2)$.
+        \end{itemize}
+        \end{minipage}
+        \column{0.55\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.6em}
+            \item \textbf{Claim.} $G$ has a cycle through every vertex exactly once if and only if there is a tour of length at most $n$.
+            \item \textbf{``Only if''.} Let $G$ have such a cycle. It is a tour with $n$ edges of length 1. Its length is $n$.
+            \item \textbf{``If''.} Let there be a tour of length at most $n$. It has $n$ edges, each of length at least 1. So every edge has length exactly 1, and every edge of the tour belongs to $G$. The tour is the cycle that we look for.\hfill$\square$
+            \item \textbf{Result:} HAM-CYCLE $\red$ TOUR. A fast algorithm for TOUR would decide HAM-CYCLE.
+            \item \textbf{A check by program.} For all 1,096 graphs with 3, 4 or 5 numbered vertices both questions have the same answer. A check finds errors in $f$, and the proof covers all graphs.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Reductions Can Be Chained}
+    \begin{points}[0.55em]
+        \item \textbf{Claim.} If $A \red B$ and $B \red C$, then $A \red C$.
+        \item \textbf{Proof.} Let $f$ translate A to B, and let $g$ translate B to C. Use $x \mapsto g(f(x))$.
+        \begin{itemize}\small
+            \setlength\itemsep{0.25em}
+            \item \textbf{Answers.} $x$ is a yes-instance of A $\iff$ $f(x)$ is one of B $\iff$ $g(f(x))$ is one of C.
+            \item \textbf{Time.} $f(x)$ has polynomial length in $|x|$. So $g$ needs polynomial time in $|x|$ as well.\hfill$\square$
+        \end{itemize}
+    \end{points}
+    \vspace{0.3em}
+    \centering
+    \begin{tikzpicture}
+        \node[box] (a) at (0,0) {A}; \node[box] (b) at (3.2,0) {B}; \node[box] (c) at (6.4,0) {C};
+        \draw[flow] (a) -- node[above, note] {$f$} (b); \draw[flow] (b) -- node[above, note] {$g$} (c);
+        \draw[flow, KAUSTblue] (a.south) to[bend right=20] node[below, note, text=KAUSTblue] {$g(f(x))$} (c.south);
+    \end{tikzpicture}\\[0.3em]
+    \begin{points}[0.55em]
+        \item \textbf{Consequence.} A new problem C does not have to be connected with every other problem. \textbf{One} reduction from a problem B that is already known to be hard is enough.
+        \item Every problem A with $A \red B$ then reduces to C as well.
+    \end{points}
+\end{frame}
+
+\begin{frame}{NP-Hard and NP-Complete}
+    \begin{points}[0.55em]
+        \item \textbf{NP-hard.} A problem B is NP-hard if $A \red B$ for \textbf{every} problem A in NP. B is at least as hard as everything in NP.
+        \item \textbf{NP-complete.} A problem is NP-complete if it is \textbf{in NP} and \textbf{NP-hard}. These are the hardest problems inside NP.
+        \item \textbf{NP-hard alone} does not require that B is in NP, or even that B is a decision problem. The task ``find a shortest tour'' is also called NP-hard, by a Turing reduction: a solver for it would decide TOUR with one call and one comparison.
+    \end{points}
+    \vspace{0.3em}
+    \begin{points}[0.55em]
+        \item \textbf{Theorem.} If one NP-complete problem is in P, then P = NP.
+        \item \textbf{Proof.} Let B be NP-complete and in P, and let A be any problem in NP. Then $A \red B$, so A is in P. Hence NP $\subseteq$ P, and P $\subseteq$ NP always holds.\hfill$\square$
+        \item \textbf{In the other direction:} if P $\neq$ NP, then no NP-complete problem is in P.
+    \end{points}
+    \vspace{0.3em}
+    \takeaway{All NP-complete problems stand or fall together. Either all of them have polynomial-time algorithms, or none has.}
+\end{frame}
+
+\begin{frame}{The Classes in One Picture}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \draw[KAUSTblue, thick, fill=KAUSTblue!7] (0,0) ellipse (2.55cm and 2.25cm);
+            \begin{scope}
+                \clip (0,0) ellipse (2.55cm and 2.25cm);
+                \fill[KAred!16] (-3.4,0.75) .. controls (-1,0.15) and (1,0.15) .. (3.4,0.75) -- (3.4,3.6) -- (-3.4,3.6) -- cycle;
+            \end{scope}
+            \draw[KAUSTblue, thick] (0,0) ellipse (2.55cm and 2.25cm);
+            \draw[KAred, thick] (-3.3,3.0) -- (-3.3,0.73) .. controls (-1,0.15) and (1,0.15) .. (3.3,0.73) -- (3.3,3.0);
+            \draw[KAUSTcyan!70!black, thick, fill=KAUSTcyan!16] (0,-1.3) ellipse (1.25cm and 0.62cm);
+            \node[note, font=\sffamily\small\bfseries] at (0,-1.1) {P}; \node[note] at (0,-1.5) {spanning tree};
+            \node[note, font=\sffamily\small\bfseries, text=KAred] at (0,1.55) {NP-complete};
+            \node[note] at (0,1.0) {CLIQUE, TOUR};
+            \node[note, font=\sffamily\small\bfseries, text=KAUSTblue] at (0,-0.3) {NP};
+            \node[note, font=\sffamily\small\bfseries, text=KAred] at (0,2.75) {NP-hard};
+        \end{tikzpicture}\\[0.2em]
+        {\scriptsize The picture if P $\neq$ NP. The red area continues outside NP.\par}
+        \column{0.47\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Proved:} P lies inside NP. NP-complete is the part that NP and NP-hard share.
+            \item \textbf{Assumed in the picture:} the areas P and NP-complete do not touch.
+            \item \textbf{If P = NP,} the areas P and NP are the same set. Then every problem in NP is also NP-complete, except for two trivial ones: the problem whose answer is always yes, and the one whose answer is always no.
+            \item \textbf{NP-hard outside NP:} the halting problem, ``Does this program stop on this input?''. Every problem in NP reduces to it, and no algorithm at all decides it.
+            \item The part of NP between P and NP-complete is also not empty if P $\neq$ NP.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{How to Prove That a Problem Is NP-Complete}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.5\textwidth}
+        \textbf{For a new problem C}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.55em}
+            \item Show that C is \textbf{in NP}: certificate, length, checks, correctness.
+            \item Choose a problem B that is \textbf{known} to be NP-complete.
+            \item Describe the translation $f$ from \textbf{every} instance of B to an instance of C.
+            \item Show that $f$ takes \textbf{polynomial time}.
+            \item Prove: $x$ yes for B $\Rightarrow$ $f(x)$ yes for C.
+            \item Prove: $f(x)$ yes for C $\Rightarrow$ $x$ yes for B.
+        \end{enumerate}
+        \vspace{0.3em}
+        \takeaway{Steps 2 to 6 show NP-hard. Together with step 1 they show NP-complete.}
+        \column{0.47\textwidth}
+        \textbf{Frequent mistakes}
+        \begin{itemize}\small
+            \setlength\itemsep{0.55em}
+            \item \textbf{Wrong direction.} $C \red B$ only says that C is not harder than B. Even a trivial C reduces to a hard B.
+            \item \textbf{One half of the proof.} Without step 6, $f$ may turn a no into a yes.
+            \item \textbf{Hidden exponential work.} Suppose $f$ tests all $2^n$ vertex sets and then returns a fixed yes-instance or no-instance. The answers agree, but $f$ is not polynomial.
+            \item \textbf{Numbers that are too long.} A number with $2^n$ digits cannot be written in polynomial time.
+            \item \textbf{Only special outputs.} $f(x)$ may produce special instances of C. It must accept \textbf{all} instances of B.
+        \end{itemize}
+    \end{columns}
+\end{frame}
