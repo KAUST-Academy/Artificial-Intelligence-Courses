@@ -1,4 +1,4 @@
-##  (2027-01-01)
+##  (2027-01-02)
 
 
 ### Features
@@ -57,6 +57,7 @@
 * **Course:** rename files and split an NLP deck ([342f985](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/342f98555e40c6ee49b6508331ab0c03a072dd5c))
 * **Course:** renumber Natural_Language_Processing decks 19-23 for Long-Context Modeling ([913cef7](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/913cef7af5cda18a73ba67ce606637f89e4bfa2b))
 * **Course:** start a Deep Learning course with three decks from Computer Vision [minor] ([6f08e1b](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/6f08e1b3527680617845484eb7b045603dbdb99f))
+* **Data_Structures_and_Algorithms:** add Data Structures and Algorithms course (15 decks, 12 labs) [minor] ([930b809](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/930b80972dca0522e5d6a9d1acae91f9f8dff2bb))
 * **Homeworks:** All ML Homeworks done ([b853257](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/b853257c5eb1ad82def3b713b6c54300deea3482))
 * **Homeworks:** Asthma_Detection_with_WaveNet_Homework_Assignment ([518b6be](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/518b6be87a7efe901b67bfb032710ad843639185))
 * **Homeworks:** CLIP from Scratch. ([0857159](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/0857159bb999d347c70d1b46e1ff86d65d66ec17))
@@ -70,9 +71,12 @@
 * **Labs:** add a lab that measures prompts on Arabic tweets ([9cba47f](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/9cba47f648ef84912a073e2e7644c5c690f30875))
 * **Labs:** add agent labs on refusals and on a team of agents ([26414b0](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/26414b0ac538ce63e0b7bcf85658451e34aff792))
 * **Labs:** add CV Industrial Anomaly Detection with Foundation Features lab ([7a1b72d](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/7a1b72d5597411851a8f510f9cf91928d7b3fb55))
+* **Labs:** add CV Neural Style Transfer with Gram Matrices lab ([af644a3](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/af644a3375b13b106cfaf04a22678554998220ee))
 * **Labs:** add CV Noise2Noise Denoising Without Clean Images lab ([bc7632d](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/bc7632d79c20c204127ff6096542364490b0f5ed))
 * **Labs:** add CV Out-of-Distribution Detection lab ([5862e26](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/5862e26a69a0172dde77c846c325151ae4a8dcc3))
 * **Labs:** add CV Stereo Matching with a Learned Cost Volume lab ([3df11a5](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/3df11a59f2d5565e86bc45f42d59b647b2a46cb7))
+* **Labs:** add CV Video Prediction with ConvLSTM lab ([2cfa4b6](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/2cfa4b6098b0591b728b0f3d7a5111d7eca54a18))
+* **Labs:** add Intro to AI Anomaly Detection with GMM and Isolation Forest lab ([e02c98c](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/e02c98c7f1928da5c8b058b89e14af54a94e25ab))
 * **Labs:** add NLP Backdoor Poisoning During Pretraining lab ([ce835a3](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/ce835a34a67defd4ccbafd7ad641a89ad4dbde73))
 * **Labs:** add NLP CLIP vs SigLIP Contrastive Losses lab ([01d6bd4](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/01d6bd4d6cf189a215dad9aae82feaae01b2b4fc))
 * **Labs:** add NLP Domain Adaptation and Catastrophic Forgetting in VLMs lab ([da02a10](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/da02a10656225117ff8a38667b245230a9e034b0))
@@ -86,6 +90,7 @@
 * **Labs:** add NLP VLM Connectors and Visual Token Budgets lab ([1e2b532](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/1e2b53212db94011904181ef64b36b1360ef3f4a))
 * **Labs:** add NLP VLM Quantization Sensitivity and Quantization-Aware Training lab ([22087db](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/22087db3422e116b85a318ef7de264cecec21bb3))
 * **Labs:** add NLP Web Data Curation with CLIPScore Filtering lab ([be65617](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/be65617fcda5a31427fc7351490f323496860139))
+* **Labs:** add NLP Word2Vec Skip-Gram from Scratch lab ([720a990](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/720a99037f37bc4bf42c23509c81068aa60317a5))
 * **Labs:** add NLP ZeRO from Scratch lab ([9ee0ebc](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/9ee0ebce9bf737276b6e05647e3990c2d6c1669f))
 * **Labs:** add the CV Camera Calibration and Stereo Depth lab [minor] ([e645e97](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/e645e9781a5b6b8262193dbdc2411f7de5417a20))
 * **Labs:** add the CV Compressing and Deploying a Vision Model lab [minor] ([b0a26dd](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/b0a26dd77779c847eeceb5c9a7c8b6192a3bd5af))
