@@ -1,0 +1,157 @@
+\section{Two-Way Analysis of Variance}
+
+\begin{frame}{The Model with Two Factors}
+Value $k$ in the cell with level $i$ of the first factor and level $j$ of the second:
+\[
+Y_{ijk} = \mu + \alpha_i + \beta_j + (\alpha\beta)_{ij} + \varepsilon_{ijk} .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item $\mu$ is the overall mean. $\alpha_i$ and $\beta_j$ are the main effects, as distances from it.
+\item $(\alpha\beta)_{ij}$ is what remains of the cell mean after both main effects. It is one symbol and not a product.
+\item $\varepsilon_{ijk}$ is the variation between units treated alike: independent, normal, with one variance.
+\end{itemize}
+For a balanced design, with the same number of units in every cell, the variation splits into four parts:
+\[
+\mathrm{SS}_{\text{total}} = \mathrm{SS}_{A} + \mathrm{SS}_{B} + \mathrm{SS}_{AB} + \mathrm{SS}_{\text{residual}} .
+\]
+\takeaway{Each part has its own question: water, fertiliser, their combination, and noise.}
+\end{frame}
+
+\begin{frame}{Worked Example: Four Sums of Squares}
+Overall mean 6.5, with 12 plots, 6 per level and 3 per cell.
+\begin{itemize}\setlength\itemsep{0.55em}
+\item \textbf{Water:} the level means lie 2.0 below and above. $\mathrm{SS} = 12\cdot 2.0^2 = 48$.
+\item \textbf{Fertiliser:} the level means lie 1.5 below and above. $\mathrm{SS} = 12\cdot 1.5^2 = 27$.
+\item \textbf{Interaction:} without it, the cell ``high, added'' would be $6.5 + 2.0 + 1.5 = 10$. Its mean is 11, so 1 remains. Every cell differs by $+1$ or $-1$. $\mathrm{SS} = 12\cdot 1^2 = 12$.
+\item \textbf{Residual:} each cell has the distances $-1, 0, 1$. $\mathrm{SS} = 4\cdot 2 = 8$.
+\end{itemize}
+\[
+48 + 27 + 12 + 8 = 95 = \mathrm{SS}_{\text{total}}
+\]
+\begin{itemize}
+\item The interaction effect of 1 in each cell matches the difference of differences: $4\cdot 1 = 4$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: the Table}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Source} & \textbf{SS} & \textbf{df} & \textbf{MS} & $F$ & $p$\\
+\midrule
+Water & 48 & 1 & 48 & 48.0 & 0.0001\\
+Fertiliser & 27 & 1 & 27 & 27.0 & 0.0008\\
+Water $\times$ fertiliser & 12 & 1 & 12 & 12.0 & 0.0085\\
+Residual & 8 & 8 & 1 & & \\
+\midrule
+Total & 95 & 11 & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item A factor with $a$ levels has $a - 1$ degrees of freedom, and an interaction has $(a-1)(b-1)$.
+\item Every $F$ divides by the same residual mean square.
+\item Interval for the interaction: $4 \pm 2.66$, from 1.3 to 6.7 tonnes per hectare.
+\item \textbf{Read the table from the bottom:} first the interaction, then the main effects.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Simple Effects}
+When an interaction is present, report the effect of one factor at each level of the other. These are \textbf{simple effects}.
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Effect of fertiliser} & \textbf{Estimate} & \textbf{95\% interval}\\
+\midrule
+With low water & 1.0 & $-0.9$ to 2.9\\
+With high water & 5.0 & 3.1 to 6.9\\
+Averaged over both (main effect) & 3.0 & 1.7 to 4.3\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Half-width of a simple effect: $t^{*}_8\sqrt{1.0\,(1/3+1/3)} = 2.306\cdot 0.816 = 1.88$.
+\item With low water the data do not settle whether fertiliser helps.
+\item ``Significant at high water, not significant at low water'' is not yet evidence of an interaction. The interval for the \emph{difference} of 4 is that evidence.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Interaction Depends on the Scale}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+Mean number of bacteria colonies:
+\vspace{0.5em}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrr}
+\toprule
+& \textbf{No sugar} & \textbf{Sugar}\\
+\midrule
+Cool & 10 & 20\\
+Warm & 30 & 60\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.4em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item As differences: $+10$ and $+30$. They interact.
+\item As ratios: $\times 2$ and $\times 2$. They do not.
+\end{itemize}
+\column{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{images/blocks-randomisation/log_scale.pdf}
+
+{\scriptsize The same four constructed means on two scales.\par}
+\end{columns}
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item For growth, concentration and counts, effects often multiply. The logarithm turns them into sums.
+\item A crossing interaction remains on every increasing scale. An interaction that only changes size may disappear.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Two Factors in Software}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+
+trial = pd.DataFrame({
+    "water": ["low"] * 6 + ["high"] * 6,
+    "fertiliser": (["none"] * 3 + ["added"] * 3) * 2,
+    "crop": [3, 4, 5, 4, 5, 6, 5, 6, 7, 10, 11, 12]})
+model = smf.ols("crop ~ C(water) * C(fertiliser)", data=trial).fit()
+print(anova_lm(model)[["df", "sum_sq", "F"]].round(1))
+#                          df  sum_sq     F
+# C(water)                1.0    48.0  48.0
+# C(fertiliser)           1.0    27.0  27.0
+# C(water):C(fertiliser)  1.0    12.0  12.0
+# Residual                8.0     8.0   NaN
+\end{lstlisting}
+\begin{itemize}
+\item \texttt{A * B} means both main effects \emph{and} the interaction. \texttt{A + B} leaves the interaction out.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Unequal Cell Sizes}
+Suppose three plots are lost: values 3 and 4 from ``low, none'' and 12 from ``high, added''. Fit both main effects only:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Order in the formula} & $F$ \textbf{for fertiliser} & $p$\\
+\midrule
+fertiliser entered first & 2.0 & 0.205\\
+fertiliser entered after water & 6.5 & 0.044\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item With unequal cells, the factors overlap. Part of the variation can be credited to either of them.
+\item \texttt{anova\_lm} credits the factors in the order of the formula by default. Each later factor is adjusted for the earlier ones.
+\item For balanced data the order makes no difference.
+\end{itemize}
+\takeaway{Plan for balance. If units are lost, report why, and how the table was computed.}
+\end{frame}

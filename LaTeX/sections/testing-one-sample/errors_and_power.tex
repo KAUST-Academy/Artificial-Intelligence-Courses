@@ -1,0 +1,132 @@
+\section{Error Types and Statistical Power}
+
+\begin{frame}{The Two Types of Decision Error}
+    Any rule that decides whether to reject $H_0$ can err in two distinct ways:
+    \begin{center}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Decision & $H_0$ is true & $H_1$ is true \\
+            \midrule
+            Reject $H_0$ & \textbf{Type I error} (false positive), prob.\ $\alpha$ & Correct detection (\textbf{Power}), prob.\ $1 - \beta$ \\
+            Fail to reject $H_0$ & Correct retention, prob.\ $1 - \alpha$ & \textbf{Type II error} (false negative), prob.\ $\beta$ \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Significance level $\alpha = \mathbb{P}(\text{reject } H_0 \mid H_0)$:} fixed by the analyst before running the test.
+        \item \textbf{Type II error $\beta(\theta_1) = \mathbb{P}(\text{fail to reject } H_0 \mid \theta = \theta_1)$:} depends on the true effect size $\theta_1$.
+        \item \textbf{Power $1 - \beta(\theta_1) = \mathbb{P}(\text{reject } H_0 \mid \theta = \theta_1)$:} probability of detecting a real effect of size $\theta_1$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Visualising $\alpha$, $\beta$ and Power Together}
+    \centering
+    \includegraphics[width=0.90\linewidth,height=0.60\textheight,keepaspectratio]{images/testing-one-sample/errors_and_power.pdf}\\[0.2em]
+    {\scriptsize One-sided test of $H_0: \mu = 50$ against $H_1: \mu > 50$ with $\sigma = 10$, $n = 25$ ($\mathrm{SE} = 2$) and $\alpha = 0.05$.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Moving the cut-off $c$ right shrinks $\alpha$ (red) but enlarges $\beta$ (orange) and lowers power (green).
+        \item Increasing $n$ narrows \emph{both} curves simultaneously, shrinking $\beta$ without raising $\alpha$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Computing Cut-Off and Power}
+    Test $H_0: \mu = 50$ against $H_1: \mu > 50$ with known $\sigma = 10$, sample size $n = 25$ and $\alpha = 0.05$.
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Standard error:} $\operatorname{SE}(\bar{X}) = \sigma/\sqrt{n} = 10/\sqrt{25} = 2.0$.
+        \item \textbf{Cut-off on the $\bar{x}$ scale:} since $z_{0.05} = 1.6449$, reject $H_0$ when
+        \[
+            \bar{x} \geq c = 50 + 1.6449 \times 2.0 = 53.29 .
+        \]
+        \item \textbf{Power when the true mean is $\mu_1 = 54$:}
+        \[
+            \text{Power}(54) = \mathbb{P}_{\mu=54}(\bar{X} \geq 53.29)
+            = \mathbb{P}\!\left(Z \geq \frac{53.29 - 54}{2.0}\right)
+            = \mathbb{P}(Z \geq -0.355) = 0.639 \approx 0.64 .
+        \]
+        \item \textbf{Type II error at $\mu_1 = 54$:} $\beta = 1 - 0.639 = 0.361$ (more than a one-in-three chance of missing a real 4-unit shift).
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Worked Example: Sample Size for 80\% Power}
+    How many observations are needed to raise power at $\mu_1 = 54$ from $0.64$ to $0.80$ ($\beta = 0.20$)?
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Requiring $\mathbb{P}_{\mu_1}(\bar{X} \geq \mu_0 + z_\alpha \sigma/\sqrt{n}) \geq 1 - \beta$ gives
+        \[
+            \frac{\mu_0 + z_\alpha \sigma/\sqrt{n} - \mu_1}{\sigma/\sqrt{n}} \leq -z_\beta
+            \implies
+            n \geq \left(\frac{(z_\alpha + z_\beta)\,\sigma}{\mu_1 - \mu_0}\right)^2 .
+        \]
+        \item Plugging in $z_{0.05} = 1.6449$, $z_{0.20} = 0.8416$, $\sigma = 10$ and $\mu_1 - \mu_0 = 4$:
+        \[
+            n \geq \left(\frac{(1.6449 + 0.8416) \times 10}{4}\right)^2 = (6.216)^2 = 38.64 \implies n = 39 .
+        \]
+        \item For a \textbf{two-sided} test at $\alpha = 0.05$, replace $z_{0.05} = 1.645$ with $z_{0.025} = 1.960$:
+        \[
+            n \geq \left(\frac{(1.960 + 0.8416) \times 10}{4}\right)^2 = 49.06 \implies n = 50 .
+        \]
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Power Curves Across Sample Sizes}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.58\textheight,keepaspectratio]{images/testing-one-sample/power_curves.pdf}\\[0.2em]
+    {\scriptsize Power $\mathbb{P}(\text{reject } H_0 \mid \mu)$ for the one-sided test of $\mu_0 = 50$ ($\sigma = 10$, $\alpha = 0.05$) at four sample sizes.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item At $\mu = 50$ ($H_0$ true), every curve starts at $\alpha = 0.05$.
+        \item At $\mu = 54$, $n = 25$ sits at $0.64$ (blue dot) while $n = 39$ crosses the $0.80$ target (red dot).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Four Levers of Statistical Power}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+            Lever & Direction that increases power & Practical control \\
+            \midrule
+            Sample size $n$ & Larger $n$ ($\mathrm{SE} \propto 1/\sqrt{n}$) & Primary design lever before collection \\
+            Effect size $|\mu_1 - \mu_0|$ & Larger true difference & Set by the smallest effect worth detecting \\
+            Noise $\sigma$ & Smaller measurement spread & Better instruments, cleaner protocol, blocking \\
+            Significance level $\alpha$ & Larger $\alpha$ (easier to reject) & Raises Type I error; rarely raised above $0.05$ \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \caveat{Power analysis belongs \emph{before} data collection. Plugging the observed estimate $\bar{x}$ back into a post-hoc power formula adds no new information beyond the $p$-value.}
+\end{frame}
+
+\begin{frame}{Why Underpowered Studies Mislead Twice}
+    Running a study with $30\%$ power causes two opposite distortions:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Most real effects are missed:} $70\%$ of genuine effects fail to cross $p < 0.05$, wasting data and inviting false ``no effect'' summaries.
+        \item \textbf{Winner's curse (exaggeration):} when an underpowered study \emph{does} cross $p < 0.05$, it can do so only when sampling noise happened to push the estimate far above the true effect.
+        \item \textbf{Higher false-positive share:} among all results with $p < 0.05$, lower power shrinks the numerator of true positives while false positives remain fixed at $\alpha$.
+    \end{enumerate}
+    \takeaway{An underpowered study is unreliable whether it rejects $H_0$ or fails to reject it.}
+\end{frame}
+
+\begin{frame}{Choosing the Minimum Detectable Effect Before Testing}
+    Power calculations always require specifying an alternative $\mu_1$ (or effect size $\delta = |\mu_1 - \mu_0|/\sigma$). How should you pick it?
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Anchor on domain impact:} ask what smallest shift would actually change an engineering or clinical decision (for example, $2$ ms latency or $2$ mmHg blood pressure).
+        \item \textbf{Avoid guessing optimistically:} powering only for a huge effect leaves realistic, useful improvements undetected.
+        \item \textbf{Check sensitivity:} compute required $n$ across a range of plausible $\sigma$ and $\delta$ values (a power table or curve) before locking the budget.
+    \end{enumerate}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Halving the minimum detectable effect $\delta$ multiplies the required sample size by \textbf{four} ($n \propto 1/\delta^2$), the same inverse-square law as confidence interval width.
+    \end{itemize}
+\end{frame}

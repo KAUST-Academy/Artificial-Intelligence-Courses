@@ -1,0 +1,113 @@
+\section{Intervals and Tests}
+
+\begin{frame}{An Interval for the Slope}
+\[
+b_1 \pm t^{*}_{n-2}\,\operatorname{SE}(b_1)
+\]
+\examplebox{Five points}{$0.6 \pm 3.182 \times 0.283 = 0.6 \pm 0.90$, so the 95\% interval runs from $-0.30$ to $1.50$.}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The data are compatible with a slight fall, with no relation, and with a rise of 1.5 per unit of $x$.
+\item The sample is small, so the interval is wide. This is the main message, and the value 0.6 alone hides it.
+\item Give the unit: ``0.6 tonnes per hectare for each extra unit of fertiliser''.
+\end{itemize}
+\vspace{0.2em}
+\takeaway{Write the slope with its interval and unit first. The test comes afterwards.}
+\end{frame}
+
+\begin{frame}{Testing a Slope of Zero}
+$H_0\colon \beta_1 = 0$ says that the mean of $Y$ does not change with $x$ along a line.
+\[
+t = \frac{b_1 - 0}{\operatorname{SE}(b_1)} = \frac{0.6}{0.283} = 2.12,
+\qquad \text{df} = 3, \qquad p = 0.124
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item With a slope of zero, a value at least this far from 0 would appear in about 12 of 100 samples.
+\item The evidence against $H_0$ is weak. It is not evidence \emph{for} a flat line: the interval includes 1.5 as well.
+\item Another value can be tested in the same way. Against $\beta_1 = 1$: $t = (0.6 - 1)/0.283 = -1.41$, df = 3, $p = 0.25$.
+\end{itemize}
+\vspace{0.2em}
+\caveat{The test asks about a \emph{straight} trend. A perfect U-shape can have a slope of zero.}
+\end{frame}
+
+\begin{frame}{What More Data Would Do}
+Suppose each of the five points had been measured twice, with the same slope and $s$:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+& \textbf{5 points} & \textbf{10 points}\\
+\midrule
+$S_{xx}$ & 10 & 20\\
+Standard error & 0.283 & 0.200\\
+Degrees of freedom & 3 & 8\\
+95\% interval & $-0.30$ to 1.50 & 0.14 to 1.06\\
+$t$ and $p$ & 2.12, \ 0.124 & 3.00, \ 0.017\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The estimate is the same. Only the uncertainty changes.
+\item A large $p$-value from a small study mostly reports the size of the study.
+\item The second measurement must be a new, independent case, and not a copied row.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Intercept}
+\[
+\operatorname{SE}(b_0) = s\sqrt{\frac1n + \frac{\bar x^2}{S_{xx}}}
+= 0.894\sqrt{\frac15 + \frac{9}{10}} = 0.938
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item 95\% interval: $2.2 \pm 3.182 \times 0.938$, from $-0.79$ to $5.19$.
+\item The intercept is the mean response at $x = 0$. It is less precise when 0 lies far from the data.
+\item Often nobody has $x = 0$, as with the weight of a car. Then the intercept only fixes the height of the line.
+\item Subtracting the mean from $x$ gives a useful intercept: the mean response at an average $x$. The slope stays the same.
+\item Keep the intercept even if its interval includes 0. A line forced through the origin has another slope.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Analysis of Variance for a Line}
+\[
+\underbrace{\sum(y_i - \bar y)^2}_{6.0} \;=\; \underbrace{\sum(\hat y_i - \bar y)^2}_{3.6} \;+\; \underbrace{\sum(y_i - \hat y_i)^2}_{2.4}
+\]
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Source} & \textbf{SS} & \textbf{df} & \textbf{MS} & $F$ & $p$\\
+\midrule
+Line & 3.6 & 1 & 3.6 & 4.50 & 0.124\\
+Residual & 2.4 & 3 & 0.8 & &\\
+\midrule
+Total & 6.0 & 4 & & &\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item $F = 4.50 = 2.12^2 = t^2$. With one predictor both tests are the same test.
+\item The $F$ form is useful because it extends to several coefficients at once.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Same Analysis in Software}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.formula.api as smf
+
+points = pd.DataFrame({"x": [1, 2, 3, 4, 5], "y": [2, 4, 5, 4, 5]})
+fit = smf.ols("y ~ x", data=points).fit()
+table = pd.DataFrame({"estimate": fit.params, "se": fit.bse, "t": fit.tvalues,
+                      "p": fit.pvalues}).join(fit.conf_int())
+print(table.round(3).to_string())
+print(f"s = {fit.scale ** 0.5:.3f}, df = {fit.df_resid:.0f}, R2 = {fit.rsquared:.2f}")
+#            estimate     se      t      p      0      1
+# Intercept       2.2  0.938  2.345  0.101 -0.785  5.185
+# x               0.6  0.283  2.121  0.124 -0.300  1.500
+# s = 0.894, df = 3, R2 = 0.60
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \texttt{conf\_int} returns the 95\% limits in columns 0 and 1.
+\item Software prints the row for the intercept first. In most studies the slope row carries the question.
+\end{itemize}
+\end{frame}

@@ -1,0 +1,131 @@
+\section{Maximum Likelihood for Four Models}
+
+\begin{frame}{The Method in Four Steps}
+The \textbf{maximum likelihood estimate} $\hat\theta$ is the parameter value with the largest likelihood.
+\begin{enumerate}\setlength\itemsep{0.5em}
+\item Write $\ell(\theta) = \sum_i \log f(x_i;\theta)$, and keep the terms that contain $\theta$.
+\item Solve $\ell'(\theta) = 0$.
+\item Check that the solution is a maximum: $\ell''(\theta) < 0$, or compare values on both sides.
+\item Check the ends of the allowed range. The largest value may be there.
+\end{enumerate}
+\vspace{0.2em}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item An \textbf{estimator} is the rule, such as ``the share of successes''. An \textbf{estimate} is its value for one sample.
+\item If $\hat\theta$ maximises the likelihood, then $g(\hat\theta)$ is the maximum likelihood estimate of $g(\theta)$. An estimated rate of 0.25 per minute gives an estimated mean wait of $1/0.25 = 4$ minutes.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Bernoulli: The Share of Successes}
+With $s$ successes in $n$ independent trials, $0 < s < n$:
+\begin{align*}
+\ell(p) &= s \log p + (n - s)\log(1 - p),\\[2pt]
+\ell'(p) &= \frac{s}{p} - \frac{n - s}{1 - p} = 0
+\quad\Longrightarrow\quad s(1 - p) = (n - s)\,p
+\quad\Longrightarrow\quad \hat p = \frac{s}{n} .
+\end{align*}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Second derivative: $\ell''(p) = -\dfrac{s}{p^2} - \dfrac{n-s}{(1-p)^2} < 0$, so this is a maximum.
+\item For 7 successes in 10 trials, $\hat p = 0.7$.
+\item Likelihood has found the estimate we would have chosen anyway. Its value is that the same steps work where intuition has no answer.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Poisson: The Mean Count}
+For counts $x_1, \dots, x_n$ with $\sum_i x_i > 0$ and mean $\lambda$:
+\begin{align*}
+\ell(\lambda) &= \sum_i \left(x_i \log\lambda - \lambda - \log x_i!\right) = \Big(\sum_i x_i\Big)\log\lambda - n\lambda + \text{constant},\\[2pt]
+\ell'(\lambda) &= \frac{\sum_i x_i}{\lambda} - n = 0
+\quad\Longrightarrow\quad \hat\lambda = \bar x .
+\end{align*}
+\examplebox{{Faults on six days: 3, 1, 4, 2, 0, 2}}{
+$\sum x_i = 12$ and $n = 6$, so $\hat\lambda = 2$ faults per day.\\
+Without the constant: $\ell(1) = -6.00$, \ $\ell(2) = 12\log 2 - 12 = -3.68$, \ $\ell(3) = -4.82$.}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item The likelihood uses the data only through their sum. The order of the days plays no role.
+\item The sample variance is 2.0 here, as a Poisson model expects. Six days are a weak check.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Exponential: One over the Mean}
+For waits $x_1, \dots, x_n$ with density $\lambda e^{-\lambda x}$:
+\begin{align*}
+\ell(\lambda) &= \sum_i \left(\log\lambda - \lambda x_i\right) = n\log\lambda - \lambda\sum_i x_i,\\[2pt]
+\ell'(\lambda) &= \frac{n}{\lambda} - \sum_i x_i = 0
+\quad\Longrightarrow\quad \hat\lambda = \frac{n}{\sum_i x_i} = \frac{1}{\bar x} .
+\end{align*}
+\examplebox{{Five waits: 2, 5, 1, 8, 4 minutes}}{
+$\sum x_i = 20$, mean 4 minutes, so $\hat\lambda = 5/20 = 0.25$ per minute.\\
+Maximum: $\ell(0.25) = 5\log 0.25 - 0.25 \cdot 20 = -6.93 - 5 = -11.93$.}
+\begin{itemize}
+\item The model also says something testable: its standard deviation equals its mean. Here $s = 2.74$ against a mean of 4, and five values cannot settle the matter.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Comparing Other Rates to the Maximum}
+\centering
+\includegraphics[width=0.82\textwidth,height=0.42\textheight,keepaspectratio]{images/inference-distributions-likelihood/likelihood_rate.pdf}
+
+\vspace{0.2em}
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Rate $\lambda$ per minute} & 0.15 & 0.25 & 0.40\\
+\midrule
+$\ell(\lambda) = 5\log\lambda - 20\lambda$ & $-12.49$ & $-11.93$ & $-12.58$\\
+Likelihood relative to the maximum & 0.57 & 1.00 & 0.52\\
+\bottomrule
+\end{tabular}
+\normalsize
+\begin{itemize}\setlength\itemsep{0.3em}
+\item A difference of log-likelihoods is the logarithm of a ratio: $e^{-12.486 - (-11.931)} = 0.57$.
+\item Mean waits of 6.7 and 2.5 minutes both remain plausible after five customers.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Normal: Two Parameters at Once}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\[
+\ell(\mu,\sigma) = -n\log\sigma - \frac{1}{2\sigma^2}\sum_i (x_i - \mu)^2 + \text{constant}
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+\item For any fixed $\sigma$, the best $\mu$ makes $\sum_i (x_i-\mu)^2$ smallest: $\hat\mu = \bar x$.
+\item Put $\hat\mu$ in, and set the derivative in $\sigma$ to zero:
+\[
+-\frac{n}{\sigma} + \frac{\sum_i (x_i - \bar x)^2}{\sigma^3} = 0
+\ \Rightarrow\ 
+\hat\sigma^2 = \frac{1}{n}\sum_i (x_i-\bar x)^2 .
+\]
+\item For 4, 6, 8, 10: $\hat\mu = 7$ and $\hat\sigma^2 = 20/4 = 5$.
+\end{itemize}
+\column{0.41\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/inference-distributions-likelihood/normal_likelihood.pdf}
+
+{\scriptsize Curves of equal log-likelihood for 4, 6, 8, 10.\par}
+\end{columns}
+\caveat{The divisor is $n$. The usual $s^2 = 20/3 = 6.67$ divides by $n - 1$, and it is correct on average.}
+\end{frame}
+
+\begin{frame}[fragile]{Maximising by Computer}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy import optimize, stats
+
+waits = np.array([2, 5, 1, 8, 4])
+
+def minus_loglik(rate):
+    return -stats.expon.logpdf(waits, scale=1 / rate).sum()
+
+best = optimize.minimize_scalar(minus_loglik, bounds=(0.01, 2), method="bounded")
+print(round(best.x, 3), round(-best.fun, 2))     # 0.25 -11.93
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Optimisers minimise, so the program uses \emph{minus} the log-likelihood.
+\item \texttt{logpdf} returns logarithms directly, which avoids products that are too small to store.
+\item The bounds keep the search inside the allowed range. A rate must be positive.
+\item For many models no formula exists. The program stays the same, apart from one line.
+\item Test the program on a case with a known answer, as done here.
+\end{itemize}
+\end{frame}

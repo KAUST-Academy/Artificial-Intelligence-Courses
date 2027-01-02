@@ -1,0 +1,179 @@
+\section{Planning the Sample Size}
+
+\begin{frame}{Four Linked Quantities}
+For a two-group study, four quantities are tied together. Fix three, and the fourth follows.
+\begin{enumerate}\setlength\itemsep{0.45em}
+\item the smallest true difference $\Delta$ that we want to detect,
+\item the spread $\sigma$ of single values,
+\item the significance level $\alpha$ and the power $1-\beta$,
+\item the number $n$ of units per group.
+\end{enumerate}
+With equal groups and the normal approximation:
+\[
+n = \frac{2\,(z_{1-\alpha/2} + z_{1-\beta})^2\,\sigma^2}{\Delta^2}
+  = \frac{2\,(1.96 + 0.84)^2}{d^2}, \qquad d = \frac{\Delta}{\sigma} .
+\]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The factor 2 appears because both means are uncertain.
+\item For $\alpha = 0.05$ and 80 percent power the numerator is $15.7$, so $n \approx 16/d^2$ is a useful rule.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Where the Formula Comes From}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The standard error of the difference is $\operatorname{SE} = \sigma\sqrt{2/n}$.
+\item We reject $H_0$ when $\hat\Delta$ exceeds $1.96\,\operatorname{SE}$.
+\item If the true difference is $\Delta$, then $\hat\Delta$ varies around $\Delta$. It passes the cut-off with probability 0.80 when $\Delta$ lies $0.84\,\operatorname{SE}$ above that cut-off.
+\end{itemize}
+\[
+\Delta = (1.96 + 0.84)\,\operatorname{SE} = 2.80\,\sigma\sqrt{\frac2n}
+\quad\Longrightarrow\quad
+n = \frac{2\cdot 2.80^2\,\sigma^2}{\Delta^2} .
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The chance of a significant result in the wrong direction is tiny, and the formula ignores it.
+\item Half the difference needs four times the units.
+\end{itemize}
+\takeaway{For 80 percent power, the true difference must be 2.8 standard errors away from zero.}
+\end{frame}
+
+\begin{frame}{Worked Example: Half a Standard Deviation}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+Detect $d = 0.5$ with power 0.80 at $\alpha = 0.05$:
+\[
+n = \frac{15.70}{0.25} = 62.8 .
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Round up: 63 per group.
+\item The exact calculation with the $t$ distribution gives $63.8$, so \textbf{64 per group}, 128 in total.
+\item Power 0.90 needs 86 per group.
+\item If 10 percent of units are likely to be lost, start with $64/0.9 = 71.1$, so 72 per group.
+\end{itemize}
+\column{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{images/comparing-two-populations/sample_size.pdf}
+
+{\scriptsize Exact values for equal groups, two-sided test at 0.05. The vertical scale is logarithmic.\par}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Unequal Groups}
+For equal variances, the precision depends on $1/n_1 + 1/n_2$. With 128 units in total and $d = 0.5$:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Split} & 64 + 64 & 48 + 80 & 32 + 96 & 16 + 112\\
+\midrule
+$\sqrt{1/n_1 + 1/n_2}$ & 0.177 & 0.183 & 0.204 & 0.267\\
+Power & 0.80 & 0.78 & 0.68 & 0.46\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item A moderate imbalance costs little. An extreme one wastes most of the larger group.
+\item With equal spread, the equal split is best for a fixed total.
+\item If one group is more variable, give it more units: the best ratio is $n_1/n_2 = \sigma_1/\sigma_2$.
+\item For the concrete mixes, extra samples should come from mix B.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Planning a Paired Study}
+The number of pairs depends on the spread $\sigma_D$ of the \emph{differences}:
+\[
+n_{\text{pairs}} \approx \frac{(1.96 + 0.84)^2\,\sigma_D^2}{\Delta^2},
+\qquad \sigma_D^2 = 2\sigma^2(1-\rho).
+\]
+For a change of half a standard deviation, $\Delta = 0.5\,\sigma$, with exact $t$ calculations:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Correlation $\rho$} & 0 & 0.5 & 0.8 & 0.9\\
+\midrule
+Pairs needed & 65 & 34 & 15 & 9\\
+Measurements & 130 & 68 & 30 & 18\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Two independent groups need 128 measurements, each on a different unit.
+\item A small pilot study can supply $\sigma_D$. Its estimate is rough, so plan with a margin.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Sample Size in Software}
+\begin{lstlisting}[style=py]
+from math import ceil
+from statsmodels.stats.power import TTestIndPower, TTestPower
+
+two_groups = TTestIndPower()
+n = two_groups.solve_power(effect_size=0.5, power=0.80, alpha=0.05)
+print(f"per group: {n:.1f}, rounded up {ceil(n)}")
+print(f"power with 30 per group: {two_groups.power(0.5, 30, 0.05):.2f}")
+
+pairs = TTestPower().solve_power(effect_size=0.5, power=0.80, alpha=0.05)
+print(f"pairs: {pairs:.1f}, rounded up {ceil(pairs)}")
+# per group: 63.8, rounded up 64
+# power with 30 per group: 0.48
+# pairs: 33.4, rounded up 34
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item Leave out exactly one quantity. The function solves for that one.
+\item For pairs, \texttt{effect\_size} is the change divided by the spread of the \emph{differences}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Traps in Planning}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{Using the effect you hope for.} Plan for the smallest effect that matters. A large hoped-for effect gives a small study that cannot see a realistic one.
+\item \textbf{Trusting a published effect.} Significant results from small studies tend to overstate the effect.
+\item \textbf{Power after the fact.} Computing power from the observed effect adds nothing. It is a function of the $p$-value. Report the interval.
+\item \textbf{Counting rows.} The $n$ in the formula counts independent units.
+\item \textbf{Adding units until $p < 0.05$.} Repeated looks raise the false alarm rate. Fix $n$ first.
+\end{itemize}
+\src{On power computed after the study: J. M. Hoenig and D. M. Heisey, ``The Abuse of Power: The Pervasive Fallacy of Power Calculations for Data Analysis'', The American Statistician 55(1), 19--24, 2001.}
+\end{frame}
+
+\begin{frame}{Choosing the Method}
+\centering
+\begin{tikzpicture}[font=\small, box/.style={draw=KAUSTblue, rounded corners=2pt, align=center, minimum height=0.95cm, text width=3.3cm, fill=KAUSTblue!6},
+  res/.style={box, draw=KAUSTcyan!70!black, fill=KAUSTcyan!10}, arr/.style={-{Stealth[length=2mm]}, thick, gray}]
+\node[box] (q) at (0,0) {Does each value have a partner?};
+\node[box] (d) at (-4,-1.9) {Plot the differences};
+\node[box] (g) at (4,-1.9) {Plot each group};
+\node[res] (p) at (-4,-3.8) {Paired $t$\\ interval and test};
+\node[res] (w) at (4,-3.8) {Welch $t$\\ interval and test};
+\node[box, draw=KAred!75!black, fill=KAred!6] (x) at (0,-3.8) {Small $n$ with outliers or skew: log scale, permutation test};
+\draw[arr] (q) -| node[pos=0.25, above] {yes} (d);
+\draw[arr] (q) -| node[pos=0.25, above] {no} (g);
+\draw[arr] (d) -- (p);
+\draw[arr] (g) -- (w);
+\draw[arr] (d) -- (x);
+\draw[arr] (g) -- (x);
+\end{tikzpicture}
+
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item First check that the units are independent. None of these paths repairs dependence.
+\item Choose the path from the design and the plots, before looking at any $p$-value.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reporting a Comparison}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{0.36\textwidth}p{0.56\textwidth}}
+\toprule
+\textbf{Weak} & \textbf{Better}\\
+\midrule
+``Mix A is significantly better ($p < 0.05$).'' & ``Mix A was stronger by 4.0 MPa (95\% interval 0.4 to 7.6; Welch $t = 2.45$, 11.3 df, $p = 0.032$; 6 and 10 samples).''\\
+``The adjustment works.'' & ``Output rose by 4.0 units on average (95\% interval 3.1 to 4.9; paired $t = 12.65$, 4 df, $p = 0.0002$; 5 machines, no comparison group).''\\
+``There is no difference.'' & ``The data do not settle the question: difference 1.2 MPa, 95\% interval $-2.8$ to $5.2$.''\\
+\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{Estimate, interval, test name, statistic, degrees of freedom, $p$-value, sample sizes, and the main limit of the design.}
+\end{frame}

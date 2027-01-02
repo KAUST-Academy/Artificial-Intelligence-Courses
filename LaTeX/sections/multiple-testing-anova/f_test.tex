@@ -1,0 +1,157 @@
+\section{The F-Test}
+
+\begin{frame}{Mean Squares and Degrees of Freedom}
+With $N$ values in $k$ groups, divide each sum of squares by its degrees of freedom:
+\[
+\mathrm{MS}_{\text{between}} = \frac{\mathrm{SS}_{\text{between}}}{k-1},
+\qquad
+\mathrm{MS}_{\text{within}} = \frac{\mathrm{SS}_{\text{within}}}{N-k},
+\qquad
+F = \frac{\mathrm{MS}_{\text{between}}}{\mathrm{MS}_{\text{within}}} .
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item $\mathrm{MS}_{\text{within}}$ estimates $\sigma^2$, whether the means differ or not. It is the pooled variance for $k$ groups.
+\item $\mathrm{MS}_{\text{between}}$ also estimates $\sigma^2$ \emph{if all means are equal}. If they differ, it is larger on average.
+\item So $F$ should be near 1 when $H_0$ holds, and above 1 when it does not.
+\item Under $H_0$ and the model, $F$ follows the $F$ distribution with $k-1$ and $N-k$ degrees of freedom.
+\end{itemize}
+\takeaway{Only large values of $F$ speak against $H_0$. The test uses the upper tail, and it covers differences in every direction.}
+\end{frame}
+
+\begin{frame}{Worked Example: the F-Test}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\[
+\mathrm{MS}_{\text{between}} = \frac{14}{2} = 7, \quad \mathrm{MS}_{\text{within}} = \frac66 = 1
+\]
+\[
+F = \frac71 = 7.0
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Degrees of freedom: 2 and 6.
+\item The 5 percent limit is $5.14$.
+\item Upper tail: $p = 0.027$.
+\item The data speak against three equal means.
+\item The test does not yet say which solution is better.
+\end{itemize}
+\column{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{images/multiple-testing-anova/f_distribution.pdf}
+
+{\scriptsize $F$ distribution under $H_0$. The red area beyond 7.0 is the $p$-value.\par}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Analysis of Variance Table}
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Source} & \textbf{SS} & \textbf{df} & \textbf{MS} & $F$ & $p$\\
+\midrule
+Solution (between) & 14 & 2 & 7.0 & 7.0 & 0.027\\
+Residual (within) & 6 & 6 & 1.0 & & \\
+\midrule
+Total & 20 & 8 & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Sums of squares add up, and so do degrees of freedom. Mean squares do not.
+\item The residual mean square is the variance estimate. Its root, $1.0$ cm, is the typical spread of plants in the same solution.
+\item The residual degrees of freedom tell how well $\sigma$ is known. Six is few.
+\item From the table alone you can rebuild $F$. You cannot rebuild the means, so always report them too.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Analysis of Variance in Software}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+
+plants = pd.DataFrame({"solution": list("AAABBBCCC"),
+                       "growth": [6, 8, 7, 9, 11, 10, 7, 9, 8]})
+model = smf.ols("growth ~ C(solution)", data=plants).fit()
+print(anova_lm(model).round(3))
+#               df  sum_sq  mean_sq    F  PR(>F)
+# C(solution)  2.0    14.0      7.0  7.0   0.027
+# Residual     6.0     6.0      1.0  NaN     NaN
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{C(...)} marks a column as a set of labels. Without it, numeric codes such as 1, 2, 3 are read as amounts, and a straight line is fitted.
+\item \texttt{scipy.stats.f\_oneway(a, b, c)} returns the same $F$ and $p$ without the table.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Two Groups: the t-Test Again}
+For solutions A and B only:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+& \textbf{Pooled $t$-test} & \textbf{Analysis of variance}\\
+\midrule
+Statistic & $t = -3.67$ & $F = 13.5$\\
+Degrees of freedom & 4 & 1 and 4\\
+$p$-value & 0.021 & 0.021\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item $F = t^2$: $3.674^2 = 13.5$. The two tests are the same test.
+\item Squaring removes the sign, so $F$ cannot show the direction.
+\item This link explains why the analysis of variance assumes equal variances: it extends the pooled test and not the Welch test.
+\end{itemize}
+\takeaway{The analysis of variance is the pooled $t$-test for more than two groups.}
+\end{frame}
+
+\begin{frame}{Report the Means First}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item An $F$ value says that means differ. Readers want to know by how much.
+\item Give each mean with an interval that uses the common spread:
+\[
+\bar y_i \pm t^{*}_{N-k}\sqrt{\frac{\mathrm{MS}_{\text{within}}}{n_i}} = \bar y_i \pm 2.447\cdot\frac{1.0}{\sqrt3} = \bar y_i \pm 1.41\ \text{cm}.
+\]
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Solution} & \textbf{Mean growth} & \textbf{95\% interval}\\
+\midrule
+A & 7.0 & 5.6 to 8.4\\
+B & 10.0 & 8.6 to 11.4\\
+C & 8.0 & 6.6 to 9.4\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item These intervals describe single means. They are not made for judging pairs, and they are not adjusted for three comparisons.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Planning the Group Size}
+Four groups, standard deviation 3, and a largest difference of 3 between two means. The power depends on the \emph{pattern} of the means:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{True means} & $n = 5$ & $n = 10$ & $n = 20$ & \textbf{$n$ for power 0.80}\\
+\midrule
+20, 20, 23, 23 & 0.35 & 0.71 & 0.97 & 12\\
+20, 20, 20, 23 & 0.27 & 0.57 & 0.90 & 16\\
+20, 21, 22, 23 & 0.21 & 0.44 & 0.79 & 21\\
+20, 21.5, 21.5, 23 & 0.19 & 0.40 & 0.74 & 23\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize Power of the $F$-test at 0.05 with $n$ units in each group.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Five units per group would miss most differences of one standard deviation.
+\item If the pattern is unknown, plan for the last row, the least favourable pattern.
+\item For a fixed total, fewer groups with more units often teach more.
+\end{itemize}
+\end{frame}

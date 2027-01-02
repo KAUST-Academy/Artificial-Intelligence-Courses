@@ -1,0 +1,85 @@
+\section{Sample Size Planning and Limits}
+
+\begin{frame}{Planning Sample Size for a Target Margin of Error}
+    Before collecting data, invert the margin-of-error formula to choose $n$ for a desired half-width $E$ at confidence $1 - \alpha$:
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Mean (known or pilot $\sigma$):} setting $z_{\alpha/2}\sigma/\sqrt{n} \leq E$ gives
+        \[
+            n \geq \left(\frac{z_{\alpha/2}\,\sigma}{E}\right)^2 .
+        \]
+        \item \textbf{Proportion (pilot $p^*$):} setting $z_{\alpha/2}\sqrt{p^*(1 - p^*)/n} \leq E$ gives
+        \[
+            n \geq \frac{z_{\alpha/2}^2\, p^*(1 - p^*)}{E^2} .
+        \]
+        \item Always \textbf{round up} to the next integer ($\lceil n \rceil$) so the achieved margin does not exceed $E$.
+        \item Because $p(1 - p) \leq 1/4$ with equality at $p = 0.5$, setting $p^* = 0.5$ yields a conservative upper bound when no pilot estimate is available.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The $1/\sqrt{n}$ Law of Precision}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.58\textheight,keepaspectratio]{images/estimators-confidence-intervals/margin_vs_n.pdf}\\[0.2em]
+    {\scriptsize Worst-case $95\%$ margin of error ($p = 0.5$) as a function of sample size $n$.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Achieving $\pm 10$ percentage points needs $n = 97$ ($\lceil 96.04 \rceil$); cutting the margin in half to $\pm 5$ points requires $4\times$ the sample ($n = 385$).
+        \item Cutting to one-third ($\pm 3.33$ percentage points) needs $9\times$ the sample ($n = 865$): precision has steep diminishing returns.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Planning Examples}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{1. Estimating mean latency}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Pilot standard deviation $\sigma \approx 12$ ms.
+            \item Target: $95\%$ CI half-width $E = 2$ ms.
+            \item Formula:
+            \[
+                n = \left(\frac{1.960 \times 12}{2}\right)^2 = 138.3 \implies n = 139 .
+            \]
+            \item Check with $t_{138,\,0.025} = 1.977$: $(1.977 \times 12 / 2)^2 = 140.7 \implies n = 141$.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{2. Estimating an error rate}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Target: $95\%$ margin $E = 0.03$ ($3$ percentage points).
+            \item Worst case ($p^* = 0.5$):
+            \[
+                n = \frac{1.960^2 \times 0.25}{0.03^2} = 1{,}067.1 \to 1{,}068 .
+            \]
+            \item With pilot $p^* = 0.10$:
+            \[
+                n = \frac{1.960^2 \times 0.09}{0.03^2} = 384.2 \to 385 .
+            \]
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{A credible pilot bound on $p$ or $\sigma$ can cut required data collection by more than half.}
+\end{frame}
+
+\begin{frame}{When Sample Size Formulas Underestimate Effort}
+    Three practical issues make naive sample-size formulas optimistic:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Pilot uncertainty:} if $\sigma$ is estimated from a tiny pilot study, the true $\sigma$ may be larger; plan with an upper confidence bound on $\sigma$ or add a $10\%$--$20\%$ buffer.
+        \item \textbf{Missing data and dropouts:} if $15\%$ of collected units fail quality checks, divide the required $n$ by $0.85$ before recruiting.
+        \item \textbf{Clustering and correlation:} $n$ dependent measurements carry less information than $n$ independent draws; effective sample size $n_{\mathrm{eff}}$ can be far smaller than the raw row count.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{What a Confidence Interval Does Not Protect Against}
+    Confidence intervals quantify \textbf{random sampling variation} under the assumed probability model. They do \emph{not} measure:
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Selection bias:} a non-random sample (for example, volunteers or convenience logs) produces a narrow interval centred on the wrong target.
+        \item \textbf{Measurement error:} a miscalibrated sensor shifts every reading by $+0.4$ V; larger $n$ narrows the interval around $\mu + 0.4$, not $\mu$.
+        \item \textbf{Model misspecification:} using an independent exponential model on clustered events yields artificially tight intervals with poor actual coverage.
+        \item \textbf{Data-dependent reporting:} computing twenty intervals and reporting only the most striking one destroys the $95\%$ guarantee.
+    \end{itemize}
+    \caveat{Large $n$ shrinks sampling variance to zero; it never removes systematic bias.}
+\end{frame}

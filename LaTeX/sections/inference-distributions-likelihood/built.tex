@@ -1,0 +1,228 @@
+\section{Distributions Built from Normal Variables}
+
+\begin{frame}{Why We Need More Than the Normal}
+For a mean we can use $Z = (\bar X - \mu)\,/\,(\sigma/\sqrt n)$, \emph{if} $\sigma$ is known. It rarely is.
+\begin{itemize}\setlength\itemsep{0.5em}
+\item We replace $\sigma$ by the sample standard deviation $S$, and $S$ is itself random.
+\item That leads to three questions, each with its own distribution:
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{ll}
+\toprule
+\textbf{Question} & \textbf{Distribution}\\
+\midrule
+How does a sample variance vary? & chi-square\\
+How does a mean vary when $\sigma$ is estimated? & $t$\\
+How does a ratio of two variances vary? & $F$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{All three are built from independent standard normal variables. Each new name is a recipe.}
+\end{frame}
+
+\begin{frame}{The Chi-Square Distribution}
+\textbf{Recipe.} Take $k$ independent standard normal variables, square them and add:
+\[
+Q = Z_1^2 + Z_2^2 + \dots + Z_k^2 \ \sim\ \chi^2_k , \qquad \mathbb{E}[Q] = k, \quad \operatorname{Var}(Q) = 2k .
+\]
+\centering
+\includegraphics[width=0.92\textwidth,height=0.4\textheight,keepaspectratio]{images/inference-distributions-likelihood/chi_square_build.pdf}
+
+{\scriptsize Bars: 50\,000 simulated sums. Red: the chi-square density.\par}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item The number of squares $k$ is called the \textbf{degrees of freedom}, df for short.
+\item Values are never negative. For small $k$ the shape is strongly right-skewed.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Where a Sample Variance Meets Chi-Square}
+For independent $X_1,\dots,X_n$ from $\mathcal{N}(\mu, \sigma^2)$:
+\[
+\frac{(n-1)S^2}{\sigma^2} = \sum_{i=1}^n \left(\frac{X_i - \bar X}{\sigma}\right)^2 \sim \chi^2_{n-1} .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item There are $n$ squares and only $n - 1$ degrees of freedom. The deviations $X_i - \bar X$ add to zero, so the last one is fixed by the others.
+\item \textbf{Small case.} For $n = 2$ the deviations are $d$ and $-d$: two squares, one free value.
+\item The mean of $\chi^2_{n-1}$ is $n - 1$. So $\mathbb{E}[S^2] = \sigma^2$, which explains the divisor $n - 1$.
+\item The result needs \emph{normal} data. For long-tailed data $S^2$ varies more than it says, however large $n$ is.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Checking Instrument Precision}
+A sensor should have standard deviation 0.25 mm. Nine readings of one part have $s = 0.40$ mm.
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{Estimate:} 0.40 mm, which is 1.6 times the stated value.
+\item \textbf{Statistic}, if the true value were 0.25:
+\[
+q = \frac{(n-1)s^2}{\sigma^2} = \frac{8 \cdot 0.16}{0.0625} = 20.48 \quad \text{on 8 degrees of freedom.}
+\]
+\item \textbf{Comparison:} $\chi^2_8$ has mean 8, and 95 percent of its values are below 15.5.
+\item \textbf{Tail area:} $\mathbb{P}(Q \geq 20.48) = 0.009$. A sensor with $\sigma = 0.25$ would give readings this spread out in about 9 of 1000 such sets.
+\item \textbf{Condition:} the readings are independent and close to normal. Check the quantile plot and the order of the readings.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The \texorpdfstring{$t$}{t} Distribution}
+\textbf{Recipe.} Take $Z \sim \mathcal{N}(0,1)$ and, independent of it, $Q \sim \chi^2_k$:
+\[
+T = \frac{Z}{\sqrt{Q/k}} \ \sim\ t_k .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The denominator is near 1 on average. Sometimes it is small, and then $T$ becomes large. This creates the longer tails.
+\item For a sample from a normal population, $\bar X$ and $S$ are independent. Put in $Z = (\bar X - \mu)\,/\,(\sigma/\sqrt n)$ and $Q = (n-1)S^2/\sigma^2$:
+\[
+T = \frac{(\bar X - \mu)\,/\,(\sigma/\sqrt n)}{\sqrt{S^2/\sigma^2}} = \frac{\bar X - \mu}{S/\sqrt n} \ \sim\ t_{n-1} .
+\]
+\item The unknown $\sigma$ cancels. Everything in $T$ except $\mu$ can be computed from the sample.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Price of Estimating the Standard Deviation}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.43\textheight,keepaspectratio]{images/inference-distributions-likelihood/estimated_sd.pdf}
+
+{\scriptsize Simulation: 100\,000 samples of five normal values. Left: with the true $\sigma$. Right: with $S$.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item With the true $\sigma$, 5.0 percent of the standardised means fall outside $\pm 1.96$.
+\item With $S$ it is 12.3 percent. The theory for $t_4$ gives 12.2 percent.
+\item To cover 95 percent with $t_4$, the limits must move out to $\pm 2.776$.
+\end{itemize}
+\takeaway{With five values, a normal table would more than double the rate of extreme results.}
+\end{frame}
+
+\begin{frame}{The \texorpdfstring{$t$}{t} Distribution Approaches the Normal}
+\centering
+\includegraphics[width=0.84\textwidth,height=0.43\textheight,keepaspectratio]{images/inference-distributions-likelihood/t_and_normal.pdf}
+
+\vspace{0.3em}
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+& $t_2$ & $t_5$ & $t_{30}$ & \textbf{normal}\\
+\midrule
+Area outside $\pm 2$ & 0.184 & 0.102 & 0.055 & 0.046\\
+Limit with area 0.025 to its right & 4.303 & 2.571 & 2.042 & 1.960\\
+\bottomrule
+\end{tabular}
+\normalsize
+\begin{itemize}\setlength\itemsep{0.3em}
+\item The centres look alike. The difference is in the tails, and the tails are what we use.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: A \texorpdfstring{$t$}{t} Statistic by Hand}
+Four independent measurements from a normal population: 4, 6, 8, 10.
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{Estimate:} $\bar x = 7$, with $s = \sqrt{20/3} = 2.58$.
+\item \textbf{Standard error}, estimated: $s/\sqrt n = 2.58/2 = 1.29$.
+\item \textbf{Distance} from a possible population mean of 5:
+\[
+t = \frac{7 - 5}{1.29} = 1.55 \quad \text{on } 4 - 1 = 3 \text{ degrees of freedom.}
+\]
+\item \textbf{Area to the right of 1.55:} 0.110 for $t_3$. The normal table would give 0.061, which overstates the evidence.
+\item \textbf{Limits} with area 0.025 on each side: $\pm 3.18$ for $t_3$.
+\end{itemize}
+\takeaway{The sample mean is 1.55 estimated standard errors above 5. For four values, that distance is not unusual.}
+\end{frame}
+
+\begin{frame}{The \texorpdfstring{$F$}{F} Distribution}
+\textbf{Recipe.} Take independent $U \sim \chi^2_m$ and $V \sim \chi^2_k$, divide each by its degrees of freedom, and form the ratio:
+\[
+F = \frac{U/m}{V/k} \ \sim\ F_{m,k} .
+\]
+\centering
+\includegraphics[width=0.9\textwidth,height=0.38\textheight,keepaspectratio]{images/inference-distributions-likelihood/f_build.pdf}
+
+{\scriptsize Bars: 50\,000 simulated values for $m = 2$ and $k = 6$. Red: the exact densities.\par}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item When both parts estimate the same variance, the ratio is usually near 1.
+\item The order matters: the upper 5 percent start at 5.14 for $F_{2,6}$ and at 19.33 for $F_{6,2}$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Comparing Two Variances}
+Two machines fill bags. Ten bags from machine 1 have $s_1 = 6$ g, and twelve bags from machine 2 have $s_2 = 4$ g.
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{Estimate:} the variance ratio is $s_1^2/s_2^2 = 36/16 = 2.25$.
+\item \textbf{Distribution}, if both machines had the same $\sigma$: $F$ on $10 - 1 = 9$ and $12 - 1 = 11$ degrees of freedom.
+\item \textbf{Comparison:} the middle 95 percent of $F_{9,11}$ lie between 0.26 and 3.59.
+\item \textbf{Reading:} a ratio of 2.25 is well inside this range. Equal variances remain plausible, and so do quite different ones, because ten and twelve bags are few.
+\end{itemize}
+\caveat{This comparison is sensitive to long tails. For bags with a few spilled fillings, a large ratio may reflect the tail and say little about the typical spread.}
+\end{frame}
+
+\begin{frame}{One Family, Four Recipes}
+\centering
+\begin{tikzpicture}[font=\small, box/.style={draw=KAUSTblue, rounded corners=2pt, fill=KAUSTblue!8, align=center, minimum width=3.3cm, minimum height=1.0cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, KAUSTblue}, lab/.style={font=\scriptsize, align=center}]
+\node[box] (z) at (0,0) {independent\\$Z_1, Z_2, \dots \sim \mathcal{N}(0,1)$};
+\node[box] (c) at (5.2,0) {$Q = \sum_{i=1}^{k} Z_i^2 \sim \chi^2_k$};
+\node[box] (t) at (2.6,-2.3) {$\dfrac{Z}{\sqrt{Q/k}} \sim t_k$};
+\node[box] (f) at (9.6,-2.3) {$\dfrac{U/m}{V/k} \sim F_{m,k}$};
+\draw[arr] (z) -- node[lab, above] {square\\and add} (c);
+\draw[arr] (z.south) -- node[lab, left=2pt] {numerator} (t.north west);
+\draw[arr] (c.south) -- node[lab, right=3pt, pos=0.35] {denominator} (t.north east);
+\draw[arr] (c.east) -- node[lab, above right=-1pt and 2pt] {two independent\\chi-squares} (f.north);
+\draw[arr] (t) -- node[lab, above] {square: $t_k^2 = F_{1,k}$} (f);
+\end{tikzpicture}
+
+\vspace{0.6em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Numerical check of the last arrow for $k = 8$: the limit of $t_8$ with area 0.025 on each side is 2.306, and $2.306^2 = 5.318$ is the 0.95 quantile of $F_{1,8}$.
+\item Every recipe says \emph{independent} and \emph{normal}. If one of the words fails, so does the name of the distribution.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Matching Each Statistic to Its Distribution}
+The data are independent values from normal populations.
+\begin{center}
+\renewcommand{\arraystretch}{1.75}
+\begin{tabular}{lll}
+\toprule
+\textbf{Statistic} & \textbf{Distribution} & \textbf{Degrees of freedom}\\
+\midrule
+$(\bar X - \mu)\,/\,(\sigma/\sqrt n)$, with $\sigma$ known & normal & none\\
+$(\bar X - \mu)\,/\,(S/\sqrt n)$ & $t$ & $n - 1$\\
+$(n-1)S^2/\sigma^2$ & chi-square & $n - 1$\\
+$S_1^2/S_2^2$ from two samples with equal $\sigma$ & $F$ & $n_1 - 1$ and $n_2 - 1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item A rule for the degrees of freedom: number of values minus number of estimated means.
+\item Two samples of 10 and 12 values give a variance ratio on 9 and 11 degrees of freedom.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Same Three Functions for Every Model}
+\begin{lstlisting}[style=py]
+from scipy import stats
+
+print(round(stats.norm.sf(182, loc=170, scale=8), 3))  # 0.067  taller than 182 cm
+print(round(stats.t.ppf(0.975, df=4), 3))              # 2.776  limit for five values
+print(round(stats.chi2.sf(20.48, df=8), 3))            # 0.009  nine readings of a sensor
+print(round(stats.f.ppf(0.95, dfn=2, dfd=6), 2))       # 5.14   upper 5 percent of F(2, 6)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \texttt{loc} and \texttt{scale} are $\mu$ and $\sigma$ for the normal model. Give the standard deviation, never the variance.
+\item \texttt{dfn} belongs to the numerator of $F$ and \texttt{dfd} to the denominator.
+\item For an area on \emph{both} sides of a symmetric model, double one side: \texttt{2 * stats.t.sf(2.0, df=5)} gives 0.102.
+\item Use \texttt{sf} for small areas to the right. \texttt{1 - cdf} loses digits when \texttt{cdf} is close to 1.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{When the Population Is Not Normal}
+\centering
+\includegraphics[width=0.78\textwidth,height=0.42\textheight,keepaspectratio]{images/inference-distributions-likelihood/mean_and_sd.pdf}
+
+{\scriptsize Simulation: 1500 samples of ten values in each panel; one point per sample.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item For normal data the sample mean and the sample standard deviation are unrelated. For skewed data they rise together, here with correlation 0.78.
+\item The $t$ recipe is then only approximate. It improves with $n$, because the mean becomes normal and $S$ settles near $\sigma$.
+\item The chi-square and $F$ results for variances do \emph{not} improve in this way.
+\end{itemize}
+\end{frame}

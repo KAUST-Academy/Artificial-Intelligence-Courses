@@ -1,0 +1,182 @@
+\section{The Least Squares Line}
+
+\begin{frame}{From Categorical Tables to a Quantitative Relationship}
+When both predictor $x$ and response $y$ are quantitative (for example, vehicle weight and fuel consumption, or study hours and exam score), we move from a table of counts to a scatterplot of pairs $(x_1, y_1), \dots, (x_n, y_n)$.
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Goal:} summarise how the average value of $y$ changes linearly with $x$ using a straight line:
+  \[
+  \hat{y}_i = b_0 + b_1 x_i.
+  \]
+  \item $b_0$ is the fitted \textbf{intercept} (predicted response at $x = 0$).
+  \item $b_1$ is the fitted \textbf{slope} (change in predicted response per one-unit increase in $x$).
+  \item Always inspect the scatterplot \emph{first}: fitting a line to a curved cloud gives a misleading summary.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Fitted Values and Residuals}
+For each observation $i = 1, \dots, n$:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item The \textbf{fitted value} is the point on the line directly above $x_i$: $\hat{y}_i = b_0 + b_1 x_i$.
+  \item The \textbf{residual} is the vertical gap from the line to the observed response:
+  \[
+  e_i = y_i - \hat{y}_i = y_i - (b_0 + b_1 x_i).
+  \]
+  \item Positive residual ($e_i > 0$): the observed point lies \emph{above} the line; negative residual ($e_i < 0$): it lies \emph{below}.
+  \item We measure vertical gaps because our aim is to explain or predict $y$ given $x$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Least Squares Criterion}
+Among all possible lines $(b_0, b_1)$, \textbf{ordinary least squares (OLS)} chooses the unique line that minimises the \textbf{residual sum of squares (RSS)}:
+\[
+\mathrm{RSS}(b_0, b_1) = \sum_{i=1}^{n} e_i^2 = \sum_{i=1}^{n} (y_i - b_0 - b_1 x_i)^2.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Why square the residuals instead of summing $e_i$? Positive and negative gaps would cancel, leaving infinitely many terrible lines with $\sum e_i = 0$.
+  \item Squaring makes $\mathrm{RSS}(b_0, b_1)$ a smooth, strictly convex bowl with one closed-form minimum, and penalises large errors heavily.
+  \item Because large residuals are squared, a single extreme point far from the line can pull the least squares fit strongly toward itself.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Deriving the Normal Equations}
+Set the partial derivatives of $\mathrm{RSS}(b_0, b_1) = \sum_{i=1}^n (y_i - b_0 - b_1 x_i)^2$ to zero:
+\begin{align*}
+\frac{\partial\,\mathrm{RSS}}{\partial b_0} &= -2\sum_{i=1}^{n} (y_i - b_0 - b_1 x_i) = 0
+  \quad\Longrightarrow\quad b_0 = \bar{y} - b_1 \bar{x},\\[4pt]
+\frac{\partial\,\mathrm{RSS}}{\partial b_1} &= -2\sum_{i=1}^{n} x_i(y_i - b_0 - b_1 x_i) = 0.
+\end{align*}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item The first equation guarantees that the least squares line \textbf{always passes through the mean point} $(\bar{x}, \bar{y})$.
+  \item Substituting $b_0 = \bar{y} - b_1\bar{x}$ into the second equation isolates the slope $b_1$ in one step.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Closed-Form Slope and Intercept}
+Define the centred sums of squares and cross-products:
+\[
+S_{xx} = \sum_{i=1}^{n} (x_i - \bar{x})^2, \qquad
+S_{xy} = \sum_{i=1}^{n} (x_i - \bar{x})(y_i - \bar{y}), \qquad
+S_{yy} = \sum_{i=1}^{n} (y_i - \bar{y})^2.
+\]
+Solving the normal equations gives
+\[
+b_1 = \frac{S_{xy}}{S_{xx}} = r\,\frac{s_y}{s_x}, \qquad
+b_0 = \bar{y} - b_1 \bar{x},
+\]
+where $r$ is the sample correlation and $s_x, s_y$ are the sample standard deviations.
+\begin{itemize}\setlength\itemsep{0.35em}
+  \item \textbf{Units check:} $b_1$ has units of ($y$-units per $x$-unit), while $b_0$ has the same units as $y$.
+  \item Requires $S_{xx} > 0$: if every observation shares the exact same $x$, no slope can be estimated.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Fitting a Line to Five Points}
+Consider the five points $(1, 2),\; (2, 4),\; (3, 5),\; (4, 4),\; (5, 5)$. Here $\bar{x} = 3$ and $\bar{y} = 4$.
+\begin{center}
+\renewcommand{\arraystretch}{1.22}
+\footnotesize
+\begin{tabular}{rrrrrrr}
+\toprule
+$x_i$ & $y_i$ & $x_i - \bar{x}$ & $y_i - \bar{y}$ & $(x_i - \bar{x})^2$ & $(x_i-\bar{x})(y_i-\bar{y})$ & $\hat{y}_i$ \; ($e_i$)\\
+\midrule
+1 & 2 & $-2$ & $-2$ & 4 & $+4$ & $2.8$ \; ($-0.8$)\\
+2 & 4 & $-1$ & $0$  & 1 & $0$  & $3.4$ \; ($+0.6$)\\
+3 & 5 & $0$  & $+1$ & 0 & $0$  & $4.0$ \; ($+1.0$)\\
+4 & 4 & $+1$ & $0$  & 1 & $0$  & $4.6$ \; ($-0.6$)\\
+5 & 5 & $+2$ & $+1$ & 4 & $+2$ & $5.2$ \; ($-0.2$)\\
+\midrule
+\textbf{Sum} & & $0$ & $0$ & $S_{xx} = 10$ & $S_{xy} = 6$ & $\sum e_i = 0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.25em}
+\[
+b_1 = \frac{6}{10} = \mathbf{0.6}, \qquad b_0 = 4 - 0.6(3) = \mathbf{2.2}, \qquad \hat{y} = 2.2 + 0.6x.
+\]
+\end{frame}
+
+\begin{frame}{Residuals as Vertical Distances From the Line}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.55\textheight,keepaspectratio]{images/two-way-tables-line/fig_ols_residuals.pdf}
+
+{\scriptsize Five points with fitted line $\hat{y} = 2.2 + 0.6x$, mean point $(3, 4)$, and vertical residuals $e_i = y_i - \hat{y}_i$.\par}
+\vspace{0.25em}
+\begin{itemize}
+  \item Squaring and summing the five red segments gives $\mathrm{RSS} = (-0.8)^2 + 0.6^2 + 1.0^2 + (-0.6)^2 + (-0.2)^2 = \mathbf{2.40}$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Residual Sum of Squares as the Slope Varies}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.54\textheight,keepaspectratio]{images/two-way-tables-line/fig_rss_curve.pdf}
+
+{\scriptsize $\mathrm{RSS}(b_1)$ for every line through $(3, 4)$ as candidate slope $b_1$ varies from $0$ to $1.2$.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Because $\mathrm{RSS}(b_1) = 2.40 + S_{xx}(b_1 - 0.6)^2 = 2.40 + 10(b_1 - 0.6)^2$, any departure from $0.6$ raises RSS quadratically.
+  \item Larger $S_{xx}$ (more spread in $x$) makes the bowl steeper, pinning down the slope more tightly.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Residual Variance and Algebraic Identities}
+The normal equations impose two exact identities on every least squares fit:
+\[
+\sum_{i=1}^{n} e_i = 0, \qquad \sum_{i=1}^{n} x_i e_i = 0.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Residual variance:} because two parameters ($b_0$ and $b_1$) were estimated from $n$ points, the unbiased estimate of noise variance has $n - 2$ degrees of freedom:
+  \[
+  s^2 = \frac{\mathrm{RSS}}{n - 2}, \qquad s = \sqrt{s^2} \;\text{ (residual standard error)}.
+  \]
+  \item For our five points: $s^2 = 2.40 / (5 - 2) = \mathbf{0.80}$, so $s = \sqrt{0.80} = 0.894$.
+  \item \textbf{Variance decomposition:} $S_{yy} = \sum (\hat{y}_i - \bar{y})^2 + \mathrm{RSS}$ ($6.0 = 3.6 + 2.4$), giving coefficient of determination $R^2 = 3.6 / 6.0 = 0.60 = r^2$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Regression to the Mean and Swapping $x$ and $y$}
+Rewriting $\hat{y} = \bar{y} + b_1(x - \bar{x})$ in standardised units gives
+\[
+\frac{\hat{y} - \bar{y}}{s_y} = r \cdot \frac{x - \bar{x}}{s_x}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Whenever $|r| < 1$, an observation 2 standard deviations above $\bar{x}$ is predicted to be only $2r$ standard deviations above $\bar{y}$: \textbf{regression to the mean}.
+  \item Consequently, regressing $y$ on $x$ yields a \emph{different} geometric line than regressing $x$ on $y$ (unless $|r| = 1$).
+  \item Example on our five points: $y$ on $x$ gives $\hat{y} = 2.2 + 0.6x$ (slope $0.6$), whereas $x$ on $y$ gives $\hat{x} = -1.0 + 1.0y$, which rearranges to $y = 1.0 + 1.0x$ (slope $1.0$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Interpreting Slope, Intercept, and Extrapolation}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Slope $b_1$:} estimated difference in average $y$ associated with a one-unit higher $x$. In observational data, say ``associated with'', never ``causes''.
+  \item \textbf{Intercept $b_0$:} estimated average $y$ when $x = 0$. Often purely a mathematical anchor when $x = 0$ is impossible (for example, zero vehicle weight or zero adult height).
+  \item \textbf{Extrapolation danger:} a straight line may approximate a relationship well inside the observed range of $x$ and fail completely outside it.
+  \item \textbf{Uncertainty still needed:} fitting $b_0, b_1, s^2$ is pure arithmetic; formal standard errors, confidence intervals, and residual checks require a probability model for the errors.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Fitting the Least Squares Line in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+
+df = pd.DataFrame({
+    "x": [1, 2, 3, 4, 5],
+    "y": [2, 4, 5, 4, 5],
+})
+fit = smf.ols("y ~ x", data=df).fit()
+print(fit.params.round(3).to_dict())
+print(f"RSS={fit.ssr:.2f}, s2={fit.mse_resid:.2f}")
+print(f"R2={fit.rsquared:.2f}")
+print("Residuals:", np.round(fit.resid.values, 2))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \texttt{"y \textasciitilde{} x"} automatically includes an intercept $b_0$.
+  \item \texttt{fit.ssr} is $\mathrm{RSS} = 2.40$; \texttt{fit.mse\_resid} is $s^2 = \mathrm{RSS}/(n-2) = 0.80$.
+  \item \texttt{fit.params} matches our hand fit: \texttt{Intercept: 2.2, x: 0.6}.
+\end{itemize}
+\end{columns}
+\end{frame}

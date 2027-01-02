@@ -1,0 +1,103 @@
+\section{Estimating a Mean and Predicting a Case}
+
+\begin{frame}{Two Questions at the Same Point}
+\begin{columns}[T,onlytextwidth]
+\column{0.49\textwidth}
+\textbf{Where is the mean at $x_0$?}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item ``What is the average yield of all plots with this dose?''
+\item Uncertain only because the line is estimated
+\item Shrinks towards zero with more data
+\item Called a \emph{confidence interval}
+\end{itemize}
+\column{0.49\textwidth}
+\textbf{Where will one new case fall?}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item ``What will my plot yield?''
+\item Uncertain line \emph{and} variation of single cases
+\item Never narrower than about $\pm 2\sigma$
+\item Called a \emph{prediction interval}
+\end{itemize}
+\end{columns}
+\vspace{0.8em}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Both are centred on the same value, $b_0 + b_1x_0$.
+\item Reporting the first when the reader needs the second makes single cases look far more predictable than they are.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Two Standard Errors}
+\begin{align*}
+\text{mean at } x_0:\quad & s\sqrt{h_0} \\
+\text{new case at } x_0:\quad & s\sqrt{1 + h_0}
+\end{align*}
+\[
+h_0 = \frac1n + \frac{(x_0 - \bar x)^2}{S_{xx}}
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item $1/n$ is the uncertainty in the height of the line.
+\item The second term is the uncertainty in the tilt. It grows with the distance from $\bar x$.
+\item The extra 1 under the root is the variance $\sigma^2$ of the new case itself. No amount of data removes it.
+\end{itemize}
+\vspace{0.2em}
+\takeaway{Intervals are narrowest at the mean of $x$ and widen on both sides.}
+\end{frame}
+
+\begin{frame}{Worked Example at $x_0 = 4$}
+The estimate is $2.2 + 0.6 \times 4 = 4.6$, and $h_0 = \frac15 + \frac{(4-3)^2}{10} = 0.30$.
+\begin{center}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{lll}
+\toprule
+& \textbf{Mean} & \textbf{New case}\\
+\midrule
+Standard error & $0.894\sqrt{0.30} = 0.490$ & $0.894\sqrt{1.30} = 1.020$\\
+Half-width, $t^{*}_3 = 3.182$ & $1.56$ & $3.25$\\
+95\% interval & $3.04$ to $6.16$ & $1.35$ to $7.85$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item All five observed values lie between 2 and 5. For a single case, this line says almost nothing.
+\item \textbf{Interpretation of the second:} if sample and new case are drawn again and again, 95\% of such intervals contain their new case.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Bands Around the Line}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{images/line-inference-diagnostics/bands.pdf}
+
+{\scriptsize Five points with 95\% intervals at every $x$.\par}
+\column{0.47\textwidth}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The inner band bends because the tilt of the line is uncertain.
+\item In the grey area we \textbf{extrapolate}. The bands grow, and they still assume that the line continues.
+\item The formula cannot know whether the relation bends after $x = 5$.
+\item Each band holds for one chosen $x_0$. Covering the whole line at once needs a wider band.
+\end{itemize}
+\end{columns}
+\vspace{0.3em}
+\caveat{Intervals for a new case depend strongly on the normal model, even in large samples.}
+\end{frame}
+
+\begin{frame}[fragile]{Both Intervals in Software}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.formula.api as smf
+
+points = pd.DataFrame({"x": [1, 2, 3, 4, 5], "y": [2, 4, 5, 4, 5]})
+fit = smf.ols("y ~ x", data=points).fit()
+new = pd.DataFrame({"x": [3, 4, 10]})
+print(fit.get_prediction(new).summary_frame(alpha=0.05).round(2).to_string())
+#    mean  mean_se  mean_ci_lower  mean_ci_upper  obs_ci_lower  obs_ci_upper
+# 0   4.0     0.40           2.73           5.27          0.88          7.12
+# 1   4.6     0.49           3.04           6.16          1.35          7.85
+# 2   8.2     2.02           1.77          14.63          1.17         15.23
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \texttt{mean\_ci} belongs to the mean and \texttt{obs\_ci} to a new case.
+\item The last row extrapolates to $x = 10$. The software gives no warning.
+\end{itemize}
+\end{frame}

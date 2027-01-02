@@ -1,0 +1,112 @@
+\section{Sample Size and Power Planning}
+
+\begin{frame}{Why Sample Size Comes Before Launch}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Running an experiment that is too small wastes engineering effort: even a real, useful improvement will frequently miss statistical significance.
+  \item Running an experiment far longer than needed delays product decisions and exposes half the users to an inferior experience.
+  \item Four quantities lock in the required traffic per arm:
+  \begin{enumerate}\setlength\itemsep{0.3em}
+    \item \textbf{Baseline rate} $p_1$ (measured from recent historical logs).
+    \item \textbf{Minimum detectable effect (MDE)} $\delta = p_2 - p_1$: the smallest change worth shipping.
+    \item \textbf{Significance level} $\alpha$ (commonly two-sided $0.05$).
+    \item \textbf{Target power} $1 - \beta$ (commonly $0.80$ or $0.90$).
+  \end{enumerate}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Sample Size Formula for Two Proportions}
+For two equal arms of size $n$ tested with a two-sided pooled $z$-test at level $\alpha$ and power $1 - \beta$:
+\[
+n = \left\lceil
+\left(
+\frac{z_{1-\alpha/2}\sqrt{2\bar{p}(1-\bar{p})} + z_{1-\beta}\sqrt{p_1(1-p_1) + p_2(1-p_2)}}{p_2 - p_1}
+\right)^{\!2}
+\right\rceil,
+\qquad
+\bar{p} = \frac{p_1 + p_2}{2}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item The first term inside the numerator reflects null variance under the pooled rate $\bar{p}$; the second reflects variance under the alternative $(p_1, p_2)$.
+  \item A quick mental rule for $\alpha = 0.05$, $80\%$ power uses $16\,\bar{p}(1-\bar{p})/\delta^2$ (since $(1.96 + 0.84)^2 \cdot 2 \approx 15.7$).
+  \item Halving the minimum detectable effect $\delta$ multiplies the required sample size by \textbf{four}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Detecting a 5\% to 6\% Lift}
+Suppose baseline conversion is $p_1 = 0.05$ and the team wants 80\% power at two-sided $\alpha = 0.05$ to detect an increase to $p_2 = 0.06$ ($\delta = 0.01$, or $+1.0$ percentage point).
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Pooled rate: $\bar{p} = (0.05 + 0.06)/2 = 0.055$.
+  \item Critical quantiles: $z_{0.975} = 1.9600$ and $z_{0.80} = 0.8416$.
+  \item Standard deviation terms:
+  \[
+  \sqrt{2(0.055)(0.945)} = 0.32241, \qquad
+  \sqrt{0.05(0.95) + 0.06(0.94)} = 0.32234.
+  \]
+  \item Required users per arm (keeping full precision inside the square):
+  \[
+  n = \left\lceil\left(\frac{1.9600(0.32241) + 0.8416(0.32234)}{0.01}\right)^{\!2}\right\rceil
+    = \lceil 8157.73 \rceil = 8{,}158.
+  \]
+\end{itemize}
+\takeaway{Detecting a 1 percentage point rise from 5\% to 6\% requires 8,158 users per arm (16,316 total).}
+\end{frame}
+
+\begin{frame}{Sample Size Against Minimum Detectable Change}
+\centering
+\includegraphics[width=0.92\textwidth,height=0.56\textheight,keepaspectratio]{images/online-experiments/fig_mde_sample_size.pdf}
+
+{\scriptsize Exact two-sided pooled $z$-test sample size per arm at 80\% power and $\alpha = 0.05$.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Notice the logarithmic vertical scale: chasing a $+0.25$ pp lift at 5\% baseline needs over 122,000 users per arm.
+  \item Higher baselines near 50\% have larger binomial variance $p(1-p)$ and need more users for the same absolute lift $\delta$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Practical Consequences of Underpowered Tests}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Suppose a team launches with only 2,000 users per arm to test a real 5\% to 6\% lift. Power drops from 80\% to roughly 28\%.
+  \item \textbf{Type II error dominates:} nearly three out of four real improvements are missed.
+  \item \textbf{Winner's curse (magnitude inflation):} whenever an underpowered test \emph{does} clear $p < 0.05$, the observed lift must be far larger than the true $+1$ pp (at least $+1.4$ pp here), exaggerating expected business impact.
+  \item When traffic cannot support the needed $n$, choose a more sensitive upstream metric, test a bolder change, or reduce variance using pre-experiment covariates.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reducing Variance With Pre-Experiment Data}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item User metrics such as weekly purchases or time spent vary enormously from person to person, making standard errors wide.
+  \item Just as blocking removes known plot-to-plot variation in a field trial, online platforms use \textbf{pre-experiment covariates} $X_i$ (each user's activity \emph{before} the test began) to adjust outcomes:
+  \[
+  Y_i^{\mathrm{adj}} = Y_i - \theta (X_i - \bar{X}), \qquad \theta = \frac{\operatorname{Cov}(Y, X)}{\operatorname{Var}(X)}.
+  \]
+  \item Because $X_i$ was measured before randomisation, $\mathbb{E}[X_{\text{treat}} - X_{\text{ctrl}}] = 0$, so the adjusted difference stays unbiased while its variance drops by a factor of $(1 - \rho_{XY}^2)$.
+  \item A pre-post correlation of $\rho = 0.7$ cuts the required sample size roughly in half ($1 - 0.7^2 = 0.51$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Sample Size Calculation in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import math
+from scipy import stats
+
+def n_per_arm(p1, p2, alpha=0.05, power=0.80):
+    z_a = stats.norm.ppf(1 - alpha / 2)
+    z_b = stats.norm.ppf(power)
+    pbar = 0.5 * (p1 + p2)
+    num = (z_a * math.sqrt(2 * pbar * (1 - pbar))
+         + z_b * math.sqrt(p1*(1-p1) + p2*(1-p2)))
+    return math.ceil((num / (p2 - p1)) ** 2)
+
+print(n_per_arm(0.05, 0.06))   # 8158
+print(n_per_arm(0.05, 0.055))  # 31234
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Cutting the target lift in half ($+1.0$ pp to $+0.5$ pp) multiplies the required sample nearly fourfold (8,158 to 31,234).
+  \item Always round \emph{up} with \texttt{math.ceil} so achieved power is at least the target.
+  \item For continuous metrics, replace $p(1-p)$ by historical variance $s^2$.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,135 @@
+\section{Designing a Controlled Online Experiment}
+
+\begin{frame}{From Field Plots to Software Systems}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item In a physical trial, experimental units are plots, patients, or parts assigned to treatments by a randomisation table.
+  \item In an online controlled experiment (often called an \textbf{A/B test}), live software randomly routes incoming traffic between a \textbf{control} (A, current version) and a \textbf{treatment} (B, candidate change).
+  \item Random assignment balances both measured and unmeasured user differences in expectation, isolating the causal effect of the software change.
+  \item Scale is both a gift and a hazard: tens of thousands of users yield narrow intervals, so small engineering bugs easily look statistically significant.
+\end{itemize}
+\takeaway{An online experiment applies the exact logic of randomised experimental design at software speed and scale.}
+\end{frame}
+
+\begin{frame}{Anatomy of an Online Controlled Experiment}
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=0.55cm,
+  box/.style={draw=KAUSTblue, rounded corners=3pt, fill=KAUSTblue!8, align=center, inner sep=5pt, minimum height=1.05cm},
+  arm/.style={draw=KAUSTcyan!75!black, rounded corners=3pt, fill=KAUSTcyan!10, align=center, inner sep=5pt, minimum height=0.85cm, text width=2.45cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, KAUSTblue}
+]
+\node[box, text width=2.1cm] (u) at (0,0) {\textbf{Eligible Unit}\\(e.g., user ID)};
+\node[box, text width=2.5cm] (r) at (3.2,0) {\textbf{Randomiser}\\deterministic hash\\of (user, salt)};
+\node[arm] (a) at (6.7, 0.85) {\textbf{Control (A)}\\existing experience};
+\node[arm] (b) at (6.7,-0.85) {\textbf{Treatment (B)}\\new experience};
+\node[box, text width=2.4cm] (m) at (10.3,0) {\textbf{Telemetry Log}\\OEC + guardrails\\+ SRM count};
+\draw[arr] (u) -- (r);
+\draw[arr] (r.east) -- node[above, sloped, font=\scriptsize] {50\%} (a.west);
+\draw[arr] (r.east) -- node[below, sloped, font=\scriptsize] {50\%} (b.west);
+\draw[arr] (a.east) -- (m.north west);
+\draw[arr] (b.east) -- (m.south west);
+\end{tikzpicture}
+
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.35em}
+  \item Every stage can fail silently: eligibility filters, hashing, rendering, or logging.
+  \item Because the hash is deterministic on \texttt{(unit\_id, experiment\_salt)}, a returning user stays in the same arm across sessions.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing One Overall Evaluation Criterion (OEC)}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Before launching, the team names a single \textbf{Overall Evaluation Criterion (OEC)}: the quantitative metric that decides whether the change ships.
+  \item Good OECs are \textbf{measurable} within the experiment window, \textbf{sensitive} to real changes, and \textbf{aligned} with long-term value rather than short-term clicks.
+  \item Naming the OEC in advance prevents searching through dozens of metrics after launch to declare a winner.
+\end{itemize}
+\examplebox{{Click-Through Rate vs Completed Task}}{
+A sensational headline raises clicks by 15\%, yet half of those visitors leave within three seconds. Measuring \emph{engaged visits} or \emph{completed purchases} protects against empty clicks.}
+\end{frame}
+
+\begin{frame}{Guardrail Metrics and Secondary Metrics}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Metric role} & \textbf{Purpose} & \textbf{Examples}\\
+\midrule
+OEC (one) & Primary decision rule & Conversion rate, completed orders per user\\
+Guardrails (few) & Detect harm or system failure & Page latency (p95), crash rate, unsubscribe rate\\
+Diagnostic metrics & Explain \emph{why} OEC moved & Funnel step rates, scroll depth, search refinements\\
+Data quality checks & Verify valid assignment & Sample ratio mismatch, missing-log rate\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+  \item A treatment that lifts the OEC while slowing pages by 300 ms or spiking errors is blocked by its guardrails.
+  \item Diagnostic metrics generate new hypotheses; they do not override a null OEC result.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Unit of Randomisation}
+The \textbf{unit of randomisation} is the entity assigned to Control or Treatment; the \textbf{unit of analysis} is the row used to compute standard errors.
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Page view:} gives the largest count, yet a returning user sees both versions, violating consistency and independence.
+  \item \textbf{User (most common):} keeps each person in one arm, matches user-level metrics, and makes observations across users roughly independent.
+  \item \textbf{Cluster (city, classroom, marketplace):} required when users interact with each other (for example, ride-sharing drivers and riders).
+\end{itemize}
+\caveat{Randomising by user while analysing by page view creates pseudo-replication: observations from the same user are correlated, so standard errors are artificially small.}
+\end{frame}
+
+\begin{frame}{Triggering and Logged Exposure}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Suppose a change only affects the checkout screen, which 10\% of site visitors reach.
+  \item Comparing \emph{all} site visitors dilutes the true treatment effect by a factor of 10 while keeping the noise from the unaffected 90\%.
+  \item \textbf{Triggering} logs a user into the analysis only at the moment they reach the affected code path, using the \emph{exact same trigger condition} in both arms.
+  \item The trigger must never depend on an event that happens \emph{after} the treatment takes effect, or it breaks randomisation and induces selection bias.
+\end{itemize}
+\takeaway{Trigger symmetrically on eligibility before treatment diverges; never filter on post-treatment behaviour.}
+\end{frame}
+
+\begin{frame}{Run Length, Weekly Cycles, and Novelty}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Online traffic changes sharply by day of week: weekday commuters behave differently from weekend shoppers.
+  \item Always run for \textbf{full multiples of seven days} (at least one week, often two) so weekday and weekend mixes match.
+  \item \textbf{Novelty effect:} returning users click a bright new button out of curiosity, inflating early gains that fade over days.
+  \item \textbf{Primacy effect:} regular users initially struggle with a redesigned layout before adapting and surpassing the old baseline.
+  \item Plotting the daily treatment effect separately for new versus returning users reveals whether an effect is stabilising or decaying.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Safe Ramp-Up and Mid-Flight Split Changes}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item High-risk software changes rarely start at 50/50 immediately: teams ramp from 1\% to 10\% to 50\% to limit blast radius if a bug appears.
+  \item \textbf{Do not pool days with different traffic shares.} Suppose Monday runs 10\% Treatment (low-traffic day) and Tuesday runs 50\% Treatment (high-conversion day).
+  \item Pooling Monday and Tuesday together mixes two different splits and creates \textbf{Simpson's paradox}: Treatment appears better even if both arms were identical on every day.
+  \item Either reset the analysis clock once the steady 50/50 split begins, or stratify the analysis by day.
+\end{itemize}
+\takeaway{Hold allocation ratios constant during the measurement window, or analyse strictly within each constant-split period.}
+\end{frame}
+
+\begin{frame}[fragile]{Deterministic Assignment in Software}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import hashlib
+
+def assign_arm(user_id, salt="exp_checkout_v2"):
+    key = f"{salt}:{user_id}".encode("utf-8")
+    digest = hashlib.sha256(key).hexdigest()
+    bucket = int(digest[:8], 16) % 100
+    return "treatment" if bucket < 50 else "control"
+
+arms = [assign_arm(f"u_{i}") for i in range(10_000)]
+print(arms.count("treatment"), arms.count("control"))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Same user always receives the same arm without storing a lookup table.
+  \item Changing \texttt{salt} creates an independent split for a new experiment.
+  \item Never hash raw sequential IDs with plain modulo (\texttt{id \% 2}), which can align with upstream bots or sharding.
+\end{itemize}
+\end{columns}
+\end{frame}

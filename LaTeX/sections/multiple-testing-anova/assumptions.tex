@@ -1,0 +1,91 @@
+\section{Checking the Assumptions}
+
+\begin{frame}{What the F-Test Assumes}
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\small
+\begin{tabular}{p{0.2\textwidth}p{0.34\textwidth}p{0.34\textwidth}}
+\toprule
+\textbf{Assumption} & \textbf{How to check} & \textbf{If it fails}\\
+\midrule
+Independent values & read how the data were collected & the $p$-value has no meaning; use one value per unit\\
+Equal variances & residuals against group means; ratio of standard deviations & Welch version, or another scale\\
+Normal residuals & quantile plot of all residuals & mild failure matters little; another scale for strong skew\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item A \textbf{residual} is the distance of a value from its own group mean, $y_{ij} - \bar y_i$.
+\item Check the residuals and not the raw values. Raw values mix the group differences into the plot.
+\item As a rough guide, a ratio of largest to smallest standard deviation above 2 deserves attention.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reading Residual Plots}
+\centering
+\includegraphics[width=0.94\textwidth,height=0.43\textheight,keepaspectratio]{images/multiple-testing-anova/residual_patterns.pdf}
+
+{\scriptsize Simulated residuals for four groups of 12 values.\par}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \textbf{Left:} bands of similar height. Nothing speaks against equal variances.
+\item \textbf{Centre:} the spread grows with the mean. This is typical of counts, sizes and concentrations. A logarithm often helps.
+\item \textbf{Right:} one value is far from its group. Check its source. Then report the result with it and without it.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Unequal Spread and Unequal Sizes}
+Three groups with \emph{equal means}. Share of studies with $p < 0.05$, where 0.05 is correct:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{llrr}
+\toprule
+\textbf{Group sizes} & \textbf{Standard deviations} & \textbf{Usual $F$-test} & \textbf{Welch version}\\
+\midrule
+10, 10, 10 & 1, 1, 1 & 0.05 & 0.05\\
+10, 10, 10 & 1, 1, 3 & 0.08 & 0.05\\
+20, 20, 5 & 1, 1, 3 & \textbf{0.29} & 0.06\\
+5, 5, 20 & 1, 1, 3 & \textbf{0.00} & 0.05\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize 20,000 simulated studies for each row.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Equal group sizes largely protect the $F$-test. A small and noisy group is the worst case.
+\item The Welch version weights each group by $n_i/s_i^2$ and adjusts the degrees of freedom.
+\end{itemize}
+\src{B. L. Welch, ``On the comparison of several mean values: an alternative approach'', Biometrika 38, 330--336, 1951.}
+\end{frame}
+
+\begin{frame}[fragile]{The Welch Version in Software}
+\begin{lstlisting}[style=py]
+from scipy import stats
+from statsmodels.stats.oneway import anova_oneway
+
+groups = [[6, 8, 7], [9, 11, 10], [7, 9, 8]]
+usual = stats.f_oneway(*groups)
+welch = anova_oneway(groups, use_var="unequal")
+print(f"usual F = {usual.statistic:.2f}, p = {usual.pvalue:.3f}")
+print(f"Welch F = {welch.statistic:.2f}, p = {welch.pvalue:.3f}, "
+      f"df2 = {welch.df_denom:.1f}")
+# usual F = 7.00, p = 0.027
+# Welch F = 6.00, p = 0.063, df2 = 4.0
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The sample variances are equal here, and the two versions still differ. Welch pays for three variance estimates, each from only three plants.
+\item With so few values the conclusion depends on the assumption of equal variances. Say so in the report.
+\item With ten or more values per group the price is small.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{When Another Method Fits Better}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item \textbf{Strong skew, spread grows with the mean:} analyse logarithms. Differences become ratios.
+\item \textbf{Ordered categories or extreme outliers:} the Kruskal-Wallis test replaces values by ranks. For the three solutions it gives $p = 0.060$.
+\item \textbf{Yes or no responses:} compare proportions. A mean with normal errors is the wrong model.
+\item \textbf{The same unit in every group:} the groups are linked, like pairs. The one-way analysis is then wrong, because it treats differences between units as noise.
+\end{itemize}
+\vspace{0.3em}
+\caveat{Do not run all of these and report the smallest $p$-value. The choice of method is a hidden test as well.}
+\end{frame}

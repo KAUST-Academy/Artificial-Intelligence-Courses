@@ -1,0 +1,126 @@
+\section{Categorical Predictors}
+
+\begin{frame}{Turning Groups into Columns}
+Machining time depends on batch size and on the machine: A, B or C.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Machine} & \textbf{Column} $d_B$ & \textbf{Column} $d_C$\\
+\midrule
+A (reference) & 0 & 0\\
+B & 1 & 0\\
+C & 0 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+\[
+\text{time} = \beta_0 + \beta_1\,\text{size} + \gamma_B\,d_B + \gamma_C\,d_C + \varepsilon
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Three groups need two columns. The third would be $1 - d_B - d_C$, an exact combination of the others.
+\item $\gamma_B$ is the difference between B and \emph{the reference} A, at equal batch size.
+\item Codes 1, 2, 3 in one numeric column would claim that C differs from A by exactly twice as much as B.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Parallel Lines for Three Machines}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{images/multiple-regression-inference/parallel_lines.pdf}
+
+{\scriptsize Simulated times of 30 batches, in minutes.\par}
+\column{0.51\textwidth}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{lrr}
+\toprule
+& \textbf{Estimate} & \textbf{95\% interval}\\
+\midrule
+Intercept (A) & 20.2 & 16.9 to 23.5\\
+Per part & 0.96 & 0.88 to 1.05\\
+B minus A & 5.1 & 1.9 to 8.2\\
+C minus A & 12.4 & 9.2 to 15.5\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item One slope for all, and three heights.
+\item C minus B is $12.4 - 5.1 = 7.3$ minutes. Its interval needs a new reference, or a contrast.
+\end{itemize}
+\end{columns}
+\vspace{0.4em}
+\takeaway{Changing the reference changes the table. Fitted values, residuals and $F$ stay the same.}
+\end{frame}
+
+\begin{frame}{Testing the Whole Factor}
+\begin{columns}[T,onlytextwidth]
+\column{0.51\textwidth}
+``Does the machine matter?'' concerns \emph{two} coefficients, so it needs a partial $F$-test:
+\[
+F = \frac{(1076.6 - 303.3)/2}{303.3/26} = 33.1
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item df = 2 and 26, $p < 0.001$
+\item The two separate $t$-tests depend on the reference level. The $F$-test does not.
+\item Keep or remove the factor as a whole.
+\end{itemize}
+\column{0.46\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{images/multiple-regression-inference/f_regions.pdf}
+
+{\scriptsize $F$ distribution if the machines do not differ. The observed 33.1 lies far outside.\par}
+\end{columns}
+\vspace{0.6em}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Without the batch size, this would be a one-way analysis of variance. Analysis of variance \emph{is} regression on group columns.
+\item With batch size in the model, groups are compared at equal size. This is called analysis of covariance.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Comparing Two Groups That Are Not the Reference}
+C minus B is a difference of two coefficients. Their estimates are correlated, because both use machine A:
+\[
+\operatorname{Var}(\hat\gamma_C - \hat\gamma_B) = \operatorname{Var}(\hat\gamma_C) + \operatorname{Var}(\hat\gamma_B) - 2\operatorname{Cov}(\hat\gamma_B, \hat\gamma_C)
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Estimate: $12.37 - 5.09 = 7.28$ minutes, standard error 1.53, 95\% interval 4.1 to 10.4.
+\item $t$-test: $t = 4.77$, df = 26, $p < 0.001$.
+\item Leaving out the covariance would give a standard error of 2.16, which is too large.
+\item In software: \texttt{large.t\_test(...)} with the contrast, or a new reference level.
+\end{itemize}
+\vspace{0.3em}
+\takeaway{All three pairs are three tests. If no pair was planned in advance, adjust them, for example with Holm.}
+\end{frame}
+
+\begin{frame}[fragile]{A Factor in Software}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+
+rng = np.random.default_rng(7)
+jobs = pd.DataFrame({"size": np.tile(np.linspace(5, 50, 10), 3),
+                     "machine": np.repeat(["A", "B", "C"], 10)})
+shift = jobs["machine"].map({"A": 0, "B": 6, "C": 14})
+jobs["time"] = 20 + jobs["size"] + shift + rng.normal(0, 4, 30)
+small = smf.ols("time ~ size", data=jobs).fit()
+large = smf.ols("time ~ size + C(machine)", data=jobs).fit()
+print(large.params.round(2).to_string())
+print(anova_lm(small, large)[["df_resid", "ssr", "df_diff", "F"]].round(1).to_string())
+# Intercept          20.17
+# C(machine)[T.B]     5.09
+# C(machine)[T.C]    12.37
+# size                0.96
+#    df_resid     ssr  df_diff     F
+# 0      28.0  1076.6      0.0   NaN
+# 1      26.0   303.3      2.0  33.1
+\end{lstlisting}
+\begin{itemize}
+\item \texttt{T.B} means ``treated as B, compared with the reference''. The reference is the first level in the alphabet.
+\end{itemize}
+\end{frame}

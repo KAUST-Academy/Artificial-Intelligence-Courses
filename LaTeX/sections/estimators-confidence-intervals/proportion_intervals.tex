@@ -1,0 +1,119 @@
+\section{Intervals for a Proportion}
+
+\begin{frame}{Estimating a Proportion: The Wald Interval}
+    Suppose $X \sim \operatorname{Binomial}(n, p)$ and $\hat{p} = X/n$. By the central limit theorem, for large $n$,
+    \[
+        \frac{\hat{p} - p}{\sqrt{p(1 - p)/n}} \approx \mathcal{N}(0, 1) .
+    \]
+    Substituting $\hat{p}$ for $p$ inside the standard error gives the \textbf{Wald (simple) confidence interval}:
+    \[
+        \hat{p} \pm z_{\alpha/2}\sqrt{\frac{\hat{p}(1 - \hat{p})}{n}} .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Fast to compute by hand and symmetric around $\hat{p}$.
+        \item \textbf{Serious weakness:} plugging $\hat{p}$ into $\sqrt{p(1 - p)/n}$ fails badly when $p$ is near $0$ or $1$, or when $n$ is small.
+        \item If $X = 0$, then $\hat{p} = 0$ and the Wald interval collapses to $[0, 0]$: zero width even though $p > 0$ is clearly plausible.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Deriving the Wilson Score Interval}
+    Instead of replacing $p$ with $\hat{p}$ in the denominator, keep $p$ intact inside the inequality:
+    \[
+        \left|\frac{\hat{p} - p}{\sqrt{p(1 - p)/n}}\right| \leq z_{\alpha/2}
+        \iff (\hat{p} - p)^2 \leq \frac{z^2}{n}\, p(1 - p),
+    \]
+    where $z = z_{\alpha/2}$. Solving this quadratic inequality for $p$ gives the \textbf{Wilson score interval}:
+    \[
+        \frac{\hat{p} + \frac{z^2}{2n}}{1 + \frac{z^2}{n}}
+        \;\pm\;
+        \frac{z}{1 + \frac{z^2}{n}}\sqrt{\frac{\hat{p}(1 - \hat{p})}{n} + \frac{z^2}{4n^2}} .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item The centre is a weighted average of $\hat{p}$ and $1/2$, pulling extreme proportions gently away from $0$ and $1$.
+        \item Always stays inside $[0, 1]$ and remains non-degenerate when $X = 0$ or $X = n$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: 42 Successes in 120 Trials}
+    An observational audit finds $X = 42$ flagged alerts out of $n = 120$ cases, so $\hat{p} = 42/120 = 0.350$. With $z = z_{0.025} = 1.960$:
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Wald interval}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item $\widehat{\operatorname{SE}} = \sqrt{\frac{0.35 \times 0.65}{120}} = 0.04354$.
+            \item Margin: $1.960 \times 0.04354 = 0.0853$.
+            \item $95\%$ CI:
+            \[
+                0.350 \pm 0.085 = [0.265,\; 0.435] .
+            \]
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Wilson score interval}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item $z^2 / n = 3.8415 / 120 = 0.03201$.
+            \item Centre: $(0.350 + 0.0160) / 1.0320 = 0.3547$.
+            \item Half-width: $\frac{1.960}{1.0320}\sqrt{0.001896 + 0.000067} = 0.0841$.
+            \item $95\%$ CI:
+            \[
+                [0.271,\; 0.439] .
+            \]
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \takeaway{When $\hat{p} = 0.35$ and $n = 120$ the two agree closely; near the boundary or at smaller $n$, Wilson is far more reliable.}
+\end{frame}
+
+\begin{frame}{Exact Coverage of Wald vs Wilson Intervals}
+    \centering
+    \includegraphics[width=0.88\linewidth,height=0.60\textheight,keepaspectratio]{images/estimators-confidence-intervals/proportion_coverage.pdf}\\[0.2em]
+    {\scriptsize Exact binomial coverage probability across $p \in (0, 1)$ for $n = 30$ at nominal $95\%$.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Because $X$ is discrete, coverage oscillates with $p$; the Wald interval frequently dips below $85\%$ and collapses near $0$ and $1$.
+        \item The Wilson interval hovers close to the $0.95$ dashed target across almost the entire range.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Edge Case: Zero Observed Events (Rule of Three)}
+    Suppose a software pipeline runs $n = 50$ independent tests with $X = 0$ failures ($\hat{p} = 0$).
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Wald interval:} $[0, 0]$, absurdly claiming a $0\%$ failure rate with zero uncertainty.
+        \item \textbf{Wilson $95\%$ interval:}
+        \[
+            \left[0,\; \frac{z^2}{n + z^2}\right] = \left[0,\; \frac{3.842}{53.842}\right] = [0,\; 0.071] .
+        \]
+        \item \textbf{Exact upper $95\%$ bound (rule of three):} solving $(1 - p)^n = 0.05$ gives
+        \[
+            p_{\max} = 1 - 0.05^{1/n} \approx \frac{-\ln(0.05)}{n} \approx \frac{3}{n} .
+        \]
+        At $n = 50$, $p_{\max} \approx 3/50 = 0.060$ (exact $0.058$).
+    \end{itemize}
+    \takeaway{Zero failures in $n$ trials does not establish $p = 0$; it only rules out rates above roughly $3/n$ at $95\%$ confidence.}
+\end{frame}
+
+\begin{frame}{Choosing a Proportion Interval in Practice}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{3.2cm}L{4.2cm}L{4.8cm}@{}}
+            \toprule
+            Method & When to use & Behaviour \\
+            \midrule
+            Wilson score & Default for almost all $n$ and $p$ & Clean closed form, accurate average coverage, respects $[0, 1]$ \\
+            Clopper-Pearson (exact) & Strict guarantee that coverage is $\geq 1 - \alpha$ for every $p$ & Based on exact binomial tails; conservative (wider than Wilson) \\
+            Wald (simple) & Quick mental check when $n\hat{p} \geq 15$ and $n(1-\hat{p}) \geq 15$ & Undercovers near boundaries; avoid in final reports \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item For the $42/120$ example, Clopper-Pearson gives $[0.265, 0.442]$, slightly wider than Wilson $[0.271, 0.439]$.
+        \item State which method was used (for instance, ``Wilson $95\%$ interval'') so a reader can reproduce the endpoints exactly.
+    \end{itemize}
+\end{frame}

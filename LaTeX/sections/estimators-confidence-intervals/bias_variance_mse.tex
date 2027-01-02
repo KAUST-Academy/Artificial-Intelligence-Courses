@@ -1,0 +1,129 @@
+\section{Bias, Variance and Mean Squared Error}
+
+\begin{frame}{Mean Squared Error Decomposition}
+    To judge an estimator by its overall distance from $\theta$, define the \textbf{mean squared error}:
+    \[
+        \operatorname{MSE}(\hat{\theta}) = \mathbb{E}\!\left[(\hat{\theta} - \theta)^2\right] .
+    \]
+    Add and subtract $\mathbb{E}[\hat{\theta}]$ inside the square:
+    \begin{align*}
+        \operatorname{MSE}(\hat{\theta})
+        &= \mathbb{E}\!\left[\big((\hat{\theta} - \mathbb{E}[\hat{\theta}]) + (\mathbb{E}[\hat{\theta}] - \theta)\big)^2\right] \\
+        &= \mathbb{E}\!\left[(\hat{\theta} - \mathbb{E}[\hat{\theta}])^2\right]
+           + 2(\mathbb{E}[\hat{\theta}] - \theta)\underbrace{\mathbb{E}[\hat{\theta} - \mathbb{E}[\hat{\theta}]]}_{= 0}
+           + (\mathbb{E}[\hat{\theta}] - \theta)^2 \\
+        &= \operatorname{Var}(\hat{\theta}) + \operatorname{Bias}(\hat{\theta})^2 .
+    \end{align*}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item For any unbiased estimator, $\operatorname{MSE}(\hat{\theta}) = \operatorname{Var}(\hat{\theta})$.
+        \item A slightly biased estimator can beat an unbiased estimator in $\operatorname{MSE}$ if its variance drops by more than $\operatorname{Bias}(\hat{\theta})^2$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Visualising Bias and Variance}
+    \centering
+    \includegraphics[width=0.96\linewidth,height=0.52\textheight,keepaspectratio]{images/estimators-confidence-intervals/target_patterns.pdf}\\[0.2em]
+    {\scriptsize Simulated draws of four estimators around a true parameter marked by the cross ($+$).\par}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item \textbf{Bias} is the offset of the cloud's centre from the target $+$.
+        \item \textbf{Variance} is the scatter of the points around their own centre.
+        \item \textbf{MSE} is the average squared distance from each point directly to $+$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Comparison: Variance Estimator MSE}
+    For $X_1, \dots, X_n \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(\mu, \sigma^2)$, $(n - 1)S^2/\sigma^2 \sim \chi^2_{n-1}$, so $\operatorname{Var}(S^2) = 2\sigma^4/(n - 1)$.
+    Any scaled estimator $\hat{\sigma}^2_c = c \sum_{i=1}^n (X_i - \bar{X})^2$ has
+    \[
+        \operatorname{Bias}(\hat{\sigma}^2_c) = \big(c(n - 1) - 1\big)\sigma^2,
+        \qquad
+        \operatorname{Var}(\hat{\sigma}^2_c) = 2 c^2 (n - 1)\sigma^4 .
+    \]
+    Evaluated at $n = 5$ and $\sigma^2 = 1$:
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}lrrr@{}}
+            \toprule
+            Estimator & Bias & Variance & MSE \\
+            \midrule
+            Unbiased $s^2$ ($c = 1/(n-1) = 1/4$) & $0.000$ & $0.500$ & $0.500$ \\
+            MLE $\hat{\sigma}^2_{\mathrm{MLE}}$ ($c = 1/n = 1/5$) & $-0.200$ & $0.320$ & $0.360$ \\
+            Minimum-MSE ($c = 1/(n+1) = 1/6$) & $-0.333$ & $0.222$ & $0.333$ \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \takeaway{Both biased variance estimators achieve lower MSE than $s^2$ at $n = 5$ by shrinking variance faster than squared bias grows.}
+\end{frame}
+
+\begin{frame}{Sampling Distributions of $\hat{\sigma}^2_{\mathrm{MLE}}$ and $s^2$}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.62\textheight,keepaspectratio]{images/estimators-confidence-intervals/variance_estimators.pdf}\\[0.2em]
+    {\scriptsize 40,000 simulated samples of size $n = 6$ from $\mathcal{N}(0, 1)$. Dotted lines mark each estimator's mean.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item $s^2$ centres at $\sigma^2 = 1$ (zero bias) but has a heavier right tail and higher MSE ($0.40$ vs $0.31$).
+        \item $\hat{\sigma}^2_{\mathrm{MLE}}$ centres at $5/6 \approx 0.83$ yet stays tighter overall.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Consistency of an Estimator}
+    An estimator sequence $\hat{\theta}_n$ is \textbf{consistent} for $\theta$ if, for every tolerance $\varepsilon > 0$,
+    \[
+        \lim_{n \to \infty} \mathbb{P}\!\left(|\hat{\theta}_n - \theta| > \varepsilon\right) = 0 .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Sufficient condition via MSE:} by Markov's inequality on $(\hat{\theta}_n - \theta)^2$,
+        \[
+            \mathbb{P}(|\hat{\theta}_n - \theta| > \varepsilon) \leq \frac{\operatorname{MSE}(\hat{\theta}_n)}{\varepsilon^2} .
+        \]
+        Therefore, if $\operatorname{Bias}(\hat{\theta}_n) \to 0$ and $\operatorname{Var}(\hat{\theta}_n) \to 0$ as $n \to \infty$, then $\hat{\theta}_n$ is consistent.
+        \item \textbf{Consistent:} $\bar{X}$ (since $\operatorname{Var}(\bar{X}) = \sigma^2/n \to 0$), $\hat{p}$, $s^2$ and $\hat{\sigma}^2_{\mathrm{MLE}}$.
+        \item \textbf{Inconsistent:} $\tilde{\theta} = X_1$ is unbiased for every $n$, yet its variance stays fixed at $\sigma^2$ and never shrinks.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Large-Sample Behaviour of Maximum Likelihood Estimators}
+    Under standard regularity conditions (smooth log-likelihood $\ell(\theta)$, true parameter in the interior of the parameter space), the maximum likelihood estimator $\hat{\theta}_n$ enjoys three large-sample properties:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Consistency:} $\hat{\theta}_n$ converges in probability to the true parameter $\theta$.
+        \item \textbf{Asymptotic normality:} for large $n$,
+        \[
+            \hat{\theta}_n \approx \mathcal{N}\!\left(\theta,\; \frac{1}{n I_1(\theta)}\right),
+            \qquad
+            I_1(\theta) = -\mathbb{E}\!\left[\frac{\partial^2}{\partial \theta^2} \log f(X; \theta)\right],
+        \]
+        where $I_1(\theta)$ is the \textbf{Fisher information} of one observation (the expected curvature of the log-likelihood).
+        \item \textbf{Asymptotic efficiency:} no regular asymptotically unbiased estimator achieves smaller asymptotic variance than the Cram\'er-Rao bound $1/(n I_1(\theta))$, and the MLE attains this bound as $n \to \infty$.
+    \end{enumerate}
+    \vspace{0.2em}
+    \takeaway{Sharper curvature of the log-likelihood at its peak means higher Fisher information and a smaller standard error.}
+\end{frame}
+
+\begin{frame}{Worked Example: Fisher Information of a Bernoulli Trial}
+    For one draw $X \sim \operatorname{Bernoulli}(p)$, the log-likelihood is $\ell_1(p) = X \ln p + (1 - X)\ln(1 - p)$.
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{First derivative (score):}
+        \[
+            \ell_1'(p) = \frac{X}{p} - \frac{1 - X}{1 - p} .
+        \]
+        \item \textbf{Second derivative:}
+        \[
+            \ell_1''(p) = -\frac{X}{p^2} - \frac{1 - X}{(1 - p)^2} .
+        \]
+        \item \textbf{Fisher information (negative expectation using $\mathbb{E}[X] = p$):}
+        \[
+            I_1(p) = -\mathbb{E}[\ell_1''(p)] = \frac{p}{p^2} + \frac{1 - p}{(1 - p)^2} = \frac{1}{p(1 - p)} .
+        \]
+        \item \textbf{Asymptotic variance of $\hat{p}$:}
+        \[
+            \frac{1}{n I_1(p)} = \frac{p(1 - p)}{n} \implies \operatorname{SE}(\hat{p}) = \sqrt{\frac{p(1 - p)}{n}} .
+        \]
+    \end{enumerate}
+\end{frame}

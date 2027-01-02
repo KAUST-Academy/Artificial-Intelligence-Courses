@@ -1,0 +1,99 @@
+\section{The Hypothesis Testing Framework}
+
+\begin{frame}{Testing a Quantitative Claim}
+    A hypothesis test asks whether observed data are compatible with a specific baseline model for the population parameter $\theta$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Null hypothesis $H_0$:} the baseline, status-quo or no-effect claim (for example, $H_0: \mu = 5.0$ or $H_0: p = 0.25$). The null fixes a distribution under which we can calculate probabilities.
+        \item \textbf{Alternative hypothesis $H_1$:} the competing claim we look for evidence to support:
+        \begin{itemize}\small
+            \item Two-sided: $H_1: \theta \neq \theta_0$ (default when deviations in either direction matter).
+            \item One-sided: $H_1: \theta > \theta_0$ or $H_1: \theta < \theta_0$ (justified only when a directional question is fixed before seeing the data).
+        \end{itemize}
+        \item Hypotheses are always statements about \textbf{population parameters} ($\mu, p, \lambda$), never about sample statistics ($\bar{x}, \hat{p}$).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Anatomy of a Formal Hypothesis Test}
+    Every hypothesis test follows five fixed steps, established before inspecting the test outcome:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{State $H_0$ and $H_1$} in terms of the population parameter and choose the significance level $\alpha$ (commonly $0.05$).
+        \item \textbf{Check model assumptions} (independence, sampling design, distribution shape) on the data and study protocol.
+        \item \textbf{Compute the test statistic $T$} measuring how far the estimate sits from the null value in standard-error units.
+        \item \textbf{Locate $t_{\mathrm{obs}}$ in the null distribution} of $T$ (the distribution $T$ follows when $H_0$ is true) and compute the $p$-value.
+        \item \textbf{Report the conclusion:} state the estimate, confidence interval, test name, statistic, degrees of freedom, $p$-value and limits.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Why We Never ``Accept $H_0$'' or ``Prove''}
+    Hypothesis testing works like a smoke detector, not a mathematical proof:
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{When $p \leq \alpha$ (Reject $H_0$)}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The data would be unusual if $H_0$ and all model assumptions held.
+            \item We have evidence against $H_0$, \emph{not} absolute proof: a true null still produces $p \leq 0.05$ in $5\%$ of studies.
+            \item A small $p$-value can also come from a violated assumption (such as non-independence).
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{When $p > \alpha$ (Fail to reject $H_0$)}
+        \begin{itemize}\small
+            \setlength\itemsep{0.35em}
+            \item The data are compatible with $H_0$, \emph{and} with many nearby alternatives.
+            \item Absence of evidence is not evidence of absence: a small sample can easily miss a real effect.
+            \item Never write ``we accept $H_0$'' or ``there is no effect''.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.3em}
+    \caveat{Replace ``proves'' and ``accepts $H_0$'' with ``provides evidence against $H_0$'' and ``does not provide sufficient evidence to reject $H_0$''.}
+\end{frame}
+
+\begin{frame}{One-Sided vs Two-Sided Alternatives}
+    Suppose a sensor's target voltage is $5.0$ V and a sample gives $t_{\mathrm{obs}} = 1.77$ ($\mathrm{df} = 8$):
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Two-sided ($H_1: \mu \neq 5.0$):} counts departures in both directions, giving $p = 2\,\mathbb{P}(T_8 \geq 1.77) = 0.115$.
+        \item \textbf{One-sided ($H_1: \mu > 5.0$):} counts only the upper tail, halving the $p$-value to $0.058$.
+        \item \textbf{Why two-sided is the default:} choosing a one-sided test \emph{after} noticing $\bar{x} > 5.0$ doubles the actual false-positive rate from $5\%$ to $10\%$.
+        \item Even when only an improvement is desired, a drop in the opposite direction is usually important to detect and report.
+    \end{itemize}
+    \takeaway{Use a two-sided test unless a one-sided direction is fixed in advance and deviations in the opposite direction have no consequence.}
+\end{frame}
+
+\begin{frame}{Rejection Regions and Critical Values}
+    Two equivalent rules decide whether to reject $H_0$ at significance level $\alpha$:
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Critical-value rule:} reject $H_0$ when $t_{\mathrm{obs}}$ falls in the \textbf{rejection region} $R_\alpha$:
+        \begin{itemize}\small
+            \item Two-sided: $|t_{\mathrm{obs}}| \geq c_{\alpha/2}$.
+            \item Upper one-sided: $t_{\mathrm{obs}} \geq c_\alpha$.
+            \item Lower one-sided: $t_{\mathrm{obs}} \leq -c_\alpha$.
+        \end{itemize}
+        \item \textbf{$p$-value rule:} reject $H_0$ when $p \leq \alpha$.
+        \item Both rules give the exact same binary decision, yet the $p$-value carries far more information: $p = 0.049$ and $p = 0.0002$ both reject at $\alpha = 0.05$, with very different strengths of evidence.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Where Null Distributions Come From}
+    To turn a test statistic into a tail probability, we need its distribution assuming $H_0$ is true. Three mechanisms supply it:
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{3.2cm}L{4.5cm}L{4.6cm}@{}}
+            \toprule
+            Mechanism & Example & Strength and limit \\
+            \midrule
+            Exact finite-sample distribution & Binomial count test; normal $t$-test & Exact for any $n$ when the sampling model holds \\
+            Large-sample approximation & Score $z$-test for a proportion; Wald test & Simple and general; relies on large $n$ and non-extreme parameters \\
+            Resampling / simulation & Simulating from the null model & Flexible when exact formulas are intractable; still encodes null assumptions \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Every test calculates probabilities \emph{conditional on $H_0$ being true}; it never assigns a prior probability to $H_0$.
+    \end{itemize}
+\end{frame}

@@ -1,0 +1,129 @@
+\section{Estimation and Standard Errors}
+
+\begin{frame}{Where the Estimates Come From}
+Least squares chooses the coefficients that make $\mathrm{RSS} = \sum_i e_i^2$ as small as possible. At the minimum, the residuals are orthogonal to \emph{every} column of the model:
+\[
+\sum_i e_i = 0, \qquad \sum_i x_{i1}e_i = 0, \qquad \sum_i x_{i2}e_i = 0 .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item These are three equations for three unknown coefficients.
+\item \textbf{Meaning:} no linear trend in $x_1$ or $x_2$ is left in the residuals. If one were left, a tilt of the plane would reduce the sum of squares.
+\item \textbf{Check with the six cases}, residuals $0.083,\ 0.333,\ -0.417,\ 0.083,\ -0.667,\ 0.583$:
+\begin{align*}
+x_1\colon\quad & 1(0.333) + 2(-0.417) + 1(-0.667) + 2(0.583) = 0\\
+x_2\colon\quad & 0.083 - 0.667 + 0.583 = 0
+\end{align*}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Matrix Form}
+\[
+y = X\beta + \varepsilon,
+\qquad
+b = (X^{\top}X)^{-1}X^{\top}y,
+\qquad
+\widehat{\operatorname{Var}}(b) = s^2\,(X^{\top}X)^{-1}
+\]
+\begin{itemize}\setlength\itemsep{0.35em}
+\item $X$ has one row per case and one column per coefficient. The first column holds ones, for the intercept.
+\item The residual variance uses $n$ cases minus $p + 1$ coefficients:
+\[
+s^2 = \frac{\mathrm{RSS}}{n - p - 1} .
+\]
+\item The standard error of $b_j$ is $s$ times the root of the $j$-th diagonal element of $(X^{\top}X)^{-1}$.
+\item $X^{\top}X$ depends on the predictors only, so the design fixes the relative precision.
+\end{itemize}
+\vspace{0.1em}
+\caveat{If one column is an exact combination of others, such as height in cm and in inches, no inverse exists.}
+\end{frame}
+
+\begin{frame}{Worked Example: the Matrices}
+\[
+X = {\small\begin{pmatrix}1&0&0\\1&1&0\\1&2&0\\1&0&1\\1&1&1\\1&2&1\end{pmatrix}},\;
+X^{\top}X = \begin{pmatrix}6&6&3\\6&10&3\\3&3&3\end{pmatrix},\;
+X^{\top}y = \begin{pmatrix}28\\39\\17\end{pmatrix},\;
+(X^{\top}X)^{-1} = \frac1{12}\begin{pmatrix}7&-3&-4\\-3&3&0\\-4&0&8\end{pmatrix}
+\]
+\begin{align*}
+b_0 &= (7\cdot28 - 3\cdot39 - 4\cdot17)/12 = 11/12 = 0.917\\
+b_1 &= (-3\cdot28 + 3\cdot39)/12 = 33/12 = 2.75\\
+b_2 &= (-4\cdot28 + 8\cdot17)/12 = 24/12 = 2.00
+\end{align*}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Check one equation: the first row of $X^{\top}Xb$ is $6(0.917) + 6(2.75) + 3(2.00) = 28$.
+\item The zeros in the inverse appear because $x_1$ and $x_2$ are uncorrelated in this design.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Standard Errors and Intervals}
+\[
+\mathrm{RSS} = 1.083, \qquad s^2 = \frac{1.083}{6 - 3} = 0.361, \qquad s = 0.601
+\]
+\begin{center}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{lrlrrr}
+\toprule
+& \textbf{Estimate} & \textbf{Standard error} & \textbf{95\% interval} & $t$ & $p$\\
+\midrule
+$x_1$ & 2.75 & $0.601\sqrt{3/12} = 0.300$ & 1.79 to 3.71 & 9.15 & 0.003\\
+$x_2$ & 2.00 & $0.601\sqrt{8/12} = 0.491$ & 0.44 to 3.56 & 4.08 & 0.027\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize $t$-tests with 3 degrees of freedom; factor for the intervals 3.182.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Each interval has the form known from a single slope: estimate $\pm\ t^{*}$ times standard error.
+\item The degrees of freedom fall by one for every coefficient. Six cases cannot support many predictors.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What the Second Predictor Did}
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lrr}
+\toprule
+& $y$ \textbf{on} $x_1$ & $y$ \textbf{on} $x_1$ \textbf{and} $x_2$\\
+\midrule
+Slope of $x_1$ & 2.75 & 2.75\\
+Residual sum of squares & 7.08 & 1.08\\
+Residual degrees of freedom & 4 & 3\\
+Standard error of the slope & 0.67 & 0.30\\
+95\% interval & 0.90 to 4.60 & 1.79 to 3.71\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The slope does not change, because $x_1$ and $x_2$ are uncorrelated here.
+\item The standard error is less than half as large. Differences due to $x_2$ no longer count as noise.
+\item This is why blocks are kept in the analysis of an experiment.
+\end{itemize}
+\takeaway{In observed data predictors are usually correlated, and then the slope itself changes.}
+\end{frame}
+
+\begin{frame}[fragile]{The Model in Software}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.formula.api as smf
+
+cases = pd.DataFrame({"x1": [0, 1, 2, 0, 1, 2], "x2": [0, 0, 0, 1, 1, 1],
+                      "y": [1, 4, 6, 3, 5, 9]})
+fit = smf.ols("y ~ x1 + x2", data=cases).fit()
+table = pd.DataFrame({"estimate": fit.params, "se": fit.bse, "t": fit.tvalues,
+                      "p": fit.pvalues}).join(fit.conf_int())
+print(table.round(3).to_string())
+print(f"R2 = {fit.rsquared:.3f}, adjusted = {fit.rsquared_adj:.3f}")
+df = f"{fit.df_model:.0f}, {fit.df_resid:.0f}"
+print(f"F({df}) = {fit.fvalue:.1f}, p = {fit.f_pvalue:.4f}")
+#            estimate     se      t      p      0      1
+# Intercept     0.917  0.459  1.997  0.140 -0.544  2.377
+# x1            2.750  0.300  9.153  0.003  1.794  3.706
+# x2            2.000  0.491  4.076  0.027  0.439  3.561
+# R2 = 0.971, adjusted = 0.952
+# F(2, 3) = 50.2, p = 0.0049
+\end{lstlisting}
+\begin{itemize}
+\item The plus sign means ``and also in the model''. It is not an addition of the two columns.
+\end{itemize}
+\end{frame}

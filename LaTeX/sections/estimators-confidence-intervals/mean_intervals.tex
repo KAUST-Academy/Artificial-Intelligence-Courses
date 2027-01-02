@@ -1,0 +1,127 @@
+\section{Intervals for a Population Mean}
+
+\begin{frame}{When $\sigma$ Is Unknown: The One-Sample $t$-Interval}
+    In practice $\sigma$ is almost never known. Replacing $\sigma$ with the sample standard deviation $S$ adds extra uncertainty, which fattens the tails of the pivot:
+    \[
+        T = \frac{\bar{X} - \mu}{S / \sqrt{n}} \sim t_{n-1}
+        \qquad \text{when } X_1, \dots, X_n \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(\mu, \sigma^2) .
+    \]
+    Inverting $\mathbb{P}(-t_{n-1,\alpha/2} \leq T \leq t_{n-1,\alpha/2}) = 1 - \alpha$ yields the exact $100(1-\alpha)\%$ \textbf{one-sample $t$-interval}:
+    \[
+        \bar{x} \pm t_{n-1,\alpha/2}\frac{s}{\sqrt{n}} .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Degrees of freedom $\nu = n - 1$ reflect the one linear constraint $\sum (x_i - \bar{x}) = 0$ used to estimate $\mu$.
+        \item Always satisfies $t_{n-1,\alpha/2} > z_{\alpha/2}$; the gap shrinks rapidly as $n$ grows.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Nine Sensor Readings}
+    Nine independent voltage readings (volts): $4.7, 4.9, 5.0, 5.1, 5.2, 5.2, 5.3, 5.5, 5.6$.
+    \begin{columns}[T,onlytextwidth]
+        \column{0.54\textwidth}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Summary statistics ($n = 9$, $\mathrm{df} = 8$):}
+            \begin{align*}
+                \bar{x} &= 46.5 / 9 = 5.167, \\
+                s^2 &= 0.640 / 8 = 0.080, \quad s = 0.283 .
+            \end{align*}
+            \item \textbf{Standard error:}
+            \[
+                \widehat{\operatorname{SE}}(\bar{x}) = \frac{0.283}{\sqrt{9}} = 0.0943 .
+            \]
+            \item \textbf{Critical value and margin ($95\%$):}
+            \[
+                t_{8,\,0.025} = 2.306,
+                \qquad m = 2.306 \times 0.0943 = 0.217 .
+            \]
+            \item \textbf{95\% confidence interval for $\mu$:}
+            \[
+                5.167 \pm 0.217 = [4.95,\; 5.38]\text{ volts} .
+            \]
+        \end{enumerate}
+        \column{0.42\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Using $z_{0.025} = 1.960$ wrongly would give $[4.98, 5.35]$, shrinking the width by $15\%$ and lowering actual coverage to $91.4\%$.
+            \item Notice that the target reference $5.0$ volts lies inside $[4.95, 5.38]$.
+            \item Reporting template: ``The estimated mean is $5.17$ V ($95\%$ $t$-interval: $4.95$ to $5.38$ V, $n = 9$).''
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Comparing $t$ and $z$ Multipliers Across Sample Sizes}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}rrrrr@{}}
+            \toprule
+            Sample size $n$ & $\mathrm{df} = n - 1$ & $t_{n-1,\,0.025}$ & $z_{0.025}$ & Width ratio $t / z$ \\
+            \midrule
+            $5$ & $4$ & $2.776$ & $1.960$ & $1.42$ \\
+            $9$ & $8$ & $2.306$ & $1.960$ & $1.18$ \\
+            $16$ & $15$ & $2.131$ & $1.960$ & $1.09$ \\
+            $30$ & $29$ & $2.045$ & $1.960$ & $1.04$ \\
+            $100$ & $99$ & $1.984$ & $1.960$ & $1.01$ \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Software computes $t_{n-1,\alpha/2}$ effortlessly at any $n$, so there is no reason to switch to $z$ when $\sigma$ is estimated.
+        \item The $z$-interval applies only when $\sigma$ is known from external calibration or for large-sample normal pivots without variance estimation.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{When the $t$-Interval Holds and When It Fails}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Moderately robust to}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item Mild skewness or light tails once $n \geq 30$, because the central limit theorem makes $\bar{X}$ nearly normal and $S$ converges to $\sigma$.
+            \item Slight rounding or discretisation of continuous measurements.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Breaks down under}
+        \begin{itemize}\small
+            \setlength\itemsep{0.4em}
+            \item \textbf{Severe skewness at small $n$:} coverage drops well below $95\%$ because $\bar{X}$ and $S$ become correlated.
+            \item \textbf{Extreme outliers:} inflate both $\bar{x}$ and $s$, distorting centre and width.
+            \item \textbf{Dependence / clustering:} positive correlation makes $s/\sqrt{n}$ far too small, collapsing coverage even at large $n$.
+        \end{itemize}
+    \end{columns}
+    \vspace{0.4em}
+    \takeaway{Check a quantile plot and ask how observations were collected before trusting a $t$-interval.}
+\end{frame}
+
+\begin{frame}{One-Sided Confidence Bounds}
+    Sometimes only a safety floor or ceiling matters (such as minimum battery life or maximum error rate).
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{$100(1-\alpha)\%$ lower confidence bound} for $\mu$:
+        \[
+            \left[\bar{x} - t_{n-1,\alpha}\frac{s}{\sqrt{n}},\; +\infty\right) .
+        \]
+        \item \textbf{$100(1-\alpha)\%$ upper confidence bound} for $\mu$:
+        \[
+            \left(-\infty,\; \bar{x} + t_{n-1,\alpha}\frac{s}{\sqrt{n}}\right] .
+        \]
+        \item Notice the tail probability is $\alpha$ (all in one tail), not $\alpha/2$: for $95\%$ with $\mathrm{df} = 8$, $t_{8,\,0.05} = 1.860$ rather than $2.306$.
+        \item For the nine sensor readings, the $95\%$ lower bound is $5.167 - 1.860(0.0943) = 4.99$ volts.
+        \item Choose one-sided vs two-sided bounds from the scientific question \emph{before} inspecting the sample.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checklist Before Reporting a Mean Interval}
+    \begin{enumerate}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Inspect the data first:} plot a histogram and normal quantile plot to spot skewness, multiple modes or recording errors.
+        \item \textbf{Verify independence:} check whether observations are repeated measurements on the same unit, time-ordered series or clustered groups.
+        \item \textbf{Use $t_{n-1}$ by default:} only use $z$ when $\sigma$ is known from external specification.
+        \item \textbf{Report cleanly:} give point estimate, interval endpoints, confidence level, sample size and physical units (for example, $5.17$ V, $95\%$ $t$-CI $[4.95, 5.38]$ V, $n = 9$).
+        \item \textbf{State limits:} note whether the sample came from random sampling or an observational convenience set.
+    \end{enumerate}
+\end{frame}

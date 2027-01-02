@@ -1,0 +1,115 @@
+\section{Numeric, Categorical and Several Predictors}
+
+\begin{frame}{A Numeric Predictor}
+Insect data, 200 cases: $b_1 = 0.870$ with standard error 0.115.
+\begin{itemize}\setlength\itemsep{0.55em}
+\item \textbf{Estimate:} each dose unit multiplies the odds of death by 2.39 (95\% interval 1.91 to 2.99).
+\item \textbf{Test:} likelihood-ratio test, $\mathrm{LR} = 274.37 - 143.17 = 131.2$, df = 1, $p < 0.001$.
+\item \textbf{Choose a useful unit.} An odds ratio of 1.02 per year of age looks small. Per 10 years it is $1.02^{10} = 1.22$.
+\item Transform the limits in the same way: interval per $c$ units $= (\text{limit per unit})^c$.
+\item Do not cut a numeric predictor into ``low'' and ``high''. It discards information, and the cut is arbitrary.
+\end{itemize}
+\vspace{0.2em}
+\takeaway{An odds ratio without its unit cannot be read. Write ``per 10 kN'', ``per 5 years''.}
+\end{frame}
+
+\begin{frame}{Several Predictors at Once}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.46\textheight,keepaspectratio]{images/logistic-inference/odds_ratio_plot.pdf}
+
+{\scriptsize 400 simulated pumps, 70 of them failed within a year. All four terms are in one model.\par}
+\column{0.47\textwidth}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{lrr}
+\toprule
+& \textbf{OR} & \textbf{95\% interval}\\
+\midrule
+Load, per 10 kN & 2.12 & 1.55 to 2.89\\
+Age, per 5 years & 1.78 & 1.18 to 2.70\\
+Site B against A & 1.33 & 0.65 to 2.70\\
+Site C against A & 1.42 & 0.70 to 2.89\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{columns}
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \textbf{Adjusted odds ratio:} among pumps of equal age at the same site, 10 kN more load goes with 2.12 times the odds of failure.
+\item The ratio axis is logarithmic, so 0.5 and 2 lie equally far from 1.
+\item The site intervals include 1 and also 2.7. The sites may differ, or may not.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Adjustment Changes the Odds Ratio}
+Older pumps carry more load in these data (correlation 0.52).
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Load, per 10 kN} & \textbf{Odds ratio} & \textbf{95\% interval}\\
+\midrule
+Alone in the model & 2.58 & 1.95 to 3.41\\
+With age and site & 2.12 & 1.55 to 2.89\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Without age, the load also receives credit for what age does.
+\item As in linear regression, every sentence about a coefficient must name the other predictors.
+\item The pumps were observed and not assigned to loads. The adjusted value is still an association, and other causes may be missing.
+\end{itemize}
+\vspace{0.2em}
+\caveat{An odds ratio can change after adjustment even without confounding. This is a property of odds ratios, which do not average like differences.}
+\end{frame}
+
+\begin{frame}{A Factor Needs One Joint Test}
+Site has three levels, so it enters with two columns: B against A, and C against A.
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Model} & \textbf{Deviance} & \textbf{Coefficients}\\
+\midrule
+Load and age & 305.8 & 3\\
+Load, age and site & 304.7 & 5\\
+\bottomrule
+\end{tabular}
+\end{center}
+\[
+\mathrm{LR} = 1.05, \qquad \text{df} = 2, \qquad p = 0.59
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The data give no clear sign of differences between the sites, at equal load and age.
+\item They do not show that the sites are equal: the intervals reach from 0.65 to 2.9.
+\item If site was planned as part of the model, it stays in. A large $p$-value is no reason to remove it afterwards.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Showing Probabilities}
+Predicted probability of failure within a year, from the same model:
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Pump} & \textbf{at this load} & \textbf{10 kN more} & \textbf{Increase}\\
+\midrule
+2 years old, site A, 40 kN & 0.03 & 0.05 & 0.03\\
+12 years old, site C, 70 kN & 0.53 & 0.71 & 0.17\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize Differences are computed before rounding.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The odds ratio is 2.12 in both rows. The consequences are very different.
+\item For a decision, probabilities count. Give them for two or three realistic cases next to the odds ratio.
+\item State the predictor values of each case. ``The average pump'' may not exist.
+\end{itemize}
+\vspace{0.1em}
+\takeaway{Report the odds ratio for the relation, and predicted probabilities for its importance.}
+\end{frame}

@@ -1,0 +1,111 @@
+\section{Scatterplots and Smoothers}
+
+\begin{frame}{Two Numerical Variables in One Picture}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Each point is one car. The explanatory variable goes on the horizontal axis, and the response on the vertical axis.
+\item Read four things in order:
+\begin{itemize}\setlength\itemsep{0.25em}
+\item \textbf{direction:} mpg falls as weight rises
+\item \textbf{form:} the fall is curved, steep at first
+\item \textbf{scatter:} light cars vary more in mpg than heavy cars
+\item \textbf{unusual points:} cars far from the others at the same weight
+\end{itemize}
+\item Half-transparent points show where many cars overlap.
+\end{itemize}
+\column{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{images/exploring-data/scatter_weight.pdf}
+\end{columns}
+\src{Data: Auto MPG, 398 cars, UCI Machine Learning Repository, CC BY 4.0. Observational data.}
+\end{frame}
+
+\begin{frame}{Mean Function and Variance Function}
+A scatterplot invites two separate questions about the response $Y$ at a fixed value $x$:
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{Mean function:} where is the centre of $Y$ when the explanatory variable is $x$?
+\item \textbf{Variance function:} how much does $Y$ spread around that centre?
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Weight class (lb)} & \textbf{Cars} & \textbf{Mean mpg} & \textbf{SD of mpg}\\
+\midrule
+above 1500, up to 2500 & 147 & 30.6 & 5.9\\
+above 2500, up to 3500 & 142 & 22.5 & 4.8\\
+above 3500 & 109 & 15.2 & 2.9\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Both change with weight: heavy cars have a lower centre and a smaller spread.
+\item A single standard deviation for all cars would describe none of the three classes.
+\end{itemize}
+\src{Data: Auto MPG, UCI Machine Learning Repository, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}{A Running Median Follows the Centre}
+A \textbf{smoother} draws the centre of $y$ as $x$ changes, without assuming a straight line. The running median takes each position, looks at the points in a window around it, and plots their median.
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lrrrrrrr}
+\toprule
+$x$ & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+$y$ & 4 & 6 & 5 & 20 & 8 & 9 & 11\\
+\midrule
+Running median, window of 3 & & 5 & 6 & 8 & 9 & 9 & \\
+Running mean, window of 3 & & 5.0 & 10.3 & 11.0 & 12.3 & 9.3 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item At $x = 4$ the window holds 5, 20 and 8. Its median is 8 and its mean is 11.
+\item One unusual value lifts three running means. The running median hardly reacts.
+\item At the ends the window is incomplete, so the curve is less reliable there.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Window Plays the Role of the Bin Width}
+\centering
+\includegraphics[width=\textwidth,height=0.46\textheight,keepaspectratio]{images/exploring-data/smoother.pdf}
+
+{\scriptsize Running median of mpg for three window widths. Data: Auto MPG, UCI Machine Learning Repository, CC BY 4.0.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item A narrow window follows single cars. A very wide one flattens a real curve.
+\item The middle window shows the main result: the fall is steeper for light cars than for heavy ones.
+\item Other smoothers, such as \emph{loess}, fit short local lines. They have a width to choose as well.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Correlation Is One Number}
+The sample correlation measures how closely the points follow a \emph{straight line}:
+\[
+r = \frac{\sum_{i}(x_i-\bar x)(y_i-\bar y)}{\sqrt{\sum_{i}(x_i-\bar x)^2}\,\sqrt{\sum_{i}(y_i-\bar y)^2}},
+\qquad -1 \leq r \leq 1 .
+\]
+\centering
+\includegraphics[width=0.82\textwidth,height=0.36\textheight,keepaspectratio]{images/exploring-data/correlation_patterns.pdf}
+
+{\scriptsize Simulated data.\par}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item A strong curve can have $r$ near 0, and one distant point can create a large $r$.
+\item For weight and mpg, $r = -0.83$. The number does not show that the trend is curved.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Four Data Sets with the Same Summaries}
+\centering
+\includegraphics[width=\textwidth,height=0.44\textheight,keepaspectratio]{images/exploring-data/anscombe.pdf}
+
+{\scriptsize Redrawn from the data in Anscombe, ``Graphs in Statistical Analysis,'' \emph{The American Statistician} 27(1), 1973.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item All four have mean $x$ of 9, mean $y$ of 7.5, correlation 0.82 and the same least squares line, $y = 3 + 0.5x$.
+\item Only the first looks like a line with scatter. The second is a curve, the third has one outlying point, and in the fourth a single point fixes the slope.
+\end{itemize}
+\takeaway{Plot the pairs before you report a correlation or a fitted line.}
+\end{frame}

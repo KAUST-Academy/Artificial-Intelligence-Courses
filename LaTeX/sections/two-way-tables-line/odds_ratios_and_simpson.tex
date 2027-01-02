@@ -1,0 +1,178 @@
+\section{Odds Ratios, Risk Ratios, and Simpson's Paradox}
+
+\begin{frame}{Risk Ratio and Odds Ratio}
+For a $2 \times 2$ table with row counts $(a, b)$ in group A and $(c, d)$ in group B:
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item \textbf{Risk (probability)} in each row: $\hat{p}_1 = \frac{a}{a+b}$ and $\hat{p}_2 = \frac{c}{c+d}$.
+  \item \textbf{Risk ratio (relative risk):} $\widehat{\mathrm{RR}} = \hat{p}_1 / \hat{p}_2$.
+  \item \textbf{Odds} in each row: $\widehat{\mathrm{odds}}_1 = \frac{\hat{p}_1}{1-\hat{p}_1} = \frac{a}{b}$ and $\widehat{\mathrm{odds}}_2 = \frac{c}{d}$.
+  \item \textbf{Odds ratio (cross-product ratio):}
+  \[
+  \widehat{\mathrm{OR}} = \frac{\widehat{\mathrm{odds}}_1}{\widehat{\mathrm{odds}}_2} = \frac{ad}{bc}.
+  \]
+\end{itemize}
+\takeaway{Both ratios equal 1 under independence, exceed 1 when row 1 has higher event frequency, and lie in $(0, 1)$ when lower.}
+\end{frame}
+
+\begin{frame}{Worked Example: Risk Ratio and Odds Ratio}
+For our table $\begin{pmatrix} 30 & 20 \\ 15 & 35 \end{pmatrix}$:
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Risks:} $\hat{p}_1 = 30/50 = 0.60$ and $\hat{p}_2 = 15/50 = 0.30$.
+  \item \textbf{Risk ratio:} $\widehat{\mathrm{RR}} = 0.60 / 0.30 = \mathbf{2.00}$ (Group A passes at twice the rate of Group B).
+  \item \textbf{Odds:} Group A odds $= 30/20 = 1.50$ (3 to 2); Group B odds $= 15/35 = 0.429$ (3 to 7).
+  \item \textbf{Odds ratio:}
+  \[
+  \widehat{\mathrm{OR}} = \frac{30 \times 35}{20 \times 15} = \frac{1050}{300} = \mathbf{3.50}.
+  \]
+\end{itemize}
+\caveat{Notice $\widehat{\mathrm{OR}} = 3.50$ is much larger than $\widehat{\mathrm{RR}} = 2.00$. Never read an odds ratio of 3.5 as ``3.5 times as likely'' when the outcome is common!}
+\end{frame}
+
+\begin{frame}{Confidence Interval for the Odds Ratio}
+Because $\widehat{\mathrm{OR}}$ is bounded below by 0 and strongly right-skewed, we build the interval on the symmetric \textbf{log-odds scale} $\log(\widehat{\mathrm{OR}})$ and exponentiate the endpoints:
+\[
+\operatorname{SE}\!\big(\log \widehat{\mathrm{OR}}\big)
+= \sqrt{\frac{1}{a} + \frac{1}{b} + \frac{1}{c} + \frac{1}{d}}.
+\]
+For $(30, 20;\; 15, 35)$:
+\begin{itemize}\setlength\itemsep{0.4em}
+  \item $\log(3.50) = 1.2528$, \qquad $\operatorname{SE} = \sqrt{\frac{1}{30} + \frac{1}{20} + \frac{1}{15} + \frac{1}{35}} = \sqrt{0.1786} = 0.4226$.
+  \item 95\% CI on log scale: $1.2528 \pm 1.96(0.4226) = (0.4245,\; 2.0811)$.
+  \item Back-transforming via $\exp(\cdot)$:
+  \[
+  \text{95\% CI for OR} = \big(e^{0.4245},\; e^{2.0811}\big) = \mathbf{(1.53,\; 8.01)}.
+  \]
+  \item Because 1 lies outside $(1.53, 8.01)$, the data provide evidence of association at $\alpha = 0.05$, consistent with $p = 0.0026$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Odds Ratios and Confidence Intervals in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy.stats.contingency import odds_ratio
+
+tab = np.array([[30, 20], [15, 35]])
+res = odds_ratio(tab, kind="sample")
+ci = res.confidence_interval(confidence_level=0.95)
+print(f"OR = {res.statistic:.2f}")
+print(f"95% CI = ({ci.low:.2f}, {ci.high:.2f})")
+
+# Log-scale Wald check
+a, b, c, d = 30, 20, 15, 35
+se = np.sqrt(1/a + 1/b + 1/c + 1/d)
+log_or = np.log(a * d / (b * c))
+lo, hi = np.exp([log_or - 1.96*se, log_or + 1.96*se])
+print(f"Log-Wald CI = ({lo:.2f}, {hi:.2f})")
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \texttt{odds\_ratio(..., kind="sample")} computes the exact sample cross-product $ad/bc = 3.50$.
+  \item The log-Wald 95\% interval gives $(1.53, 8.01)$, matching our hand formula.
+  \item Always check that no cell count is zero before applying the log-Wald formula.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{When Odds Ratios Approximate Risk Ratios}
+The relationship between the two ratios depends on baseline risk $p_2$:
+\[
+\mathrm{OR} = \mathrm{RR} \cdot \frac{1 - p_2}{1 - p_1}.
+\]
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\small
+\begin{tabular}{rrrrl}
+\toprule
+\textbf{Baseline $p_2$} & \textbf{Treated $p_1$} & \textbf{Risk ratio} & \textbf{Odds ratio} & \textbf{Agreement}\\
+\midrule
+0.01 & 0.02 & 2.00 & 2.02 & Nearly identical (rare event)\\
+0.05 & 0.10 & 2.00 & 2.11 & Close\\
+0.30 & 0.60 & 2.00 & 3.50 & Strongly separated\\
+0.40 & 0.80 & 2.00 & 6.00 & Very far apart\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}
+  \item When an event is rare ($p_1, p_2 < 0.05$), $\mathrm{OR} \approx \mathrm{RR}$. When common, the odds ratio always exaggerates the distance from 1 relative to the risk ratio.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Why Odds Ratios Remain Essential in Statistics}
+Despite being harder to intuit than risk ratios, the odds ratio has three properties that make it indispensable:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Invariance under case-control sampling:} if a hospital samples 100 patients \emph{with} a rare disease and 100 healthy controls, the table cannot estimate overall disease risk $\mathbb{P}(\text{disease} \mid \text{exposure})$, yet the sample cross-product ratio $ad/bc$ still estimates the exact same population odds ratio!
+  \item \textbf{Symmetry:} swapping rows and columns leaves $ad/bc$ unchanged, and swapping success with failure simply takes its reciprocal $1/\mathrm{OR}$.
+  \item \textbf{Connection to regression:} the slope of a logistic regression equals the change in log-odds per unit increase in a predictor, linking two-way tables directly to multivariable modelling.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Simpson's Paradox: Reversal Under Aggregation}
+\textbf{Simpson's paradox} occurs when an association observed inside every subgroup of a third variable (a \textbf{confounder}) disappears or \emph{reverses direction} once the subgroups are pooled into one combined table.
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Two conditions together produce the reversal:
+  \begin{enumerate}\setlength\itemsep{0.3em}
+    \item The third variable strongly affects the outcome rate.
+    \item The groups being compared have very different mixes of that third variable.
+  \end{enumerate}
+  \item Because a combined rate is a \emph{weighted average} of subgroup rates, giving one treatment mostly hard cases drags down its overall average even if it outperforms in every category.
+\end{itemize}
+\takeaway{An aggregate two-way table hides confounding whenever group composition differs across a third variable.}
+\end{frame}
+
+\begin{frame}{Kidney-Stone Treatments (Charig et al., 1986)}
+In an observational clinical comparison of 700 kidney-stone procedures (Charig et al., \textit{BMJ} 1986; stratified analysis in Julious and Mullee, \textit{BMJ} 1994):
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Stone size} & \textbf{Treatment A (Open surgery)} & \textbf{Treatment B (Percutaneous)} & \textbf{Higher rate}\\
+\midrule
+Small ($< 2$ cm) & $81 / 87 = \mathbf{93.1\%}$ & $234 / 270 = 86.7\%$ & Treatment A\\
+Large ($\geq 2$ cm) & $192 / 263 = \mathbf{73.0\%}$ & $55 / 80 = 68.8\%$ & Treatment A\\
+\midrule
+\textbf{All patients combined} & $273 / 350 = 78.0\%$ & $289 / 350 = \mathbf{82.6\%}$ & Treatment B\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+  \item Treatment A has a higher success rate for small stones ($+6.4$ pp) \emph{and} for large stones ($+4.3$ pp), yet a lower combined rate ($-4.6$ pp).
+  \item Doctors were not assigning treatments at random: they routed harder large-stone cases to open surgery.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Visualising the Kidney-Stone Reversal}
+\centering
+\includegraphics[width=0.96\textwidth,height=0.52\textheight,keepaspectratio]{images/two-way-tables-line/fig_simpson_kidney.pdf}
+
+{\scriptsize Data: Charig et al.\ (\textit{BMJ} 292, 1986, pp.\ 879--882), observational series of $N = 700$ renal-calculi patients.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item 75\% of Treatment A patients had hard large stones, versus only 23\% of Treatment B patients.
+  \item For a patient with a known stone size, the stratified comparison is the relevant one, not the pooled average.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Stratifying and Judging Confounding}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Check plausible confounders first:} in observational studies, always stratify a two-way table by major baseline variables (such as age, severity, or site) before concluding.
+  \item \textbf{Statistical data alone do not tell you which table is right:} choosing between the stratified and combined table requires domain knowledge about causal direction.
+  \begin{itemize}\setlength\itemsep{0.3em}
+    \item \emph{Confounder} (measured before treatment, like stone size): stratify on it.
+    \item \emph{Post-treatment mediator} (caused by treatment): stratifying on it can introduce bias.
+  \end{itemize}
+  \item In a well-executed randomised experiment, random assignment breaks the link between treatment and baseline confounders, preventing unequal case mixes in expectation.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What a Two-Way Table Does and Does Not Support}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Supports:} quantifying observed conditional proportions, risk ratios, and odds ratios with confidence intervals, and testing whether cell differences exceed sampling variation.
+  \item \textbf{Does not support (in observational tables):} causal claims without addressing unmeasured confounders, or assuming an overall association persists inside every subgroup.
+  \item \textbf{Reporting standard:} give the raw counts, conditional proportions, effect size (difference, RR, or OR) with 95\% CI, the test statistic with degrees of freedom and $p$-value, and the study design (experimental vs observational).
+\end{itemize}
+\end{frame}

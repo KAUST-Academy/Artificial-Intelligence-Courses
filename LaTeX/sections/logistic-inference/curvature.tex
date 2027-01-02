@@ -1,0 +1,78 @@
+\section{Curvature on the Log-Odds Scale}
+
+\begin{frame}{Linearity Is an Assumption to Test}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item The model forces one direction: the probability rises with $x$ everywhere, or falls everywhere.
+\item Many relations have a best value in the middle: temperature for seeds, blood pressure for survival, tyre pressure for grip.
+\item Others level off: the first hour of training helps more than the tenth.
+\item \textbf{Test:} add the square of the predictor, and compare both models with a likelihood-ratio test.
+\[
+\log\frac{p}{1-p} = \beta_0 + \beta_1t + \beta_2t^2, \qquad H_0\colon \beta_2 = 0
+\]
+\item Centre the predictor first, for example $t = (\text{temperature} - 20)/10$. Otherwise $t$ and $t^2$ are almost the same column.
+\end{itemize}
+\vspace{0.1em}
+\takeaway{The S-curve is built into the model. Good-looking S-curves are no evidence that it is right.}
+\end{frame}
+
+\begin{frame}{Seeds Germinate Best in the Middle}
+\centering
+\includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/logistic-inference/curved_log_odds.pdf}
+
+{\scriptsize Simulated: 30 seeds at each of eight temperatures. Squares: observed shares.\par}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \textbf{Line in $t$:} odds ratio 1.00 per 10 degrees (95\% interval 0.80 to 1.25; Wald test, $z = 0.03$, $p = 0.98$). Temperature seems irrelevant.
+\item \textbf{With $t^2$:} germination rises up to about 23 degrees and then falls. Temperature matters greatly.
+\item A large $p$-value for a linear term means ``no \emph{linear} trend found''. It does not mean ``no relation''.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Testing the Curve}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Model} & \textbf{Deviance} & \textbf{Coefficients}\\
+\midrule
+Intercept only & 332.3 & 1\\
+$t$ & 332.3 & 2\\
+$t$ and $t^2$ & 230.6 & 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+\[
+\mathrm{LR} = 332.3 - 230.6 = 101.7, \qquad \text{df} = 1, \qquad p < 0.001
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The fitted log-odds are $1.78 + 0.72\,t - 1.43\,t^2$. The squared term has the interval $-1.79$ to $-1.08$.
+\item The peak lies at $t = 0.724/(2 \times 1.435) = 0.25$, which is 22.5 degrees.
+\item There is no single odds ratio for temperature now. Report the curve, or probabilities: 0.41 at 10 degrees, 0.86 at 20, and 0.41 at 35.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Curvature Test in Software}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from scipy import stats
+
+rng = np.random.default_rng(42)
+temp = np.repeat(np.linspace(5, 40, 8), 30)
+p = 1 / (1 + np.exp(-(1.6 - 0.013 * (temp - 23) ** 2)))
+seeds = pd.DataFrame({"t": (temp - 20) / 10, "grown": (rng.random(240) < p).astype(int)})
+line = smf.logit("grown ~ t", data=seeds).fit(disp=0)
+curve = smf.logit("grown ~ t + I(t ** 2)", data=seeds).fit(disp=0)
+lr = 2 * (curve.llf - line.llf)
+df = int(curve.df_model - line.df_model)
+print(curve.params.round(3).to_string())
+print(f"LR = {lr:.1f}, df = {df}, p = {stats.chi2.sf(lr, df):.1g}")
+# Intercept      1.783
+# t              0.724
+# I(t ** 2)     -1.435
+# LR = 101.7, df = 1, p = 7e-24
+\end{lstlisting}
+\begin{itemize}
+\item \texttt{I(...)} tells the formula to calculate. \texttt{llf} is the log-likelihood.
+\end{itemize}
+\end{frame}

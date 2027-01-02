@@ -1,0 +1,144 @@
+\section{Honest Statistical Reporting}
+
+\begin{frame}{Why Honest Reporting Matters}
+Statistical procedures do not speak for themselves; the analyst translates output into decisions that affect patients, engineers, budgets, and policy.
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Selective reporting breaks calibration:} running twenty models and showing only the one with $p = 0.03$ invalidates every confidence interval and $p$-value on the page.
+  \item \textbf{Honest reporting is not weakness:} stating wide intervals, checked assumptions, and design limits makes a report \emph{more} trustworthy and actionable.
+  \item Every statistical conclusion rests on four pillars: \textbf{estimate and uncertainty}, \textbf{formal test}, \textbf{checked assumptions}, and \textbf{explicit limits}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Estimates and Confidence Intervals Come First}
+A bare $p$-value answers only whether an observed pattern is easy to explain by chance alone; it hides both direction and practical magnitude.
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Weak:} ``Ejection fraction was significantly associated with death ($p < 0.001$).''
+  \item \textbf{Strong:} ``Controlling for age and $\ln(\text{creatinine})$, each 10-point rise in ejection fraction multiplies the odds of death by $0.53$ (95\% CI $0.41$ to $0.70$; Wald $z = -4.55$, $p < 0.001$).''
+  \item \textbf{Complete reporting tuple:}
+  \begin{enumerate}\setlength\itemsep{0.25em}
+    \item Direction and magnitude in meaningful units (difference, ratio, or odds ratio).
+    \item Uncertainty (95\% confidence interval).
+    \item Test name, statistic, degrees of freedom (when applicable), and $p$-value.
+    \item Sample size, event count, and study design (randomised vs observational).
+  \end{enumerate}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Precision in Statistical Language}
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{p{0.34\textwidth}p{0.58\textwidth}}
+\toprule
+\textbf{Never write} & \textbf{Write instead}\\
+\midrule
+``We accept the null hypothesis.'' & ``The data do not provide strong evidence against $H_0$.''\\
+``This proves treatment A works.'' & ``These randomised data support a positive effect under these conditions.''\\
+``There is no effect ($p = 0.31$).'' & ``The estimate was $+1.2$ (95\% CI $-1.1$ to $+3.5$; $p = 0.31$), leaving moderate effects plausible.''\\
+``Smoking causes diabetes ($p < 0.001$).'' & ``Smoking was associated with higher diabetes prevalence in this survey; age confounded the gap.''\\
+``Odds ratio 3.5 means 3.5 times as likely.'' & ``Odds were 3.5 times higher (probability rose from 30\% to 60\%, a risk ratio of 2.0).''\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Unadjusted Confounders in Observational Models}
+Even after adjusting for several covariates in multiple linear or logistic regression, observational studies remain vulnerable to \textbf{unmeasured confounding}:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item A regression adjusts \emph{only} for variables that were accurately measured and included on the right functional scale.
+  \item \textbf{Example:} in a clinical registry without socioeconomic status, medication adherence, or disease duration, an adjusted odds ratio still reflects association rather than isolated causal effect.
+  \item \textbf{Honest practice:} name the two or three most plausible unmeasured confounders explicitly in your limits section so readers know what could still explain the pattern.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Post-Outcome Variables and Target Leakage}
+One of the gravest modelling errors is including a variable that is measured \textbf{after} (or jointly with) the outcome:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Heart failure clinical records ($n = 299$, 96 deaths):} the table includes a column \texttt{time} (follow-up period in days).
+  \item Why is \texttt{time} strongly negatively associated with \texttt{DEATH\_EVENT}? Because patients who died early stopped being followed up!
+  \item \texttt{time} is a \textbf{post-outcome artifact} of survival, not a baseline clinical predictor available when a patient arrives at the clinic.
+  \item Including \texttt{time} jumps pseudo-$R^2$ from $0.20$ to $0.40$ and makes the model look impressive while rendering it useless for prospective risk assessment.
+\end{itemize}
+\caveat{Always trace the timeline of every column: exclude any variable recorded after the decision point or caused by the outcome itself.}
+\end{frame}
+
+\begin{frame}{Spotting Post-Outcome Leakage Before It Ships}
+Ask three diagnostic questions for every candidate predictor before fitting:
+\begin{enumerate}\setlength\itemsep{0.48em}
+  \item \textbf{Timestamp check:} is this column known \emph{before} the outcome begins (baseline) or recorded during/after follow-up?
+  \item \textbf{Causal direction check:} could the outcome itself alter this predictor (for example, emergency ICU procedures recorded only for patients already deteriorating)?
+  \item \textbf{Twyman's Law check:} if a single column suddenly doubles $R^2$ or triggers near-separation, inspect how that column was generated before celebrating!
+\end{enumerate}
+\takeaway{A model with target leakage wins on in-sample metrics and fails completely in real deployment.}
+\end{frame}
+
+\begin{frame}{Disclosing All Tests, Models, and Exclusions}
+Honesty applies to the entire workflow, not just the final table:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Row exclusions:} state exact counts removed for duplicates, missingness, or verified data-entry errors (e.g., NHANES codes 7777/9999, 25 duplicate concrete rows, Upworthy faulty randomisation window).
+  \item \textbf{Multiple tests:} report how many hypotheses, subgroups, or outcomes were scanned, and apply Holm or Benjamini-Hochberg where appropriate.
+  \item \textbf{Model search:} distinguish pre-specified primary models from exploratory models discovered after plotting diagnostics.
+  \item \textbf{Null and negative results:} report analyses that went against your initial expectation; hiding null findings distorts the evidence base.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Annotated Results Paragraph: All Four Parts}
+\examplebox{{Model Reporting Example (Heart Failure Survival, $n = 299$, 96 Deaths)}}{
+\textbf{[Finding + Uncertainty]} In an observational cohort of $299$ heart-failure patients ($96$ deaths), a three-predictor logistic model adjusting for age and $\ln(\text{serum creatinine})$ estimates that each 10-point increase in ejection fraction multiplies the odds of death by $0.53$ (95\% CI $0.41$ to $0.70$; Wald $z = -4.55$, $p < 0.001$). \textbf{[Assumptions]} Testing a quadratic ejection-fraction term by likelihood-ratio test lowers deviance by $15.4$ ($\mathrm{df} = 1$, $p < 0.001$), showing curvature on the log-odds scale that requires a nonlinear term; expanding to nine baseline predictors did not improve fit (LRT $G^2 = 6.86$, $\mathrm{df} = 6$, $p = 0.33$). \textbf{[Limits]} Follow-up \texttt{time} was excluded as a post-outcome variable, and these single-hospital observational records cannot isolate causal treatment effects or generalise automatically to other populations.}
+\end{frame}
+
+\begin{frame}{The Complete Statistical Thinking Workflow}
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw=KAUSTblue, rounded corners=3pt, fill=KAUSTblue!8, align=center, inner sep=4pt, text width=2.25cm, minimum height=1.05cm},
+  arr/.style={-{Stealth[length=1.8mm]}, thick, KAUSTblue}
+]
+\node[box] (q) at (0,0) {\textbf{1. Question}\\design, units,\\estimand};
+\node[box] (e) at (2.8,0) {\textbf{2. Explore}\\graphs, quantiles,\\audit data};
+\node[box] (m) at (5.6,0) {\textbf{3. Model}\\estimate, CI,\\test + df};
+\node[box] (d) at (8.4,0) {\textbf{4. Diagnose}\\residuals, Cook,\\VIF, SRM};
+\node[box] (r) at (11.2,0) {\textbf{5. Report}\\finding, CI,\\assumptions, limits};
+\draw[arr] (q) -- (e);
+\draw[arr] (e) -- (m);
+\draw[arr] (m) -- (d);
+\draw[arr] (d) -- (r);
+\draw[arr, dashed, KAUSTcyan!75!black] (d.south) -- ++(0,-0.55) -| node[pos=0.25, below, font=\scriptsize] {revise scale or model (disclose changes)} (m.south);
+\end{tikzpicture}
+
+\vspace{0.6em}
+\begin{itemize}\setlength\itemsep{0.35em}
+  \item Every week of statistical inference fits one link in this chain, from exploratory quantile plots to diagnosed regression models and designed experiments.
+  \item Software executes step 3 in milliseconds; human judgement governs steps 1, 2, 4, and 5.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reproducibility and Team Accountability}
+In collaborative data analysis projects:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Deterministic analysis scripts:} pin dataset versions and checksums, fix random seeds, and verify clean top-to-bottom execution on a fresh runtime.
+  \item \textbf{Shared ownership:} every team member should understand the data cleaning, primary model, diagnostics, and limits well enough to defend them orally.
+  \item \textbf{Cross-check arithmetic:} verify at least one key calculation by hand or via an independent function so silent formula bugs (like missing \texttt{equal\_var=False} or forgetting \texttt{C(...)}) are caught early.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Separating Statistical Clarity From Practical Decisions}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Statistical inference quantifies \emph{sampling uncertainty}; it never chooses a business or clinical decision on its own.
+  \item A tiny blood-pressure drop of $0.82$ mmHg across $4{,}546$ adults gives paired $t(4{,}545) = 9.71$ ($p < 0.001$) yet is clinically negligible.
+  \item Conversely, a wide confidence interval crossing zero in a small pilot study does \emph{not} rule out an important effect; it simply tells you the study was too small to decide.
+  \item Always translate model outputs back into the native units of the domain (mmHg, MPa, percentage points, predicted probabilities) before making recommendations.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Questions Every Critical Reader Should Ask}
+Whenever you read a paper, dashboard, or AI evaluation report, ask six questions:
+\begin{enumerate}\setlength\itemsep{0.35em}
+  \item Were treatments \textbf{randomly assigned}, or is this an observational comparison?
+  \item What is the \textbf{experimental unit}, and are rows truly independent?
+  \item How many \textbf{tests, subgroups, or models} were tried before this table was chosen?
+  \item What are the \textbf{effect size and 95\% confidence interval} in plain units?
+  \item Were \textbf{residuals, influence, collinearity, or SRM} checked and reported?
+  \item Could any predictor reflect \textbf{post-outcome leakage} or an unmeasured confounder?
+\end{enumerate}
+\end{frame}

@@ -1,0 +1,110 @@
+\section{Residuals and Linearity in Logistic Regression}
+
+\begin{frame}{Why Linear Residual Plots Fail for Binary Data}
+In ordinary linear regression, continuous responses fluctuate smoothly around $\hat{y}_i$ with constant variance $\sigma^2$. Binary data $y_i \in \{0, 1\}$ break both properties:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Discrete outcomes:} for any fitted probability $\hat{p}_i$, the raw residual $y_i - \hat{p}_i$ can take only \emph{two} values: $1 - \hat{p}_i$ (if $y_i = 1$) or $-\hat{p}_i$ (if $y_i = 0$).
+  \item \textbf{Non-constant variance:} under $\mathrm{Bernoulli}(p_i)$, $\operatorname{Var}(Y_i) = p_i(1 - p_i)$ is largest at $p_i = 0.5$ ($0.25$) and shrinks toward zero near $0$ and $1$.
+  \item \textbf{Consequence:} plotting raw residuals $y_i - \hat{p}_i$ against $\hat{p}_i$ always draws two parallel diagonal stripes, even when the logistic model is 100\% exact!
+\end{itemize}
+\takeaway{Never judge a logistic model from a raw residual scatterplot or a normal Q-Q plot of binary residuals.}
+\end{frame}
+
+\begin{frame}{Pearson Residuals}
+To adjust for the changing Bernoulli variance $\hat{p}_i(1 - \hat{p}_i)$, divide the raw residual by its estimated standard deviation to obtain the \textbf{Pearson residual}:
+\[
+r_{P,i} = \frac{y_i - \hat{p}_i}{\sqrt{\hat{p}_i(1 - \hat{p}_i)}}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item The sum of squared Pearson residuals gives the \textbf{Pearson chi-square statistic} $X^2 = \sum_{i=1}^n r_{P,i}^2$.
+  \item \textbf{Extreme sensitivity near 0 or 1:} when $\hat{p}_i$ is close to 1 and $y_i = 0$ (or vice versa), the denominator $\sqrt{\hat{p}_i(1-\hat{p}_i)}$ shrinks rapidly and $r_{P,i}$ can blow up sharply.
+  \item Standardised Pearson residuals further divide by $\sqrt{1 - h_{ii}}$ to account for leverage $h_{ii}$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Deviance Residuals}
+Each observation contributes a signed component to the total model deviance $D = -2\ell(\hat{\beta})$. The \textbf{deviance residual} is
+\[
+r_{D,i} = \mathrm{sign}(y_i - \hat{p}_i)\sqrt{-2\Big[y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i)\Big]}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item When $y_i = 1$: $r_{D,i} = +\sqrt{-2\ln \hat{p}_i}$. When $y_i = 0$: $r_{D,i} = -\sqrt{-2\ln(1 - \hat{p}_i)}$.
+  \item Exact sum-of-squares identity: $\sum_{i=1}^{n} r_{D,i}^2 = D$ (model deviance).
+  \item Deviance residuals grow logarithmically rather than like $1/\sqrt{1-\hat{p}_i}$, so they are less distorted by a single extreme probability than Pearson residuals.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: A Surprising Outcome ($y = 0, \hat{p} = 0.9$)}
+Suppose a logistic model predicts $\hat{p}_i = 0.90$ for a patient, yet the observed outcome is $y_i = 0$.
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Raw residual:} $y_i - \hat{p}_i = 0 - 0.90 = -0.90$.
+  \item \textbf{Pearson residual:}
+  \[
+  r_{P,i} = \frac{0 - 0.90}{\sqrt{0.90(0.10)}} = \frac{-0.90}{\sqrt{0.09}} = \frac{-0.90}{0.30} = \mathbf{-3.00}.
+  \]
+  \item \textbf{Deviance residual:}
+  \[
+  r_{D,i} = -\sqrt{-2\ln(1 - 0.90)} = -\sqrt{-2\ln(0.10)} = -\sqrt{4.605} = \mathbf{-2.15}.
+  \]
+  \item Both flag a notable surprise ($|r| > 2$), yet the deviance residual ($-2.15$) is far more temperate than the Pearson residual ($-3.00$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Comparing Pearson and Deviance Residuals}
+\centering
+\includegraphics[width=0.90\textwidth,height=0.55\textheight,keepaspectratio]{images/logistic-diagnostics-reporting/fig_residual_scales.pdf}
+
+{\scriptsize Pearson vs deviance residuals for an observed non-event ($y = 0$) as predicted probability $\hat{p}$ increases.\par}
+\vspace{0.25em}
+\begin{itemize}
+  \item Notice how rapidly $r_P$ dives past $-4$ above $\hat{p} = 0.94$, whereas $r_D$ grows smoothly and stays readable.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Binned Residuals: Averaging Out Binary Noise}
+Because individual binary residuals are noisy 0/1 jumps, Gelman and Hill recommend \textbf{binned residual plots}:
+\begin{enumerate}\setlength\itemsep{0.42em}
+  \item Sort observations by fitted probability $\hat{p}_i$ (or by a continuous predictor $x_{ij}$).
+  \item Partition into $B$ equal-size bins (commonly $B \approx \sqrt{n}$, with 15--30 observations per bin).
+  \item Plot the bin average residual $\bar{e}_b = \frac{1}{n_b}\sum_{i \in b} (y_i - \hat{p}_i)$ against the bin average $\bar{p}_b$ (or $\bar{x}_b$).
+  \item Draw approximate $\pm 2\,\mathrm{SE}_b$ reference bands where $\mathrm{SE}_b = \sqrt{\frac{1}{n_b^2}\sum_{i \in b}\hat{p}_i(1 - \hat{p}_i)}$ (often approximated by $\sqrt{\bar{p}_b(1 - \bar{p}_b)/n_b}$).
+\end{enumerate}
+\takeaway{Under a well-fitting logistic model, about 95\% of binned means fall inside the $\pm 2\,\mathrm{SE}$ bands with no systematic trend.}
+\end{frame}
+
+\begin{frame}{Raw Residuals Against Binned Residuals}
+\centering
+\includegraphics[width=0.95\textwidth,height=0.52\textheight,keepaspectratio]{images/logistic-diagnostics-reporting/fig_raw_vs_binned_residuals.pdf}
+
+{\scriptsize Simulated correct logistic model ($n = 400$): left panel raw residuals; right panel 20 equal-size bins.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item The raw plot on the left looks patterned despite an exact model.
+  \item Averaging 20 observations per bin immediately exposes clean random scatter around zero inside the $\pm 2\,\mathrm{SE}$ envelope.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Checking Linearity on the Log-Odds Scale}
+\centering
+\includegraphics[width=0.95\textwidth,height=0.52\textheight,keepaspectratio]{images/logistic-diagnostics-reporting/fig_curved_logodds.pdf}
+
+{\scriptsize Simulated binary data with quadratic true log-odds fitted with a linear logistic term ($n = 600$).\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Logistic regression assumes predictors act \emph{linearly on the log-odds scale} $\ln[p/(1-p)] = \beta_0 + \beta_1 x_1 + \dots$.
+  \item Binned residuals against $x$ show a clear arch (negative at both ends, positive in the middle), signalling a missing curve!
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Testing Curvature With a Quadratic Term and LRT}
+Once binned residuals against predictor $x_j$ show a bend, test linearity formally:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item Fit the nested model adding a squared term (centred for numerical stability): $\eta = \dots + \beta_j x_j + \gamma (x_j - \bar{x}_j)^2$.
+  \item Compare the two models with a \textbf{likelihood-ratio test (LRT)}:
+  \[
+  G^2 = D_{\text{linear}} - D_{\text{quadratic}} = 2\big(\ell_{\text{quad}} - \ell_{\text{lin}}\big) \sim \chi^2_1 \quad \text{under } H_0: \gamma = 0.
+  \]
+  \item \textbf{Real clinical example (heart failure, $n = 299$):} adding squared ejection fraction lowers deviance by $G^2 = 15.4$ ($\mathrm{df} = 1$, $p < 0.001$), demonstrating that mortality risk flattens rather than dropping forever at high ejection fraction.
+  \item Other smooth remedies: $\ln(x_j)$ for skewed positive predictors (such as serum creatinine) or natural splines.
+\end{itemize}
+\end{frame}

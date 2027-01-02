@@ -1,0 +1,122 @@
+\section{One-Sample Tests in Practice}
+
+\begin{frame}{The One-Sample $t$-Test for a Mean}
+    To test $H_0: \mu = \mu_0$ on an i.i.d.\ sample $X_1, \dots, X_n$ with unknown $\sigma$, compute
+    \[
+        t = \frac{\bar{x} - \mu_0}{s / \sqrt{n}}, \qquad \text{reference distribution under } H_0:\; t_{n-1} .
+    \]
+    \textbf{Worked example (nine sensor readings):} $4.7, 4.9, 5.0, 5.1, 5.2, 5.2, 5.3, 5.5, 5.6$ ($n = 9$, $\mathrm{df} = 8$), testing $H_0: \mu = 5.0$ vs $H_1: \mu \neq 5.0$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Point estimate and $95\%$ $t$-interval: $\bar{x} = 5.167$ V ($95\%$ CI: $4.95$ to $5.38$ V), $s = 0.283$ V, $\widehat{\operatorname{SE}} = 0.0943$ V.
+        \item Test statistic: $t = (5.167 - 5.0) / 0.0943 = 1.77$ ($\mathrm{df} = 8$).
+        \item Two-sided $p$-value: $p = 2\,\mathbb{P}(T_8 \geq 1.77) = 0.115$.
+        \item \textbf{Conclusion:} the nine readings do not provide sufficient evidence against $H_0: \mu = 5.0$ V (one-sample $t$-test, $t = 1.77$, $\mathrm{df} = 8$, $p = 0.115$).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Proportion Tests: Score $z$-Test vs Exact Binomial}
+    To test $H_0: p = p_0$ from $X \sim \operatorname{Binomial}(n, p)$ with $\hat{p} = X/n$:
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+        \textbf{Score $z$-test (large sample)}
+        \[
+            z = \frac{\hat{p} - p_0}{\sqrt{p_0(1 - p_0)/n}} .
+        \]
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Uses the \textbf{null standard error} $\sqrt{p_0(1 - p_0)/n}$ in the denominator, because probabilities are evaluated under $H_0$.
+            \item Requires $n p_0 \geq 10$ and $n(1 - p_0) \geq 10$.
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Exact binomial test}
+        \begin{itemize}\small
+            \setlength\itemsep{0.3em}
+            \item Sums exact $\operatorname{Binomial}(n, p_0)$ tail probabilities directly without a normal approximation.
+            \item Works at every sample size $n$, including small counts and $p_0$ near $0$ or $1$.
+            \item Default in Python via \texttt{scipy.stats.binomtest}.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Example: Testing $42/120$ Against $p_0 = 0.25$}
+    An audit observes $X = 42$ flagged alerts out of $n = 120$ independent cases ($\hat{p} = 0.350$, Wilson $95\%$ CI: $0.271$ to $0.439$). Test $H_0: p = 0.25$ against $H_1: p \neq 0.25$.
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Check large-sample condition:} $n p_0 = 30 \geq 10$ and $n(1 - p_0) = 90 \geq 10$.
+        \item \textbf{Null standard error:}
+        \[
+            \operatorname{SE}_0 = \sqrt{\frac{0.25 \times 0.75}{120}} = 0.03953 .
+        \]
+        \item \textbf{Score statistic and normal $p$-value:}
+        \[
+            z = \frac{0.350 - 0.250}{0.03953} = 2.53,
+            \qquad
+            p_z = 2\,\mathbb{P}(Z \geq 2.53) = 0.011 .
+        \]
+        \item \textbf{Exact two-sided binomial test:} $p_{\mathrm{exact}} = 0.015$.
+    \end{enumerate}
+    \takeaway{Both tests indicate evidence that the alert rate differs from $0.25$; report the estimate $0.350$ (Wilson $95\%$ CI: $0.271$ to $0.439$) alongside $p_{\mathrm{exact}} = 0.015$.}
+\end{frame}
+
+\begin{frame}{When Small Counts Require the Exact Binomial Test}
+    Suppose a pilot batch has $n = 12$ trials and $X = 1$ defect ($\hat{p} = 0.083$, Wilson $95\%$ CI: $0.015$ to $0.354$). Test $H_0: p = 0.30$ against $H_1: p \neq 0.30$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Large-sample condition fails:} $n p_0 = 12 \times 0.30 = 3.6 < 10$, so the normal approximation is unreliable.
+        \item \textbf{Exact binomial calculation under $\operatorname{Binomial}(12, 0.30)$:}
+        \[
+            \mathbb{P}(X = 0) = 0.70^{12} = 0.0138, \qquad \mathbb{P}(X = 1) = 12(0.30)(0.70)^{11} = 0.0712 .
+        \]
+        The lower tail is $0.0850$; adding upper-tail outcomes with probability $\leq 0.0712$ gives two-sided $p_{\mathrm{exact}} = 0.124$.
+        \item \textbf{Naive score $z$-test:} $z = (0.083 - 0.30)/0.132 = -1.64$, giving $p_z = 0.101$ ($18\%$ too small).
+    \end{itemize}
+    \takeaway{Whenever $n p_0 < 10$ or $n(1 - p_0) < 10$, use the exact binomial test rather than the normal approximation.}
+\end{frame}
+
+\begin{frame}{Exact Binomial Test for Two Equal Event Halves}
+    Suppose events occur at a constant rate $\lambda$ (a homogeneous Poisson process) over an observation period split into two equal halves, recording $k_1$ events in the first half and $k_2$ in the second ($N = k_1 + k_2$).
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Under $H_0: \lambda_1 = \lambda_2$ (constant rate across both halves) and independent events, each of the $N$ events lands in the first half independently with probability $p_0 = 0.5$:
+        \[
+            K_1 \mid N \sim \operatorname{Binomial}(N,\; 0.5) .
+        \]
+        \item Testing $H_0: \lambda_1 = \lambda_2$ reduces to an \textbf{exact two-sided binomial test} of $H_0: p = 0.5$ on $k_1$ out of $N$.
+        \item \textbf{Independence caveat:} this conditional test assumes events occur independently (no bursts or aftershock clusters). If events arrive in clusters, variance is larger than $N/4$ and the binomial $p$-value becomes \textbf{too small}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Checking Assumptions Before Trusting a One-Sample Test}
+    Every one-sample test relies on assumptions in a strict order of importance:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Independence (most critical):} observations must not be serially correlated, clustered or repeated on the same unit. Larger $n$ does \emph{not} fix dependence.
+        \item \textbf{Random sampling / representativeness:} the sample must reflect the target population; no test corrects selection bias.
+        \item \textbf{Distribution shape (least critical for means at large $n$):} check a histogram and normal quantile plot for extreme skewness or outliers.
+    \end{enumerate}
+    \vspace{0.2em}
+    \textbf{How badly does dependence break a $t$-test?}
+    \begin{itemize}\small
+        \setlength\itemsep{0.25em}
+        \item Simulating $5{,}000$ true-null series ($n = 30$) with moderate lag-1 autocorrelation $\rho = 0.5$ gives $p < 0.05$ in \textbf{$25.7\%$ of tests} instead of the nominal $5\%$ (a five-fold inflation of false positives).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{One-Sample Tests Compared}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{3.1cm}L{3.2cm}L{2.4cm}L{3.5cm}@{}}
+            \toprule
+            Test & Statistic & Null model & Primary failure mode \\
+            \midrule
+            One-sample $t$-test & $(\bar{x} - \mu_0)/(s/\sqrt{n})$ & $t_{n-1}$ & Dependence; severe skew or outliers at small $n$ \\
+            Score $z$-test (proportion) & $(\hat{p} - p_0)/\sqrt{p_0(1-p_0)/n}$ & $\mathcal{N}(0, 1)$ & Small counts ($np_0 < 10$) or clustered trials \\
+            Exact binomial test & Count $X$ & $\operatorname{Binomial}(n, p_0)$ & Clustered or non-stationary trials \\
+            Bootstrap test / CI & Resampled $\hat{\theta}^*$ & Empirical $\hat{F}_n$ & Tiny $n$, boundary stats, dependence \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{When independence fails, model the dependence structure or aggregate to independent units before computing a $p$-value.}
+\end{frame}

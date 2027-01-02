@@ -1,0 +1,112 @@
+\section{Collinearity and Variance Inflation}
+
+\begin{frame}{Multicollinearity: Overlapping Predictors}
+\textbf{Multicollinearity} occurs when one predictor $x_j$ can be predicted closely by a linear combination of the other predictors in the model.
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Exact collinearity:} one column is an exact linear combination of others (for example, including total weight alongside all component weights that sum to it, or all $k$ dummy variables plus an intercept). Then $X^\top X$ is singular and $\hat{\beta}$ has no unique solution.
+  \item \textbf{Near collinearity (common in practice):} predictors move together strongly (e.g., water and superplasticiser in concrete, or height, arm span, and weight in clinical data).
+  \item Remember: a partial coefficient $\hat{\beta}_j$ asks what happens when $x_j$ increases by 1 while all other predictors stay fixed. When predictors move together, the data contain very little information about moving one alone.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What Collinearity Breaks and What It Leaves Intact}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\footnotesize
+\begin{tabular}{p{0.24\textwidth}p{0.32\textwidth}p{0.31\textwidth}}
+\toprule
+\textbf{Quantity} & \textbf{Effect of near collinearity} & \textbf{Why}\\
+\midrule
+Individual $\operatorname{SE}(\hat{\beta}_j)$ & Inflated sharply & Little independent variation in $x_j$\\
+Individual $t$-tests & Low power; large $p$ despite high $R^2$ & Wide CIs cross zero easily\\
+Signs of $\hat{\beta}_j$ & Unstable across samples or small edits & Correlated terms trade off weight\\
+Unbiasedness of $\hat{\beta}$ & \textbf{Intact} & Linear model keeps $\mathbb{E}[\hat{\beta}] = \beta$\\
+Overall $F$-test and $R^2$ & \textbf{Intact} & Joint signal of the pair remains\\
+In-sample $\hat{y}$ & \textbf{Intact} (inside observed $X$ cloud) & Correlated errors in $\hat{\beta}_j$ cancel\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}
+  \item Classic symptom: a massive overall $F$-test ($p < 0.0001$) paired with individual predictors that look non-significant on their own.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Variance Inflation Factor (VIF)}
+For predictor $x_j$, let $R_j^2$ be the $R^2$ from regressing $x_j$ on all \emph{other} predictors in the model. The variance of $\hat{\beta}_j$ equals
+\[
+\operatorname{Var}(\hat{\beta}_j)
+= \frac{\sigma^2}{(n - 1)s_{x_j}^2} \cdot \underbrace{\frac{1}{1 - R_j^2}}_{\mathrm{VIF}_j}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item $\mathrm{VIF}_j = 1 / (1 - R_j^2) \geq 1$ is the \textbf{variance inflation factor}.
+  \item $\mathrm{VIF}_j = 1$ means $x_j$ is completely orthogonal to all other predictors ($R_j^2 = 0$).
+  \item $\sqrt{\mathrm{VIF}_j}$ is the exact multiplier on the \textbf{standard error} and confidence-interval width of $\hat{\beta}_j$.
+  \item Common benchmarks: $\mathrm{VIF} > 5$ signals noticeable inflation ($> 2.2\times$ wider SE); $\mathrm{VIF} > 10$ ($R_j^2 > 0.90$, $> 3.2\times$ wider SE) indicates severe overlap.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Two Predictors With Correlation $0.9$}
+Suppose a multiple regression includes two predictors $x_1$ and $x_2$ whose sample correlation is $r_{12} = 0.9$.
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Regressing $x_1$ on $x_2$ gives $R_1^2 = r_{12}^2 = 0.9^2 = 0.81$.
+  \item Variance inflation factor:
+  \[
+  \mathrm{VIF}_1 = \mathrm{VIF}_2 = \frac{1}{1 - 0.81} = \frac{1}{0.19} = \mathbf{5.26}.
+  \]
+  \item Standard-error multiplier:
+  \[
+  \sqrt{\mathrm{VIF}} = \sqrt{5.263} = \mathbf{2.29} \approx \mathbf{2.3}.
+  \]
+  \item Confidence intervals for both $\beta_1$ and $\beta_2$ are \textbf{2.3 times wider} than they would be for uncorrelated predictors of the same spread and sample size!
+  \item Reaching the same precision with $r = 0.9$ would require more than five times as many observations ($5.26n$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Visualising Slope Instability Under Collinearity}
+\centering
+\includegraphics[width=0.95\textwidth,height=0.50\textheight,keepaspectratio]{images/regression-diagnostics-selection/fig_collinearity_instability.pdf}
+
+{\scriptsize 1,000 simulated fits ($n = 60$, $\sigma = 2$, true $\beta_1 = 2.0$) comparing $r = 0$ ($\mathrm{VIF} = 1$) vs $r = 0.9$ ($\mathrm{VIF} = 5.26$).\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Both distributions remain centred at the true value $\beta_1 = 2.0$ (unbiased), yet under $r = 0.9$ individual sample estimates scatter widely and even cross near zero.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Diagnosing and Addressing Collinearity}
+How to respond when VIF flags overlapping predictors:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Check structural causes first:} polynomial terms ($x$ and $x^2$) or interaction terms ($x_1$ and $x_1 x_2$) create artificial collinearity unless predictors are centred ($x - \bar{x}$) first.
+  \item \textbf{Combine or drop redundant measures:} if three variables measure almost the same quantity (e.g., three correlated body-size measures), pick one clear representative or form a domain index (such as a ratio).
+  \item \textbf{Test correlated predictors jointly:} when two collinear predictors belong together scientifically, use a \emph{partial $F$-test} on the pair rather than relying on individual $t$-tests.
+  \item \textbf{Collect balanced data:} designed experiments set predictors orthogonally ($r = 0, \mathrm{VIF} = 1$), eliminating collinearity by design.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Computing VIFs in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.stats.outliers_influence import (
+    variance_inflation_factor,
+)
+
+X = sm.add_constant(df[["x1", "x2", "x3"]])
+vifs = pd.Series(
+    [variance_inflation_factor(X.values, i)
+     for i in range(1, X.shape[1])],
+    index=X.columns[1:],
+)
+print(vifs.round(2))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Always include \texttt{sm.add\_constant} before calling \texttt{variance\_inflation\_factor}, or VIFs are computed around the origin and severely wrong!
+  \item Skip index \texttt{0} (the constant column) when printing predictor VIFs.
+  \item High VIF on a control variable you do not interpret does not harm the SE of an uncorrelated predictor of interest.
+\end{itemize}
+\end{columns}
+\end{frame}

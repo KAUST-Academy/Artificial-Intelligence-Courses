@@ -1,0 +1,166 @@
+\section{Paired Measurements}
+
+\begin{frame}{The Same Ten Numbers, Two Pictures}
+\centering
+\includegraphics[width=0.78\textwidth,height=0.5\textheight,keepaspectratio]{images/comparing-two-populations/same_ten_numbers.pdf}
+
+{\scriptsize Constructed data: output of five machines before and after an adjustment.\par}
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Machine} & 1 & 2 & 3 & 4 & 5 & mean\\
+\midrule
+After & 23 & 27 & 25 & 30 & 25 & 26.0\\
+Before & 20 & 22 & 21 & 26 & 21 & 22.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+On the left, the machines hide the change. On the right, all five lines rise by a similar amount.
+\end{frame}
+
+\begin{frame}{The Paired t-Test}
+Reduce each pair to one number, $d_i = x_{i,\text{after}} - x_{i,\text{before}}$. Then use the one-sample method:
+\[
+\bar d \pm t^{*}_{n-1}\,\frac{s_d}{\sqrt n}, \qquad T = \frac{\bar d}{s_d/\sqrt n} .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item $n$ is the number of \textbf{pairs}, and $s_d$ is the standard deviation of the differences.
+\item The two original spreads no longer appear.
+\item The normal model is needed for the differences only, and not for the two columns.
+\item The differences must be independent of each other: different machines, different people.
+\end{itemize}
+\takeaway{A paired test is a one-sample test in disguise.}
+\end{frame}
+
+\begin{frame}{Worked Example: Paired}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+Differences: $3,\ 5,\ 4,\ 4,\ 4$.
+\[
+\bar d = 4.0, \qquad s_d = \sqrt{\frac{1 + 1}{4}} = 0.71
+\]
+\[
+\operatorname{SE} = \frac{0.71}{\sqrt5} = 0.316
+\]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item $t_4$ gives $2.776$ for 95 percent.
+\item Interval: $4.0 \pm 0.88$, from $3.12$ to $4.88$.
+\item Test: $t = 12.65$, 4 degrees of freedom, $p = 0.0002$.
+\end{itemize}
+\column{0.45\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.36\textheight,keepaspectratio]{images/comparing-two-populations/differences_axis.pdf}
+
+{\scriptsize Five differences on one axis, far from zero compared with their spread.\par}
+\end{columns}
+\vspace{0.4em}
+\takeaway{Every machine improved by 3 to 5 units. Five pairs are enough to see it, because the changes are so consistent.}
+\end{frame}
+
+\begin{frame}{The Wrong Analysis of the Same Data}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+& \textbf{As independent groups} & \textbf{As pairs}\\
+\midrule
+Estimated change & 4.0 & 4.0\\
+Standard error & 1.58 & 0.316\\
+Degrees of freedom & 7.9 & 4\\
+95\% interval & 0.34 to 7.66 & 3.12 to 4.88\\
+$t$ & 2.53 & 12.65\\
+$p$ & 0.036 & 0.0002\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The estimate is identical. The standard error is five times smaller.
+\item Ignoring the pairs is an error even when the result is still significant: the interval is far too wide.
+\item The opposite error, inventing pairs for independent samples, gives a result that depends on the arbitrary order of the rows.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Where the Variation Goes}
+For one pair, with covariance $\operatorname{Cov}(X,Y)$ between the two measurements:
+\[
+\operatorname{Var}(X - Y) = \operatorname{Var}(X) + \operatorname{Var}(Y) - 2\operatorname{Cov}(X,Y) .
+\]
+\begin{columns}[T,onlytextwidth]
+\column{0.4\textwidth}
+For the five machines:
+\[
+7.0 + 5.5 - 2\cdot 6.0 = 0.5 .
+\]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item 7.0 and 5.5 are mostly differences \emph{between machines}.
+\item A strong machine is strong both times. Subtracting removes its level.
+\end{itemize}
+\column{0.58\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.43\textheight,keepaspectratio]{images/comparing-two-populations/variation_removed.pdf}
+
+{\scriptsize Right: equal variances and the same number of values.\par}
+\end{columns}
+\vspace{0.3em}
+\takeaway{Pairing removes the variation that both measurements share. The stronger the correlation, the larger the gain.}
+\end{frame}
+
+\begin{frame}{How Much Pairing Gains}
+Equal variances $\sigma^2$ and correlation $\rho$ within pairs give $\operatorname{Var}(D) = 2\sigma^2(1-\rho)$.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Correlation $\rho$} & 0 & 0.5 & 0.8 & 0.9\\
+\midrule
+Standard error against no pairing & 1.00 & 0.71 & 0.45 & 0.32\\
+Same precision without pairing needs & $1\times$ & $2\times$ & $5\times$ & $10\times$\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize Last row: number of units per group, as a multiple of the number of pairs.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Pairing costs degrees of freedom: $n-1$ in place of about $2n-2$. With five pairs the critical value rises from 2.31 to 2.78.
+\item With $\rho$ near zero there is a cost and no gain. With negative $\rho$ the variance grows.
+\item Pair on something that really drives the response: the same person, the same field, the same day.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What Pairing Cannot Repair}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{Time.} Something else may have changed between the two measurements: temperature, operator, season.
+\item \textbf{Order.} A second reading may differ because the person has relaxed or the machine has warmed up.
+\item \textbf{Selection.} Units chosen because of an extreme first value tend to be less extreme the second time, even without a treatment. This is called \emph{regression to the mean}.
+\end{itemize}
+\vspace{0.2em}
+Two remedies:
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Change the order at random, where both conditions can come first.
+\item Add a comparison group that is measured twice without the change.
+\end{itemize}
+\caveat{A before-and-after study without a comparison group shows \emph{that} the values changed. It cannot show \emph{why}.}
+\end{frame}
+
+\begin{frame}[fragile]{Paired Samples in Software}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy import stats
+
+after = np.array([23, 27, 25, 30, 25])
+before = np.array([20, 22, 21, 26, 21])
+
+paired = stats.ttest_rel(after, before)
+single = stats.ttest_1samp(after - before, 0)
+low, high = paired.confidence_interval(0.95)
+print(f"interval {low:.2f} to {high:.2f}")
+print(f"t = {paired.statistic:.2f} and {single.statistic:.2f}, p = {paired.pvalue:.4f}")
+print(f"correlation {np.corrcoef(after, before)[0, 1]:.2f}")
+# interval 3.12 to 4.88
+# t = 12.65 and 12.65, p = 0.0002
+# correlation 0.97
+\end{lstlisting}
+The rows must be in the same order in both columns. Join by an identifier, and never by position.
+\end{frame}

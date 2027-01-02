@@ -1,0 +1,110 @@
+\section{A Permutation Test as a Check}
+
+\begin{frame}{The Idea of a Permutation Test}
+Suppose the treatment changes nothing at all. Then the label ``A'' or ``B'' on a value is arbitrary.
+\begin{enumerate}\setlength\itemsep{0.5em}
+\item Compute the observed difference.
+\item Exchange the labels in every possible way, and compute the difference each time.
+\item The $p$-value is the share of arrangements that are at least as extreme as the observed one. The observed arrangement counts as one of them.
+\end{enumerate}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item No normal model and no $t$ table is needed. The data supply their own reference distribution.
+\item With many values, a random sample of some thousand arrangements is enough.
+\end{itemize}
+\takeaway{The $t$-test asks a formula how large a chance difference can be. The permutation test asks the data.}
+\end{frame}
+
+\begin{frame}{Worked Example: Twenty Arrangements}
+Two groups of three: A has 12, 14, 15 and B has 8, 9, 13. Observed difference $13.67 - 10.00 = 3.67$.
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Choosing three of six values for group A can be done in $\binom{6}{3} = 20$ ways.
+\item The sum of all values is 71. A group A with sum $S$ gives the difference $(2S - 71)/3$.
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{lrrl}
+\toprule
+\textbf{Group A} & \textbf{Sum} & \textbf{Difference} & \\
+\midrule
+13, 14, 15 & 42 & 4.33 & more extreme\\
+12, 14, 15 & 41 & 3.67 & observed\\
+12, 13, 15 & 40 & 3.00 & less extreme\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Two arrangements reach $3.67$ or more, and by symmetry two reach $-3.67$ or less.
+\item Two-sided $p = 4/20 = 0.20$. The Welch test gives $0.12$ for the same six values.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Two Designs, Two Ways to Permute}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.45\textheight,keepaspectratio]{images/comparing-two-populations/permutation_distribution.pdf}
+
+{\scriptsize The five machines. Red: arrangements at least as extreme as the observed mean difference of 4.0.\par}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item \textbf{Independent groups:} move values between the groups. $12/252 = 0.048$.
+\item \textbf{Pairs:} exchange ``before'' and ``after'' inside a pair, which flips the sign of its difference. $2/32 = 0.0625$.
+\item The paired version keeps each machine together. Permute what the design would allow to be exchanged.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Smallest Possible p-Value}
+All five differences are positive, the most extreme result that five pairs can show. Still $p = 0.0625$.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Number of pairs} & 5 & 6 & 7 & 8\\
+\midrule
+Sign arrangements & 32 & 64 & 128 & 256\\
+Smallest two-sided $p$ & 0.0625 & 0.031 & 0.016 & 0.008\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item With five pairs, this test cannot fall below 0.05, however large the change is.
+\item The $t$-test gave 0.0002 because it also uses the normal model. Its small $p$-value rests partly on an assumption that five values cannot check.
+\item The conclusion ``all five improved, by 3 to 5 units'' needs neither test.
+\end{itemize}
+\takeaway{Very small samples give their evidence through assumptions. Say so in the report.}
+\end{frame}
+
+\begin{frame}[fragile]{Permutation Tests in Software}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy import stats
+
+after = np.array([23, 27, 25, 30, 25])
+before = np.array([20, 22, 21, 26, 21])
+
+def difference(x, y):
+    return x.mean() - y.mean()
+
+free = stats.permutation_test((after, before), difference, n_resamples=np.inf)
+pairs = stats.permutation_test((after, before), difference,
+                               permutation_type="samples", n_resamples=np.inf)
+print(f"independent {free.pvalue:.4f} from {len(free.null_distribution)}")
+print(f"paired {pairs.pvalue:.4f} from {len(pairs.null_distribution)}")
+# independent 0.0476 from 252
+# paired 0.0625 from 32
+\end{lstlisting}
+\begin{itemize}
+\item \texttt{samples} exchanges values inside each pair. For large samples, set \texttt{n\_resamples=9999}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What a Permutation Test Assumes}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The null hypothesis is stronger than equal means: the two \emph{distributions} are the same.
+\item If the means are equal and the spreads differ, labels are not exchangeable. The test on the mean difference then shares the weakness of the pooled $t$-test.
+\item For the concrete mixes (using symmetric two-sided $|T| \geq |T_{\mathrm{obs}}|$), permuting the mean difference gives $p = 0.084$, close to the pooled $0.071$.
+\item Permuting the Welch $t$ statistic in place of the difference is a better choice there. Under the same two-sided rule it gives $p = 0.037$, close to the Welch $0.032$.
+\item The units must still be independent.
+\end{itemize}
+\vspace{0.3em}
+\takeaway{If the $t$-test and the permutation test agree, the normal model is not what drives the result. If they disagree, look at the data again.}
+\end{frame}

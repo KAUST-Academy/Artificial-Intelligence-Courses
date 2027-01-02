@@ -1,0 +1,86 @@
+\section{p-Values and Common Misreadings}
+
+\begin{frame}{Exact Definition of a $p$-Value}
+    The \textbf{$p$-value} is the probability, computed assuming $H_0$ and all model assumptions are true, of observing a test statistic at least as extreme as the observed value $t_{\mathrm{obs}}$ in the direction of $H_1$:
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Upper one-sided ($H_1: \theta > \theta_0$):} $p = \mathbb{P}_{H_0}(T \geq t_{\mathrm{obs}})$.
+        \item \textbf{Lower one-sided ($H_1: \theta < \theta_0$):} $p = \mathbb{P}_{H_0}(T \leq t_{\mathrm{obs}})$.
+        \item \textbf{Two-sided ($H_1: \theta \neq \theta_0$, symmetric null):} $p = \mathbb{P}_{H_0}(|T| \geq |t_{\mathrm{obs}}|) = 2\,\mathbb{P}_{H_0}(T \geq |t_{\mathrm{obs}}|)$.
+    \end{itemize}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Equivalently, the $p$-value is the \textbf{smallest significance level $\alpha$} at which the observed data would reject $H_0$.
+        \item Smaller $p$-values indicate stronger incompatibility between the data and the null model, \emph{not} necessarily a larger effect.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Visualising the Null Distribution and Tail Area}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.58\textheight,keepaspectratio]{images/testing-one-sample/null_tail_area.pdf}\\[0.2em]
+    {\scriptsize Null distribution $t_8$ for testing $H_0: \mu = 5.0$ on the nine sensor readings ($t_{\mathrm{obs}} = 1.77$, two-sided $p = 0.115$).\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Each shaded tail holds probability $0.0575$; together they give $p = 0.115$.
+        \item Because $0.115 > 0.05$, we do not reject $H_0$ at the $5\%$ level.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How $p$-Values Behave When $H_0$ Is True}
+    \centering
+    \includegraphics[width=0.86\linewidth,height=0.58\textheight,keepaspectratio]{images/testing-one-sample/null_pvalues.pdf}\\[0.2em]
+    {\scriptsize Histogram of two-sided $p$-values from 1,000 simulated $t$-tests ($n = 25$) when $\mu = \mu_0 = 50$ is actually true.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item For any continuous test statistic under a true point null, the $p$-value is distributed $\operatorname{Uniform}(0, 1)$.
+        \item Roughly $5\%$ of true nulls fall in the red leftmost bin ($p < 0.05$) purely by sampling luck.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{What a $p$-Value Is Not}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{5.5cm}L{6.9cm}@{}}
+            \toprule
+            Common misreading & Why it is wrong \\
+            \midrule
+            ``$p = 0.03$ means a $3\%$ chance that $H_0$ is true.'' & $p$ is $\mathbb{P}(\text{data as extreme} \mid H_0)$, not $\mathbb{P}(H_0 \mid \text{data})$. \\
+            ``$p = 0.001$ means the effect is large and important.'' & A tiny effect yields $p = 0.001$ when $n$ is huge. \\
+            ``$p = 0.25$ means there is no difference.'' & Low power or small $n$ easily produces $p = 0.25$ when a real difference exists. \\
+            ``$p = 0.04$ means a $96\%$ chance a replication will succeed.'' & Replication probability depends on true effect size and replication sample size (power), not $1 - p$. \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.2em}
+    \caveat{Never treat $p < 0.05$ as a magic cliff: $p = 0.049$ and $p = 0.051$ carry almost identical evidence.}
+\end{frame}
+
+\begin{frame}{Reading a $p$-Value Responsibly}
+    Following Wasserstein and Lazar (2016), a $p$-value is only one piece of a statistical summary:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Report the exact $p$-value} (such as $p = 0.115$ or $p < 0.0001$), rather than only ``$p < 0.05$'' or ``not significant''.
+        \item \textbf{Lead with the estimate and its confidence interval:} a reader needs the magnitude, direction and uncertainty before the $p$-value.
+        \item \textbf{Remember the full null model:} a small $p$-value rejects the \emph{conjunction} of $H_0$ and every modelling assumption (independence, random sampling, correct specification).
+        \item \textbf{Disclose all tests run:} cherry-picking the smallest $p$-value from many unreported comparisons invalidates its meaning.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Worked Check: Why $\mathbb{P}(\text{data} \mid H_0) \neq \mathbb{P}(H_0 \mid \text{data})$}
+    Suppose a screening test checks 1,000 candidate features, of which only 50 truly affect the outcome ($5\%$) and 950 are pure noise ($95\%$).
+    Assume each test runs at $\alpha = 0.05$ with power $80\%$:
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{True positives:} $50 \times 0.80 = 40$ true features reach $p < 0.05$.
+        \item \textbf{False positives:} $950 \times 0.05 = 47.5$ noise features also reach $p < 0.05$.
+        \item \textbf{Share of false alarms among all ``significant'' hits:}
+        \[
+            \frac{47.5}{40 + 47.5} \approx 54\% .
+        \]
+    \end{itemize}
+    \vspace{0.2em}
+    \takeaway{Even when every flagged result has $p < 0.05$, more than half of the flags can be false positives when true effects are rare.}
+\end{frame}

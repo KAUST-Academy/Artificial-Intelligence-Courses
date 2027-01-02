@@ -1,0 +1,65 @@
+\section{A Yes-or-No Response}
+
+\begin{frame}{Responses with Two Values}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item An insect dies or survives. A pump fails within a year or does not. A seed germinates or does not.
+\item We code $Y = 1$ for the event and $Y = 0$ otherwise. Then the mean of $Y$ is a \textbf{probability}:
+\[
+Y \sim \operatorname{Bernoulli}(p), \qquad \mathbb{E}(Y) = p, \qquad \operatorname{Var}(Y) = p(1-p) .
+\]
+\item \textbf{Question:} how does $p$ change with the dose, the load or the temperature?
+\item With $n$ cases that share the same $x$, the number of events is binomial, $\operatorname{Bin}(n, p(x))$.
+\end{itemize}
+\vspace{0.3em}
+\examplebox{Typical questions of inference}{By how much do the odds of failure rise with the load? How uncertain is that number? Does age matter once the load is known?}
+\end{frame}
+
+\begin{frame}{Why a Straight Line Fails}
+\centering
+\includegraphics[width=0.9\textwidth,height=0.45\textheight,keepaspectratio]{images/logistic-inference/line_fails.pdf}
+
+{\scriptsize Simulated: ten doses, 20 insects each. Small points: single insects, shifted slightly to be visible.\par}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \textbf{Left:} the line gives a probability of 1.37 at dose 12, and $-0.13$ at dose 0.
+\item The effect of a dose step cannot be constant: near 0 and 1 there is no room left.
+\item \textbf{Right:} a curve that stays between 0 and 1 and is steepest in the middle.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Variance Follows the Mean}
+\begin{columns}[T,onlytextwidth]
+\column{0.45\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.48\textheight,keepaspectratio]{images/logistic-inference/variance_of_binary.pdf}
+
+{\scriptsize Variance of a response with values 0 and 1.\par}
+\column{0.52\textwidth}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item The variance is $p(1-p)$. It is 0.25 at $p = 0.5$ and 0.09 at $p = 0.1$.
+\item Equal variance is therefore impossible as soon as $p$ changes with $x$.
+\item Errors take two values only, so they are never normal.
+\item There is no separate $\sigma$ to estimate. Once $p$ is known, the spread is known.
+\end{itemize}
+\end{columns}
+\vspace{0.5em}
+\takeaway{Linearity, equal variance and normality all fail. A model built on the binomial distribution replaces them.}
+\end{frame}
+
+\begin{frame}{The Three Parts of the Model}
+\begin{enumerate}\setlength\itemsep{0.55em}
+\item \textbf{Distribution.} The responses are independent, $Y_i \sim \operatorname{Bernoulli}(p_i)$.
+\item \textbf{Linear part.} $\eta_i = \beta_0 + \beta_1x_{i1} + \dots + \beta_px_{ip}$, as in linear regression.
+\item \textbf{Link.} The linear part is the log-odds of the event:
+\[
+\log\frac{p_i}{1 - p_i} = \eta_i
+\qquad\Longleftrightarrow\qquad
+p_i = \frac{1}{1 + e^{-\eta_i}} .
+\]
+\end{enumerate}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item \textbf{What we assume:} independent cases, and a log-odds that is linear in the predictors.
+\item \textbf{What we do not assume:} normal errors, equal variance, or any distribution of the predictors.
+\end{itemize}
+\vspace{0.1em}
+\caveat{Independence still matters most. Twenty insects in one box that share a disease are not twenty cases.}
+\end{frame}

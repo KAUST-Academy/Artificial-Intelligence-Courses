@@ -1,0 +1,143 @@
+\section{Chi-Square Tests, Cell Residuals, and Exact Tests}
+
+\begin{frame}{The Pearson Chi-Square Test Statistic}
+To combine discrepancies across all $r \times c$ cells into one summary statistic, sum the squared relative deviations:
+\[
+X^2 = \sum_{i=1}^{r} \sum_{j=1}^{c} \frac{(O_{ij} - E_{ij})^2}{E_{ij}}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Under $H_0$, when observations are independent and expected counts are large enough (standard rule: every $E_{ij} \geq 5$), $X^2$ follows approximately a $\chi^2_{(r-1)(c-1)}$ distribution.
+  \item The test is \textbf{always upper-tailed}: $p = \mathbb{P}(\chi^2_{\mathrm{df}} \geq X^2)$. Both positive and negative cell deviations square to positive terms, pushing $X^2$ upward.
+  \item A large $X^2$ indicates that at least some cells depart from independence, not yet \emph{which} cells or \emph{how large} the practical effect is.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Three Chi-Square Tests Compared}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\footnotesize
+\begin{tabular}{llll}
+\toprule
+\textbf{Test} & \textbf{Data layout} & \textbf{Null hypothesis $H_0$} & \textbf{df}\\
+\midrule
+Goodness of fit & One row of $k$ cells & Counts match fixed shares $(\pi_1,\dots,\pi_k)$ & $k - 1$\\
+Independence & One sample, $r \times c$ & Row and column variables are independent & $(r-1)(c-1)$\\
+Homogeneity & $r$ groups, $c$ outcomes & All $r$ groups share one column distribution & $(r-1)(c-1)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.35em}
+\begin{itemize}\setlength\itemsep{0.4em}
+  \item All three use the exact same core formula $\sum (O - E)^2 / E$.
+  \item Goodness of fit uses known external proportions (such as 50/50 in an SRM check), whereas independence and homogeneity estimate margins from the table itself, costing extra degrees of freedom.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Chi-Square Test on $(30, 20;\; 15, 35)$}
+Using $O = (30, 20;\; 15, 35)$ and $E = (22.5, 27.5;\; 22.5, 27.5)$:
+\[
+X^2 = \frac{(30 - 22.5)^2}{22.5} + \frac{(20 - 27.5)^2}{27.5}
+    + \frac{(15 - 22.5)^2}{22.5} + \frac{(35 - 27.5)^2}{27.5}
+\]
+\[
+X^2 = \frac{56.25}{22.5} + \frac{56.25}{27.5} + \frac{56.25}{22.5} + \frac{56.25}{27.5}
+    = 2.500 + 2.045 + 2.500 + 2.045 = \mathbf{9.091}.
+\]
+\begin{itemize}\setlength\itemsep{0.4em}
+  \item Degrees of freedom: $\mathrm{df} = (2 - 1)(2 - 1) = 1$.
+  \item Upper-tail probability: $p = \mathbb{P}(\chi^2_1 \geq 9.091) = \mathbf{0.0026}$.
+  \item \textbf{Report:} Group A had a 30 percentage point higher pass rate than Group B (60\% vs 30\%, 95\% CI 11.4 to 48.6 pp; Pearson $X^2 = 9.09$, $\mathrm{df} = 1$, $p = 0.0026$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Cell-by-Cell Contributions and Pearson Residuals}
+\centering
+\includegraphics[width=0.90\textwidth,height=0.52\textheight,keepaspectratio]{images/two-way-tables-line/fig_obs_vs_exp.pdf}
+
+{\scriptsize Pearson residual $r_{ij} = (O_{ij} - E_{ij})/\sqrt{E_{ij}}$; note $\sum_{i,j} r_{ij}^2 = X^2 = 9.09$.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item A positive residual ($r_{11} = +1.58$) shows more observations than expected under independence; a negative residual ($r_{21} = -1.58$) shows fewer.
+  \item In larger $r \times c$ tables, inspecting residuals pinpoints exactly which categories drive an overall significant $X^2$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Adjusted Standardised Residuals}
+Because row and column totals are estimated from the sample, Pearson residuals $r_{ij} = (O_{ij} - E_{ij})/\sqrt{E_{ij}}$ have variance strictly less than 1. Dividing by their true standard error gives the \textbf{adjusted standardised residual}:
+\[
+z_{ij} = \frac{O_{ij} - E_{ij}}{\sqrt{E_{ij}\left(1 - \frac{R_i}{N}\right)\left(1 - \frac{C_j}{N}\right)}}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Under $H_0$, each $z_{ij}$ follows approximately $\mathcal{N}(0, 1)$, so $|z_{ij}| > 2$ flags a notable cell (adjust the threshold when scanning many cells in a big table).
+  \item For cell $(1, 1)$ of our worked table:
+  \[
+  z_{11} = \frac{30 - 22.5}{\sqrt{22.5(1 - 0.50)(1 - 0.45)}} = \frac{7.5}{\sqrt{6.1875}} = \mathbf{+3.015}.
+  \]
+  \item Notice $z_{11}^2 = 3.015^2 = 9.091 = X^2$: in a $2 \times 2$ table, every adjusted residual has magnitude $\sqrt{X^2}$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Equivalence With the Two-Proportion $z$-Test}
+For any $2 \times 2$ table, the Pearson chi-square test (without continuity correction) and the two-sided pooled two-proportion $z$-test are mathematically identical:
+\[
+z = \frac{\hat{p}_1 - \hat{p}_2}{\sqrt{\hat{p}(1-\hat{p})\left(\frac{1}{n_1} + \frac{1}{n_2}\right)}}
+\quad\Longrightarrow\quad
+z^2 = X^2.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Check on $(30, 20;\; 15, 35)$: $\hat{p}_1 = 0.60$, $\hat{p}_2 = 0.30$, $\hat{p} = 0.45$, $\operatorname{SE}_{\mathrm{pooled}} = \sqrt{0.45(0.55)(2/50)} = 0.09950$, so $z = 0.30 / 0.09950 = 3.015$ and $z^2 = 9.091$.
+  \item Both yield the exact same two-sided $p$-value ($0.0026$).
+  \item When $r > 2$ or $c > 2$, the $z$-test no longer applies and the chi-square test generalises it to one omnibus test.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Small Expected Counts and Fisher's Exact Test}
+When expected counts drop below 5, the continuous $\chi^2$ curve approximates discrete cell counts poorly. \textbf{Fisher's exact test} computes the exact probability under $H_0$ conditional on fixed margins using the hypergeometric distribution:
+\[
+\mathbb{P}(O_{11} = a \mid R_1, R_2, C_1, C_2)
+= \frac{\binom{R_1}{a}\binom{R_2}{C_1 - a}}{\binom{N}{C_1}}.
+\]
+\examplebox{{Small pilot study: $(6, 1;\; 2, 7)$, $N = 16$}}{
+Margins are $R_1 = 7, R_2 = 9, C_1 = 8, C_2 = 8$, so $E_{11} = 3.5 < 5$.\\
+Summing hypergeometric probabilities of tables at least as extreme as $(6, 1;\; 2, 7)$ gives sample odds ratio $21.0$ (exact two-sided $p = \mathbf{0.041}$).}
+\begin{itemize}
+  \item Always prefer Fisher's exact test (or permutation chi-square for larger sparse tables) whenever any $E_{ij} < 5$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Contingency Tests in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy import stats
+
+tab = np.array([[30, 20], [15, 35]])
+chi2, p, dof, exp = stats.chi2_contingency(
+    tab, correction=False
+)
+res = (tab - exp) / np.sqrt(exp)
+print(f"X2={chi2:.2f}, df={dof}, p={p:.4f}")
+print("Pearson residuals:\n", np.round(res, 2))
+
+small = np.array([[6, 1], [2, 7]])
+or_val, p_exact = stats.fisher_exact(small)
+print(f"Fisher exact: OR={or_val:.1f}, p={p_exact:.3f}")
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Set \texttt{correction=False} for the standard Pearson statistic; by default SciPy applies Yates' continuity correction on $2 \times 2$ tables (often overly conservative).
+  \item Always inspect \texttt{exp} to check whether every expected count is at least 5.
+  \item \texttt{fisher\_exact} returns the sample odds ratio and exact two-sided $p$-value.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Common Traps in Two-Way Tables}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Running $X^2$ on percentages instead of counts:} multiplying or dividing every cell by 10 changes $X^2$ by a factor of 10! Always pass raw counts.
+  \item \textbf{Paired or repeated observations:} if the same 100 people are measured before and after, rows and columns are not independent groups; use McNemar's test instead.
+  \item \textbf{Statistical significance without practical size:} with $N = 100{,}000$, a $0.5$ percentage point gap can give $p < 0.001$. Report proportions, differences, or odds ratios alongside $p$.
+  \item \textbf{Collapsing a third variable:} pooling across an uneven confounder can shrink, erase, or reverse an association.
+\end{itemize}
+\end{frame}

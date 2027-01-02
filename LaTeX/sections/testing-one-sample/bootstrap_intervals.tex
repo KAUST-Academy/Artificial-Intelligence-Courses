@@ -1,0 +1,99 @@
+\section{Bootstrap Intervals and Choosing an Interval}
+
+\begin{frame}{When Parametric Pivots Are Unavailable}
+    Parametric intervals require a known sampling distribution for the estimator. Many useful statistics lack a simple closed-form pivot:
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item The \textbf{sample median} or \textbf{trimmed mean} of a skewed measurement distribution.
+        \item A \textbf{ratio of two means}, a \textbf{90th percentile}, or a \textbf{correlation coefficient} on non-normal data.
+        \item Any statistic computed from a distribution whose parametric family is unknown.
+    \end{itemize}
+    \vspace{0.3em}
+    \textbf{The plug-in idea:} replace the unknown population distribution $F$ with the \textbf{empirical distribution} $\hat{F}_n$ that places mass $1/n$ on each observed point $x_1, \dots, x_n$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Drawing an i.i.d.\ sample of size $n$ from $\hat{F}_n$ is simply sampling $n$ values \textbf{with replacement} from $\{x_1, \dots, x_n\}$.
+        \item Repeating this $B$ times simulates the sampling distribution of $\hat{\theta}$ directly from the observed data.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{The Nonparametric Bootstrap Procedure}
+    Given an observed sample $x_1, \dots, x_n$ and an estimator $\hat{\theta} = g(x_1, \dots, x_n)$:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item Draw a \textbf{bootstrap resample} $x_1^{*(b)}, \dots, x_n^{*(b)}$ of the \emph{same size} $n$ with replacement from $\{x_1, \dots, x_n\}$.
+        \item Compute the statistic on the resample: $\hat{\theta}^{*(b)} = g(x_1^{*(b)}, \dots, x_n^{*(b)})$.
+        \item Repeat steps 1--2 for $b = 1, \dots, B$ (typically $B = 2{,}000$ to $10{,}000$).
+        \item Estimate the standard error by the sample standard deviation of the $B$ replicates:
+        \[
+            \widehat{\operatorname{SE}}_{\mathrm{boot}} = \sqrt{\frac{1}{B - 1}\sum_{b=1}^B \left(\hat{\theta}^{*(b)} - \bar{\theta}^*\right)^2} .
+        \]
+    \end{enumerate}
+    \vspace{0.2em}
+    \takeaway{Increasing $B$ reduces Monte Carlo simulation noise, not the underlying sampling uncertainty in the original $n$ observations.}
+\end{frame}
+
+\begin{frame}{Bootstrap Resampling on the Nine Readings}
+    \centering
+    \includegraphics[width=0.94\linewidth,height=0.58\textheight,keepaspectratio]{images/testing-one-sample/bootstrap_resampling.pdf}\\[0.2em]
+    {\scriptsize Left: original nine readings and three resamples of size $n = 9$ with diamonds marking resample means. Right: $B = 10{,}000$ bootstrap means.\par}
+    \vspace{0.2em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.2em}
+        \item Here $\widehat{\operatorname{SE}}_{\mathrm{boot}} = 0.0906$ (close to $s/\sqrt{9} = 0.0943$) and the $95\%$ percentile interval is $[4.99, 5.34]$, slightly narrower than the exact $t$-interval $[4.95, 5.38]$ because $n = 9$ is small.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Three Ways to Build a Bootstrap Interval}
+    From the $B$ replicates $\hat{\theta}^{*(1)}, \dots, \hat{\theta}^{*(B)}$, three simple $100(1-\alpha)\%$ intervals are widely used:
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Percentile interval:} take the $\alpha/2$ and $1 - \alpha/2$ empirical quantiles of the bootstrap replicates:
+        \[
+            \left[\hat{\theta}^*_{(\alpha/2)},\;\; \hat{\theta}^*_{(1-\alpha/2)}\right] .
+        \]
+        Automatically transforms cleanly under monotone functions (such as $\exp$ or $\log$) and stays inside natural parameter bounds.
+        \item \textbf{Normal bootstrap interval:} $\hat{\theta} \pm z_{\alpha/2}\,\widehat{\operatorname{SE}}_{\mathrm{boot}}$. Appropriate only when the bootstrap distribution is symmetric and approximately normal.
+        \item \textbf{Basic (pivotal) interval:} $\big[2\hat{\theta} - \hat{\theta}^*_{(1-\alpha/2)},\; 2\hat{\theta} - \hat{\theta}^*_{(\alpha/2)}\big]$ reverses skewness around $\hat{\theta}$, matching the distribution of $\hat{\theta} - \theta$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bootstrap Standard Error for a Skewed Median}
+    For right-skewed measurements such as waiting times or body weights, no simple closed-form standard error exists for the sample median.
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Resampling $n$ observations with replacement $B = 5{,}000$ times and recording the median $\tilde{x}^{*(b)}$ of each resample directly traces the median's sampling variability.
+        \item Because the median depends only on the middle order statistics, its bootstrap distribution is discrete at small $n$ and smooths out as $n$ grows.
+        \item Comparing the bootstrap percentile interval for the median against the $t$-interval for the mean separates shifts in typical values from shifts driven by the right tail.
+    \end{itemize}
+    \takeaway{When a distribution is strongly skewed, the median with a bootstrap interval often answers the domain question more clearly than the mean.}
+\end{frame}
+
+\begin{frame}{Where the Bootstrap Fails}
+    Resampling does not create new information and is not a cure-all. The standard i.i.d.\ bootstrap breaks down in four settings:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Very small samples ($n < 15$):} the empirical distribution $\hat{F}_n$ is too coarse; percentile intervals tend to undercover (as seen at $n = 9$: $[4.99, 5.34]$ vs exact $t$ $[4.95, 5.38]$).
+        \item \textbf{Boundary statistics:} for the sample maximum $\max(X_1, \dots, X_n)$ of $\operatorname{Uniform}(0, \theta)$, resamples never exceed the observed maximum and repeat it with probability $1 - (1 - 1/n)^n \approx 0.632$.
+        \item \textbf{Heavy-tailed distributions} with infinite variance (such as Cauchy): bootstrap variance does not converge.
+        \item \textbf{Dependent or clustered data:} resampling single rows destroys serial correlation and underestimates the true standard error.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Choosing Among Confidence Interval Methods}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{3.5cm}L{4.0cm}L{4.8cm}@{}}
+            \toprule
+            Setting & Preferred method & Reason \\
+            \midrule
+            Mean, approx.\ normal or moderate $n$ & One-sample $t$-interval & Exact under normality; accounts for estimating $s$ at small $n$ \\
+            Proportion & Wilson score interval & Accurate coverage across $p \in (0, 1)$, including small $n$ \\
+            Exponential waiting-time mean & Exact $\chi^2_{2n}$ pivot & Captures right skew exactly when events are memoryless \\
+            Skewed median, trimmed mean or ratio ($n \geq 30$) & Nonparametric bootstrap (percentile or BCa) & Needs no parametric family; respects natural skewness \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{Use an exact parametric pivot when its model is checked and plausible; use the bootstrap for complex statistics when $n$ is large enough and observations are independent.}
+\end{frame}

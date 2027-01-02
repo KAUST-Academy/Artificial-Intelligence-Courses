@@ -1,0 +1,132 @@
+\section{Many Tests, Many False Findings}
+
+\begin{frame}{One Test and Twenty Tests}
+A test at level 0.05 gives a false alarm in 5 percent of cases when no effect exists.
+
+\vspace{0.4em}
+Now run 20 independent tests, and suppose no effect exists anywhere:
+\[
+\mathbb{P}(\text{no false alarm}) = 0.95^{20} = 0.358,
+\qquad
+\mathbb{P}(\text{at least one}) = 1 - 0.358 = \textbf{0.642} .
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The expected number of false alarms is $20 \cdot 0.05 = 1$.
+\item Each single test works exactly as promised. The problem is the collection.
+\item If only the one ``significant'' result is reported, readers see $p < 0.05$ and cannot know about the other 19.
+\end{itemize}
+\caveat{A $p$-value is calibrated for one question chosen in advance. It is not calibrated for the best of twenty.}
+\end{frame}
+
+\begin{frame}{The Chance of a False Finding}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.57\textheight,keepaspectratio]{images/multiple-testing-anova/false_finding.pdf}
+
+{\scriptsize Independent tests of true null hypotheses.\par}
+\column{0.47\textwidth}
+\[
+1 - (1 - \alpha)^m
+\]
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{rr}
+\toprule
+\textbf{Tests $m$} & \textbf{Probability}\\
+\midrule
+1 & 0.05\\
+3 & 0.14\\
+10 & 0.40\\
+20 & 0.64\\
+50 & 0.92\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.6em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item Three tests already raise the risk almost threefold.
+\item A level of $0.05/m$ for each test keeps the total below 0.05.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Twelve Studies with Nothing to Find}
+\centering
+\includegraphics[width=0.66\textwidth,height=0.47\textheight,keepaspectratio]{images/multiple-testing-anova/twenty_nulls.pdf}
+
+{\scriptsize Simulated data: in every study, 20 responses are compared between two groups from the same population.\par}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Five of these twelve studies contain at least one $p$-value below 0.05. In the long run it is 64 percent.
+\item When nothing is there, $p$-values spread evenly between 0 and 1. Some of them must be small.
+\item A red point looks exactly like a real discovery.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Where Extra Tests Hide}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{0.24\textwidth}p{0.62\textwidth}}
+\toprule
+\textbf{Source} & \textbf{Example}\\
+\midrule
+Many responses & yield, height, number of pods, seed weight, all from one trial\\
+Many subgroups & men, women, each age band, each region\\
+Many time points & a test after every new batch of data\\
+Many pairs & four treatments give six comparisons\\
+Many analyses & with and without outliers, raw and log scale, two tests\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The last row is the most difficult to see. Nobody writes down the analyses that were tried and dropped.
+\item Choosing a test \emph{after} looking at the data counts as many tests, even if only one is run.
+\end{itemize}
+\takeaway{Write down before the analysis: the main question, the response, the groups and the test.}
+\end{frame}
+
+\begin{frame}{The Best of Many Looks Too Good}
+Testing is not the only problem. \emph{Estimates} suffer from selection as well. Take $k$ varieties with exactly the same true yield, and report the one with the highest sample mean:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Varieties compared $k$} & 1 & 2 & 5 & 10 & 20\\
+\midrule
+Average excess of the winner, in standard errors & 0.00 & 0.56 & 1.16 & 1.54 & 1.87\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize Averages over 200,000 simulated comparisons.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The best of twenty equal varieties appears almost two standard errors better than it is.
+\item In a new trial, the winner usually falls back. Nothing has gone wrong with the variety.
+\item The usual interval around the winner's mean misses this, because it ignores the selection.
+\end{itemize}
+\takeaway{Select with one set of data and estimate with another. A fresh trial of the winner gives an honest number.}
+\end{frame}
+
+\begin{frame}{Two Error Rates for a Family of Tests}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lccc}
+\toprule
+& \textbf{Not rejected} & \textbf{Rejected} & \textbf{Total}\\
+\midrule
+No real effect & $U$ & $V$ (false findings) & $m_0$\\
+Real effect & $W$ & $S$ (true findings) & $m - m_0$\\
+\midrule
+Total & $m - R$ & $R$ & $m$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item \textbf{Family-wise error rate:} $\mathrm{FWER} = \mathbb{P}(V \geq 1)$, the chance of \emph{any} false finding.
+\item \textbf{False discovery rate:} $\mathrm{FDR} = \mathbb{E}\!\left[V/R\right]$, the expected \emph{share} of false findings among all findings. The share counts as 0 when $R = 0$.
+\item We see $m$ and $R$ only. $V$ and $S$ stay hidden, so a procedure must control the rate without knowing them.
+\item FDR is never larger than FWER. If no real effect exists, they are equal.
+\end{itemize}
+\end{frame}

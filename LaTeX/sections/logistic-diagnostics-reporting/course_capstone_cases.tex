@@ -1,0 +1,136 @@
+\section{Applied Case Audits and Communicating Risk}
+
+\begin{frame}{Case Audit: Heart Failure Survival Cohort ($n = 299$)}
+Consider clinical records of $n = 299$ heart-failure patients with $96$ deaths and $203$ survivors (Chicco and Jurman, 2020; zero missing values):
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Events-per-variable budget:} with $96$ deaths, fitting 3 to 6 baseline predictors sits safely inside the $\geq 10$ events-per-predictor rule; throwing in all 11 baseline variables risks noise and wide intervals.
+  \item \textbf{Scale check:} serum creatinine is strongly right-skewed ($0.5$ to $9.4$ mg/dL), so $\ln(\text{creatinine})$ prevents a handful of extreme kidney-failure patients from dominating the slope.
+  \item \textbf{Baseline 3-predictor model (\texttt{ef10 + log\_cr + age}):} deviance $= 302.03$, $\mathrm{AIC} = 310.03$, McFadden pseudo-$R^2 = 0.20$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Testing Linearity and Parsimony on Heart Failure}
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Logistic model ($n = 299$, 96 deaths)} & \textbf{Params $k$} & \textbf{Deviance} & \textbf{AIC} & \textbf{LRT vs 3-pred}\\
+\midrule
+3 predictors (\texttt{ef10 + log\_cr + age}) & 4 & 302.03 & 310.03 & Reference\\
+Add quadratic EF (\texttt{+ ef10\textsuperscript{2}}) & 5 & 286.64 & 296.64 & $G^2 = 15.39$, df $= 1$, $p < 0.001$\\
+9 baseline predictors (no \texttt{ef10\textsuperscript{2}}) & 10 & 295.17 & 315.17 & $G^2 = 6.86$, df $= 6$, $p = 0.33$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.4em}
+  \item Adding a single clinically meaningful curve (\texttt{ef10\textsuperscript{2}}) lowers AIC by $13.4$ points and passes LRT decisively.
+  \item Adding six extra weak predictors (anaemia, diabetes, hypertension, sodium, sex, smoking) worsens AIC by $+5.1$ points ($p = 0.33$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Translating Odds Ratios Into Predicted Probabilities}
+Clinicians and managers rarely think in log-odds or odds ratios. Pair every odds ratio with concrete predicted probabilities for representative profiles!
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{60-year-old, creatinine 1.1 mg/dL} & \textbf{EF = 25\%} & \textbf{EF = 35\%} & \textbf{EF = 45\%} & \textbf{EF = 55\%}\\
+\midrule
+Linear log-odds model & 41.6\% & 27.5\% & 16.9\% & 9.8\%\\
+Quadratic log-odds model & 48.7\% & 20.9\% & 12.2\% & 12.1\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.4em}
+  \item Notice what the linear model missed: the drop in risk is sharpest moving from severely reduced ejection fraction ($25\% \to 35\%$), and flattens out once ejection fraction reaches normal range ($45\% \to 55\%$).
+  \item Always state the exact profile values held fixed when quoting predicted probabilities.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Anatomy of the Leakage Failure When \texttt{time} Enters}
+Comparing the baseline 3-predictor model against the leaked model adding follow-up \texttt{time}:
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Model} & \textbf{Deviance} & \textbf{AIC} & \textbf{McFadden pseudo-$R^2$}\\
+\midrule
+Baseline (\texttt{ef10 + log\_cr + age}) & 302.03 & 310.03 & 0.195\\
+Leaked (\texttt{+ time}) & 223.58 & 233.58 & 0.404\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.4em}
+  \item AIC collapses by $76.4$ points purely because patients who died had shorter follow-up windows!
+  \item No automated AIC or stepwise routine knows that \texttt{time} happens \emph{after} baseline; only domain and study-design understanding catches leakage.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Sensitivity Checks for Influential Cases}
+After fitting a logistic model, check whether a handful of rows drive the headline odds ratio:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Rank rows by Cook's distance $D_i$ and absolute deviance residual $|r_{D,i}|$.
+  \item Inspect the top 3 to 5 rows in the raw table: are they genuine extreme clinical cases (e.g., creatinine 9.4 mg/dL) or data-entry mistakes?
+  \item Refit the model without the top influential cases and compare the odds ratios and 95\% confidence intervals side by side.
+  \item \textbf{Stable result:} report the full-sample fit and add one sentence confirming that excluding the top influential cases leaves the conclusions unchanged.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Choosing the Right Model Family Across AI Problems}
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Response and design} & \textbf{Primary statistical method} & \textbf{Key diagnostic}\\
+\midrule
+Two groups, continuous & Welch or paired $t$ interval and test & Q-Q plot of group or differences\\
+Many groups / blocks & One-way, two-way, or RCBD ANOVA & Residuals vs fitted; interaction plot\\
+Online A/B comparison & Two-proportion CI and $z$-test & $k$-arm $\chi^2$ SRM check first\\
+Two categorical variables & Contingency $\chi^2$ / Fisher exact; OR & Expected counts; stratification\\
+Continuous $y$, predictors $X$ & Multiple OLS, partial $F$, AIC/BIC & Scale-location, Cook's $D$, VIF\\
+Binary $y$, predictors $X$ & Logistic MLE, OR + CI, LRT, AIC & Binned residuals, GOF, separation\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}{Common Pitfalls in Collaborative Data Reports}
+Watch for five recurring mistakes when reviewing a group data-analysis report:
+\begin{enumerate}\setlength\itemsep{0.42em}
+  \item \textbf{Graphs divorced from text:} including decorative plots that never inform a modelling choice or diagnostic check.
+  \item \textbf{Raw software dumps:} pasting 40-line \texttt{statsmodels} tables without translating estimates and intervals into plain domain sentences.
+  \item \textbf{Unreported corrections:} testing 10 predictors or 8 subgroups and reporting raw $p = 0.03$ as if it were the only test run.
+  \item \textbf{Missing design boundary:} calling an observational regression slope a causal effect, or forgetting that an online/field experiment only randomised one factor.
+  \item \textbf{Fragile reproducibility:} analysis scripts that fail when run from top to bottom on a clean environment or rely on undocumented local files.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Defending an Analysis Under Oral Questioning}
+When presenting a statistical study or model audit, prepare crisp, direct answers to four questions:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Estimand:} ``What exact quantity did you estimate, in what units, and how wide is its uncertainty?''
+  \item \textbf{Diagnostics:} ``Which assumption failed or looked borderline, and what happened when you tested an alternative?''
+  \item \textbf{Design:} ``Which comparisons were randomised, and which confounders remain unmeasured?''
+  \item \textbf{Limits:} ``Under what conditions would your conclusion fail to hold?''
+\end{itemize}
+\takeaway{An analyst who states limits clearly before being asked earns far more credibility than one who oversells a model.}
+\end{frame}
+
+\begin{frame}{Closing Principle of Statistical Inference}
+\begin{itemize}\setlength\itemsep{0.55em}
+  \item Every dataset shows a difference, a slope, or a rate.
+  \item Statistical inference gives disciplined tools to ask two questions before acting on that number:
+  \begin{enumerate}\setlength\itemsep{0.35em}
+    \item \textbf{How far can it be trusted?} (sampling variation, confidence intervals, multiple testing, diagnostics, SRM).
+    \item \textbf{What would it take to be wrong?} (confounding, separation, leakage, non-independence, extrapolation).
+  \end{enumerate}
+  \item Pair every calculation with its uncertainty, every model with its diagnostics, and every conclusion with what the data do \emph{not} support.
+\end{itemize}
+\end{frame}

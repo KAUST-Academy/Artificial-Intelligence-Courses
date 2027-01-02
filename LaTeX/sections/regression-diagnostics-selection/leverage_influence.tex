@@ -1,0 +1,121 @@
+\section{Leverage, Studentised Residuals, and Influence}
+
+\begin{frame}{Outliers, Leverage, and Influence Are Distinct}
+A single unusual row can affect a regression in very different ways depending on \emph{where} it sits:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Outlier (unusual $y$):} an observation with a large vertical residual given its predictors $x_i$. If it sits near $\bar{x}$, it inflates $s^2$ yet barely tilts the slope.
+  \item \textbf{High-leverage point (unusual $x$):} an observation far from the centre of predictor space. If it lies near the regression plane, it actually makes the slope \emph{more} precise.
+  \item \textbf{Influential point (unusual $x$ and unusual $y$):} removing this single row substantially changes the fitted slopes $\hat{\beta}$, fitted values $\hat{y}$, or conclusions.
+\end{itemize}
+\takeaway{Influence requires both pull in predictor space (leverage) and departure from the pattern (residual).}
+\end{frame}
+
+\begin{frame}{The Hat Matrix and Leverage $h_{ii}$}
+In matrix form, fitted values are $\hat{y} = X(X^\top X)^{-1} X^\top y = H y$, where $H = X(X^\top X)^{-1} X^\top$ is the \textbf{hat matrix}. Its $i$-th diagonal entry $h_{ii}$ is the \textbf{leverage} of observation $i$:
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Bounds and average:} for a model with $p$ parameters (intercept plus $p - 1$ predictors),
+  \[
+  \frac{1}{n} \leq h_{ii} \leq 1, \qquad \sum_{i=1}^{n} h_{ii} = p, \qquad \bar{h} = \frac{p}{n}.
+  \]
+  \item \textbf{Effect on residual variance:} $\operatorname{Var}(e_i) = \sigma^2 (1 - h_{ii})$. A high-leverage point pulls the fitted plane toward itself, shrinking its own raw residual $e_i$!
+  \item \textbf{Flagging rule:} inspect any observation with $h_{ii} > 2p/n$ (or $3p/n$ in small samples). Leverage depends \emph{only} on $X$, never on $y$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Standardised and Externally Studentised Residuals}
+Because raw residuals $e_i$ have unequal variance $\sigma^2(1 - h_{ii})$, we scale them before hunting for outliers:
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Internally standardised residual:}
+  \[
+  r_i = \frac{e_i}{s\sqrt{1 - h_{ii}}}.
+  \]
+  \item \textbf{Externally studentised (deleted) residual:} refit the model without row $i$ to obtain $s_{(i)}$, then compute
+  \[
+  t_i = \frac{e_i}{s_{(i)}\sqrt{1 - h_{ii}}} \sim t_{n - p - 1} \quad \text{under the normal linear model.}
+  \]
+  \item Using $s_{(i)}$ stops a wild outlier from inflating $s$ and masking itself!
+  \item \textbf{Multiplicity warning:} with $n = 100$ normal rows, seeing a few $|t_i| > 2$ is expected; apply a Bonferroni cutoff ($\alpha / n$) before formally flagging a residual outlier.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Cook's Distance: Measuring Overall Influence}
+\textbf{Cook's distance} $D_i$ measures how much \emph{all} $n$ fitted values move together when observation $i$ is deleted:
+\[
+D_i = \frac{\sum_{j=1}^{n} (\hat{y}_j - \hat{y}_{j(i)})^2}{p\,s^2}
+    = \frac{r_i^2}{p}\cdot \frac{h_{ii}}{1 - h_{ii}}.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Notice the clean factorisation: $D_i$ is large \emph{only} when both the squared standardised residual $r_i^2$ and the leverage ratio $h_{ii}/(1 - h_{ii})$ are substantial.
+  \item \textbf{Practical thresholds:}
+  \begin{itemize}\setlength\itemsep{0.3em}
+    \item $D_i > 4/n$: worth inspecting in detail.
+    \item $D_i > 0.5$: substantial influence; $D_i > 1.0$: single point strongly dominates the fit.
+  \end{itemize}
+  \item Related per-coefficient diagnostic: \textbf{DFBETAS}$_{ij}$ measures how many standard errors $\hat{\beta}_j$ shifts when row $i$ is omitted.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Residuals vs Leverage With Cook's Contours}
+\centering
+\includegraphics[width=0.90\textwidth,height=0.55\textheight,keepaspectratio]{images/regression-diagnostics-selection/fig_leverage_cook.pdf}
+
+{\scriptsize Standardised residuals $r_i$ against leverage $h_i$ ($p = 2$) with Cook's $D = 0.5$ and $D = 1.0$ contours.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item The teal square has high leverage ($h > 0.25$, over four times $\bar{h} = p/n$) yet tiny residual, so it sits safely inside $D < 0.5$.
+  \item The red diamond combines high leverage with a large residual, crossing well past $D = 1.0$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Fits With and Without One Influential Observation}
+\centering
+\includegraphics[width=0.90\textwidth,height=0.54\textheight,keepaspectratio]{images/regression-diagnostics-selection/fig_influence_with_without.pdf}
+
+{\scriptsize Simulated data ($n = 25$ typical cases plus one high-leverage outlier at $(11.2, 8.2)$).\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Deleting a single row shifts the estimated slope from $0.86$ to $1.56$ (nearly doubling it).
+  \item Always inspect the exact row behind a large Cook's $D$ before trusting any fitted slope.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Handling Influential Observations Honestly}
+Finding a point with large Cook's distance is a \textbf{diagnostic prompt}, never automatic permission to delete data:
+\begin{enumerate}\setlength\itemsep{0.45em}
+  \item \textbf{Check for recording or unit errors:} if a height was typed as 1,750 cm instead of 175 cm and verified against the source log, fix or exclude it and document the reason.
+  \item \textbf{Check model misspecification:} an ``outlier'' at large $x$ often signals a missing curve (e.g., $\log x$) or missing predictor rather than a bad observation.
+  \item \textbf{Run a sensitivity analysis:} fit and report the model \emph{both with and without} the influential case(s).
+  \item \textbf{State stability transparently:} if conclusions stay unchanged, say so; if one case drives the entire conclusion, the data cannot support a broad claim.
+\end{enumerate}
+\caveat{Silently deleting inconvenient points to shrink $p$-values or raise $R^2$ is scientific misconduct.}
+\end{frame}
+
+\begin{frame}[fragile]{Computing Leverage and Cook's Distance in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import statsmodels.formula.api as smf
+
+fit = smf.ols("y ~ x1 + x2", data=df).fit()
+infl = fit.get_influence()
+diag = infl.summary_frame()
+
+# Key columns: hat_diag, student_resid, cooks_d
+n, p = int(fit.nobs), len(fit.params)
+high_h = diag["hat_diag"] > 2 * p / n
+high_d = diag["cooks_d"] > 4 / n
+print("Flagged high leverage:", int(high_h.sum()))
+print("Flagged Cook's D > 4/n:", int(high_d.sum()))
+print(diag.sort_values("cooks_d", ascending=False)
+          [["hat_diag", "student_resid", "cooks_d"]]
+          .head(3).round(3))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \texttt{hat\_diag} is leverage $h_{ii}$; \texttt{student\_resid} is the externally studentised residual $t_i$.
+  \item \texttt{cooks\_d} gives Cook's $D_i$ directly without refitting $n$ times manually.
+  \item Inspect the top rows by \texttt{cooks\_d} alongside the raw dataframe rows.
+\end{itemize}
+\end{columns}
+\end{frame}

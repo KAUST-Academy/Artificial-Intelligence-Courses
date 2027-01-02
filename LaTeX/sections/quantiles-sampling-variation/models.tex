@@ -1,0 +1,89 @@
+\section{Three Models for Counts}
+
+\begin{frame}{Bernoulli: One Trial with Two Outcomes}
+$X$ is 1 if the event happens and 0 if it does not:
+\[
+\mathbb{P}(X = 1) = p, \qquad \mathbb{P}(X = 0) = 1 - p .
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Mean: $\mathbb{E}[X] = 1 \cdot p + 0 \cdot (1-p) = p$.
+\item Variance: $X^2 = X$, so $\operatorname{Var}(X) = \mathbb{E}[X^2] - \mathbb{E}[X]^2 = p - p^2 = p(1-p)$.
+\item The variance is largest at $p = 0.5$, where it is 0.25. At $p = 0.05$ it is 0.0475.
+\item Examples: a visitor clicks or not, an email is spam or not, a part is faulty or not.
+\end{itemize}
+\takeaway{A share is the mean of values 0 and 1. Every result about means therefore covers shares too.}
+\end{frame}
+
+\begin{frame}{Binomial: Counting Successes in $n$ Trials}
+$Y$ counts the successes in $n$ independent trials with the same $p$:
+\[
+\mathbb{P}(Y = k) = \binom{n}{k} p^k (1-p)^{n-k}, \qquad
+\mathbb{E}[Y] = np, \qquad \operatorname{Var}(Y) = np(1-p) .
+\]
+\examplebox{{Twenty parts, each faulty with probability 0.1}}{
+$\mathbb{P}(Y = 0) = 0.9^{20} = 0.122$ \quad and \quad $\mathbb{P}(Y = 1) = 20 \cdot 0.1 \cdot 0.9^{19} = 0.270$.\\
+At most one faulty part: $0.392$. \quad Mean 2, variance 1.8.}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Mean and variance add up over the trials: $Y = X_1 + \dots + X_n$ with independent Bernoulli terms.
+\item The assumptions to check: $n$ is fixed in advance, $p$ is the same for every trial, and one outcome does not influence another.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Poisson: Counting Events in a Period}
+$N$ counts events that occur one at a time, independently, at a constant average rate. With mean $\lambda$ per period:
+\[
+\mathbb{P}(N = k) = e^{-\lambda}\frac{\lambda^k}{k!}, \quad k = 0, 1, 2, \dots
+\qquad
+\mathbb{E}[N] = \operatorname{Var}(N) = \lambda .
+\]
+\examplebox{A help desk receives 3 calls per hour on average}{
+$\mathbb{P}(N = 0) = e^{-3} = 0.050$ \quad and \quad $\mathbb{P}(N \leq 2) = 0.423$.\\
+Six or more calls: $1 - \mathbb{P}(N \leq 5) = 0.084$.}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The period can be changed: for two hours the mean is 6.
+\item The model has one parameter. It ties the variance to the mean, which real counts often break.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Three Models Side by Side}
+\centering
+\includegraphics[width=0.94\textwidth,height=0.42\textheight,keepaspectratio]{images/quantiles-sampling-variation/three_models.pdf}
+
+\vspace{0.3em}
+\renewcommand{\arraystretch}{1.2}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Number of events} & 0 & 1 & 2 & 3 & 4 or more\\
+\midrule
+Binomial, $n = 200$, $p = 0.015$ & 0.049 & 0.148 & 0.225 & 0.226 & 0.353\\
+Poisson, mean 3 & 0.050 & 0.149 & 0.224 & 0.224 & 0.353\\
+\bottomrule
+\end{tabular}
+\normalsize
+\begin{itemize}\setlength\itemsep{0.35em}
+\item For many trials with a small $p$, the binomial is close to the Poisson with mean $np$.
+\item The Poisson then needs only the product $np$. The exact number of trials does not matter.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{When Counts Break the Models}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lll}
+\toprule
+\textbf{Situation} & \textbf{Broken assumption} & \textbf{Effect on the variance}\\
+\midrule
+Clicks by the same few users & independent trials & larger than $np(1-p)$\\
+Calls at noon and at night & constant rate & larger than the mean\\
+Jobs started at fixed intervals & independent events & smaller than the mean\\
+Sampling 50 of 60 parts & independent draws & smaller than $np(1-p)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item A quick check for Poisson counts: compare the sample variance with the sample mean.
+\item Suppose that 30 daily counts have mean 12 and variance 40. The Poisson model would expect a variance near 12, so a probability computed from it would make busy days look too rare.
+\end{itemize}
+\caveat{A model for the mean can be right while its variance is wrong. Uncertainty statements depend on the variance.}
+\end{frame}

@@ -1,0 +1,65 @@
+\section{Which Predictors Are Allowed}
+
+\begin{frame}{Variables That Follow the Outcome}
+\begin{center}
+\begin{tikzpicture}[font=\small, b/.style={draw=KAUSTblue, rounded corners=2pt, fill=KAUSTblue!6, minimum height=0.85cm, text width=2.9cm, align=center}, arr/.style={-{Stealth[length=2.2mm]}, thick, gray}]
+\draw[arr] (-1.8,-1.0) -- (11.2,-1.0) node[below left, text=gray] {time};
+\node[b] (a) at (0,0) {load, age, site};
+\node[b, draw=KAred, fill=KAred!7] (c) at (4.7,0) {failure};
+\node[b, draw=orange!80!black, fill=orange!10] (d) at (9.4,0) {repair visits, length of record};
+\draw[arr] (a) -- (c); \draw[arr] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+\vspace{0.2em}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item A variable recorded \emph{after} the event, or changed by it, must not enter the model.
+\item It often looks like the best predictor of all, because it is a result of what it ``predicts''.
+\item \textbf{Examples:} repair visits after a failure, the time until a patient left the study, a discharge letter, a refund.
+\item It also distorts the other coefficients, because it takes over part of their association.
+\end{itemize}
+\takeaway{For each column ask: was this value known before the outcome happened?}
+\end{frame}
+
+\begin{frame}{A Predictor That Is Too Good}
+The pump data with the number of repair visits during the year added:
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{\textbf{Correct model}} & \multicolumn{2}{c}{\textbf{With repair visits}}\\
+& \textbf{OR} & $z$ & \textbf{OR} & $z$\\
+\midrule
+Load, per 10 kN & 2.12 & 4.74 & 1.94 & 3.08\\
+Age, per 5 years & 1.78 & 2.74 & 1.74 & 2.01\\
+Repair visits, per visit & & & \textbf{3.32} & \textbf{8.04}\\
+\midrule
+Deviance & \multicolumn{2}{r}{304.7} & \multicolumn{2}{r}{183.4}\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.2em}
+{\scriptsize Simulated so that a failure causes extra visits. Site is in both models.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The software output favours the wrong model: smaller deviance, largest $z$.
+\item The sentence ``more visits lead to failure'' turns cause and result around.
+\item No test can find this error. Only knowledge of how the data arose can.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{How Many Predictors the Data Can Carry}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Information comes from the \textbf{rarer} outcome. The pump data have only 70 failures.
+\item A common rough guide asks for about 10 events per coefficient, here about 7 coefficients.
+\item The guide comes from simulations and is no law. Correlated predictors need more events.
+\item With too few events, estimates are on average too far from 0, and intervals are unreliable.
+\end{itemize}
+\vspace{0.1em}
+\textbf{When there are too many candidates:}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item choose by knowledge of the subject, before looking at the outcome,
+\item combine related variables into one,
+\item do not screen by single $p$-values. The survivors look better than they are.
+\end{itemize}
+\src{Guide: P. Peduzzi et al., Journal of Clinical Epidemiology 49(12), 1373--1379, 1996.}
+\end{frame}

@@ -1,0 +1,107 @@
+\section{Blocks in Practice}
+
+\begin{frame}{Pairs Are Blocks of Two}
+Use only treatments A and B from the four blocks:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Block} & 1 & 2 & 3 & 4 & \textbf{Mean}\\
+\midrule
+B minus A & 2 & 6 & 4 & 4 & 4.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Paired $t$-test: $t = 4.90$ with 3 degrees of freedom, $p = 0.016$.
+\item Analysis of variance with blocks for these eight values: $F = 24.0 = 4.90^2$, and the same $p$.
+\item A block design extends the paired comparison to three or more treatments.
+\item With all three treatments, the residual uses 6 degrees of freedom in place of 3, so the interval for B minus A is shorter: $4 \pm 1.4$ against $4 \pm 2.6$.
+\end{itemize}
+\takeaway{A person measured under every condition, a field with every variety, a batch split between all methods: each of them is a block.}
+\end{frame}
+
+\begin{frame}[fragile]{Blocks in Software}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+
+field = pd.DataFrame({
+    "treatment": list("AAAABBBBCCCC"),
+    "block": [1, 2, 3, 4] * 3,
+    "crop": [9, 9, 12, 14, 11, 15, 16, 18, 13, 15, 17, 19]})
+model = smf.ols("crop ~ C(treatment) + C(block)", data=field).fit()
+print(anova_lm(model).round(4))
+#                df  sum_sq  mean_sq     F  PR(>F)
+# C(treatment)  2.0    56.0  28.0000  42.0  0.0003
+# C(block)      3.0    60.0  20.0000  30.0  0.0005
+# Residual      6.0     4.0   0.6667   NaN     NaN
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item The block column holds numbers, so \texttt{C(block)} is essential. Without \texttt{C}, a straight line over the block number is fitted.
+\item The $F$ for blocks only tells whether blocking was useful. It is not a finding about the treatments.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{When Blocks Do Not Help}
+Blocks cost degrees of freedom. For three treatments in four blocks:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+& \textbf{With blocks} & \textbf{Without}\\
+\midrule
+Residual degrees of freedom & 6 & 9\\
+$F$ needed at the 0.05 level & 5.14 & 4.26\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item If the blocks are all alike, the residual mean square does not fall, and the test becomes somewhat weaker.
+\item The loss is small. The possible gain is large, as in the example: 7.11 down to 0.67.
+\item Keep the blocks in the analysis even if they explain little. Removing them after a look at the data is one more hidden choice.
+\end{itemize}
+\takeaway{The design decides the model. Blocks that were used in the layout belong in the analysis.}
+\end{frame}
+
+\begin{frame}{Choosing Good Blocks}
+\begin{columns}[T,onlytextwidth]
+\column{0.49\textwidth}
+\textbf{Good blocks}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item units inside a block are alike
+\item blocks differ strongly from each other
+\item every treatment fits into each block
+\item chosen \emph{before} the treatment is applied
+\end{itemize}
+\column{0.49\textwidth}
+\textbf{Typical blocks}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item neighbouring plots
+\item one day, one operator, one machine
+\item one batch of material
+\item one person, in random order of conditions
+\end{itemize}
+\end{columns}
+\vspace{0.6em}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Never form blocks from something the treatment can change, such as plant height after four weeks. Comparing inside such blocks removes part of the effect itself.
+\item Place blocks \emph{across} the gradient: in a field that becomes wetter to the east, each block is a narrow strip from north to south.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What the Block Model Assumes}
+\[
+Y_{ij} = \mu + \alpha_i + \beta_j + \varepsilon_{ij}
+\qquad (\alpha_i\text{: treatment},\ \beta_j\text{: block})
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Treatment differences are the same in every block. The lines in the plot are parallel apart from noise.
+\item With one plot for each combination, an interaction between treatment and block cannot be separated from noise. It becomes part of the residual.
+\item A plot of the lines is the best check. Lines that fan out often become parallel on the logarithmic scale.
+\item If the interaction itself is of interest, each block needs at least two plots per treatment.
+\end{itemize}
+\vspace{0.2em}
+\caveat{Plot residuals against fitted values, as in the one-way analysis. Twelve values can reveal a gross violation only.}
+\end{frame}

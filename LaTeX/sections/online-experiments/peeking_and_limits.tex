@@ -1,0 +1,75 @@
+\section{Stopping Early and Limits of Online Experiments}
+
+\begin{frame}{The Temptation to Peek and Stop Early}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Live dashboards update $p$-values every hour or every day while an experiment is running.
+  \item A common mistake is to check daily and stop the moment $p < 0.05$, declaring a win and shipping early.
+  \item That rule turns a single fixed-horizon test into a \textbf{multiple-testing problem across time}: every interim check gives chance another shot to cross $0.05$.
+  \item The standard $z$-test and confidence interval assume the sample size $n$ was fixed in advance, not chosen because the data looked favourable.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Running $p$-Value of a Simulated A/A Experiment}
+\centering
+\includegraphics[width=0.92\textwidth,height=0.55\textheight,keepaspectratio]{images/online-experiments/fig_peeking_trajectory.pdf}
+
+{\scriptsize Simulated A/A test: identical 5\% conversion in both arms, 500 users per arm per day.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Even when there is \emph{zero} true difference, the running $p$-value wanders randomly and can dip below $0.05$ mid-run before climbing back.
+  \item Stopping at the lowest dip locks in a false positive and overstates the lift.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{False-Positive Rate Against the Number of Looks}
+\centering
+\includegraphics[width=0.90\textwidth,height=0.54\textheight,keepaspectratio]{images/online-experiments/fig_peeking_fpr.pdf}
+
+{\scriptsize Proportion of true A/A runs crossing $|Z| > 1.96$ at least once across $K$ equally spaced checks.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Checking 10 times raises the true Type I error rate from 5\% to about 19\%; checking 50 times raises it past 30\%.
+  \item Peeking also breaks confidence-interval coverage: nominal 95\% intervals stop covering 95\% of the time.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Valid Ways to Handle Interim Checks}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Fixed-horizon discipline (default):} compute $n$ in advance, monitor only SRM and severe safety guardrails during flight, and evaluate the OEC once at the planned end date.
+  \item \textbf{Group-sequential boundaries:} pre-specify a small number of interim looks (e.g., 3 or 4) and require a much stricter cutoff early on (such as O'Brien-Fleming boundaries) so total Type I error stays at $\alpha$.
+  \item \textbf{Always-valid (sequential) tests:} widen the confidence interval continuously across time so coverage holds at every stopping point, at the cost of larger required sample sizes.
+\end{itemize}
+\takeaway{You may monitor safety continuously, yet decision testing requires either a fixed horizon or a valid sequential boundary.}
+\end{frame}
+
+\begin{frame}{Interference and Network Effects}
+Standard two-sample formulas assume \textbf{no interference}: one user's outcome depends only on their own arm, not on who else received treatment.
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Social networks:} a messaging feature given to Treatment users changes the experience of their Control friends.
+  \item \textbf{Two-sided marketplaces:} giving Treatment riders faster matching can slow down Control riders competing for the same drivers, double-counting the apparent lift.
+  \item \textbf{Shared budgets:} if Treatment ads spend a shared daily budget faster, Control ads appear less often.
+\end{itemize}
+\caveat{When units compete for shared resources or interact directly, naive user-level randomisation leaks effects across arms. Use cluster randomisation or switchback time blocks instead.}
+\end{frame}
+
+\begin{frame}{What an Online Experiment Does Not Show}
+Even a clean, well-powered A/B test with zero SRM has clear boundaries:
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \textbf{Long-term behaviour:} a two-week lift may vanish once novelty wears off, or hidden churn may appear months later.
+  \item \textbf{External validity:} results hold for the users, season, and traffic mix present during the run, not automatically for new markets or holidays.
+  \item \textbf{Interactions with future launches:} testing changes one at a time does not measure how two shipped features interact.
+  \item \textbf{Unmeasured costs:} a change can raise clicks while hurting trust, accessibility, or customer support load if no guardrail tracks them.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Honest Reporting of an Online Experiment}
+A complete experiment report states six items in plain terms:
+\begin{enumerate}\setlength\itemsep{0.35em}
+  \item \textbf{Design:} randomisation unit, planned split, run dates, and pre-specified OEC.
+  \item \textbf{Audit:} total counts per arm, SRM $\chi^2$ statistic and $p$-value, and any excluded data.
+  \item \textbf{Estimate and uncertainty:} arm rates, absolute difference with its 95\% confidence interval, and relative change.
+  \item \textbf{Test result:} test name, $z$ statistic, and two-sided $p$-value (plus multiple-testing adjustment if several arms or tests were run).
+  \item \textbf{Guardrails:} whether latency, error, or retention metrics moved.
+  \item \textbf{Limits:} run length, novelty risk, possible interference, and scope of generalisation.
+\end{enumerate}
+\end{frame}

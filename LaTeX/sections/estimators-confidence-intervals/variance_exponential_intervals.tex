@@ -1,0 +1,132 @@
+\section{Intervals for Variance and Exponential Rates}
+
+\begin{frame}{The Chi-Square Pivot for a Normal Variance}
+    When $X_1, \dots, X_n \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(\mu, \sigma^2)$, the scaled sample variance follows a chi-square distribution:
+    \[
+        Q = \frac{(n - 1)S^2}{\sigma^2} \sim \chi^2_{n-1} .
+    \]
+    Let $\chi^2_{n-1,\,\alpha/2}$ and $\chi^2_{n-1,\,1-\alpha/2}$ denote the lower and upper $\alpha/2$ quantiles of $\chi^2_{n-1}$ (so $\mathbb{P}(\chi^2_{n-1,\,\alpha/2} \leq Q \leq \chi^2_{n-1,\,1-\alpha/2}) = 1 - \alpha$).
+    Inverting for $\sigma^2$ reverses the endpoints:
+    \[
+        \left[\frac{(n - 1)s^2}{\chi^2_{n-1,\,1-\alpha/2}},\;\; \frac{(n - 1)s^2}{\chi^2_{n-1,\,\alpha/2}}\right] .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Taking square roots gives a $100(1-\alpha)\%$ confidence interval for the standard deviation $\sigma$.
+        \item Because the $\chi^2_{n-1}$ density is right-skewed, the interval is \textbf{asymmetric} around $s^2$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Variance Interval for the Nine Readings}
+    Using the nine sensor readings ($n = 9$, $\mathrm{df} = 8$, $s^2 = 0.0800$, $s = 0.283$):
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Numerator:} $(n - 1)s^2 = 8 \times 0.0800 = 0.640$.
+            \item \textbf{$\chi^2_8$ critical values ($95\%$):}
+            \[
+                \chi^2_{8,\,0.025} = 2.180, \qquad \chi^2_{8,\,0.975} = 17.535 .
+            \]
+            \item \textbf{$95\%$ CI for variance $\sigma^2$:}
+            \[
+                \left[\frac{0.640}{17.535},\; \frac{0.640}{2.180}\right] = [0.0365,\; 0.2936]\text{ V}^2 .
+            \]
+            \item \textbf{$95\%$ CI for standard deviation $\sigma$:}
+            \[
+                \left[\sqrt{0.0365},\; \sqrt{0.2936}\right] = [0.191,\; 0.542]\text{ V} .
+            \]
+        \end{enumerate}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Notice the strong asymmetry: $s^2 = 0.080$ sits much closer to the lower endpoint $0.0365$ than to the upper endpoint $0.2936$.
+            \item With only $n = 9$, variance is estimated far less precisely than the mean (nearly an $8\times$ ratio from lower to upper variance bound).
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Fragility of the Chi-Square Variance Interval}
+    Unlike the one-sample $t$-interval for a mean, the $\chi^2$ interval for $\sigma^2$ is \textbf{not robust} to non-normality, even at large $n$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item For a general distribution with excess kurtosis $\kappa_4$, the true asymptotic variance of $S^2$ is
+        \[
+            \operatorname{Var}(S^2) \approx \frac{\sigma^4}{n}\left(2 + \kappa_4\right) .
+        \]
+        \item Under a normal model $\kappa_4 = 0$, matching the $\chi^2_{n-1}$ formula $2\sigma^4/(n-1)$.
+        \item For heavy-tailed data ($\kappa_4 > 0$, such as $t_5$ where $\kappa_4 = 6$), $S^2$ is four times as variable as $\chi^2$ assumes, so actual coverage drops well below $95\%$ at every sample size.
+        \item For light-tailed data ($\kappa_4 < 0$, such as uniform where $\kappa_4 = -1.2$), the $\chi^2$ interval is overly wide.
+    \end{itemize}
+    \caveat{Inspect a normal quantile plot before reporting a $\chi^2$ variance interval; for non-normal data, use a distribution-free interval.}
+\end{frame}
+
+\begin{frame}{Exact Pivot for an Exponential Mean and Rate}
+    Suppose waiting times $X_1, \dots, X_n \stackrel{\text{i.i.d.}}{\sim} \operatorname{Exponential}(\lambda)$ with mean $\mu = 1/\lambda$.
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item Each scaled draw satisfies $2\lambda X_i \sim \operatorname{Exponential}(1/2) = \chi^2_2$.
+        \item Summing $n$ independent $\chi^2_2$ variables gives an exact pivotal quantity:
+        \[
+            Q = 2\lambda \sum_{i=1}^n X_i = \frac{2n\bar{X}}{\mu} \sim \chi^2_{2n} .
+        \]
+        \item Inverting $\chi^2_{2n,\,\alpha/2} \leq 2n\bar{X}/\mu \leq \chi^2_{2n,\,1-\alpha/2}$ yields exact $100(1-\alpha)\%$ intervals:
+        \[
+            \mu \in \left[\frac{2n\bar{x}}{\chi^2_{2n,\,1-\alpha/2}},\;\; \frac{2n\bar{x}}{\chi^2_{2n,\,\alpha/2}}\right],
+            \qquad
+            \lambda \in \left[\frac{\chi^2_{2n,\,\alpha/2}}{2n\bar{x}},\;\; \frac{\chi^2_{2n,\,1-\alpha/2}}{2n\bar{x}}\right] .
+        \]
+        \item Because the exponential distribution is strongly right-skewed, this exact pivot preserves nominal coverage even at small $n$.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Exact Interval for Waiting Times}
+    Consider five independent exponential waiting times $\{2, 5, 1, 8, 4\}$ days ($n = 5$, $\bar{x} = 4.0$, $\hat{\lambda} = 0.25/\text{day}$).
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+        \begin{enumerate}\small
+            \setlength\itemsep{0.35em}
+            \item \textbf{Degrees of freedom and pivot sum:}
+            \[
+                2n = 10, \qquad 2n\bar{x} = 40.0\text{ days} .
+            \]
+            \item \textbf{$\chi^2_{10}$ critical values ($95\%$):}
+            \[
+                \chi^2_{10,\,0.025} = 3.247, \qquad \chi^2_{10,\,0.975} = 20.483 .
+            \]
+            \item \textbf{Exact $95\%$ CI for mean waiting time $\mu$:}
+            \[
+                \left[\frac{40.0}{20.483},\; \frac{40.0}{3.247}\right] = [1.95,\; 12.32]\text{ days} .
+            \]
+            \item \textbf{Exact $95\%$ CI for rate $\lambda = 1/\mu$:}
+            \[
+                \left[\frac{3.247}{40.0},\; \frac{20.483}{40.0}\right] = [0.081,\; 0.512]\text{ /day} .
+            \]
+        \end{enumerate}
+        \column{0.44\textwidth}
+        \begin{itemize}\small
+            \setlength\itemsep{0.45em}
+            \item Compare with a naive $t$-interval on the same five numbers ($s = 2.74$): $[0.60, 7.40]$, which shifts too low and misses the long right tail of $\mu$.
+            \item Validity still depends on the exponential and independence assumptions: if events cluster (for example aftershocks), the exact $\chi^2_{2n}$ interval undercovers.
+        \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Summary of Parametric Pivots}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{3.1cm}L{3.5cm}L{2.5cm}L{3.1cm}@{}}
+            \toprule
+            Target & Pivot & Reference & Key assumption \\
+            \midrule
+            Mean $\mu$ ($\sigma$ known) & $(\bar{X} - \mu)/(\sigma/\sqrt{n})$ & $\mathcal{N}(0, 1)$ & i.i.d.; normal or large $n$ \\
+            Mean $\mu$ ($\sigma$ unknown) & $(\bar{X} - \mu)/(S/\sqrt{n})$ & $t_{n-1}$ & i.i.d.; normal or moderate $n$ \\
+            Proportion $p$ & $(\hat{p} - p)/\sqrt{p(1-p)/n}$ & $\mathcal{N}(0, 1)$ & Independent trials (Wilson preferred) \\
+            Variance $\sigma^2$ & $(n-1)S^2/\sigma^2$ & $\chi^2_{n-1}$ & i.i.d.\ normal (fragile to kurtosis) \\
+            Exponential mean $\mu$ & $2n\bar{X}/\mu$ & $\chi^2_{2n}$ & i.i.d.\ exponential (fragile to clustering) \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \takeaway{Every parametric confidence interval rests on a sampling model; when the model fails, coverage fails with it.}
+\end{frame}

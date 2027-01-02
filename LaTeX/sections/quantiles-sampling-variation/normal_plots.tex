@@ -1,0 +1,106 @@
+\section{Normal Quantile Plots}
+
+\begin{frame}{The Normal Curve as a Table of Shares}
+The \textbf{normal} model describes symmetric data with one peak. It has a centre $\mu$ and a standard deviation $\sigma$. Its shares are tabulated:
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lr}
+\toprule
+\textbf{Range} & \textbf{Share of values}\\
+\midrule
+within 1 standard deviation of $\mu$ & 0.683\\
+within 2 standard deviations of $\mu$ & 0.954\\
+within 3 standard deviations of $\mu$ & 0.997\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The \textbf{standard normal} model has $\mu = 0$ and $\sigma = 1$. Its quantiles are written $z_p$.
+\item Every other normal quantile follows by stretching and shifting: $\mu + \sigma z_p$.
+\item We use the table through software. No formula for the curve is needed here.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Standard Normal Quantiles}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Share $p$} & 0.025 & 0.10 & 0.30 & 0.50 & 0.70 & 0.90 & 0.975\\
+\midrule
+$z_p$ & $-1.96$ & $-1.28$ & $-0.52$ & 0 & 0.52 & 1.28 & 1.96\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Read the column 0.90 as: a share of 0.90 of the values lies below $z = 1.28$.
+\item Symmetry halves the work: $z_{1-p} = -z_p$.
+\item Between $-1.96$ and $1.96$ lies a share of $0.975 - 0.025 = 0.95$.
+\item Equal steps in $p$ are unequal steps in $z$. From 0.5 to 0.7 the step is 0.52; from 0.7 to 0.9 it is 0.76. The tails are spread out.
+\end{itemize}
+\examplebox{{Heights with $\mu = 170$ cm and $\sigma = 8$ cm}}{The 0.90 quantile is $170 + 8 \times 1.28 = 180.24$ cm (180.25 cm using exact $z_{0.90}$).}
+\end{frame}
+
+\begin{frame}{Worked Example: Five Values Against the Normal}
+Five measurements, sorted: 4.1, 4.6, 5.0, 5.3, 5.9.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Rank $i$} & 1 & 2 & 3 & 4 & 5\\
+\midrule
+Ordered value $x_{(i)}$ & 4.1 & 4.6 & 5.0 & 5.3 & 5.9\\
+Share $p_i = (i - 0.5)/5$ & 0.1 & 0.3 & 0.5 & 0.7 & 0.9\\
+Normal quantile $z_i$ & $-1.28$ & $-0.52$ & 0 & 0.52 & 1.28\\
+\midrule
+Line $5 + 0.7\,z_i$ & 4.10 & 4.64 & 5.00 & 5.36 & 5.90\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The plot has the points $(z_i, x_{(i)})$: the theory on the horizontal axis and the data on the vertical axis.
+\item If the data come from a normal model, $x_{(i)} \approx \mu + \sigma z_i$. That is a straight line.
+\item Here the line $5 + 0.7z$ misses no point by more than 0.07.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Building the Plot Point by Point}
+\centering
+\includegraphics[width=0.98\textwidth,height=0.48\textheight,keepaspectratio]{images/quantiles-sampling-variation/building_plot.pdf}
+
+{\scriptsize The five measurements 4.1, 4.6, 5.0, 5.3 and 5.9 against standard normal quantiles.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item The \textbf{height at} $z = 0$ estimates the centre: 5.0.
+\item The \textbf{slope} estimates the standard deviation: 0.7. The sample standard deviation is 0.68.
+\item Any normal data give a line. The data need not have mean 0 or standard deviation 1.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Same Plot in Software}
+\begin{columns}[T,onlytextwidth]
+\column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import matplotlib.pyplot as plt
+import numpy as np
+from scipy import stats
+
+x = np.sort([5.0, 4.1, 5.9, 4.6, 5.3])
+n = len(x)
+share = (np.arange(1, n + 1) - 0.5) / n
+z = stats.norm.ppf(share)
+print(z.round(2))  # [-1.28 -0.52  0.    0.52  1.28]
+
+q1, q3 = np.percentile(x, [25, 75])
+slope = (q3 - q1) / (2 * stats.norm.ppf(0.75))
+plt.plot(z, x, "o")
+plt.axline((0, (q1 + q3) / 2), slope=slope)
+\end{lstlisting}
+\column{0.41\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \texttt{ppf} turns a share into a quantile. Its name is short for percent point function.
+\item The quartile line resists extreme values in larger samples; for only five points its slope differs slightly from the hand line.
+\item A line fitted to all points, as some programs draw, bends towards the extreme values.
+\end{itemize}
+\end{columns}
+\end{frame}

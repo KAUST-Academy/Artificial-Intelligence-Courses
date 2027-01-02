@@ -1,0 +1,143 @@
+\section{Variables and Workflow}
+
+\begin{frame}{Tables, Units and Variables}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item An \textbf{observational unit} is the thing measured: a car, a customer, a page view.
+\item A \textbf{variable} is a property recorded for every unit.
+\item In a tidy table, each row is one unit and each column is one variable.
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\footnotesize
+\begin{tabular}{lrrrrl}
+\toprule
+\textbf{Car} & \textbf{mpg} & \textbf{Cylinders} & \textbf{Weight (lb)} & \textbf{Year} & \textbf{Origin}\\
+\midrule
+chevrolet chevelle malibu & 18.0 & 8 & 3504 & 70 & USA\\
+buick skylark 320 & 15.0 & 8 & 3693 & 70 & USA\\
+plymouth satellite & 18.0 & 8 & 3436 & 70 & USA\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The full table has 398 cars. ``mpg'' is miles per gallon: higher means less fuel.
+\end{itemize}
+\src{Data: Auto MPG, R. Quinlan, UCI Machine Learning Repository, CC BY 4.0. In the file, origin is stored as 1, 2 or 3.}
+\end{frame}
+
+\begin{frame}{Types of Variable}
+The type of a variable decides which summaries and graphs make sense.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{p{1.9cm}p{4.2cm}p{2.3cm}l}
+\toprule
+\textbf{Type} & \textbf{Meaning} & \textbf{Cars} & \textbf{Summary}\\
+\midrule
+Nominal & names without an order & origin & counts, shares\\
+Ordinal & ordered levels, unequal steps & a star rating & counts, median level\\
+Discrete & counted values & cylinders & counts, mean\\
+Continuous & measured on a scale & weight, mpg & quantiles, mean, spread\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Nominal and ordinal variables are \textbf{categorical}. Discrete and continuous ones are \textbf{numerical}.
+\item The mean of the origin codes is a number, and it means nothing.
+\end{itemize}
+\src{The star rating is an example from outside the car table.}
+\end{frame}
+
+\begin{frame}{Numbers That Are Not Measurements}
+Software sees a column of digits and offers to average it. Three cases need a decision first.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Case} & \textbf{Example} & \textbf{What to do}\\
+\midrule
+Category as a number & origin = 1, 2, 3 & Replace the codes by names\\
+Missing value as a number & 9999 for ``did not answer'' & Mark as missing before any summary\\
+Identifier & customer number 20417 & Use it only to find duplicates\\
+\bottomrule
+\end{tabular}
+\end{center}
+\caveat{One code of 9999 among 100 heights near 170 cm moves the mean by about 98 cm.}
+\end{frame}
+
+\begin{frame}{From a Question to a Graph}
+\centering
+\begin{tikzpicture}[font=\small, box/.style={draw=KAUSTblue, rounded corners=2pt, fill=KAUSTblue!8, align=center, minimum width=2.25cm, minimum height=1.05cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, KAUSTblue}]
+\node[box] (q) at (0,0) {Question};
+\node[box] (t) at (2.92,0) {Read and\\type the table};
+\node[box] (c) at (5.84,0) {Check\\the values};
+\node[box] (g) at (8.76,0) {Draw};
+\node[box] (r) at (11.68,0) {Describe};
+\draw[arr] (q) -- (t); \draw[arr] (t) -- (c); \draw[arr] (c) -- (g); \draw[arr] (g) -- (r);
+\draw[arr] (g.south) -- ++(0,-0.55) -| (c.south);
+\draw[arr] (r.north) -- ++(0,0.5) -| (q.north);
+\node[font=\scriptsize] at (7.3,-1.35) {a strange value sends us back};
+\node[font=\scriptsize] at (5.84,1.3) {a new pattern raises a new question};
+\end{tikzpicture}
+
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \textbf{Question:} ``Do heavier cars use more fuel?'' names two variables and a direction.
+\item \textbf{Check:} units, missing values, impossible values, duplicates, number of rows.
+\item \textbf{Describe:} centre, spread, shape, unusual values, and the number of units behind them.
+\end{itemize}
+\takeaway{Exploration suggests questions. Testing a pattern on the same data that suggested it makes it look more certain than it is.}
+\end{frame}
+
+\begin{frame}[fragile]{The First Checks in Software}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+cars = pd.read_csv("auto-mpg.csv", na_values="?")
+names = {1: "USA", 2: "Europe", 3: "Japan"}
+cars["made"] = cars["origin"].map(names)
+
+print(cars.shape)                  # (398, 10)
+print(cars.isna().sum().max())     # 6
+print(cars.duplicated().sum())     # 0
+print(cars["weight"].describe())
+print(cars["made"].value_counts())
+\end{lstlisting}
+\column{0.4\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The file writes a missing horsepower as \texttt{?}. Without \texttt{na\_values} the whole column becomes text.
+\item Six cars have no horsepower. They stay in every graph that does not use it.
+\item \texttt{describe} gives count, mean, standard deviation, minimum, quartiles and maximum.
+\end{itemize}
+\end{columns}
+\vspace{0.3em}
+\src{Data: Auto MPG, UCI Machine Learning Repository, CC BY 4.0. The tenth column is the new column \texttt{made}.}
+\end{frame}
+
+\begin{frame}{Where the Data Came From Limits the Claim}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\textbf{Observational study}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Units are recorded as they are.
+\item A pattern shows an \textbf{association}.
+\item Example: heavier cars in the table have lower mpg, and they also have larger engines.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Experiment}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The investigator assigns the conditions, ideally at random.
+\item A difference can be attributed to the \textbf{treatment}.
+\item Example: 50 kg of ballast is placed in 20 cars chosen at random out of 40.
+\end{itemize}
+\end{columns}
+\vspace{0.6em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A second limit is the \textbf{population}. The car table covers model years 1970 to 1982. It says little about cars today.
+\end{itemize}
+\takeaway{Write two facts next to every graph: how the units were chosen, and whether anything was assigned.}
+\end{frame}

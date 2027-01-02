@@ -1,0 +1,157 @@
+\section{Which Means Differ}
+
+\begin{frame}{The Largest Gap Grows with the Groups}
+\centering
+\includegraphics[width=0.6\textwidth,height=0.5\textheight,keepaspectratio]{images/multiple-testing-anova/largest_gap.pdf}
+
+{\scriptsize All population means are equal; 10 values per group, 40,000 simulations.\par}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The distance between the largest and the smallest mean increases with the number of groups, by chance alone.
+\item The usual limit of about 2 standard errors is right for \emph{one} pair that was chosen in advance.
+\item With six groups, the largest gap passes this limit in 35 percent of cases.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Tukey's Method}
+Tukey uses the distribution of the largest gap itself, the \textbf{studentised range} $q$. For equal group sizes $n$:
+\[
+(\bar y_i - \bar y_j) \;\pm\; q_{0.95;\,k,\,N-k}\,\sqrt{\frac{\mathrm{MS}_{\text{within}}}{n}} .
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item The confidence level belongs to \emph{all pairs together}: in 95 percent of studies, every interval contains its true difference.
+\item A pair differs at the 0.05 family-wise level if its interval excludes zero.
+\item If the largest gap is not significant, no other gap can be. One limit therefore serves all pairs.
+\item An extension by Tukey and Kramer covers unequal group sizes. Software applies it automatically.
+\end{itemize}
+\src{J. W. Tukey, ``Comparing Individual Means in the Analysis of Variance'', Biometrics 5(2), 99--114, 1949.}
+\end{frame}
+
+\begin{frame}{Worked Example: Tukey Intervals}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+For $k = 3$ groups and 6 degrees of freedom, $q = 4.339$:
+\[
+4.339\cdot\sqrt{\tfrac{1.0}{3}} = 2.51\ \text{cm}.
+\]
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Pair} & \textbf{Diff.} & \textbf{Interval} & $p_{\text{adj}}$\\
+\midrule
+B $-$ A & 3.0 & 0.49 to 5.51 & 0.024\\
+C $-$ A & 1.0 & $-1.51$ to 3.51 & 0.483\\
+B $-$ C & 2.0 & $-0.51$ to 4.51 & 0.109\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Only B and A are separated.
+\item C could belong with either of them.
+\end{itemize}
+\column{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{images/multiple-testing-anova/tukey_intervals.pdf}
+
+{\scriptsize Thick: Tukey intervals. Grey: intervals without any correction.\par}
+\end{columns}
+\vspace{0.3em}
+\caveat{``A equals C, C equals B, and A differs from B'' makes no sense as a statement about populations. It only shows where the data are not precise enough.}
+\end{frame}
+
+\begin{frame}[fragile]{Tukey Intervals in Software}
+\begin{lstlisting}[style=py]
+from scipy import stats
+
+a, b, c = [6, 8, 7], [9, 11, 10], [7, 9, 8]
+result = stats.tukey_hsd(a, b, c)
+interval = result.confidence_interval(0.95)
+for i, j, name in ((1, 0, "B - A"), (2, 0, "C - A"), (1, 2, "B - C")):
+    print(f"{name}: {result.statistic[i, j]:.1f}, "
+          f"{interval.low[i, j]:.2f} to {interval.high[i, j]:.2f}, "
+          f"p = {result.pvalue[i, j]:.3f}")
+# B - A: 3.0, 0.49 to 5.51, p = 0.024
+# C - A: 1.0, -1.51 to 3.51, p = 0.483
+# B - C: 2.0, -0.51 to 4.51, p = 0.109
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The results are tables: row $i$, column $j$ holds group $i$ minus group $j$.
+\item \texttt{statsmodels} offers \texttt{pairwise\_tukeyhsd(values, labels)}, which prints a labelled table.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Price of Comparing All Pairs}
+Half-width of a 95 percent interval for one difference between two solutions:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrl}
+\toprule
+\textbf{Method} & \textbf{Half-width} & \textbf{Protects}\\
+\midrule
+No correction & 2.00 cm & one pair, chosen in advance\\
+Tukey & 2.51 cm & all three pairs together\\
+Bonferroni & 2.68 cm & all three pairs together\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Tukey is narrower than Bonferroni here, because it is built for exactly this family.
+\item Without correction, B and C would sit on the edge: $2.0 \pm 2.00$.
+\item Comparing each treatment with one control gives fewer comparisons. Dunnett's method is made for that case (\texttt{scipy.stats.dunnett}).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{A Planned Question Is Stronger}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+Four doses, five units each, within-group variance 4. Means: 20.0, 21.0, 22.5, 23.5.
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \textbf{Any difference:} $F_{3,16} = 3.02$, $p = 0.060$.
+\item \textbf{A straight trend with dose:} slope 1.20 per step, interval 0.35 to 2.05, $F_{1,16} = 9.0$, $p = 0.008$.
+\end{itemize}
+\vspace{0.2em}
+A \textbf{contrast} is one weighted sum of means, here
+\[
+L = -3\bar y_0 - \bar y_1 + \bar y_2 + 3\bar y_3 = 12 .
+\]
+\column{0.45\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{images/multiple-testing-anova/trend_contrast.pdf}
+
+{\scriptsize Constructed data with a steady rise.\par}
+\end{columns}
+\vspace{0.4em}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The general test spreads its power over every possible pattern. The contrast looks for one pattern only.
+\item The contrast is valid because ordered doses suggest it \emph{before} the data are seen.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{When the F-Test and the Pairs Disagree}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item \textbf{$F$ significant, no pair separated.} Something differs, and the data cannot show what. The cause may be a combination, such as two low means against two high ones.
+\item \textbf{$F$ not significant, one pair separated.} This is possible as well, because the two methods look at different features of the means.
+\item Tukey intervals control their own error rate. They do not need a significant $F$-test first.
+\end{itemize}
+\vspace{0.3em}
+\examplebox{Decide in advance}{If the pairs are the question, go to Tukey intervals directly. If the question is whether the factor matters at all, use the $F$-test. If one trend or one comparison is the question, use that contrast.}
+\end{frame}
+
+\begin{frame}{Reporting a Comparison of Several Means}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{tabular}{p{0.34\textwidth}p{0.58\textwidth}}
+\toprule
+\textbf{Weak} & \textbf{Better}\\
+\midrule
+``The solutions differ significantly.'' & ``Mean growth was 7.0, 10.0 and 8.0 cm in solutions A, B and C ($F_{2,6} = 7.0$, $p = 0.027$; three plants each).''\\
+``B is the best.'' & ``B exceeded A by 3.0 cm (Tukey 95\% interval 0.5 to 5.5). The data do not separate C from A or from B.''\\
+``Pod number was significant ($p = 0.03$).'' & ``Among 12 responses tested, four had $p < 0.05$ and none remained after Holm adjustment.''\\
+\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{State the number of tests, the means, the intervals with their type of protection, and how units were assigned to groups.}
+\end{frame}

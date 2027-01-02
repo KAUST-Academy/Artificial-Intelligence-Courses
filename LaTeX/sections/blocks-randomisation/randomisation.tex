@@ -1,0 +1,104 @@
+\section{Randomisation}
+
+\begin{frame}{What Randomisation Achieves}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item It makes groups comparable \emph{on average}, in everything that exists before the treatment: known, unknown and never measured.
+\item It removes the influence of the experimenter's wishes.
+\item It justifies the statistical test: the variation between groups under $H_0$ comes from a chance mechanism that we control.
+\end{itemize}
+\vspace{0.3em}
+It does not:
+\begin{itemize}\setlength\itemsep{0.45em}
+\item guarantee balance in one particular experiment,
+\item repair what happens \emph{after} assignment, such as lost plots or a different care for one group,
+\item make the units typical of any larger population.
+\end{itemize}
+\takeaway{``Haphazard'' is not ``random''. Use a random number generator, and keep the seed and the plan.}
+\end{frame}
+
+\begin{frame}{Balance in One Experiment}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.46\textheight,keepaspectratio]{images/blocks-randomisation/balance_by_chance.pdf}
+
+{\scriptsize Simulated random assignment; soil quality in standard deviations.\par}
+\column{0.47\textwidth}
+Share of experiments with a gap in soil quality above half a standard deviation:
+\vspace{0.5em}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{rr}
+\toprule
+\textbf{Units per group} & \textbf{Share}\\
+\midrule
+5 & 43\%\\
+20 & 11\%\\
+100 & below 0.1\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{columns}
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item Small experiments are often unbalanced. The standard error already allows for that.
+\item Blocking on soil first, and then randomising inside blocks, prevents the imbalance.
+\item Do not repeat the draw until the groups ``look good''. Block on the variable instead.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Making a Randomised Plan}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+rng = np.random.default_rng(42)
+treatments = np.array(["A", "B", "C"])
+for block in range(1, 5):
+    print(f"block {block}:", " ".join(rng.permutation(treatments)))
+# block 1: C B A
+# block 2: A C B
+# block 3: B C A
+# block 4: C A B
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item One separate permutation for each block. One permutation used for all blocks would put each treatment at the same position every time.
+\item The seed makes the plan repeatable, so a reader can check that it was not adjusted by hand.
+\item Write the plan to a file before the first plot is treated.
+\item Without blocks, one call is enough: \texttt{rng.permutation(np.repeat(treatments, 4))}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Design Supplies the Test}
+Suppose the treatment has no effect. Then each plot would have given the same yield under any label, and the random plan decides alone which label it received.
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Inside one block, three labels can be placed in $3! = 6$ ways. Four blocks give $6^4 = 1296$ equally likely plans.
+\item Compute $F$ for all of them. For the example, 12 of the 1296 plans give an $F$ of 42.0 or more.
+\[
+p = \frac{12}{1296} = 0.009
+\]
+\item The $F$ distribution gave $p = 0.0003$. Both speak clearly against equal treatments.
+\item The smallest value possible here is $6/1296 = 0.005$, because renaming the treatments does not change $F$.
+\end{itemize}
+\takeaway{Exchange labels only as the design could have done: inside blocks. This test needs no normal model.}
+\end{frame}
+
+\begin{frame}{Random Sampling and Random Assignment}
+\begin{center}
+\renewcommand{\arraystretch}{1.5}
+\small
+\begin{tabular}{p{0.22\textwidth}p{0.33\textwidth}p{0.33\textwidth}}
+\toprule
+& \textbf{Treatment assigned at random} & \textbf{Treatment not assigned}\\
+\midrule
+\textbf{Units sampled at random} & causal conclusion, for the whole population (rare) & association, for the whole population (a good survey)\\
+\textbf{Units at hand} & causal conclusion, for units like these (most experiments) & association, for these units only\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Random \emph{sampling} decides to whom the result applies.
+\item Random \emph{assignment} decides whether the difference can be called an effect.
+\item A large sample replaces neither of them.
+\item A trial on one farm can show that lime raised the yield there. Other soils need other trials, or an argument from soil science.
+\end{itemize}
+\end{frame}

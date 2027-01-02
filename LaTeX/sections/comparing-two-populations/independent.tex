@@ -1,0 +1,154 @@
+\section{Independent Samples}
+
+\begin{frame}{Two Concrete Mixes}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+Compressive strength in MPa:
+\begin{itemize}\setlength\itemsep{0.3em}
+\item A: 43, 45, 44, 46, 42, 44
+\item B: 34, 46, 38, 42, 36, 44, 40, 40, 33, 47
+\end{itemize}
+\vspace{0.3em}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lrrr}
+\toprule
+& $n$ & $\bar x$ & $s^2$\\
+\midrule
+A & 6 & 44.0 & 2.00\\
+B & 10 & 40.0 & 23.33\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item A is 4 MPa stronger on average.
+\item B varies far more. Any single sample of B is hard to predict.
+\end{itemize}
+\column{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.56\textheight,keepaspectratio]{images/comparing-two-populations/two_mixes.pdf}
+
+{\scriptsize Constructed data. Draw every value when groups are small.\par}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Pooled t-Test}
+Assume that both populations share \textbf{one variance} $\sigma^2$. Estimate it from both samples together:
+\[
+s_p^2 = \frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1 + n_2 - 2},
+\qquad
+\operatorname{SE} = s_p\sqrt{\frac{1}{n_1} + \frac{1}{n_2}} .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item $s_p^2$ is a weighted mean of the two sample variances. The larger group gets more weight.
+\item With independent normal values and equal variances, $T$ follows $t_{n_1+n_2-2}$ exactly.
+\item Older textbooks use it first, because its degrees of freedom are easy to find by hand.
+\end{itemize}
+\caveat{The equal-variance assumption is about the populations. For the mixes, $s_B^2$ is about twelve times $s_A^2$, so the assumption is hard to defend.}
+\end{frame}
+
+\begin{frame}{Worked Example: Pooled}
+\[
+s_p^2 = \frac{5\cdot 2.00 + 9 \cdot 23.33}{14} = \frac{10 + 210}{14} = 15.71, \qquad
+\operatorname{SE} = \sqrt{15.71\left(\tfrac16 + \tfrac1{10}\right)} = 2.05
+\]
+\begin{itemize}\setlength\itemsep{0.6em}
+\item Difference: $44.0 - 40.0 = 4.0$ MPa.
+\item Critical value: $t_{14}$ gives $2.145$ for 95 percent.
+\item Interval: $4.0 \pm 2.145 \cdot 2.05$, from $-0.39$ to $8.39$ MPa.
+\item Test: $t = 4.0/2.05 = 1.95$ with 14 degrees of freedom, $p = 0.071$.
+\end{itemize}
+\vspace{0.3em}
+\takeaway{The pooled variance 15.71 describes neither mix. It is far too large for A and too small for B.}
+\end{frame}
+
+\begin{frame}{The Welch t-Test}
+Give each group its own variance:
+\[
+\operatorname{SE} = \sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}},
+\qquad
+\nu = \frac{\left(v_1 + v_2\right)^2}{\dfrac{v_1^2}{n_1-1} + \dfrac{v_2^2}{n_2-1}},
+\quad v_i = \frac{s_i^2}{n_i} .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item $v_i$ is the estimated variance of the mean of group $i$.
+\item $\nu$ is the approximate number of degrees of freedom. It is rarely a whole number.
+\item $\nu$ lies between the smaller of $n_1 - 1$, $n_2 - 1$ and the pooled value $n_1 + n_2 - 2$.
+\item If one group supplies most of the uncertainty, $\nu$ is close to that group's own $n_i - 1$.
+\end{itemize}
+\src{B. L. Welch, ``The generalization of `Student's' problem when several different population variances are involved'', Biometrika 34, 28--35, 1947.}
+\end{frame}
+
+\begin{frame}{Worked Example: Welch}
+\[
+v_A = \frac{2.00}{6} = 0.333, \qquad v_B = \frac{23.33}{10} = 2.333, \qquad
+\operatorname{SE} = \sqrt{2.667} = 1.63
+\]
+\[
+\nu = \frac{2.667^2}{0.333^2/5 + 2.333^2/9} = \frac{7.111}{0.022 + 0.605} = 11.3
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Critical value: $2.193$. Interval: $4.0 \pm 2.193\cdot 1.63$, from $0.42$ to $7.58$ MPa.
+\item Test: $t = 4.0/1.63 = 2.45$ with $11.3$ degrees of freedom, $p = 0.032$.
+\item Mix B supplies 2.333 of the 2.667. More samples of A would hardly help.
+\end{itemize}
+\takeaway{Same data, same estimate. Pooled: $p = 0.071$. Welch: $p = 0.032$. The choice must be made before looking at either number.}
+\end{frame}
+
+\begin{frame}{When Pooling Goes Wrong}
+\centering
+\includegraphics[width=0.9\textwidth,height=0.47\textheight,keepaspectratio]{images/comparing-two-populations/pooled_goes_wrong.pdf}
+
+{\scriptsize Share of $p$-values below 0.05 when the two means are equal; 20,000 simulated studies for each point.\par}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item \textbf{Equal group sizes:} the pooled test stays close to 5 percent.
+\item \textbf{Small group more variable:} at a ratio of 3, about 26 percent false alarms.
+\item \textbf{Small group less variable:} almost no false alarms, and real differences are missed.
+\item Welch stays near 5 percent in every case shown.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Why Welch Is the Default}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item When the variances are equal, Welch loses very little power.
+\item When they differ, the pooled test can be badly wrong in either direction.
+\item Testing for equal variances first does not rescue the pooled test. With small samples that test misses real differences in spread, and the two-step procedure has its own error rate.
+\item Two treatments often change the spread as well as the mean.
+\end{itemize}
+\vspace{0.2em}
+\caveat{\texttt{scipy.stats.ttest\_ind} pools by default. Write \texttt{equal\_var=False} to obtain Welch.}
+\src{The case for this default is made by M. Delacre, D. Lakens and C. Leys, International Review of Social Psychology 30(1), 92--101, 2017.}
+\end{frame}
+
+\begin{frame}[fragile]{Two Independent Samples in Software}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy import stats
+
+a = np.array([43, 45, 44, 46, 42, 44])
+b = np.array([34, 46, 38, 42, 36, 44, 40, 40, 33, 47])
+
+result = stats.ttest_ind(a, b, equal_var=False)
+low, high = result.confidence_interval(0.95)
+print(f"difference {a.mean() - b.mean():.1f}, interval {low:.2f} to {high:.2f}")
+print(f"t = {result.statistic:.2f}, df = {result.df:.1f}, p = {result.pvalue:.3f}")
+# difference 4.0, interval 0.42 to 7.58
+# t = 2.45, df = 11.3, p = 0.032
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.3em}
+\item The sign follows the order of the arguments: first minus second.
+\item With summary numbers only, use \texttt{stats.ttest\_ind\_from\_stats}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reading the Interval}
+The Welch interval for A minus B runs from 0.42 to 7.58 MPa.
+\begin{itemize}\setlength\itemsep{0.6em}
+\item The data favour mix A. The advantage could be under half an MPa, or more than seven.
+\item Zero lies outside the interval, which matches $p < 0.05$.
+\item The interval concerns the two \emph{means}. It does not say that each sample of A beats each sample of B. In the data, two of the ten B samples are as strong as the best A sample or stronger.
+\item Two separate intervals, one for each mean, answer another question. They can overlap while the interval for the difference excludes zero.
+\end{itemize}
+\takeaway{Compute the interval for the difference itself. Do not judge it from two overlapping bars.}
+\end{frame}

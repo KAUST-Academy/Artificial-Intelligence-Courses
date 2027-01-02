@@ -1,17 +1,17 @@
 # KAUST Academy Artificial Intelligence Courses
 
 Lecture slides, lab notebooks, homeworks and exams for the Artificial Intelligence courses taught at
-**KAUST Academy**. The courses cover data structures and algorithms, data science, machine learning,
-computer vision, language models, reinforcement learning and AI agents.
+**KAUST Academy**. The courses cover data structures and algorithms, probability and statistical inference,
+data science, machine learning, computer vision, language models, reinforcement learning and AI agents.
 
 The repository is released under the [GPL-3.0 license](LICENSE).
 
 | At a glance | Total |
 |:---|:---|
-| **Courses** | 8 |
-| **Lecture decks** | 133, as PDFs with their LaTeX sources |
-| **Slides** | 8,763 pages |
-| **Notebooks** | 308 labs, homeworks and exams |
+| **Courses** | 9 |
+| **Lecture decks** | 148, as PDFs with their LaTeX sources |
+| **Slides** | 9,473 pages |
+| **Notebooks** | 320 labs, homeworks and exams |
 
 **Jump to:** [Courses](#courses) · [Labs](#labs) · [Download](#download) · [Contributing](#contributing) · [License](#license)
 
@@ -29,6 +29,7 @@ Open a slides folder to browse a course, or expand a course below to go straight
 | Generative AI | 1 | 92 | [Slides](Lectures/Generative_AI) | None yet |
 | Agentic AI | 6 | 380 | [Slides](Lectures/Agentic_AI) | [7 notebooks](Labs/Agentic_AI) |
 | Data Structures and Algorithms | 15 | 743 | [Slides](Lectures/Data_Structures_and_Algorithms) | [12 notebooks](Labs/Data_Structures_and_Algorithms) |
+| Probability and Statistical Inference | 15 | 710 | [Slides](Lectures/Probability_and_Statistical_Inference) | [12 notebooks](Labs/Probability_and_Statistical_Inference) |
 
 New to AI? Start with **Introduction to AI**, then **Deep Learning**. After those, pick the course that
 matches your interest.
@@ -233,6 +234,29 @@ before Natural Language Processing 23, 31 and 32, which build on agents, tool us
 
 </details>
 
+<details>
+<summary><b>Probability and Statistical Inference</b> (15 decks)</summary>
+
+| # | Deck | Pages |
+|---|---|---:|
+| 01 | [Exploring Data with Graphics](Lectures/Probability_and_Statistical_Inference/01_Exploring_Data_with_Graphics.pdf) | 49 |
+| 02 | [Quantile Plots and Sampling Variation](Lectures/Probability_and_Statistical_Inference/02_Quantile_Plots_and_Sampling_Variation.pdf) | 47 |
+| 03 | [Distributions for Inference and Likelihood](Lectures/Probability_and_Statistical_Inference/03_Distributions_for_Inference_and_Likelihood.pdf) | 47 |
+| 04 | [Estimators and Confidence Intervals](Lectures/Probability_and_Statistical_Inference/04_Estimators_and_Confidence_Intervals.pdf) | 46 |
+| 05 | [Testing a Claim](Lectures/Probability_and_Statistical_Inference/05_Testing_a_Claim.pdf) | 46 |
+| 06 | [Comparing Two Populations](Lectures/Probability_and_Statistical_Inference/06_Comparing_Two_Populations.pdf) | 54 |
+| 07 | [Multiple Testing and Analysis of Variance](Lectures/Probability_and_Statistical_Inference/07_Multiple_Testing_and_Analysis_of_Variance.pdf) | 48 |
+| 08 | [Two Factors, Blocks and Randomisation](Lectures/Probability_and_Statistical_Inference/08_Two_Factors_Blocks_and_Randomisation.pdf) | 47 |
+| 09 | [Controlled Online Experiments and Two Proportions](Lectures/Probability_and_Statistical_Inference/09_Controlled_Online_Experiments.pdf) | 46 |
+| 10 | [Two-Way Tables and the Least Squares Line](Lectures/Probability_and_Statistical_Inference/10_Two_Way_Tables_and_the_Least_Squares_Line.pdf) | 46 |
+| 11 | [Inference and Diagnostics for a Line](Lectures/Probability_and_Statistical_Inference/11_Inference_and_Diagnostics_for_a_Line.pdf) | 48 |
+| 12 | [Multiple Linear Regression](Lectures/Probability_and_Statistical_Inference/12_Multiple_Linear_Regression.pdf) | 48 |
+| 13 | [Logistic Regression as a Statistical Model](Lectures/Probability_and_Statistical_Inference/13_Logistic_Regression_as_a_Statistical_Model.pdf) | 47 |
+| 14 | [Regression Diagnostics and Variable Selection](Lectures/Probability_and_Statistical_Inference/14_Regression_Diagnostics_and_Variable_Selection.pdf) | 46 |
+| 15 | [Logistic Diagnostics and Honest Reporting](Lectures/Probability_and_Statistical_Inference/15_Logistic_Diagnostics_and_Honest_Reporting.pdf) | 45 |
+
+</details>
+
 If a large PDF does not preview in the browser, use GitHub's download button on the file page.
 
 ## Labs
@@ -249,6 +273,7 @@ The labs are Jupyter notebooks. You can run them in Jupyter on your own computer
 | [Reinforcement Learning](Labs/Reinforcement_Learning) | 40 | Includes 15 exercise and solution pairs, in course order |
 | [Agentic AI](Labs/Agentic_AI) | 7 | The agent loop, approval gates, retrieval, multi-agent teams, a research agent, tool use with MCP, and agentic RAG |
 | [Data Structures and Algorithms](Labs/Data_Structures_and_Algorithms) | 12 | Guided CPU labs on sorting, search, trees, graphs, backtracking and dynamic programming |
+| [Probability and Statistical Inference](Labs/Probability_and_Statistical_Inference) | 12 | Guided CPU labs on exploratory graphics, quantile plots, sampling distributions, MLE, t-tests, ANOVA, online A/B audits, contingency tables, and linear and logistic regression diagnostics |
 | [Homeworks](Labs/Homeworks) | 54 | 27 assignments with solutions for computer vision, NLP, machine learning and reinforcement learning |
 | [Exams](Labs/Exams) | 20 | 10 exams with solutions from 2025 and 2026 |
 
@@ -307,19 +332,19 @@ done
 | `--prefix <NN>` | Builds the decks whose names start with `NN`, in every course. |
 | `--keep-logs` | Keeps the LaTeX log and auxiliary files. |
 
-With no options, the script builds all 133 decks. It prints one line per deck, and saves the log of any
+With no options, the script builds all 148 decks. It prints one line per deck, and saves the log of any
 deck that fails in `build/logs/`. Please commit only the PDFs of the decks you changed.
 
 ### Repository layout
 
 ```text
 .
-├── Lectures/<Course>/      Built PDFs, one folder per course (133 decks)
-├── Labs/                   Labs, homeworks and exams (308 notebooks)
+├── Lectures/<Course>/      Built PDFs, one folder per course (148 decks)
+├── Labs/                   Labs, homeworks and exams (320 notebooks)
 ├── LaTeX/                  Slide sources
-│   ├── <Course>/           One main file per deck, in 8 course folders
-│   ├── sections/           Slide content, in 135 topic folders
-│   ├── images/             Figures, in 136 topic folders (plus _scripts/ for plot generators)
+│   ├── <Course>/           One main file per deck, in 9 course folders
+│   ├── sections/           Slide content, in 151 topic folders
+│   ├── images/             Figures, in 151 topic folders (plus _scripts/ for plot generators)
 │   ├── preamble/           Packages, commands and Beamer settings shared by all decks
 │   └── style_files/        Logos and style files
 ├── build.sh                Builds the slides
@@ -331,7 +356,7 @@ Decks are named `NN_Title.tex`, and each PDF has the same name as its source.
 
 ### How a deck is structured
 
-The main file of a deck only lists its parts. The slides themselves live in `LaTeX/sections/`. All 133
+The main file of a deck only lists its parts. The slides themselves live in `LaTeX/sections/`. All 148
 decks share the same packages, style, cover and table of contents:
 
 ```latex

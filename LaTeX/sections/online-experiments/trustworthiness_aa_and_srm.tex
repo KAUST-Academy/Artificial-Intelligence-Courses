@@ -1,0 +1,124 @@
+\section{Trustworthiness: A/A Tests and Sample Ratio Mismatch}
+
+\begin{frame}{Why Online Experiments Fail Silently}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item An online platform serves code across mobile apps, browsers, caches, and logging queues. Any bug that affects one arm differently breaks the experiment.
+  \item Unlike a crashed server, an assignment bug rarely throws an exception: the dashboard still prints a neat conversion lift and a small $p$-value.
+  \item Kohavi, Tang, and Xu summarise this in Twyman's Law: \emph{any figure that looks interesting or different is usually wrong.}
+  \item Two checks guard trustworthiness before anyone reads the OEC:
+  \begin{enumerate}\setlength\itemsep{0.3em}
+    \item \textbf{A/A tests} verify the platform itself when both arms are identical.
+    \item \textbf{Sample Ratio Mismatch (SRM)} checks whether observed traffic counts match the planned allocation.
+  \end{enumerate}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The A/A Test as a Calibration Check}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item In an \textbf{A/A test}, Control and Treatment run the \emph{exact same code}. The true treatment effect is known to be zero.
+  \item Over many independent A/A splits, two-sided $p$-values should look roughly uniform on $[0, 1]$, with about 5\% falling below $0.05$.
+  \item What an A/A test catches:
+  \begin{itemize}\setlength\itemsep{0.3em}
+    \item Broken randomisation or hashing collisions with another running test.
+    \item Underestimated standard errors (for example, ignoring user-level clustering).
+    \item Asymmetric logging pipelines between the control and treatment branches.
+  \end{itemize}
+\end{itemize}
+\takeaway{If a platform finds ``winners'' far more than 5\% of the time in A/A tests, its A/B results cannot be trusted.}
+\end{frame}
+
+\begin{frame}{Sample Ratio Mismatch (SRM)}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Suppose an experiment is configured for a 50/50 split across two arms, or an equal $1/k$ split across $k$ arms.
+  \item Under fair randomisation, the observed counts $(O_1, \dots, O_k)$ should stay close to the expected counts $E_j = N \pi_j$, where $N = \sum_{j=1}^k O_j$ and $\pi_j$ is the planned traffic share for arm $j$.
+  \item A \textbf{Sample Ratio Mismatch (SRM)} occurs when the observed split departs from $(E_1, \dots, E_k)$ far beyond binomial/multinomial chance.
+  \item Even a tiny imbalance (such as 50.5\% vs 49.5\% in a large test) is a major red flag: missing users are rarely missing at random.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The $k$-Arm Chi-Square Goodness-of-Fit Check}
+For $k$ arms with planned shares $(\pi_1, \dots, \pi_k)$ summing to 1 and total count $N = \sum_{j=1}^k O_j$:
+\[
+X^2 = \sum_{j=1}^k \frac{(O_j - E_j)^2}{E_j}, \qquad E_j = N\pi_j.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Under fair assignment, $X^2$ follows approximately a $\chi^2_{k-1}$ distribution on $k - 1$ degrees of freedom.
+  \item For two equal arms ($k = 2$, $\pi_1 = \pi_2 = 0.5$), $E_1 = E_2 = N/2$ and
+  \[
+  X^2 = \frac{(O_1 - N/2)^2}{N/2} + \frac{(O_2 - N/2)^2}{N/2} = \frac{(O_1 - O_2)^2}{N} \sim \chi^2_1.
+  \]
+  \item Platforms routinely flag an SRM at a strict threshold such as $p < 0.001$ (or $p < 0.01$ for investigation) to limit false alarms across hundreds of experiments.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Two Splits of 10,000 Users}
+\centering
+\includegraphics[width=0.95\textwidth,height=0.47\textheight,keepaspectratio]{images/online-experiments/fig_srm_split.pdf}
+
+{\scriptsize Planned 50/50 allocation ($E_1 = E_2 = 5{,}000$; standard error of $O_1$ is $\sqrt{10{,}000 \times 0.25} = 50$).\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item \textbf{5,100 vs 4,900:} $X^2 = (200)^2/10{,}000 = 4.0$, $\mathrm{df} = 1$, $p = 0.046$. Borderline; inspect logs before deciding.
+  \item \textbf{5,200 vs 4,800:} $X^2 = (400)^2/10{,}000 = 16.0$, $\mathrm{df} = 1$, $p = 6.3 \times 10^{-5} < 0.0001$. Clear SRM; assignment is broken.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Common Causes of Sample Ratio Mismatch}
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Cause} & \textbf{How it biases the comparison}\\
+\midrule
+Redirect latency on treatment & Slow users abandon before the treatment page logs exposure\\
+Client-side crash or ad-blocker & Specific browsers or devices drop from one arm only\\
+Bot filtering applied unevenly & Automated clicks inflate or deflate one arm's counts\\
+Bad hash or ramp-up change & Changing traffic shares mid-flight mixes days with different rates\\
+Post-treatment eligibility filter & Keeping only users who completed step 1 selects survivors\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Example: if a treatment page crashes for 4\% of slow-phone users, the remaining treatment users look more engaged even if the change hurt them.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Running the $k$-Arm SRM Audit in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+from scipy import stats
+
+def srm_check(counts, shares=None):
+    obs = np.asarray(counts, dtype=float)
+    if shares is None:
+        shares = np.full(len(obs), 1.0 / len(obs))
+    exp = obs.sum() * np.asarray(shares)
+    stat, p = stats.chisquare(obs, f_exp=exp)
+    return float(stat), float(p)
+
+print(srm_check([5100, 4900]))  # (4.0, 0.0455)
+print(srm_check([5200, 4800]))  # (16.0, 6.33e-05)
+print(srm_check([2400, 2550, 2600, 2450]))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Works identically for two arms ($\mathrm{df} = 1$) and multi-arm headline or layout tests ($\mathrm{df} = k - 1$).
+  \item Always pass \texttt{f\_exp} explicitly when planned traffic shares are unequal (for example, 90/10 ramps).
+  \item Run this check \emph{first}, before computing conversion lifts.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What to Do When SRM Fires}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Do not interpret the OEC.} You cannot ``re-weight'' or trim the larger arm back to 50\%, because you do not know which users were lost from the smaller arm.
+  \item \textbf{Segment the split} by browser, device, country, and day of launch to pinpoint where the ratio breaks.
+  \item \textbf{Fix the engineering defect and rerun} a fresh experiment from scratch.
+  \item In historical archives of past experiments, filter out tests that fail SRM (and known faulty date windows) before drawing conclusions across the archive.
+\end{itemize}
+\caveat{A statistically significant lift from an experiment with an unresolved SRM is not evidence of a real effect.}
+\end{frame}

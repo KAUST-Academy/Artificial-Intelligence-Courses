@@ -1,0 +1,88 @@
+\section{End-to-End Analysis: From Question to Limits}
+
+\begin{frame}{Case Study: Concrete Compressive Strength}
+We trace one complete multiple-regression workflow on a real engineering dataset (Yeh, 1998; UCI Concrete Compressive Strength):
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Question:} how do mix ingredients (cement, slag, fly ash, water, superplasticiser, coarse and fine aggregate, in $\text{kg/m}^3$) and curing age (days) relate to compressive strength (MPa)?
+  \item \textbf{Raw file:} 1,030 laboratory cylinder tests across 8 predictors and 1 continuous response (strength, 2.3 to 82.6 MPa).
+  \item \textbf{Design boundary:} this is an observational compilation of engineering tests, and some mixtures were tested at several ages (1, 7, 28, 90 days) rather than strictly independent batches.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Step 1: Data Audit Before Fitting Any Model}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Duplicates:} inspecting exact rows reveals 25 duplicate records. Dropping exact duplicates leaves $n = 1{,}005$ unique records (mean strength 35.3 MPa).
+  \item \textbf{Units and distributions:} curing age spans 1 to 365 days with extreme right skew (most tests at 7 or 28 days, a few at 180 or 365 days).
+  \item \textbf{Pairwise correlation check:} water and superplasticiser have correlation $r = -0.65$ (superplasticiser is added specifically to keep concrete workable with less water!).
+  \item \textbf{First warning:} regressing strength on water alone gives $\hat{\beta}_{\text{water}} = -0.21$ MPa per $\text{kg/m}^3$; adding superplasticiser shifts $\hat{\beta}_{\text{water}}$ to $-0.06$. A coefficient depends on its company.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Step 2: Linearity Check and Log-Age Transformation}
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item Fitting all 8 linear predictors yields $R^2 = 0.60$ ($\mathrm{AIC} = 7{,}547$), yet residuals vs curing age show a sharp curve: concrete gains strength rapidly in the first 28 days and plateaus thereafter.
+  \item Replacing linear \texttt{age} with $\ln(\texttt{age})$ reflects hydration physics and dramatically improves fit:
+  \begin{center}
+  \renewcommand{\arraystretch}{1.25}
+  \footnotesize
+  \begin{tabular}{lrrr}
+  \toprule
+  \textbf{Model ($n = 1{,}005$)} & $R^2$ & \textbf{AIC} & \textbf{BIC}\\
+  \midrule
+  8 linear predictors (raw age) & 0.604 & 7,546.9 & 7,591.1\\
+  8 predictors with $\ln(\text{age})$ & 0.812 & 6,799.6 & 6,843.8\\
+  6 predictors with $\ln(\text{age})$ (no aggregates) & 0.808 & 6,817.3 & 6,851.7\\
+  \bottomrule
+  \end{tabular}
+  \end{center}
+  \item One domain-motivated transformation raises $R^2$ from $0.60$ to $0.81$ and drops AIC by $747$ points!
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Step 3: Collinearity and Partial $F$-Test}
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{VIF check on the 8-predictor log-age model:}
+  \begin{itemize}\setlength\itemsep{0.25em}
+    \item \texttt{cement}: 7.49, \texttt{slag}: 7.26, \texttt{fine}: 7.00, \texttt{water}: 6.82, \texttt{ash}: 6.06, \texttt{coarse}: 4.97, \texttt{superplast}: 2.88, \texttt{log\_age}: 1.05.
+    \item Why are six of the seven mix ingredients around VIF 5--7.5? Because one cubic metre of concrete has nearly constant total density ($\approx 2{,}300\;\text{kg/m}^3$), so ingredients compete for the same volume!
+  \end{itemize}
+  \item \textbf{Testing coarse and fine aggregate jointly:} dropping both aggregates lowers $R^2$ only from $0.812$ to $0.808$, yet the nested partial $F$-test gives $F(2, 996) = 10.9$ ($p = 2.1 \times 10^{-5}$, $\Delta\mathrm{AIC} = +17.7$, $\Delta\mathrm{BIC} = +7.9$).
+  \item \textbf{Lesson:} aggregates have a real statistical contribution, yet their practical gain in $R^2$ is tiny ($0.004$) because they mostly act as bulk filler.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Step 4: Residual, Influence, and Robust-SE Audit}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Residuals vs fitted:} curvature is largely removed by $\ln(\text{age})$, though mild spread growth remains at higher predicted strengths.
+  \item \textbf{Cook's distance:} no single test cylinder crosses $D_i > 0.5$; re-fitting without the few largest-$D$ observations leaves every key slope virtually unchanged.
+  \item \textbf{HC3 robust standard errors:} comparing classical and HC3 SEs confirms that key slopes (cement, water, $\ln(\text{age})$) remain strongly supported under heteroscedasticity-robust inference.
+  \item \textbf{What diagnostics cannot fix:} repeated tests on the same mix at multiple ages violate independence across rows, so even HC3 row-level SEs remain somewhat optimistic.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Step 5: Model Choice Balances Evidence and Clarity}
+Comparing the competing models side by side clarifies the trade-off:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{8-predictor log-age model:} lowest AIC (6,799.6) and lowest BIC (6,843.8); best if predicting strength across the full mix recipe.
+  \item \textbf{6-predictor log-age model (no coarse/fine aggregate):} keeps almost identical explanatory power ($R^2 = 0.808$ vs $0.812$) while removing two collinear bulk-filler terms whose partial slopes are hard to vary independently.
+  \item Both models vastly outperform the linear-age model because the transformation solved a structural violation of linearity.
+\end{itemize}
+\takeaway{Select models using diagnostics, domain meaning, and information criteria together, never by one number alone.}
+\end{frame}
+
+\begin{frame}{Step 6: An Honest Results Paragraph}
+\examplebox{{Complete Model Report (Concrete Strength, $n = 1{,}005$)}}{
+In $1{,}005$ deduplicated laboratory concrete tests, replacing linear curing age by $\ln(\text{age})$ removed strong curvature and raised $R^2$ from $0.60$ to $0.81$. In the 8-predictor log-age model, holding the other mix components fixed, doubling curing age is associated with a $+6.00$ MPa rise in mean compressive strength (95\% HC3 CI $+5.74$ to $+6.27$ MPa), and water's partial slope shifts from $-0.21$ MPa per $\text{kg/m}^3$ alone to $-0.06$ once superplasticiser enters ($r = -0.65$). Dropping coarse and fine aggregate reduces fit statistically (partial $F(2, 996) = 10.9$, $p < 0.001$; $\Delta\mathrm{AIC} = +17.7$) while changing $R^2$ by only $0.004$. High VIFs (six ingredients at 5--7.5) reflect fixed batch volume, and repeated age testing of the same mix makes row-level standard errors optimistic.}
+\end{frame}
+
+\begin{frame}{Pre-Report Diagnostic Checklist for Linear Models}
+Before finalising any multiple linear regression, confirm all six items:
+\begin{enumerate}\setlength\itemsep{0.35em}
+  \item \textbf{Data audit:} duplicates, missing codes, and units verified before modelling.
+  \item \textbf{Linearity and scale:} residuals vs fitted and component-plus-residual plots checked; transformations justified by domain and plots.
+  \item \textbf{Variance and normality:} scale-location and Q-Q plots inspected; HC3 SEs reported if spread varies.
+  \item \textbf{Influence:} leverage $h_{ii}$ and Cook's $D_i$ checked; sensitivity reported if any case dominates.
+  \item \textbf{Collinearity:} VIFs inspected; correlated predictors interpreted cautiously or tested jointly.
+  \item \textbf{Selection honesty:} AIC/BIC compared on identical rows and $y$ scale; any model search disclosed transparently.
+\end{enumerate}
+\end{frame}

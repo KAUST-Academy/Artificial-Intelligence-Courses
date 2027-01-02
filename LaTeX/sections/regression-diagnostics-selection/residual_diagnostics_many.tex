@@ -1,0 +1,131 @@
+\section{Residual Diagnostics for Many Predictors}
+
+\begin{frame}{Checking a Multiple Regression Beyond One Scatterplot}
+With $p - 1$ predictors ($x_1, \dots, x_{p-1}$), we can no longer plot the fitted surface in two dimensions. Diagnostics therefore examine the residuals $e_i = y_i - \hat{y}_i$ against multiple views:
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Diagnostic plot} & \textbf{Checks} & \textbf{Warning sign}\\
+\midrule
+Residuals vs fitted $\hat{y}_i$ & Linearity and constant variance & Curved trend or funnel shape\\
+Scale-location ($\sqrt{|r_i|}$ vs $\hat{y}_i$) & Constant error variance & Upward or downward trend in spread\\
+Normal quantile plot of $r_i$ & Error normality & Heavy tails, skew, or isolated corners\\
+Residuals vs each $x_{ij}$ & Omitted curvature in $x_j$ & U-shape or bend in one predictor\\
+Residuals vs leverage $h_{ii}$ & High-influence observations & Points past Cook's $D = 0.5$ or $1.0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.3em}
+\begin{itemize}
+  \item Every linear-model interval and $p$-value rests on these assumptions; check them \emph{before} trusting the summary table.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Residuals vs Fitted Values}
+Plotting $e_i = y_i - \hat{y}_i$ against the fitted value $\hat{y}_i$ is always the first multiple-regression check:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Ideal appearance:} a shapeless horizontal band centred at zero with uniform vertical thickness across all fitted values.
+  \item \textbf{Curvature (arch or bow):} the true mean function is nonlinear in at least one predictor or missing an interaction; slope estimates and predictions are biased.
+  \item \textbf{Funnel (megaphone):} error variance $\operatorname{Var}(\varepsilon_i)$ grows with the mean, so ordinary least squares (OLS) standard errors are wrong even though $\hat{\beta}$ stays unbiased.
+  \item \textbf{Why plot against $\hat{y}_i$, not $y_i$?} By least squares geometry $\operatorname{Cov}(e, \hat{y}) = 0$, whereas $\operatorname{Cov}(e, y) = \mathrm{RSS}/n > 0$ always creates an artificial upward tilt.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Scale-Location Plot for Non-Constant Variance}
+A \textbf{scale-location plot} graphs $\sqrt{|r_i|}$ (square root of the absolute standardised residual) against $\hat{y}_i$, with a smooth trend line:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item Folding residuals above zero and taking the square root reduces skewness so changes in spread are easy to spot by eye.
+  \item \textbf{Constant variance:} flat horizontal trend line.
+  \item \textbf{Heteroscedasticity:} clear upward slope (typical of positive quantities like prices, counts, or reaction times) or downward slope.
+  \item Consequences of ignoring heteroscedasticity: OLS remains unbiased, yet usual standard errors, $t$-intervals, and $F$-tests have incorrect coverage and Type I error rates.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Normal Quantile Plot of Standardised Residuals}
+Check the error normality assumption on the \textbf{standardised residuals} $r_i = e_i / (s\sqrt{1 - h_{ii}})$, never on the raw response $y_i$:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item Even if errors $\varepsilon_i$ are perfectly normal, $y_i$ can be bimodal or skewed purely because the predictors $x_i$ are skewed.
+  \item \textbf{What matters most:}
+  \begin{itemize}\setlength\itemsep{0.3em}
+    \item Mild departures have little effect on slope CIs and $t$-tests when $n$ is large (by the central limit theorem).
+    \item Heavy tails inflate $s^2$, widen intervals, and lower power; strong skew or extreme tails make \emph{prediction intervals} for a new observation unreliable at any sample size.
+  \end{itemize}
+  \item Always fix nonlinearity and unequal variance \emph{before} judging residual normality, because an omitted curve mimics non-normal residuals.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Component-Plus-Residual Plots for Single Predictors}
+When residuals vs $\hat{y}_i$ look curved, how do you tell \emph{which} predictor $x_j$ needs a curve or transformation?
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item Plot the \textbf{partial residual} (component plus residual) $e_i + \hat{\beta}_j x_{ij}$ against $x_{ij}$.
+  \item Adding $\hat{\beta}_j x_{ij}$ back into $e_i$ displays the partial relationship of $y$ with $x_j$ after adjusting for all other predictors.
+  \item A straight trend matches the linear term $\hat{\beta}_j x_j$; a clear bend points directly to replacing $x_j$ by $\log(x_j)$, $\sqrt{x_j}$, or adding $x_j^2$.
+  \item Also plot residuals against any \emph{omitted} candidate variable (such as time order or batch ID) to catch missing structure or dependence.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Transformations of Response and Predictors}
+When a diagnostic plot shows curvature or a funnel, transforming the scale often fixes both at once:
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{p{0.31\textwidth}p{0.22\textwidth}p{0.34\textwidth}}
+\toprule
+\textbf{Pattern} & \textbf{Common remedy} & \textbf{Interpretation after fit}\\
+\midrule
+Right-skewed $y > 0$, spread grows with $\hat{y}$ & $\log(y)$ (natural log) & $+1$ unit in $x_j$ multiplies median $y$ by $e^{\hat{\beta}_j}$\\
+Diminishing returns in $x_j > 0$ (e.g., age) & $\log(x_j)$ & Doubling $x_j$ shifts mean $y$ by $\hat{\beta}_j \ln 2$\\
+Smooth U-shape or peak in $x_j$ & Add $x_j^2$ (centre $x_j$ first) & Slope changes linearly with $x_j$\\
+Reciprocal physical law (e.g., mpg) & $1/y$ (fuel per distance) & Linear relation on inverse scale\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.25em}
+\begin{itemize}
+  \item Do \emph{not} compare raw $R^2$ or AIC directly across models with different transformations of $y$ (such as $y$ vs $\log y$), because their scales and likelihoods differ.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Heteroscedasticity-Robust Standard Errors (HC3)}
+What if linearity holds cleanly on the natural scale of $y$, yet error variance still varies across $\hat{y}_i$ and transforming $y$ would ruin interpretability?
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Sandwich (Huber-White) standard errors} keep the exact same OLS slopes $\hat{\beta}$ while replacing $\sigma^2 I$ by individual squared residuals:
+  \[
+  \widehat{\operatorname{Var}}_{\mathrm{HC3}}(\hat{\beta})
+  = (X^\top X)^{-1}
+    \left(\sum_{i=1}^{n} \frac{e_i^2}{(1 - h_{ii})^2}\, x_i x_i^\top\right)
+    (X^\top X)^{-1}.
+  \]
+  \item The $(1 - h_{ii})^2$ denominator (the \textbf{HC3} variant) adjusts for leverage and performs reliably even in moderate samples.
+  \item \textbf{Scope:} HC3 protects confidence intervals and tests for slopes against non-constant variance; it does \emph{not} fix nonlinearity, confounding, or correlated observations (clusters need cluster-robust SEs).
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Residual Diagnostics and HC3 Robust SEs in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import statsmodels.formula.api as smf
+
+fit = smf.ols("y ~ x1 + x2", data=df).fit()
+fit_hc3 = fit.get_robustcov_results(cov_type="HC3")
+
+print("Classical SEs:", fit.bse.round(3).to_dict())
+print("HC3 robust SEs:", dict(zip(
+    fit.params.index, fit_hc3.bse.round(3)
+)))
+# Standardised residuals and leverage
+infl = fit.get_influence()
+r_std = infl.resid_studentized_internal
+r_ext = infl.resid_studentized_external
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Compare classical and HC3 standard errors: large discrepancies confirm that non-constant variance affects inference.
+  \item \texttt{fit\_hc3.conf\_int()} and \texttt{fit\_hc3.pvalues} use the HC3 sandwich covariance automatically.
+  \item \texttt{get\_influence()} provides all leverage and residual variants in one object.
+\end{itemize}
+\end{columns}
+\end{frame}

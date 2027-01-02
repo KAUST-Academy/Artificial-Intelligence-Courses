@@ -1,0 +1,116 @@
+\section{Densities as Areas}
+
+\begin{frame}{From Bars to a Curve}
+\centering
+\includegraphics[width=\textwidth,height=0.47\textheight,keepaspectratio]{images/inference-distributions-likelihood/bars_to_curve.pdf}
+
+{\scriptsize Simulated waits with mean 4 minutes, drawn on the density scale. Red: the curve $\tfrac14 e^{-x/4}$.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item The total area of the bars is 1 in every panel.
+\item With more values we can afford narrower bins, and the steps become finer.
+\item The curve that the bars approach is the \textbf{probability density} $f$ of the waits.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Probability Is Area}
+A continuous random variable $X$ has a density $f$ with two properties:
+\[
+f(x) \geq 0 \ \text{ for all } x, \qquad \text{total area under } f = 1 .
+\]
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The probability of an interval is the area above it:
+$\mathbb{P}(a \leq X \leq b) = \text{area under } f \text{ from } a \text{ to } b$.
+\item A single value has no width, so $\mathbb{P}(X = a) = 0$. It follows that $\leq$ and $<$ give the same probability.
+\item The height $f(x)$ is \emph{not} a probability. For a narrow interval of width $h$ around $x$, the probability is close to $f(x) \cdot h$.
+\item A density can exceed 1. A normal density with $\sigma = 0.1$ has height 3.99 at its centre, and the area is still 1.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Area and the Table Value}
+\centering
+\includegraphics[width=0.9\textwidth,height=0.48\textheight,keepaspectratio]{images/inference-distributions-likelihood/area_and_cdf.pdf}
+
+{\scriptsize Waits with mean 4 minutes. Left: the density. Right: the distribution function.\par}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item The \textbf{distribution function} $F(x) = \mathbb{P}(X \leq x)$ stores the area to the left of $x$.
+\item Software and printed tables give $F$. Every interval is a difference: $\mathbb{P}(a < X \leq b) = F(b) - F(a)$.
+\item Here $F(8) - F(4) = 0.865 - 0.632 = 0.233$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Mean and Variance of a Continuous Variable}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item The mean $\mathbb{E}[X]$ is the value that the average of many draws approaches. In a picture it is the point where the area under $f$ would balance.
+\item The variance is the mean of $(X - \mathbb{E}[X])^2$, as for a discrete variable.
+\item The rules do not change: $\mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b$, \ $\operatorname{Var}(aX + b) = a^2\operatorname{Var}(X)$, and variances of independent variables add.
+\item For the standard models the values are known, and software returns them:
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Mean} & \textbf{Variance}\\
+\midrule
+Uniform between $a$ and $b$ & $(a+b)/2$ & $(b-a)^2/12$\\
+Exponential with rate $\lambda$ & $1/\lambda$ & $1/\lambda^2$\\
+Normal & $\mu$ & $\sigma^2$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item Exponential waits with mean 4 minutes have variance 16. In seconds: mean 240, variance $60^2 \cdot 16 = 57\,600$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: The Exponential Model}
+For waiting times with mean $m$ and rate $\lambda = 1/m$, the exponential model has
+\[
+f(x) = \lambda e^{-\lambda x}, \qquad \mathbb{P}(X > x) = e^{-\lambda x}, \qquad x \geq 0 .
+\]
+Take a mean of 4 minutes, so $\lambda = 0.25$ per minute.
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lll}
+\toprule
+\textbf{Question} & \textbf{Calculation} & \textbf{Answer}\\
+\midrule
+More than 8 minutes? & $e^{-0.25 \cdot 8} = e^{-2}$ & 0.135\\
+At most 2 minutes? & $1 - e^{-0.25 \cdot 2} = 1 - e^{-0.5}$ & 0.393\\
+Which wait is exceeded by half? & $e^{-0.25x} = 0.5$, so $x = 4 \log 2$ & 2.77 minutes\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.35em}
+\item The median is below the mean of 4: the model is right-skewed.
+\item Its standard deviation equals its mean. Real waits should be checked against that.
+\end{itemize}
+\src{$\log$ is the natural logarithm throughout this lecture.}
+\end{frame}
+
+\begin{frame}[fragile]{Three Functions Answer Every Question}
+\begin{lstlisting}[style=py]
+from scipy import stats
+
+waits = stats.expon(scale=4)               # scale is the mean, not the rate
+print(round(waits.cdf(8) - waits.cdf(4), 3))   # 0.233   area between 4 and 8
+print(round(waits.sf(8), 3))                   # 0.135   area to the right of 8
+print(round(waits.ppf(0.5), 2))                # 2.77    value with area 0.5 to its left
+\end{lstlisting}
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lll}
+\toprule
+\textbf{Function} & \textbf{Input} & \textbf{Output}\\
+\midrule
+\texttt{cdf} & a value & area to the left\\
+\texttt{sf} (survival function) & a value & area to the right\\
+\texttt{ppf} (quantile function) & an area to the left & the value\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item The same three names work for the normal, $t$, chi-square and $F$ distributions. Draw the area before you call one.
+\end{itemize}
+\end{frame}

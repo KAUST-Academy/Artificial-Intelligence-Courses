@@ -1,0 +1,168 @@
+\section{Goodness of Fit, Influence, Separation, and AIC}
+
+\begin{frame}{Grouped Goodness of Fit Across Risk Strata}
+To test whether predicted probabilities match observed event rates across the risk spectrum:
+\begin{enumerate}\setlength\itemsep{0.42em}
+  \item Sort observations by fitted probability $\hat{p}_i$ and split into $G$ risk groups (commonly $G = 5$ or $10$ deciles).
+  \item In group $g$ of size $n_g$, compare observed events $O_g = \sum_{i \in g} y_i$ against expected events $E_g = \sum_{i \in g} \hat{p}_i$ (and non-events $n_g - O_g$ against $n_g - E_g$).
+  \item Compute the \textbf{Hosmer-Lemeshow grouped chi-square statistic}:
+  \[
+  X^2_{\mathrm{HL}} = \sum_{g=1}^{G} \frac{(O_g - E_g)^2}{E_g (1 - E_g / n_g)},
+  \]
+  referenced approximately to $\chi^2_{G - 2}$ (requiring at least $G \geq 3$).
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Worked Example: Five Risk Groups of 20}
+Suppose $n = 100$ cases are split into $G = 5$ risk groups of $n_g = 20$ each:
+\begin{center}
+\renewcommand{\arraystretch}{1.22}
+\footnotesize
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Risk group ($n_g = 20$)} & G1 & G2 & G3 & G4 & G5\\
+\midrule
+Observed events $O_g$ & 2 & 5 & 8 & 13 & 18\\
+Expected events $E_g$ & 2.4 & 4.8 & 8.1 & 12.6 & 18.1\\
+Term $(O_g - E_g)^2 / [E_g(1 - E_g/20)]$ & 0.076 & 0.011 & 0.002 & 0.034 & 0.006\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{0.25em}
+\centering
+\includegraphics[width=0.78\textwidth,height=0.38\textheight,keepaspectratio]{images/logistic-diagnostics-reporting/fig_grouped_gof_calibration.pdf}
+
+{\scriptsize Summing all five terms gives $X^2_{\mathrm{HL}} = 0.13$ on $\mathrm{df} = 5 - 2 = 3$ ($p = 0.99$): no sign of misfit.\par}
+\end{frame}
+
+\begin{frame}{Limits of Grouped Goodness-of-Fit Tests}
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Arbitrary binning:} changing $G$ from 5 to 8 or 10 can noticeably shift the $p$-value on the exact same fitted model.
+  \item \textbf{Low power in moderate samples:} a large $p$-value ($p = 0.99$) means no lack of fit was detected in those groups, \emph{never} that the model is exact.
+  \item \textbf{Misses predictor-specific curvature:} two opposite bends across different predictors can cancel out when grouped only by overall $\hat{p}_i$.
+  \item \textbf{Best practice:} always pair grouped calibration tables with binned residual plots against $\hat{p}_i$ and against every continuous predictor $x_j$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Leverage and Influence in Logistic Regression}
+In weighted iterative least squares (IRLS), each case carries Fisher weight $w_i = \hat{p}_i(1 - \hat{p}_i)$, giving the weighted hat matrix
+\[
+H = W^{1/2} X (X^\top W X)^{-1} X^\top W^{1/2}, \qquad h_{ii} \in [0, 1], \qquad \sum_{i=1}^{n} h_{ii} = p.
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Unlike linear regression, extreme $x_i$ where $\hat{p}_i \approx 0$ or $1$ have tiny weight $w_i \approx 0$, so leverage peaks at \emph{moderately extreme} $x_i$ where $\hat{p}_i$ is still away from $0$ and $1$.
+  \item \textbf{Pregibon / Cook's influence approximation:}
+  \[
+  D_i \approx \frac{r_{P,i}^2}{p} \cdot \frac{h_{ii}}{(1 - h_{ii})^2}.
+  \]
+  \item Inspect the top rows by $D_i$ and check how key odds ratios change when refitting without them.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Complete and Quasi-Complete Separation}
+What happens when a predictor (or combination of predictors) splits $y = 0$ and $y = 1$ \emph{perfectly}?
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Complete separation:} there exists a linear combination $x_i^\top b$ such that $x_i^\top b > 0$ for every $y_i = 1$ and $x_i^\top b < 0$ for every $y_i = 0$.
+  \item \textbf{Quasi-complete separation:} perfect separation holds except for ties on the boundary (very common with sparse binary predictors where one category has 0 events!).
+  \item \textbf{What goes wrong with MLE:} the log-likelihood increases monotonically toward $0$ as $\|\hat{\beta}\| \to \infty$, so \textbf{no finite MLE exists}.
+  \item \textbf{Warning signs in software:} convergence warnings, absurdly huge coefficients ($|\hat{\beta}| > 15$), and colossal standard errors ($\mathrm{SE} > 1{,}000$) that make Wald $z$-tests collapse toward $0$ ($p \approx 0.99$)!
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Visualising Separation and a Diverging Estimate}
+\centering
+\includegraphics[width=0.95\textwidth,height=0.52\textheight,keepaspectratio]{images/logistic-diagnostics-reporting/fig_separation_divergence.pdf}
+
+{\scriptsize Ten observations separated at $x = 0$: steeper slopes fit every point better, so $\ell(\beta_1)$ approaches $0$ without peaking.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Never trust Wald $p$-values under separation; the likelihood-ratio test remains finite and informative.
+  \item Practical fixes: check for data leakage, merge rare empty categories, or use Firth's bias-reduced penalised likelihood.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Comparing Logistic Models by Deviance and AIC}
+For competing logistic models fitted to the \emph{exact same observations}:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Deviance:} $D = -2\ell(\hat{\beta})$ plays the role of $\mathrm{RSS}$. Smaller deviance means better in-sample fit to the observed binary outcomes.
+  \item \textbf{Nested models (LRT):} adding $q$ terms reduces deviance by $G^2 = D_{\text{small}} - D_{\text{big}} \sim \chi^2_q$ under $H_0$.
+  \item \textbf{Akaike Information Criterion (nested or non-nested):}
+  \[
+  \mathrm{AIC} = D + 2k = -2\ell(\hat{\beta}) + 2k.
+  \]
+  \item \textbf{Events-per-variable budget:} effective sample size in logistic regression is governed by the \emph{smaller} outcome count $\min(\sum y_i, \sum(1 - y_i))$, not total $n$. Keep roughly at least 10--15 events per estimated predictor to avoid overfitting and separation.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Logistic Diagnostics in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+fit = smf.glm(
+    "y ~ x1 + x2", data=df,
+    family=sm.families.Binomial(),
+).fit()
+r_pear = fit.resid_pearson
+r_dev = fit.resid_deviance
+p_hat = fit.fittedvalues
+infl = fit.get_influence()
+cooks_d = infl.cooks_distance[0]
+
+print(f"Deviance={fit.deviance:.2f}, AIC={fit.aic:.2f}")
+print("Max |r_dev|:", round(np.max(np.abs(r_dev)), 2))
+print("Max Cook's D:", round(float(cooks_d.max()), 3))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item \texttt{smf.glm(..., Binomial())} fits the exact same logistic MLE as \texttt{smf.logit} while directly exposing \texttt{resid\_pearson}, \texttt{resid\_deviance}, \texttt{deviance}, and \texttt{get\_influence()}.
+  \item Check \texttt{fit.converged} and inspect \texttt{fit.bse} for gigantic standard errors that warn of separation.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Binned Residuals in Ten Lines of Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def binned_residuals(x_axis, y, p_hat, n_bins=15):
+    order = np.argsort(x_axis)
+    bins = np.array_split(order, n_bins)
+    bx = np.array([x_axis[i].mean() for i in bins])
+    br = np.array([(y[i] - p_hat[i]).mean() for i in bins])
+    bse = np.array([
+        np.sqrt(np.mean(p_hat[i]*(1 - p_hat[i])) / len(i))
+        for i in bins
+    ])
+    return bx, br, bse
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Pass \texttt{p\_hat} as \texttt{x\_axis} to check overall calibration, or pass any predictor \texttt{df["x1"].to\_numpy()} to check log-odds linearity!
+  \item Plot \texttt{br} against \texttt{bx} together with \texttt{+/- 2 * bse} dashed envelopes.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Logistic Diagnostic Workflow at a Glance}
+\begin{center}
+\renewcommand{\arraystretch}{1.28}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+\textbf{Check} & \textbf{Tool} & \textbf{Action if violated}\\
+\midrule
+Events per predictor & $\min(\text{events}, \text{non-events}) / (p - 1)$ & Keep model compact ($\geq 10$ events/term)\\
+Separation & Check convergence and giant SEs & Check leakage, merge rare cells, Firth\\
+Log-odds linearity & Binned residuals vs $x_j$; $x_j^2$ LRT & Transform ($\ln x_j$) or add curve\\
+Calibration / GOF & Grouped obs vs exp; binned vs $\hat{p}$ & Add omitted terms or interactions\\
+Influence & Deviance residuals, $h_{ii}$, Cook's $D$ & Inspect rows; report sensitivity fit\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}

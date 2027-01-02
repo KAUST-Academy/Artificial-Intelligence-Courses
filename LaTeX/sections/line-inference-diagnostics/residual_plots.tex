@@ -1,0 +1,121 @@
+\section{Residual Plots}
+
+\begin{frame}{Look at What the Line Leaves Over}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item If the model is right, residuals are noise: no trend, no curve, equal spread, no order.
+\item So any \textbf{pattern} in the residuals is a message about a failed assumption.
+\item The vertical scale is magnified, because the line has been removed. Problems become visible that the scatterplot hides.
+\item Plot residuals against the fitted values, against $x$, and against the order of measurement if it is known.
+\end{itemize}
+\vspace{0.3em}
+\begin{columns}[T,onlytextwidth]
+\column{0.49\textwidth}
+\examplebox{Standardised residual}{$\displaystyle r_i = \frac{e_i}{s\sqrt{1 - h_i}}$ \ has variance near 1, so values beyond 3 deserve a look.}
+\column{0.49\textwidth}
+\caveat{Residuals always have mean 0 and no linear trend in $x$. Finding this confirms nothing.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Four Patterns and Their Causes}
+\centering
+\includegraphics[width=0.98\textwidth,height=0.38\textheight,keepaspectratio]{images/line-inference-diagnostics/residual_patterns.pdf}
+
+{\scriptsize Simulated residuals, 80 cases in each panel.\par}
+\begin{itemize}\setlength\itemsep{0.45em}
+\item \textbf{No pattern:} nothing here speaks against the model.
+\item \textbf{Curve:} linearity fails. Transform a variable or add a curved term.
+\item \textbf{Growing spread:} equal variance fails. Often the logarithm of $y$ helps.
+\item \textbf{Slow waves:} independence fails. Neighbours in time resemble each other.
+\end{itemize}
+\vspace{0.1em}
+\takeaway{Look for a pattern that you can name. Random points always form small clusters.}
+\end{frame}
+
+\begin{frame}{Curvature Behind a High R-Squared}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.43\textheight,keepaspectratio]{images/line-inference-diagnostics/curvature.pdf}
+
+{\scriptsize Simulated data from a slightly curved relation.\par}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The line explains 97\% of the variation, and the left panel looks perfect.
+\item The residuals are positive at both ends and negative in the middle. The line is too low, then too high, then too low.
+\item Beyond the data the error grows quickly. Within the data it is small, and may be acceptable for the purpose.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Spread that Changes}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.43\textheight,keepaspectratio]{images/line-inference-diagnostics/scale_location.pdf}
+
+{\scriptsize Simulated data whose spread grows with $x$. Red: local average.\par}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The \textbf{scale-location plot} shows the size of each standardised residual without its sign. The square root reduces skewness.
+\item A rising local average means a growing spread. A flat one agrees with equal variance.
+\item \textbf{Consequence:} the line is still centred correctly. Its standard errors and the intervals for new cases are not trustworthy.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Cost of Each Failure}
+95\% intervals for a slope from 30 points, in 20,000 simulated samples:
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\small
+\begin{tabular}{p{0.52\textwidth}r}
+\toprule
+\textbf{Errors} & \textbf{Intervals that contain the true slope}\\
+\midrule
+all assumptions hold & 95\%\\
+strongly skewed (exponential) & 95\%\\
+spread grows with the square of $x$ & 89\%\\
+spread largest at both ends of $x$ & 85\%\\
+neighbours in time correlated, 0.7 & \textbf{59\%}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item Skewed errors hardly matter for the slope, even with 30 points.
+\item Dependence does most harm. The fitted standard error was 0.08, and the slopes really varied by 0.19.
+\item More data do not repair dependence or unequal spread. The model or the standard error has to change.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Dependence Is Found in the Design}
+Typical sources:
+\begin{itemize}\setlength\itemsep{0.35em}
+\item \textbf{Time:} daily temperatures, hourly traffic, readings from one sensor
+\item \textbf{Groups:} pupils in one class, plots on one farm, repeated measurements of one person
+\item \textbf{Space:} neighbouring houses or weather stations
+\end{itemize}
+\vspace{0.3em}
+What to do:
+\begin{itemize}\setlength\itemsep{0.35em}
+\item Ask how the data were collected. A plot can only show dependence if the order or the group is recorded.
+\item Plot residuals in time order, and colour them by group.
+\item Use one value per independent unit, or a model made for groups or time series.
+\end{itemize}
+\takeaway{Ask first: how many independent units are there? The number of rows may be much larger.}
+\end{frame}
+
+\begin{frame}[fragile]{Residual Plots in Software}
+\begin{lstlisting}[style=py]
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from scipy import stats
+
+rng = np.random.default_rng(42)
+data = pd.DataFrame({"x": np.linspace(1, 10, 60)})
+data["y"] = 2 + 0.5 * data["x"] + rng.normal(0, 1, 60)
+fit = smf.ols("y ~ x", data=data).fit()
+r = fit.get_influence().resid_studentized_internal
+fig, axes = plt.subplots(1, 3, figsize=(11, 3))
+axes[0].plot(fit.fittedvalues, fit.resid, "o")              # curve, outliers
+axes[1].plot(fit.fittedvalues, np.sqrt(np.abs(r)), "o")     # changing spread
+stats.probplot(r, plot=axes[2])                             # normal model
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{resid\_studentized\_internal} is the standardised residual $r_i$.
+\item To train your eye, simulate data that follow the model and look at their plots first.
+\end{itemize}
+\end{frame}

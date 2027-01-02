@@ -1,0 +1,112 @@
+\section{Testing Several Coefficients}
+
+\begin{frame}{The Overall F-Test}
+$H_0\colon \beta_1 = \beta_2 = \dots = \beta_p = 0$: none of the predictors is related to the mean of $Y$.
+\[
+F = \frac{(\mathrm{TSS} - \mathrm{RSS})/p}{\mathrm{RSS}/(n - p - 1)}
+\]
+\examplebox{Six cases}{$\mathrm{TSS} = 37.33$ and $\mathrm{RSS} = 1.083$, so $F = \dfrac{36.25/2}{1.083/3} = \dfrac{18.125}{0.361} = 50.2$ \ with 2 and 3 degrees of freedom, $p = 0.005$.}
+\vspace{0.3em}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item The same residual variance stands below the line as in every analysis of variance.
+\item A small $p$-value says that \emph{at least one} coefficient differs from 0. It does not say which.
+\item It is not a test of the assumptions. A wrong model can have a huge $F$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{R-Squared with Several Predictors}
+\[
+R^2 = 1 - \frac{\mathrm{RSS}}{\mathrm{TSS}} = 1 - \frac{1.083}{37.33} = 0.971
+\qquad
+R^2_{\text{adj}} = 1 - \frac{\mathrm{RSS}/(n-p-1)}{\mathrm{TSS}/(n-1)} = 0.952
+\]
+\begin{itemize}\setlength\itemsep{0.6em}
+\item $R^2$ never falls when a column is added, even a column of random numbers.
+\item With 30 cases and 10 columns of pure noise, $R^2$ is $10/29 = 0.34$ on average.
+\item The adjusted version compares \emph{variances}, so each coefficient has to pay for itself. It rises only if the added term has $|t| > 1$.
+\item Neither of them answers ``does this variable matter?''. Use the interval for its coefficient, or an $F$-test for a group of terms.
+\end{itemize}
+\vspace{0.1em}
+\caveat{Adjusted $R^2$ is a description, and has no interpretation as a share of variation.}
+\end{frame}
+
+\begin{frame}{Adding Columns of Random Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.58\textheight,keepaspectratio]{images/multiple-regression-inference/noise_columns.pdf}
+
+{\scriptsize Simulated: 30 cases, one real predictor, then up to 20 useless columns.\par}
+\column{0.47\textwidth}
+\begin{itemize}\setlength\itemsep{0.6em}
+\item $R^2$ climbs from 0.31 to 0.68 without any new information.
+\item The adjusted version moves from 0.28 to $-0.17$. It shows no gain.
+\item With as many coefficients as cases, every data set gives $R^2 = 1$.
+\item The fitted values then follow the noise of this sample. A new sample has other noise.
+\end{itemize}
+\end{columns}
+\vspace{0.4em}
+\takeaway{A higher $R^2$ is no reason to add a variable. The question is the reason.}
+\end{frame}
+
+\begin{frame}{Comparing Nested Models}
+Two models are \textbf{nested} if the small one is the large one with some coefficients set to 0.
+\[
+F = \frac{(\mathrm{RSS}_{\text{small}} - \mathrm{RSS}_{\text{large}})/q}{\mathrm{RSS}_{\text{large}}/\mathrm{df}_{\text{large}}},
+\qquad q = \text{number of coefficients set to 0}
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item \textbf{Above the line:} how much the fit gets worse for each coefficient that is removed.
+\item \textbf{Below the line:} the noise, estimated from the large model.
+\item If the removed coefficients are all 0, $F$ follows an $F$ distribution with $q$ and $\mathrm{df}_{\text{large}}$ degrees of freedom.
+\item The overall test is the special case in which the small model has an intercept only.
+\item Both models must use the \emph{same cases}. Missing values in one column can silently change the sample.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Testing $x_2$}
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Model} & \textbf{RSS} & \textbf{df}\\
+\midrule
+Small: \ $y$ on $x_1$ & 7.083 & 4\\
+Large: \ $y$ on $x_1$ and $x_2$ & 1.083 & 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+\[
+F = \frac{(7.083 - 1.083)/1}{1.083/3} = \frac{6.000}{0.361} = 16.6,
+\qquad \text{df} = 1 \text{ and } 3, \qquad p = 0.027
+\]
+\begin{itemize}\setlength\itemsep{0.55em}
+\item For a single coefficient, $F = t^2$: \ $4.08^2 = 16.6$, with the same $p$-value.
+\item The $t$-test in the table is therefore a test for the \emph{last} variable, given all the others.
+\item Estimate first: $x_2 = 1$ goes with 2.00 units more (0.44 to 3.56) at equal $x_1$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{All Small Parts, One Clear Whole}
+Twenty simulated cases, two predictors with correlation 0.94:
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{lrrrr}
+\toprule
+& \textbf{Estimate} & \textbf{95\% interval} & $t$ & $p$\\
+\midrule
+$x_1$ & 1.12 & $-1.33$ to 3.56 & 0.97 & 0.35\\
+$x_2$ & 1.03 & $-1.40$ to 3.45 & 0.89 & 0.38\\
+\midrule
+Both together & \multicolumn{4}{l}{$F = 14.9$, \ df = 2 and 17, \ $p < 0.001$}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item Each $t$-test asks: does this variable add something \emph{beyond the other}? The data cannot say.
+\item The $F$-test asks: do the two matter at all? The data answer clearly.
+\item Removing both variables because both $p$-values are large would be a serious error.
+\end{itemize}
+\vspace{0.1em}
+\takeaway{A large $p$-value for one coefficient never shows that the variable is unimportant.}
+\end{frame}

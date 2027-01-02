@@ -1,0 +1,152 @@
+\section{Variable Selection and Information Criteria}
+
+\begin{frame}{Why Raw $R^2$ Cannot Select a Model}
+Suppose you have $q$ candidate predictors and want to select a smaller, interpretable subset.
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item Adding \emph{any} predictor (even pure random noise) can never increase $\mathrm{RSS}$ and therefore always raises $R^2$.
+  \item Too few predictors cause \textbf{omitted-variable bias}: estimates are biased and residual variance is inflated.
+  \item Too many predictors cause \textbf{variance inflation and overfitting}: standard errors grow, interpretability fades, and noise is mistaken for signal.
+  \item A good selection criterion balances \textbf{goodness of fit} (small $\mathrm{RSS}$ or high log-likelihood) against \textbf{complexity} (number of parameters $k$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Adjusted $R^2$ and Mallows' $C_p$ in Brief}
+Two classical criteria penalise extra predictors directly through $\mathrm{RSS}$:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Adjusted $R^2$:}
+  \[
+  R_{\mathrm{adj}}^2 = 1 - \frac{\mathrm{RSS}/(n - p)}{\mathrm{SST}/(n - 1)}.
+  \]
+  It increases when adding a term \emph{only} if the new term lowers the residual variance $s^2 = \mathrm{RSS}/(n - p)$ (equivalently, $|t| > 1$ for a single predictor).
+  \item \textbf{Mallows' $C_p$:} compares a subset model of $p$ parameters against the full model's variance estimate $\hat{\sigma}_{\mathrm{full}}^2$:
+  \[
+  C_p = \frac{\mathrm{RSS}_p}{\hat{\sigma}_{\mathrm{full}}^2} - n + 2p.
+  \]
+  Good models have small $C_p$ close to $p$; for known $\sigma^2$, minimising $C_p$ is equivalent to minimising AIC.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Akaike Information Criterion (AIC)}
+Derived from Kullback-Leibler predictive divergence, \textbf{AIC} applies to any likelihood-based model (linear, logistic, and beyond):
+\[
+\mathrm{AIC} = -2\ell(\hat{\theta}) + 2k,
+\]
+where $\ell(\hat{\theta})$ is the maximised log-likelihood and $k$ is the number of estimated parameters.
+\begin{itemize}\setlength\itemsep{0.42em}
+  \item For normal linear regression with $n$ observations, substituting the normal MLE gives
+  \[
+  \mathrm{AIC} = n\ln\!\left(\frac{\mathrm{RSS}}{n}\right) + 2k \quad \text{(up to the fixed constant } n(1 + \ln 2\pi)\text{).}
+  \]
+  \item \textbf{Lower AIC is better.} Only differences $\Delta\mathrm{AIC} = \mathrm{AIC}_B - \mathrm{AIC}_A$ matter, so the additive constant cancels identically (matching \texttt{statsmodels} \texttt{fit.aic}).
+  \item Rule of thumb (Burnham and Anderson): $|\Delta\mathrm{AIC}| < 2$ means both models have very similar support; $\Delta\mathrm{AIC} < -10$ gives strong preference to the lower-AIC model.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Bayesian Information Criterion (BIC)}
+The \textbf{Bayesian Information Criterion (BIC)} replaces AIC's penalty $2k$ with $k\ln n$:
+\[
+\mathrm{BIC} = -2\ell(\hat{\theta}) + k\ln n
+  \quad\Longleftrightarrow\quad
+  n\ln\!\left(\frac{\mathrm{RSS}}{n}\right) + k\ln n \quad \text{(up to a constant).}
+\]
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item For every $n \geq 8$, $\ln n > 2$ (at $n = 100$, $\ln 100 = 4.61$ per extra parameter vs $2.0$ for AIC), so BIC penalises complexity more strictly than AIC.
+  \item \textbf{Different goals:}
+  \begin{itemize}\setlength\itemsep{0.3em}
+    \item \textbf{AIC} aims for best out-of-sample predictive accuracy and tends to keep modest helpful terms.
+    \item \textbf{BIC} aims to identify the most parsimonious true data-generating subset as $n \to \infty$.
+  \end{itemize}
+  \item Both AIC and BIC require comparing models fitted to the \emph{exact same rows} and the \emph{exact same scale of $y$}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Worked Example: Adding One Term With $n = 100$}
+Suppose a baseline regression with $k = 3$ parameters on $n = 100$ observations has $\mathrm{RSS} = 400$. Adding one predictor ($k = 4$) lowers $\mathrm{RSS}$ slightly to $390$.
+\begin{itemize}\setlength\itemsep{0.42em}
+  \item \textbf{AIC (omitting the constant $n(1 + \ln 2\pi)$):}
+  \begin{align*}
+  \mathrm{AIC}_3 &= 100\ln(400/100) + 2(3) = 138.63 + 6.00 = \mathbf{144.6},\\
+  \mathrm{AIC}_4 &= 100\ln(390/100) + 2(4) = 136.10 + 8.00 = \mathbf{144.1}.
+  \end{align*}
+  Here $\Delta\mathrm{AIC} = -0.5$: almost no support for adding the extra term.
+  \item \textbf{BIC ($\ln 100 = 4.605$):}
+  \begin{align*}
+  \mathrm{BIC}_3 &= 138.63 + 3(4.605) = \mathbf{152.4},\\
+  \mathrm{BIC}_4 &= 136.10 + 4(4.605) = \mathbf{154.5}.
+  \end{align*}
+  Here $\Delta\mathrm{BIC} = +2.1$: BIC actively prefers the simpler model.
+\end{itemize}
+\takeaway{A small drop in RSS does not justify extra model complexity; check $\Delta\mathrm{AIC}$ and $\Delta\mathrm{BIC}$.}
+\end{frame}
+
+\begin{frame}{AIC and BIC Across Model Size}
+\centering
+\includegraphics[width=0.90\textwidth,height=0.55\textheight,keepaspectratio]{images/regression-diagnostics-selection/fig_aic_bic_selection.pdf}
+
+{\scriptsize Simulated data ($n = 100$): first 3 predictors carry real signal; predictors 4 to 8 are independent noise.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Both criteria drop sharply until all 3 true predictors enter, then climb as noise terms add penalty without meaningful RSS reduction.
+  \item BIC climbs much steeper to the right because each extra parameter costs $\ln(100) = 4.61$ instead of $2$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Search Strategies: Best Subset and Stepwise}
+When there are $q$ candidate predictors, there are $2^q$ possible subsets:
+\begin{itemize}\setlength\itemsep{0.48em}
+  \item \textbf{Best subset selection:} evaluate all $2^q$ models (feasible up to $q \approx 15$--$20$) and rank by AIC or BIC. Guarantees the global optimum for the chosen criterion.
+  \item \textbf{Forward stepwise:} start from the intercept and add whichever single predictor lowers AIC (or BIC) most at each step until no addition helps.
+  \item \textbf{Backward elimination:} start from the full model and drop whichever single predictor lowers AIC (or BIC) most until no deletion helps.
+  \item \textbf{Prediction alternative:} when the sole goal is predicting new observations rather than inference, \textbf{cross-validation} estimates out-of-sample error directly without assuming a parametric likelihood.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Post-Selection Inference Trap}
+\centering
+\includegraphics[width=0.88\textwidth,height=0.52\textheight,keepaspectratio]{images/regression-diagnostics-selection/fig_selection_bias_noise.pdf}
+
+{\scriptsize 2,000 simulated pure-noise datasets ($n = 60$, $20$ unrelated predictors): nominal $p$-value of the best selected predictor.\par}
+\vspace{0.25em}
+\begin{itemize}\setlength\itemsep{0.3em}
+  \item Even when \emph{every true slope is zero}, picking the strongest predictor out of 20 makes its naive $p$-value fall below $0.05$ in \textbf{65\%} of studies!
+  \item Standard errors and $p$-values printed after stepwise search ignore the search itself and severely overstate evidence.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Honest Practice When Selecting Variables}
+To avoid reporting illusory discoveries after variable selection:
+\begin{itemize}\setlength\itemsep{0.5em}
+  \item \textbf{Pre-specify from domain knowledge:} when testing a scientific hypothesis, choose the adjustment covariates \emph{before} fitting and report that planned model without stepwise pruning.
+  \item \textbf{Sample splitting for exploratory selection:} if you must search many candidate predictors, select the model structure on one random split of the data and compute final CIs and $p$-values on the untouched second split.
+  \item \textbf{Never strip variables just because $p > 0.05$:} dropping a confounder with $p = 0.15$ can bias the slope of your main predictor.
+  \item \textbf{Disclose the search:} always report how many candidate predictors and models were tried.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Comparing Competing Models in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+
+m1 = smf.ols("y ~ x1 + x2", data=df).fit()
+m2 = smf.ols("y ~ x1 + x2 + x3", data=df).fit()
+
+comp = pd.DataFrame({
+    "k": [len(m1.params), len(m2.params)],
+    "R2_adj": [m1.rsquared_adj, m2.rsquared_adj],
+    "AIC": [m1.aic, m2.aic],
+    "BIC": [m1.bic, m2.bic],
+}, index=["m1 (base)", "m2 (+x3)"])
+print(comp.round(2))
+print(sm.stats.anova_lm(m1, m2))
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\setlength\itemsep{0.45em}
+  \item Confirm \texttt{m1.nobs == m2.nobs} so missing values in \texttt{x3} do not silently shrink \texttt{m2}'s sample!
+  \item \texttt{anova\_lm(m1, m2)} runs the exact nested partial $F$-test; AIC and BIC also compare \emph{non-nested} models on the same $y$.
+\end{itemize}
+\end{columns}
+\end{frame}

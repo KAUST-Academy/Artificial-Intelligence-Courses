@@ -1,0 +1,101 @@
+\section{Duality, Practical Importance and Honest Reporting}
+
+\begin{frame}{Duality Between Two-Sided Tests and Confidence Intervals}
+    For any pivot-based procedure at level $\alpha$:
+    \[
+        \text{Two-sided test rejects } H_0: \theta = \theta_0 \text{ at level } \alpha
+        \iff
+        \theta_0 \notin \text{$100(1-\alpha)\%$ confidence interval for } \theta .
+    \]
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Check on the nine sensor readings:}
+        \begin{itemize}\small
+            \item $95\%$ $t$-interval: $[4.95,\; 5.38]$ V.
+            \item Null value $\mu_0 = 5.0$ V lies \textbf{inside} $[4.95, 5.38]$ $\iff$ two-sided $t$-test gives $p = 0.115 > 0.05$ (fail to reject).
+            \item Null value $\mu_0 = 4.90$ V lies \textbf{outside} $[4.95, 5.38]$ $\iff$ two-sided $t$-test gives $p = 0.022 < 0.05$ (reject).
+        \end{itemize}
+        \item \textbf{Check on proportions:} Wilson interval inversion matches the score $z$-test exactly; Wald CI and score $z$-test can occasionally disagree right near the boundary because they use different standard errors ($\hat{p}$ vs $p_0$).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Why a Confidence Interval Says More Than a $p$-Value}
+    Compare two studies testing whether a new algorithm reduces latency below a baseline ($\mu_0 = 0$ ms change):
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}lrrrr@{}}
+            \toprule
+            Study & Sample size $n$ & Mean change & $95\%$ CI (ms) & Two-sided $p$-value \\
+            \midrule
+            Study A & $50{,}000$ & $-0.4$ ms & $[-0.5,\; -0.3]$ & $< 0.0001$ \\
+            Study B & $20$ & $-18.0$ ms & $[-38.0,\; +2.0]$ & $0.075$ \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Study A:} overwhelming statistical significance ($p < 0.0001$), yet the entire confidence interval lies inside $[-0.5, -0.3]$ ms (negligible in practice).
+        \item \textbf{Study B:} fails to reach $p < 0.05$, yet the wide interval $[-38.0, +2.0]$ ms shows the study is simply too noisy to rule out a huge $38$ ms speedup.
+    \end{itemize}
+    \takeaway{A confidence interval shows both the range of plausible effect sizes and how much precision the sample actually achieved.}
+\end{frame}
+
+\begin{frame}{Statistical Significance vs Practical Importance}
+    \begin{center}
+        {\small
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{@{}L{2.8cm}L{4.6cm}L{4.6cm}@{}}
+            \toprule
+            & Practically important size & Practically negligible size \\
+            \midrule
+            \textbf{Statistically significant ($p < \alpha$)} & Strong evidence for a meaningful effect (check assumptions and bias) & Real but tiny effect (common at huge $n$); do not oversell \\
+            \textbf{Not statistically significant ($p \geq \alpha$)} & Inconclusive (wide CI, underpowered study); collect more data & Precise null (narrow CI well inside practical equivalence bounds) \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+    \vspace{0.3em}
+    \begin{itemize}\small
+        \setlength\itemsep{0.3em}
+        \item Define the \textbf{minimum practically important difference} in domain units (milliseconds, millimetres of mercury, percentage points) before looking at the $p$-value.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{How to Report a One-Sample Analysis Honestly}
+    Every written conclusion should cover four elements in plain language:
+    \begin{enumerate}\small
+        \setlength\itemsep{0.35em}
+        \item \textbf{Finding and magnitude:} point estimate in domain units.
+        \item \textbf{Uncertainty and test detail:} confidence interval, test name, test statistic, degrees of freedom and exact $p$-value.
+        \item \textbf{Assumptions checked:} independence, distribution check (such as quantile plot) and whether data are observational or experimental.
+        \item \textbf{Limits:} what the data do \emph{not} support (for example, non-independence, convenience sample, or inability to claim causation).
+    \end{enumerate}
+    \vspace{0.2em}
+    \textbf{Model sentence (nine sensor readings):} ``The nine independent readings have mean $5.17$ V ($95\%$ $t$-interval: $4.95$ to $5.38$ V), which does not provide sufficient evidence against a $5.0$ V target (two-sided one-sample $t$-test, $t = 1.77$, $\mathrm{df} = 8$, $p = 0.115$). With $n = 9$, shifts up to $0.38$ V remain compatible with the data.''
+\end{frame}
+
+\begin{frame}{Spot the Flawed Claim: Four Statements Revised}
+    \begin{center}
+        {\small
+        \begin{tabular}{@{}L{5.6cm}L{6.8cm}@{}}
+            \toprule
+            Flawed statement & Accurate revision \\
+            \midrule
+            ``$p = 0.115$, so we accept $H_0$: the sensor mean equals $5.0$ V.'' & ``Mean $5.17$ V ($95\%$ CI: $4.95$ to $5.38$ V; one-sample $t$-test, $t = 1.77$, $\mathrm{df} = 8$, $p = 0.115$): insufficient evidence against $\mu = 5.0$ V.'' \\
+            ``$p = 0.007$ proves the earthquake rate increased after 1990.'' & ``First-half share $0.450$ ($332/738$, Wilson $95\%$ CI: $0.414$ to $0.486$, exact binomial $p = 0.007$), but clustering can make $p$ too small.'' \\
+            ``$p = 0.015$, proving the alert rate exceeds $25\%$.'' & ``The estimated rate is $35.0\%$ (Wilson $95\%$ CI: $27.1\%$ to $43.9\%$, exact binomial $p = 0.015$).'' \\
+            ``The result is significant ($p < 0.05$).'' & State the estimate, interval, test name, statistic, $\mathrm{df}$ and exact $p$-value. \\
+            \bottomrule
+        \end{tabular}}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Limits of One-Sample Inference}
+    \begin{itemize}\small
+        \setlength\itemsep{0.4em}
+        \item \textbf{Single benchmark only:} one-sample tests compare data against a fixed external constant $\mu_0$ or $p_0$; most scientific and engineering questions compare two or more groups directly.
+        \item \textbf{No causal claim from observational data:} a mean above $\mu_0$ in observational logs shows what the sample averages, not \emph{why}.
+        \item \textbf{Dependence invalidates standard errors:} time-ordered events, repeated readings and clustered records require models that respect the dependence unit.
+        \item \textbf{Multiplicity breaks single-test $\alpha$:} testing many hypotheses one by one inflates the chance of at least one false positive well above $\alpha$.
+    \end{itemize}
+\end{frame}
