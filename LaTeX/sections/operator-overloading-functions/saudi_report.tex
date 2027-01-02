@@ -1,0 +1,118 @@
+\section{A Regional Capacity Report}
+
+\begin{frame}[fragile]{Read a reproducible snapshot}
+\begin{lstlisting}[style=py]
+import csv
+from pathlib import Path
+
+def load_country(path, code):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        return [
+            PowerPlant(r["gppd_idnr"], r["primary_fuel"],
+                       float(r["capacity_mw"]))
+            for r in csv.DictReader(stream) if r["country"] == code
+        ]
+\end{lstlisting}
+Use \texttt{GlobalPowerPlantDB.csv} from the Global Power Plant Database, Kaggle copy version 1. The comma-separated values (CSV) file supplies historical ratings. A station name can repeat, so use its registry identifier.
+\end{frame}
+
+\begin{frame}[fragile]{Check the Saudi subset before sorting}
+\begin{lstlisting}[style=py]
+from collections import Counter
+
+saudi = load_country(Path("GlobalPowerPlantDB.csv"), "SAU")
+counts = Counter(map(fuel, saudi))
+assert len(saudi) == len({p.uid for p in saudi}) == 90
+assert counts == {"Gas": 31, "Oil": 53, "Solar": 6}
+assert all(checked_rating(p) > 0 for p in saudi)
+\end{lstlisting}
+A unique identifier lets us check preservation after sorting. A count alone would miss a record replaced by a second copy of another.
+\end{frame}
+
+\begin{frame}{Predict the boundaries of each fuel}
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Fuel} & \textbf{Count} & \textbf{Zero-based positions} & \textbf{Largest rating (MW)} \\
+\midrule
+Gas & 31 & 0 to 30 & 4,256 \\
+Oil & 53 & 31 to 83 & 6,794 \\
+Solar & 6 & 84 to 89 & 50 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The report orders by fuel first. The overall maximum therefore appears after the entire Gas block.
+\item The last position of each block equals its cumulative count minus one.
+\end{itemize}
+Source: Global Power Plant Database, Saudi subset, CC BY 4.0.
+\end{frame}
+
+\begin{frame}[fragile]{Inspect the first plant of each block}
+\begin{lstlisting}[style=py]
+report = sorted(saudi, key=high)
+assert report == sorted(saudi, key=report_key)
+for pos in (0, 31, 84):
+    p = report[pos]
+    print(pos, p.uid, fuel(p), rating(p))
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Position} & \textbf{Identifier} & \textbf{Fuel} & \textbf{MW} \\
+\midrule
+0 & WRI1030653 & Gas & 4256.0 \\
+31 & WRI1030705 & Oil & 6794.0 \\
+84 & WKS0071108 & Solar & 50.0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The named and partially bound keys agree. Inspecting three positions still leaves the interiors of the blocks unchecked.
+\end{frame}
+
+\begin{frame}[fragile]{Verify the whole report independently}
+\begin{lstlisting}[style=py]
+assert Counter(report) == Counter(saudi)
+for left, right in zip(report, report[1:]):
+    assert fuel(left) <= fuel(right)
+    if fuel(left) == fuel(right):
+        assert rating(left) >= rating(right)
+
+assert max(report, key=rating) == report[31]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The multiset check protects contents and multiplicities. Frozen records with these fields can serve as dictionary keys.
+\item Adjacent pairs check every boundary without calling the key under test. Equality is allowed inside a fuel block.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reconcile totals and test stability}
+\begin{lstlisting}[style=py]
+positions = {p.uid: i for i, p in enumerate(saudi)}
+for left, right in zip(report, report[1:]):
+    if report_key(left) == report_key(right):
+        assert positions[left.uid] < positions[right.uid]
+
+total = math.fsum(map(rating, report))
+assert total == math.fsum(map(rating, saudi))
+print(f"{total:,.2f} MW")
+\end{lstlisting}
+The total is 84,341.55 MW. A preserved total is useful evidence, but it cannot detect a reversal of the entire report.
+\end{frame}
+
+\begin{frame}{Choose the smallest useful interface}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Requirement} & \textbf{Choice} & \textbf{Reason} \\
+\midrule
+One largest record & \texttt{max} with a key & One scan \\
+One short projection & \texttt{lambda} & Local expression \\
+Shared checked rule & Named function & Testable contract \\
+Repeated configuration & \texttt{partial} & One remaining argument \\
+Natural operation & Special method & Consistent meaning \\
+\bottomrule
+\end{tabular}
+\end{center}
+A caller who wants one station should not have to understand a whole report. A caller who wants a different report should not have to change the station class.
+\end{frame}

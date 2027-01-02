@@ -1,0 +1,108 @@
+\section{Ordering Plant Records}
+
+\begin{frame}{Choose an order that agrees with equality}
+Two stations can have the same rating. If equality compares the entire record but less-than compares only capacity, distinct records can tie in both directions.
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Identifier} & \textbf{Fuel} & \textbf{MW} & \textbf{Proposed comparison key} \\
+\midrule
+B & Gas & 70 & \texttt{(70, "B", "Gas")} \\
+C & Oil & 70 & \texttt{(70, "C", "Oil")} \\
+A & Gas & 40 & \texttt{(40, "A", "Gas")} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Use capacity first, then identifier, then fuel. The complete key distinguishes any two unequal records with finite ratings.
+\end{frame}
+
+\begin{frame}[fragile]{Supply one comparison and equality}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass
+from functools import total_ordering
+
+@total_ordering
+@dataclass(frozen=True)
+class PowerPlant:
+    uid: str
+    primary_fuel: str
+    capacity_mw: float
+
+    def order(self):
+        return (self.capacity_mw, self.uid, self.primary_fuel)
+
+    def __lt__(self, other):
+        if type(self) is not type(other):
+            return NotImplemented
+        return self.order() < other.order()
+\end{lstlisting}
+The dataclass supplies equality. The outer decorator derives the remaining order comparisons.
+\end{frame}
+
+\begin{frame}[fragile]{Read the comparison in both directions}
+\begin{lstlisting}[style=py]
+a = PowerPlant("A", "Gas", 40)
+b = PowerPlant("B", "Gas", 70)
+c = PowerPlant("C", "Oil", 70)
+plants = [c, a, b]
+assert a < b < c and c >= b
+assert b <= PowerPlant("B", "Gas", 70)
+assert sorted(plants) == [a, b, c]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The first comparison uses capacity. The second reaches the identifier.
+\item \texttt{total\_ordering} saves repeated code. It cannot repair contradictory definitions of equality and ordering.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Comparison has its own fallback}
+\begin{lstlisting}[style=py]
+assert a.__lt__(40) is NotImplemented
+assert (a == 40) is False
+assert a != 40
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Expression} & \textbf{Candidate on the other side} & \textbf{If both decline} \\
+\midrule
+\texttt{a < x} & \texttt{x.\_\_gt\_\_(a)} & \texttt{TypeError} \\
+\texttt{a == x} & \texttt{x.\_\_eq\_\_(a)} & Identity test \\
+\bottomrule
+\end{tabular}
+\end{center}
+There is no \texttt{\_\_rlt\_\_}. When ordering is undefined, a comparison with the numeric field, such as \texttt{a.capacity\_mw < 50}, may express the real question.
+\end{frame}
+
+\begin{frame}[fragile]{Check the order on a small domain}
+\begin{lstlisting}[style=py]
+from itertools import product
+
+for x, y, z in product(plants, repeat=3):
+    assert not x < x
+    assert (x < y) + (x == y) + (y < x) == 1
+    if x < y and y < z:
+        assert x < z
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The three checks concern irreflexivity, one unambiguous outcome and transitivity.
+\item A floating-point NaN (not a number) can break these assumptions. Screen incoming ratings with \texttt{math.isfinite}.
+\item Finite examples can expose a defect. The general argument comes from ordering complete tuples of comparable fields.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Separate a default order from a report order}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Task} & \textbf{Preferred interface} \\
+\midrule
+Combine disjoint catalogues & \texttt{north + south} \\
+Pick a newer reading on conflict & \texttt{merge\_by\_date(...)} \\
+Compare complete records by capacity first & \texttt{a < b} \\
+List fuels with largest stations first & A report-specific key \\
+\bottomrule
+\end{tabular}
+\end{center}
+The last report should leave the meaning of \texttt{a < b} intact. To change just one operation, pass the ordering rule to that operation.
+\end{frame}

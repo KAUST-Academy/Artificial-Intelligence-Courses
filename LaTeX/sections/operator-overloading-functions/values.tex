@@ -1,0 +1,118 @@
+\section{Functions as Values}
+
+\begin{frame}[fragile]{Keep a rule or compute an answer}
+\begin{lstlisting}[style=py]
+def rating(plant):
+    return plant.capacity_mw
+
+rule = rating
+answer = rating(a)
+assert rule is rating
+assert rule(b) == 70 and answer == 40
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A function is a \textbf{first-class value}. A name can refer to it, a container can hold it and another function can return it.
+\item Parentheses invoke the function. Without them, the assignment preserves a choice for a future call.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Store functions under descriptive names}
+\begin{lstlisting}[style=py]
+def fuel(plant):
+    return plant.primary_fuel
+
+rules = {"capacity": rating, "fuel": fuel}
+selected = rules["fuel"]
+assert selected(c) == "Oil"
+assert rules["capacity"](c) == 70
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The dictionary stores functions. A lookup chooses one without executing either.
+\item The two functions accept the same kind of argument. Their results have different types, so choose a single rule for an entire sort.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Hand control to a higher-order function}
+\begin{lstlisting}[style=py]
+def project(items, key):
+    values = []
+    for item in items:
+        values.append(key(item))
+    return values
+
+assert project(plants, rating) == [70, 40, 70]
+assert project(plants, fuel) == ["Oil", "Gas", "Gas"]
+\end{lstlisting}
+A \textbf{higher-order function} accepts a function or returns one. Here \texttt{project} controls iteration. The supplied \textbf{callback} controls what to extract from one plant.
+\end{frame}
+
+\begin{frame}{Trace one callback}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/operator-overloading-functions/passing}
+\\[-0.1em]{\scriptsize The first record in the constructed list is C. Its rating is 70 MW.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item At the outer call, \texttt{key} receives the function object.
+\item Inside the loop, \texttt{key(item)} computes a single value.
+\item The caller gets a list because \texttt{project} collects each result.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Diagnose an early call}
+\begin{lstlisting}[style=py]
+def checked_project(items, key):
+    if not callable(key):
+        raise TypeError("pass a function")
+    return project(items, key)
+
+assert callable(rating)
+assert not callable(rating(c))
+assert checked_project([c], rating) == [70]
+\end{lstlisting}
+Writing \texttt{checked\_project(plants, rating(c))} supplies a number. Even a callable object can still have the wrong signature. A trial call with a representative record checks more than \texttt{callable}.
+\end{frame}
+
+\begin{frame}[fragile]{Return a function selected by a setting}
+\begin{lstlisting}[style=py]
+def select_rule(label):
+    if label not in rules:
+        raise ValueError("unsupported report")
+    return rules[label]
+
+key = select_rule("capacity")
+assert project(plants, key) == [70, 40, 70]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Selection takes place once. Each record then uses the chosen function.
+\item An unknown name fails at selection time. A misspelt setting cannot silently select another report.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Select an extreme without sorting}
+\begin{lstlisting}[style=py]
+assert min(plants, key=rating) is a
+assert max(plants, key=rating) is c
+assert max(plants) is c
+assert max([b, c], key=rating) is b
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{min} and \texttt{max} return a record. The key supplies the comparison value.
+\item Equal maximum ratings retain the first encounter. Swapping the inputs changes which record wins that tie.
+\item A single pass suffices when only one extreme is required.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Make the empty case visible}
+\begin{lstlisting}[style=py]
+def strongest(items):
+    return max(items, key=rating, default=None)
+
+winner = strongest([])
+assert winner is None
+assert strongest([a]) is a
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Without a default, \texttt{max} raises \texttt{ValueError} on an empty iterable.
+\item A missing station and a zero-rated station represent different states. Test \texttt{winner is None} before accessing a field.
+\end{itemize}
+\end{frame}

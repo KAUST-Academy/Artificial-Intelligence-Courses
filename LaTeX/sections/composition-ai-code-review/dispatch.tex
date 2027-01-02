@@ -1,0 +1,124 @@
+\section{Checking a Dispatch Plan}
+
+\begin{frame}[fragile]{Trace a partial allocation}
+\begin{lstlisting}[style=py]
+portfolio = GridPortfolio([sun, gas], merit)
+plan, gap = portfolio.dispatch(100)
+assert plan == {"G": 80, "S": 20} and gap == 0
+portfolio.policy = green
+plan, gap = portfolio.dispatch(100)
+assert plan == {"S": 60, "G": 40} and gap == 0
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Rule} & \textbf{First allocation} & \textbf{Second allocation} & \textbf{Total} \\
+\midrule
+Merit & 80 gas & 20 solar & 100 MW \\
+Renewables first & 60 solar & 40 gas & 100 MW \\
+\bottomrule
+\end{tabular}
+\end{center}
+Meeting demand alone cannot distinguish these policies. The fuel mix exposes the change.
+\end{frame}
+
+\begin{frame}{A loop invariant explains the plan}
+Let $D$ be initial demand, $r$ the remaining demand and $x_i$ the allocations already made. At the start of each iteration,
+\[ r + \sum_i x_i = D, \qquad r \geq 0. \]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Initially $r=D$ and no plant has supplied power.
+\item For rating $c$, allocate $x=\min(c,r)$. Subtracting $x$ from $r$ and adding it to the assigned total preserves the equation.
+\item Each station is visited at most once. Its allocation lies between zero and its rating.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Exhausted supply and satisfied demand}
+\begin{lstlisting}[style=py]
+assert portfolio.dispatch(0) == ({}, 0)
+plan, gap = portfolio.dispatch(150)
+assert plan == {"S": 60, "G": 80}
+assert gap == 10
+assert GridPortfolio([], merit).dispatch(150) == ({}, 150)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Demand can reach zero before every plant is used. A positive gap after the loop means the rule has exhausted all supply.
+\item These conclusions assume independent stations with freely divisible capacity. Real start-up constraints could invalidate that model.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Prepare the Saudi records}
+\begin{lstlisting}[style=py]
+def saudi_assets(rows):
+    return [
+        EnergyAsset(row["gppd_idnr"], row["primary_fuel"],
+                    float(row["capacity_mw"]))
+        for row in rows if row["country"] == "SAU"
+    ]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Read the verified Global Power Plant Database as dictionaries. Select SAU before building the portfolio.
+\item Keep full precision while loading. Round only displayed totals.
+\item Country selection belongs to data preparation. Neither policy needs to know the country.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reconcile counts and megawatts}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Primary fuel} & \textbf{Stations} & \textbf{Rated MW} \\
+\midrule
+Oil & 53 & 49,702.43 \\
+Gas & 31 & 34,502.12 \\
+Solar & 6 & 137.00 \\
+Total & 90 & 84,341.55 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The historical Saudi subset totals 84,341.6 MW to one decimal place. Counts and capacity measure different quantities.
+\item None of these columns supplies a real-time generation schedule. We use the stated availability assumption.
+\end{itemize}
+\footnotesize Source: World Resources Institute and partners, Global Power Plant Database, Kaggle version 1, CC BY 4.0.
+\end{frame}
+
+\begin{frame}{The same demand gives two fuel mixes}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/composition-ai-code-review/allocation}
+\\[-0.1em]{\scriptsize Constructed 1,000 MW request on the Saudi records. Source: Global Power Plant Database, CC BY 4.0.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Gas alone covers the merit request. The alternative uses all 137 MW of listed solar capacity, leaving 863 MW for gas.
+\item Both policies leave zero unmet demand. Oil receives no allocation in this scenario.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Use a demand that exceeds supply}
+For a request of 85,000 MW, both strategies must use every available station.
+\[85{,}000 - 84{,}341.55 = 658.45\ \text{MW}.\]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Report the gap. Ignoring it would overstate how much demand the plan can serve.
+\item Use a small absolute tolerance for accumulated floating-point error, especially near zero.
+\item This input tests the gap calculation. A smaller request is needed to distinguish the priorities.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Check each responsibility separately}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Claim} & \textbf{Counterexample to try} \\
+\midrule
+Station identifiers are unique & Insert the same ID twice \\
+Priority is deterministic & Reverse the input order \\
+Capacity bounds hold & Request less than one rating \\
+Supply can run out & Use a request above the total \\
+The strategy is replaceable & Change only the policy field \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A policy test can compare keys directly. A portfolio test checks allocations and remaining demand together.
+\item Distinguish a rejected input from a valid plan with insufficient capacity.
+\end{itemize}
+\end{frame}

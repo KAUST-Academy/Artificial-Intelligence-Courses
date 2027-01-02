@@ -1,0 +1,299 @@
+\section{Joining Tables}
+
+\begin{frame}{Two Files and One Key}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!50, text height=1.5ex, text depth=0.4ex, minimum height=0.55cm, font=\ttfamily\small, minimum width=1.9cm}, hd/.style={ce, fill=KAUSTblue!20}, ky/.style={ce, fill=KAUSTcyan!30}]
+\foreach \x/\t in {0/name,1.9/country,3.8/mw} {\node[hd] at (\x,0) {\t};}
+\foreach \y/\a/\b/\c/\n in {-0.55/Layla/SAU/10/p1,-1.1/Duba/SAU/43/p2,-1.65/Sohar/OMN/585/p3,-2.2/Kosovo A/KOS/800/p4} {\node[ce] at (0,\y) {\a}; \node[ky] at (1.9,\y) {\b}; \node[ce] (\n) at (3.8,\y) {\c};}
+\foreach \x/\t in {7.6/iso3,9.5/region} {\node[hd] at (\x,0) {\t};}
+\foreach \y/\a/\b/\n in {-0.55/SAU/Asia/c1,-1.1/OMN/Asia/c2,-1.65/EGY/Africa/c3} {\node[ky] (\n) at (7.6,\y) {\a}; \node[ce] at (9.5,\y) {\b};}
+\draw[ref, KAUSTblue] (p1.east) -- (c1.west); \draw[ref, KAUSTblue] (p2.east) -- (c1.west); \draw[ref, KAUSTblue] (p3.east) -- (c2.west); \draw[newref] (p4.east) -- (6.0,-2.2) node[note, right, text=KAred] {no partner};
+\node[note] at (1.9,0.55) {plants: many rows for each country}; \node[note] at (8.55,0.55) {countries: one row for each country};
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The region belongs to the country, and not to the plant. So it is stored \textbf{once}, in a table of its own.
+\item A \textbf{key} is a column by which the rows find each other. Here it is the country code. The two columns may have different names.
+\item Many plants meet one country. This is a \textbf{many-to-one} join.
+\item Keys without a partner exist on both sides. What happens to them is your decision.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Four Ways to Treat Missing Partners}
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+\foreach \x/\n/\l/\m/\r/\c in {0/inner/white/KAUSTcyan!45/white/{34,934},3.6/left/KAUSTblue!30/KAUSTcyan!45/white/{34,936},7.2/right/white/KAUSTcyan!45/KAred!25/{35,018},10.8/outer/KAUSTblue!30/KAUSTcyan!45/KAred!25/{35,020}} {
+\begin{scope}[xshift=\x cm]
+\fill[\l] (-0.4,0) circle (0.8); \fill[\r] (0.4,0) circle (0.8); \begin{scope}\clip (-0.4,0) circle (0.8); \fill[\m] (0.4,0) circle (0.8);\end{scope}
+\draw[KAUSTblue, thick] (-0.4,0) circle (0.8); \draw[KAred, thick] (0.4,0) circle (0.8);
+\node at (0,1.1) {\textbf{\n}}; \node at (0,-1.15) {\c\ rows};
+\end{scope}}
+\end{tikzpicture}
+\vspace{0.3em}
+
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lL{5.6cm}L{5.6cm}@{}}
+\toprule
+\texttt{how} & Keeps & Use it when\\
+\midrule
+\texttt{inner} & only rows with a partner & gaps would make no sense\\
+\texttt{left} & all rows of the left table & the left table is your data\\
+\texttt{right} & all rows of the right table & rarely: exchange the tables\\
+\texttt{outer} & all rows of both tables & you look for differences\\
+\bottomrule
+\end{tabular}}
+\vspace{0.2em}
+\begin{itemize}\small
+\item The numbers are real: 34,936 plants on the left, and 250 countries on the right. \texttt{inner} is the default, and it lost two plants without a word.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Join You Can Check by Hand}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame({
+    "name": ["Layla", "Duba", "Sohar", "Kosovo A"],
+    "country": ["SAU", "SAU", "OMN", "KOS"]})
+countries = pd.DataFrame({
+    "iso3": ["SAU", "OMN", "EGY"],
+    "region": ["Asia", "Asia", "Africa"]})
+
+for how in ("inner", "right", "outer", "left"):
+    joined = plants.merge(countries, how=how,
+                          left_on="country",
+                          right_on="iso3")
+    print(how, len(joined))
+# inner 3
+# right 4
+# outer 5
+# left 4
+print(joined[["name", "region"]])
+#        name region
+# 0     Layla   Asia
+# 1      Duba   Asia
+# 2     Sohar   Asia
+# 3  Kosovo A    NaN
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{merge} looks for equal keys. With \texttt{on="code"}, both columns have the same name.
+\item The left join keeps all four plants. The one without a partner has a gap in the new columns.
+\item \texttt{SAU} occurs once on the right and twice on the left. So its region is used twice.
+\item With \texttt{right}, Egypt appears without a plant, and Kosovo A is lost.
+\item \textbf{Count first on paper.} A join that you cannot predict for four rows will surprise you with a million.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Real Join}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+countries = pd.read_csv("countries.csv",
+                        keep_default_na=False,
+                        na_values=[""])
+
+joined = plants.merge(
+    countries[["iso3", "region", "subregion"]],
+    how="left", left_on="country", right_on="iso3",
+    validate="many_to_one", indicator=True)
+
+print(len(plants), len(joined))     # 34936 34936
+print(joined["_merge"].value_counts().to_dict())
+# {'both': 34934, 'left_only': 2, 'right_only': 0}
+alone = joined["_merge"] == "left_only"
+print(joined.loc[alone,
+                 ["country", "capacity_mw"]])
+#       country  capacity_mw
+# 17089     KOS        800.0
+# 17090     KOS        678.0
+\end{lstlisting}
+\column{0.41\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Only the needed columns of the right table are joined.
+\item \texttt{validate} states what we expect: each code occurs \textbf{once} on the right. Otherwise pandas stops.
+\item \texttt{indicator=True} adds the column \texttt{\_merge}. It says for each row where it was found.
+\item 166 of 167 country codes have a partner. The code \texttt{KOS} has none: two plants with 1,478 MW.
+\item The number of rows is the same before and after. \textbf{This is the first check of every left join.}
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When a Key Occurs Twice}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame({
+    "name": ["Layla", "Duba"],
+    "country": ["SAU", "SAU"], "mw": [10, 43]})
+countries = pd.DataFrame({
+    "country": ["SAU", "SAU"],
+    "region": ["Asia", "Western Asia"]})
+
+joined = plants.merge(countries, on="country")
+print(len(joined), joined["mw"].sum())     # 4 106
+
+plants.merge(countries, on="country",
+             validate="many_to_one")
+# MergeError: Merge keys are not unique in right
+# dataset; not a many-to-one merge
+
+print(countries["country"].is_unique)      # False
+print(countries[countries.duplicated(
+    "country", keep=False)])
+#   country        region
+# 0     SAU          Asia
+# 1     SAU  Western Asia
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Each pair with the same key gives a row. Two times two makes \textbf{four} rows, and the sum of the capacity is doubled.
+\item The result looks completely normal. This is one of the most expensive faults in data work.
+\item \texttt{validate} finds it during the join. \texttt{is\_unique} finds it before.
+\item \texttt{duplicated(keep=False)} shows \textbf{all} rows of the double keys, so that you can decide which one is right.
+\item Do not simply call \texttt{drop\_duplicates}. It keeps the first row, and not the correct one.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Looking into the Unmatched Rows}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+countries = pd.read_csv("countries.csv",
+    keep_default_na=False, na_values=[""])
+known = plants["country"].isin(countries["iso3"])
+print(plants.loc[~known, "name"].str[:8].tolist())
+# ['Kosovo A', 'Kosovo B']
+print(plants.loc[~known, "capacity_mw"].sum())
+# 1478.0
+
+hit = countries["name"].str.contains("Kosovo")
+print(countries.loc[hit, ["name", "iso3"]])
+#        name iso3
+# 115  Kosovo  XKX
+
+repair = {"KOS": "XKX"}
+key = plants["country"].replace(repair)
+print((~key.isin(countries["iso3"])).sum())   # 0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The country is in both files, under \textbf{different codes}. ISO 3166 has no official code for it, so each source chose its own.
+\item \textbf{Repair:} a small dictionary in the program, which others can read and question.
+\item \textbf{Keep apart:} a group with the name ``unmatched''. We do this in the following frames, so that the two rows stay visible.
+\item \textbf{Drop:} possible, if the report says so. The share is 0.03\% of the capacity.
+\item Never choose the inner join to make gaps go away. It only hides them.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Names That Occur in Both Tables}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame({
+    "name": ["Layla"], "country": ["SAU"]})
+countries = pd.DataFrame({
+    "iso3": ["SAU"], "name": ["Saudi Arabia"]})
+
+joined = plants.merge(countries, how="left",
+                      left_on="country",
+                      right_on="iso3")
+print(joined.columns.tolist())
+# ['name_x', 'country', 'iso3', 'name_y']
+
+clear = countries.rename(columns={
+    "iso3": "country", "name": "country_name"})
+joined = plants.merge(
+    clear[["country", "country_name"]],
+    how="left", on="country")
+print(joined.columns.tolist())
+# ['name', 'country', 'country_name']
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two columns with the same name cannot stay in one table. pandas adds \texttt{\_x} and \texttt{\_y}.
+\item Nobody remembers a week later which name belongs to the country.
+\item \textbf{Better:} choose and rename the columns \textbf{before} the join. The new names say what they mean.
+\item \texttt{suffixes=("", "\_country")} is another way.
+\item Without any key, \texttt{merge} uses \textbf{all} common names. Here it would compare the name of a plant with the name of a country. Always name the key.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Putting Tables Under Each Other}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+north = pd.DataFrame({"name": ["Duba"],
+                      "mw": [43.0]})
+south = pd.DataFrame({"name": ["Shuqaiq"],
+                      "mw": [850.0],
+                      "fuel": ["Oil"]})
+
+both = pd.concat([north, south])
+print(both)
+#       name     mw fuel
+# 0     Duba   43.0  NaN
+# 0  Shuqaiq  850.0  Oil
+
+both = pd.concat(
+    {"north": north, "south": south},
+    names=["area", None])
+print(both.reset_index("area").to_string(
+    index=False))
+#  area    name    mw fuel
+# north    Duba  43.0  NaN
+# south Shuqaiq 850.0  Oil
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{concat} is for tables with the \textbf{same kind of rows}: one file for each month, or for each area. No key is needed.
+\item The columns are matched by their \textbf{names}. A column that is missing in one table gives gaps. So a spelling mistake in a name creates a new column.
+\item The old labels are kept, and 0 occurs twice. Use \texttt{ignore\_index=True}, or keep the origin as on the left.
+\item Collect the tables in a list, and call \texttt{concat} \textbf{once}. In a loop, each call copies everything again.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Six Checks for a Join}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{5.6cm}L{7.4cm}@{}}
+\toprule
+Question & Code\\
+\midrule
+Are the keys of the same type? & \texttt{a["k"].dtype == b["k"].dtype}\\
+Is the key unique on the right? & \texttt{b["k"].is\_unique}\\
+Does the key contain gaps? & \texttt{a["k"].isna().sum()}\\
+Is the number of rows as expected? & \texttt{len(joined) == len(a)}\\
+Which rows found no partner? & \texttt{joined["\_merge"].value\_counts()}\\
+Is the total unchanged? & \texttt{joined["mw"].sum()} and \texttt{a["mw"].sum()}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{Gaps match gaps.} Different from a database, pandas treats two missing keys as equal, and joins them.
+\item Put the last three lines into the program as \texttt{assert} or \texttt{if} with an error. Then the checks also run next year, with new files.
+\end{itemize}
+\end{frame}

@@ -1,0 +1,110 @@
+\section{Computing the C3 Order}
+
+\begin{frame}{Merge the parent orders with the base list}
+Write $L(C)$ for the list of classes starting at class $C$. A class with two bases $A$ and $B$ uses
+\[ L(C) = [C] + \operatorname{merge}(L(A), L(B), [A,B]). \]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Here $+$ joins lists. The order for \texttt{object} contains only \texttt{object}.
+\item Each parent supplies a complete order. The extra list of direct bases enforces local precedence.
+\item Only the first element of a nonempty list, its \textbf{head}, can be selected from that list.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The tail test protects inherited order}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The \textbf{tail} of a list consists of all entries after its head.
+\item Scan heads from left to right. Accept the first candidate absent from every tail.
+\item Append that candidate once and remove it from every list where it is the head. Discard empty lists and repeat.
+\end{itemize}
+If a candidate still appears in a tail, another class in that list has a prior claim. Selecting it now would reverse a required ordering.
+\end{frame}
+
+\begin{frame}{Start the merge for HybridPlant}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/overriding-dispatch-mro/merge}
+\\[-0.1em]{\scriptsize Read each row left to right. The bottom row preserves the declared base order.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Thermal occurs at the head of two rows and in no tail. Select it once.
+\item Storage cannot go first. It appears after Thermal in the direct-base list.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The shared base must wait}
+After removing Thermal, the first row offers Asset.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Remaining row} & \textbf{Head} & \textbf{Tail} \\
+\midrule
+Asset, object & Asset & object \\
+Storage, Asset, object & Storage & Asset, object \\
+Storage & Storage & Empty \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Asset appears in the second tail, so taking it would put a parent before its subclass.
+\item Storage passes the test. Remove it from both leading positions.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Finish the merge without duplicates}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Selected so far} & \textbf{Rows still active} & \textbf{Next} \\
+\midrule
+Thermal, Storage & Two copies of Asset, object & Asset \\
+Thermal, Storage, Asset & Two copies of object & object \\
+All four ancestors & None & Stop \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{lstlisting}[style=py]
+expected = (HybridPlant, Thermal, Storage, Asset, object)
+assert HybridPlant.__mro__ == expected
+\end{lstlisting}
+Each selected class disappears from all remaining lists at once. The shared base therefore appears only once in the result.
+\end{frame}
+
+\begin{frame}[fragile]{Some constraints cannot be satisfied}
+\begin{lstlisting}[style=py]
+class X:
+    pass
+
+class Y:
+    pass
+
+class A(X, Y):
+    pass
+
+class B(Y, X):
+    pass
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A descendant of \texttt{A} must preserve X before Y.
+\item A descendant of \texttt{B} must preserve Y before X. Listing both as parents cannot satisfy both constraints.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reject a merge with no legal head}
+\begin{lstlisting}[style=py]
+try:
+    class Conflict(A, B):
+        pass
+except TypeError as error:
+    print(error)
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Remaining list} & \textbf{Blocked head} & \textbf{Reason} \\
+\midrule
+X, Y, object & X & X occurs in the other tail \\
+Y, X, object & Y & Y occurs in the other tail \\
+\bottomrule
+\end{tabular}
+\end{center}
+Python rejects the class definition before a method is called. Reversing A and B cannot remove the inherited contradiction.
+\end{frame}

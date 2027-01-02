@@ -1,0 +1,207 @@
+\section{Series and DataFrames}
+
+\begin{frame}{A Table with Names}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!50, text height=1.5ex, text depth=0.4ex, minimum width=2.0cm, minimum height=0.55cm, font=\ttfamily\small},
+  hd/.style={ce, fill=KAUSTblue!20}, ix/.style={ce, fill=KAUSTcyan!30, minimum width=1.5cm}]
+\foreach \x/\t in {2.1/fuel,4.1/mw,6.1/year} {\node[hd] at (\x,0) {\t};}
+\foreach \y/\i/\a/\b/\c in {-0.55/Layla/Solar/10.0/NaN,-1.1/Duba/Gas/43.0/2016.0,-1.65/Shaiba/Oil/120.0/1998.0} {\node[ix] at (0.35,\y) {\i}; \node[ce] at (2.1,\y) {\a}; \node[ce] at (4.1,\y) {\b}; \node[ce] at (6.1,\y) {\c};}
+\node[note, anchor=east] at (-0.6,-1.1) {the index:\\ names of the rows}; \node[note, anchor=west] at (7.3,0) {the columns:\\ names of the columns};
+\draw[KAred, very thick, rounded corners=2pt] (3.08,0.3) rectangle (5.12,-1.95); \node[note, text=KAred] at (4.1,-2.2) {one column is a Series};
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item A \textbf{Series} is a NumPy array together with an \textbf{index}, which gives each value a name.
+\item A \textbf{DataFrame} is a set of Series that share one index. Each column has its own type.
+\item In a NumPy table, rows and columns are only numbers, and all items have one type. Real data have names, texts, numbers and gaps.
+\item The values of a column still lie in an array. So whole columns are fast, and loops over rows are slow.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Series: Values with Labels}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+mw = pd.Series([10.0, 43.0, 120.0],
+               index=["Layla", "Duba", "Shaiba"])
+print(mw)
+# Layla      10.0
+# Duba       43.0
+# Shaiba    120.0
+# dtype: float64
+print(mw["Duba"])              # 43.0
+print(mw.iloc[0])              # 10.0
+print(mw[mw > 40].index.tolist())
+# ['Duba', 'Shaiba']
+print((mw / 1000).round(2).to_dict())
+# {'Layla': 0.01, 'Duba': 0.04, 'Shaiba': 0.12}
+print("Duba" in mw, 43.0 in mw)   # True False
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A Series behaves like an array: arithmetic, masks and reductions work on all values.
+\item It also behaves like a dictionary: a label finds a value, and \texttt{in} looks at the \textbf{labels}, and not at the values.
+\item Each operation keeps the labels. After the selection, we still know which plants are large.
+\item \texttt{iloc} selects by the position, as in a list.
+\item If you give no index, pandas uses the numbers 0, 1, 2, and so on. They look like positions, and they are labels.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A DataFrame: Columns with One Index}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame({
+    "name": ["Layla", "Duba", "Shaiba"],
+    "fuel": ["Solar", "Gas", "Oil"],
+    "mw": [10.0, 43.0, 120.0]})
+print(plants)
+#      name   fuel     mw
+# 0   Layla  Solar   10.0
+# 1    Duba    Gas   43.0
+# 2  Shaiba    Oil  120.0
+print(plants.shape)          # (3, 3)
+print(plants.dtypes.astype(str).tolist())
+# ['object', 'object', 'float64']
+print(type(plants["mw"]).__name__)     # Series
+print(type(plants[["mw"]]).__name__)   # DataFrame
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A dictionary of lists is the simplest way to write a small table. Each key becomes a column.
+\item A list of dictionaries works, too. Then each dictionary is a row.
+\item The type \texttt{object} (\texttt{O}) stands for text here. Text is stored as Python objects, and is slower than numbers.
+\item \textbf{One pair of brackets} gives a Series. \textbf{Two pairs} give a DataFrame with the listed columns, even if there is only one.
+\item \texttt{plants.mw} is a short form. It fails for names with spaces, and for names such as \texttt{count}. Prefer the brackets.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Arithmetic Follows the Labels}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!50, text height=1.5ex, text depth=0.4ex, minimum width=1.25cm, minimum height=0.55cm, font=\ttfamily\small}, ix/.style={ce, fill=KAUSTcyan!30}]
+\foreach \y/\i/\v in {0/SAU/90,-0.55/ARE/30,-1.1/QAT/12} {\node[ix] at (0,\y) {\i}; \node[ce] (a\i) at (1.25,\y) {\v};}
+\foreach \y/\i/\v in {0/QAT/3,-0.55/SAU/10,-1.1/OMN/5} {\node[ix] (b\i) at (4.6,\y) {\i}; \node[ce] at (5.85,\y) {\v};}
+\foreach \y/\i/\v/\c in {0.28/ARE/NaN/KAred!15,-0.27/OMN/NaN/KAred!15,-0.82/QAT/15.0/white,-1.37/SAU/100.0/white} {\node[ix] at (8.9,\y) {\i}; \node[ce, fill=\c] at (10.15,\y) {\v};}
+\draw[ref, KAUSTblue] (aSAU.east) -- (bSAU.west); \draw[ref, KAUSTblue] (aQAT.east) -- (bQAT.west);
+\node[font=\Large] at (7.4,-0.55) {$=$}; \node[note] at (0.6,0.55) {old}; \node[note] at (5.2,0.55) {new}; \node[note] at (9.5,0.83) {old + new}; \node[font=\Large] at (3.1,0.35) {$+$};
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item pandas pairs the values with the \textbf{same label}, and not with the same position. This is called \textbf{alignment}.
+\item NumPy would have added 90 and 3, and nobody would have noticed.
+\item A label that is missing on one side gives \texttt{NaN}. The result is honest: the sum is not known.
+\item The result has all labels of both sides, here in sorted order.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Alignment in Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+old = pd.Series({"SAU": 90, "ARE": 30, "QAT": 12})
+new = pd.Series({"QAT": 3, "SAU": 10, "OMN": 5})
+print(old + new)
+# ARE      NaN
+# OMN      NaN
+# QAT     15.0
+# SAU    100.0
+# dtype: float64
+print(old.add(new, fill_value=0).tolist())
+# [30.0, 5.0, 15.0, 100.0]
+print((old.to_numpy() + new.to_numpy()).tolist())
+# [93, 40, 17]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The type changed from integer to float, because \texttt{NaN} is a float.
+\item \texttt{fill\_value=0} says that a missing country has no plants. This is a statement \textbf{about the data}. Make it only if it is true.
+\item \texttt{to\_numpy} takes the labels away. Then only the positions count, and the last line is wrong.
+\item Alignment also happens when you assign a column: \texttt{table["x"] = series} goes by the labels. If the index does not fit, the column is full of gaps.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{First Look at an Unknown Table}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+print(plants.shape)         # (34936, 36)
+print(plants.columns[:4].tolist())
+# ['country', 'country_long', 'name', 'gppd_idnr']
+few = ["country", "name", "capacity_mw"]
+print(plants[few].head(3).to_string(
+    max_colwidth=22))
+#   country                   name  capacity_mw
+# 0     AFG  Kajaki Hydroelectr...         33.0
+# 1     AFG           Kandahar DOG         10.0
+# 2     AFG           Kandahar JOL         10.0
+summary = plants["capacity_mw"].describe()
+print(summary[["mean", "50%", "max"]].round(1))
+# mean      163.4
+# 50%        16.7
+# max     22500.0
+# Name: capacity_mw, dtype: float64
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Before any calculation: how many rows, which columns, which types, what does a row look like?
+\item \texttt{info()} prints the types and the number of present values for each column.
+\item \texttt{describe()} gives a summary of a numerical column. The mean is almost ten times the median: a few plants are very large.
+\item \texttt{value\_counts()} does the same service for a text column.
+\item \textbf{State what one row means.} Here: one power plant. Without this sentence, no sum has a meaning.
+\end{itemize}
+\end{columns}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}[fragile]{New Columns from Old Ones}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+
+plants = pd.DataFrame({
+    "name": ["Layla", "Duba", "Shaiba"],
+    "mw": [10.0, 43.0, 1200.0],
+    "gwh": [20.0, 260.0, 7000.0]})
+
+plants["hours"] = (1000 * plants["gwh"]
+                   / plants["mw"])
+plants["size"] = np.where(plants["mw"] >= 100,
+                          "large", "small")
+print(plants.round(0))
+#      name      mw     gwh   hours   size
+# 0   Layla    10.0    20.0  2000.0  small
+# 1    Duba    43.0   260.0  6047.0  small
+# 2  Shaiba  1200.0  7000.0  5833.0  large
+wide = plants.assign(gw=plants["mw"] / 1000)
+print("gw" in wide, "gw" in plants)   # True False
+print(plants.rename(columns={"mw": "capacity"})
+      .columns.tolist())
+# ['name', 'capacity', 'gwh', 'hours', 'size']
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A formula with columns computes all rows at once. The functions of NumPy accept columns, too.
+\item An assignment with brackets changes the table. \texttt{assign} returns a \textbf{new} table, and leaves the old one as it was.
+\item Most methods of pandas return new tables. So write \texttt{plants = plants.rename(...)}, or nothing is kept.
+\item \textbf{Avoid} a loop with \texttt{iterrows}, and \texttt{apply} with \texttt{axis=1}, for arithmetic. Both call Python once for each row.
+\item Put the unit into the name of a column, or into the documentation.
+\end{itemize}
+\end{columns}
+\end{frame}

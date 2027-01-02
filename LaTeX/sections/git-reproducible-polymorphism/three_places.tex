@@ -1,0 +1,162 @@
+\section{From File to Commit}
+
+\begin{frame}{Three Places for a Change}
+\centering
+\begin{tikzpicture}
+\node[draw=KAUSTblue, fill=KAUSTblue!7, line width=1.3pt, rounded corners=5pt, minimum width=3.1cm, minimum height=1.6cm, align=center, font=\small] (w) at (0,0) {\textbf{working tree}\\ the files that you\\ see and edit};
+\node[draw=darkorange, fill=darkorange!7, line width=1.3pt, rounded corners=5pt, minimum width=3.1cm, minimum height=1.6cm, align=center, font=\small] (i) at (5.0,0) {\textbf{staging area}\\ proposal for the\\ next commit};
+\node[draw=KAred, fill=KAred!7, line width=1.3pt, rounded corners=5pt, minimum width=3.1cm, minimum height=1.6cm, align=center, font=\small] (r) at (10.0,0) {\textbf{repository}\\ all commits;\\ HEAD is the last};
+\draw[ref, thick] ([yshift=8pt]w.east) -- node[note, above] {\texttt{git add}} ([yshift=8pt]i.west); \draw[ref, thick] ([yshift=8pt]i.east) -- node[note, above] {\texttt{git commit}} ([yshift=8pt]r.west);
+\draw[ref, black!50] ([yshift=-8pt]i.west) -- node[note, below] {\texttt{git restore}} ([yshift=-8pt]w.east); \draw[ref, black!50] ([yshift=-8pt]r.west) -- node[note, below] {\texttt{git restore}\\\texttt{--staged}} ([yshift=-8pt]i.east);
+\draw[<->, KAUSTblue, thick] (0,1.15) -- (0,1.45) -- node[note, above] {\texttt{git diff}} (4.9,1.45) -- (4.9,1.15); \draw[<->, KAred, thick] (5.1,1.15) -- (5.1,1.45) -- node[note, above] {\texttt{git diff --staged}} (10,1.45) -- (10,1.15);
+\end{tikzpicture}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The staging area is also called the \textbf{index}. It contains the complete snapshot that the next commit will store.
+\item Why a place in between? You have changed five files, and only two of them belong together. Put these two into the staging area, and make a commit of them.
+\item A \texttt{git add} stores the content \textbf{at this moment}. If you edit the file again, the new change is not yet included.
+\item \texttt{git restore file} throws away changes in the working tree. Git never knew them, so nobody can bring them back.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The First Commit}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py,language={}]
+$ git init -b main
+$ git config user.name "Student"
+$ git config user.email "student@example.org"
+
+$ git add .gitignore
+$ git status --short
+A  .gitignore
+?? dataset.json
+
+$ git add dataset.json
+$ git status --short
+A  .gitignore
+A  dataset.json
+
+$ git commit -m "Pin the dataset version and hash"
+$ git status --short
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{git init} makes a repository out of a folder. The history is stored in the hidden folder \texttt{.git}.
+\item The name and the address become a part of every commit. Without \texttt{--global}, they hold only for this project.
+\item \texttt{git status} compares the three places. Use it often. It changes nothing, and it also suggests the next commands.
+\item Two columns: on the left the staging area, on the right the working tree. \texttt{A} means added, \texttt{M} modified, and \texttt{??} unknown to Git.
+\item After the commit, the output is empty: all three places agree.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Seeing What Has Changed}
+\begin{lstlisting}[style=py,language={}]
+$ git diff src
+--- a/src/gridkit/totals.py
++++ b/src/gridkit/totals.py
+@@ -1,6 +1,8 @@
+ """Totals of plant data."""
+
+
+-def total_mw(rows):
++def total_mw(rows, country=None):
+     """Return the sum of the capacities in MW."""
++    if country is not None:
++        rows = [r for r in rows if r["country"] == country]
+     return sum(float(row["capacity_mw"]) for row in rows)
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item Lines with \texttt{-} are removed, and lines with \texttt{+} are added. The others show the surroundings. A changed line appears as one removed and one added line.
+\item \texttt{@@ -1,6 +1,8 @@}: six lines from line 1 of the old file became eight lines in the new one.
+\item \textbf{Read the difference before every commit.} A forgotten \texttt{print} or a password is found here.
+\item After \texttt{git add}, \texttt{git diff} shows nothing. Use \texttt{git diff --staged} then.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Files That Git Should Ignore}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+\textbf{.gitignore}
+\begin{lstlisting}[style=py,language={}]
+__pycache__/
+.venv/
+data/
+results/
+\end{lstlisting}
+\vspace{0.2em}
+\textbf{dataset.json}
+\begin{lstlisting}[style=py,language={}]
+{
+  "file": "GlobalPowerPlantDB.csv",
+  "version": "1.3.0",
+  "sha256": "4b1f93e0fd93664f..."
+}
+\end{lstlisting}
+\src{The hash is shortened on the slide. The file contains all 64 digits.}
+\column{0.55\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Git stores what people have \textbf{written}. What a program can produce again is ignored: caches, environments, and results.
+\item Large data do not belong into the history. Each version would stay in it for ever, and every copy of the project would contain it.
+\item Instead, store a small file that says \textbf{which} data are needed: name, version and hash. This is called pinning.
+\item \texttt{.gitignore} itself is a part of the project. Write it \textbf{before} the first \texttt{git add}. A file that is already in the history is not affected by it.
+\item \textbf{Passwords and keys} never go into a repository. Deleting the file later does not remove it from the older commits. Such a key must be replaced.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Asking the History}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\textbf{Which commits changed this file}
+\begin{lstlisting}[style=py,language={}]
+$ git log --oneline -- src/gridkit/totals.py
+4dc47e9 Let total_mw select a country
+468349a Add total_mw with a test
+\end{lstlisting}
+\textbf{What one of them did}
+\begin{lstlisting}[style=py,language={}]
+$ git show --stat 4dc47e9
+commit 4dc47e9ab6f4e9902e899e4d6c87b0247a7d364c
+Author: Student <student@example.org>
+Date:   Sun Jan 10 09:03:00 2027 +0300
+
+    Let total_mw select a country
+
+ src/gridkit/totals.py | 4 +++-
+ tests/test_totals.py  | 4 ++++
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The history is a source of information. Ask it before you change a line that you do not understand.
+\item \texttt{git log} lists commits. With a file name, it lists only those that changed this file.
+\item \texttt{git show} prints one commit. \texttt{--stat} gives the number of changed lines per file.
+\item \texttt{git blame file} says for each line which commit wrote it last. The name sounds unfriendly. The question is ``why?'', and not ``who is guilty?''.
+\item \texttt{git log -S total\_mw} finds the commits that added or removed this word.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Undoing a Step}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{4.5cm}L{4.7cm}L{3.9cm}@{}}
+\toprule
+What you want & Command & What is lost\\
+\midrule
+take a file out of the staging area & \texttt{git restore --staged f.py} & nothing\\
+throw away changes in a file & \texttt{git restore f.py} & \textbf{the changes, for good}\\
+repair the last commit, not shared yet & \texttt{git commit --amend} & the old commit name\\
+take back an older commit & \texttt{git revert 4dc47e9} & nothing: a new commit\\
+look at an old state & \texttt{git switch --detach 468349a} & nothing\\
+\bottomrule
+\end{tabular}}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.25em}
+\item \texttt{git revert} adds a commit with the opposite change. The history stays true: it shows the step and its correction.
+\item \textbf{Never change a history that others already have.} Their copies would contain commits that no longer exist in yours.
+\item What was committed can nearly always be found again. What was never committed cannot. So commit early, and commit often.
+\end{itemize}
+\end{frame}

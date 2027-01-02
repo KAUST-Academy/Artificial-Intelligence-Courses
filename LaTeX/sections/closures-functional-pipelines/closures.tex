@@ -1,0 +1,206 @@
+\section{Lexical Closures}
+
+\begin{frame}{One rule per threshold}
+A planner needs several tests for installed capacity in megawatts (MW). Each test should accept one number, so that the same filtering routine can use any of them.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Minimum MW} & \textbf{Result for 50 MW} & \textbf{Result for 120 MW} \\
+\midrule
+10 & True & True \\
+50 & True & True \\
+100 & False & True \\
+\bottomrule
+\end{tabular}
+\end{center}
+The challenge is to retain the right threshold after the code that created the test has finished.
+\end{frame}
+
+\begin{frame}[fragile]{Return the test without calling it}
+\begin{lstlisting}[style=py]
+def at_least(limit):
+    def accepts(mw):
+        return mw >= limit
+    return accepts
+
+small = at_least(10)
+large = at_least(100)
+assert small(50) and not large(50)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The outer call receives a threshold. The inner call receives a rating.
+\item A \textbf{closure} combines a function with access to bindings from its enclosing function scopes. The name \texttt{limit} remains available after \texttt{at\_least} returns.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Identify the free name}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Name inside \texttt{accepts}} & \textbf{Where its value comes from} \\
+\midrule
+\texttt{mw} & Parameter of the current call \\
+\texttt{limit} & Enclosing call to \texttt{at\_least} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A \textbf{free variable} here is a name used by the nested function and bound in an enclosing function scope.
+\item Lexical scope follows the location of the definition. A caller cannot redirect the lookup just by choosing the same parameter name.
+\end{itemize}
+\begin{lstlisting}[style=py]
+def check(limit, rule):
+    return rule(50)
+
+assert check(1000, small)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Inspect the retained binding}
+\begin{lstlisting}[style=py]
+assert small.__code__.co_freevars == ("limit",)
+cell = small.__closure__[0]
+assert cell.cell_contents == 10
+assert large.__closure__[0].cell_contents == 100
+assert small.__closure__[0] is not large.__closure__[0]
+\end{lstlisting}
+A \textbf{cell} holds an enclosing binding needed by a nested function. The tuple of free names corresponds to the cells in \texttt{\_\_closure\_\_}.
+Each factory call creates its own binding. Inspecting cells can explain unexpected behaviour, but callers should rely on the public function.
+\end{frame}
+
+\begin{frame}[fragile]{Watch a binding change before a call}
+\begin{lstlisting}[style=py]
+def delayed():
+    offset = 1
+    def shift(x):
+        return x + offset
+    offset = 7
+    return shift
+
+move = delayed()
+assert move(10) == 17
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Defining \texttt{shift} creates a function. It does not evaluate \texttt{x + offset}.
+\item The reassignment changes the existing binding. The eventual call reads 7, even though 1 was present at definition time.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Build four callbacks in a comprehension}
+\begin{lstlisting}[style=py]
+late = [lambda x: x + i for i in range(4)]
+observed = [f(10) for f in late]
+print(observed)
+assert observed == [13, 13, 13, 13]
+\end{lstlisting}
+The intended offsets were 0, 1, 2 and 3. All four calls add 3. This is \textbf{late binding}.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The comprehension creates four distinct functions.
+\item The calls happen after the loop has finished updating one shared binding.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Disprove the copied-function explanation}
+\begin{lstlisting}[style=py]
+assert len({id(f) for f in late}) == 4
+cells = [f.__closure__[0] for f in late]
+assert all(item is cells[0] for item in cells)
+assert cells[0].cell_contents == 3
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Observation} & \textbf{Conclusion} \\
+\midrule
+Four live function identities & Different function objects \\
+One shared cell & One source for the offset \\
+Final cell value of 3 & Each call adds 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Counting functions alone cannot tell us how many independent bindings they use.
+\end{frame}
+
+\begin{frame}[fragile]{Capture a value at definition time}
+\begin{lstlisting}[style=py]
+fixed = [lambda x, i=i: x + i for i in range(4)]
+assert [f(10) for f in fixed] == [10, 11, 12, 13]
+assert [f.__defaults__ for f in fixed] == [(0,), (1,), (2,), (3,)]
+assert fixed[0](10, 9) == 19
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The right side of \texttt{i=i} is evaluated when each function is created. The left side declares a local parameter.
+\item A caller may override that default. If the function must accept exactly one argument, use a factory.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Compare the two sources of an offset}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/closures-functional-pipelines/capture}
+\\[-0.1em]{\scriptsize Both sets of functions are called with 10 after construction finishes.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The upper row reads a shared cell at call time.
+\item The lower row uses a separate default for each function. The defaults refer to immutable integers.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Keep a one-argument signature}
+\begin{lstlisting}[style=py]
+def make_shift(offset):
+    def shift(x):
+        return x + offset
+    return shift
+
+shifts = [make_shift(i) for i in range(4)]
+assert [f(10) for f in shifts] == [10, 11, 12, 13]
+assert [f(0) for f in shifts] == list(range(4))
+\end{lstlisting}
+Each call to \texttt{make\_shift} binds a fresh \texttt{offset}. The caller can supply \texttt{x} but has no second parameter with which to change the offset.
+\end{frame}
+
+\begin{frame}[fragile]{A default can still refer to a mutable object}
+\begin{lstlisting}[style=py]
+limits = [10, 50]
+current = lambda levels=limits: levels[0]
+snapshot = tuple(limits)
+limits[0] = 90
+assert current() == 90
+assert snapshot[0] == 10
+\end{lstlisting}
+Definition-time evaluation retains an object reference. A later edit to that object remains visible. The tuple here preserves the original integer values.
+The same issue appears when a function captures a mutable configuration dictionary.
+\end{frame}
+
+\begin{frame}[fragile]{Allow deliberate state with nonlocal}
+\begin{lstlisting}[style=py]
+def counter():
+    calls = 0
+    def tick():
+        nonlocal calls
+        calls += 1
+        return calls
+    return tick
+
+next_number = counter()
+assert (next_number(), next_number()) == (1, 2)
+assert counter()() == 1
+\end{lstlisting}
+\texttt{nonlocal} directs assignment to an enclosing function binding. Without it, \texttt{calls += 1} would try to read an uninitialised local name.
+\end{frame}
+
+\begin{frame}{Choose how long a value must live}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Requirement} & \textbf{Mechanism} & \textbf{Check} \\
+\midrule
+Change on every call & Parameter & Try two inputs \\
+Fix an optional setting & Default argument & Override it \\
+Fix a private threshold & Factory binding & Build two tests \\
+Remember call history & \texttt{nonlocal} state & Repeat a call \\
+\bottomrule
+\end{tabular}
+\end{center}
+The choice affects testing. A counter test needs a known starting point. A fixed threshold test should give the same answer regardless of call order.
+\end{frame}

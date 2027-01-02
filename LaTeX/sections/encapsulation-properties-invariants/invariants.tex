@@ -1,0 +1,169 @@
+\section{Keeping Invariants}
+
+\begin{frame}{When an Invariant Must Hold}
+\centering
+\begin{tikzpicture}[
+  ok/.style={draw=KAUSTblue, fill=KAUSTblue!10, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.8cm, minimum width=1.9cm},
+  op/.style={draw=black!60, fill=black!5, thick, align=center, font=\small, minimum height=0.8cm, minimum width=1.9cm, densely dashed}]
+\node[op] (c) at (0,0) {constructor\\ runs}; \node[ok] (a) at (2.7,0) {valid}; \node[op] (m) at (5.4,0) {method\\ runs}; \node[ok] (b) at (8.1,0) {valid}; \node[op] (s) at (10.8,0) {setter\\ runs};
+\foreach \p/\q in {c/a,a/m,m/b,b/s} {\draw[ref] (\p) -- (\q);}
+\draw[newref] (c.south) -- ++(0,-0.7) node[note, below, text=KAred] {error: no object}; \draw[newref] (m.south) -- ++(0,-0.7) -| node[note, pos=0.25, below, text=KAred] {error: the old state remains} (a.south);
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item An invariant holds whenever the outside can see the object: after the constructor, and before and after each public method.
+\item \textbf{During} a method, it may be broken for a moment. Nobody else can look at the object then.
+\item Three duties follow. The constructor \textbf{establishes} the invariant. Each public method \textbf{preserves} it. A failing method \textbf{leaves} the object valid.
+\item To be convinced that a class is correct, check these three points for each method. You need not know who calls the methods, or when.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Rule Between Two Attributes}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Unit:
+    """Output and maximum, in MW."""
+
+    def __init__(self, maximum):
+        self._maximum = maximum
+        self._output = 0.0
+
+    @property
+    def output(self):
+        return self._output
+
+    @output.setter
+    def output(self, value):
+        if not 0 <= value <= self._maximum:
+            limit = self._maximum
+            raise ValueError(f"{value} not in "
+                             f"[0, {limit}]")
+        self._output = value
+
+unit = Unit(50.0)
+unit.output = 42.0
+print(unit.output)   # 42.0
+unit.output = 60.0
+# ValueError: 60.0 not in [0, 50.0]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The invariant is $0 \leq \text{output} \leq \text{maximum}$. It connects two attributes.
+\item The setter of \texttt{output} protects one side. What if the \textbf{maximum} could change? With an output of 42, a new maximum of 30 would break the rule as well.
+\item Here, \texttt{maximum} has no setter at all. Fewer open doors mean fewer checks.
+\item If it must be changeable, its setter has to look at \texttt{\_output}, and refuse or reduce it.
+\item \textbf{Order matters.} The constructor sets \texttt{\_maximum} first, because other code may read it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Refuse or Repair}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def refuse(value):
+    if not 0 <= value <= 50:
+        raise ValueError(f"{value} not in [0, 50]")
+    return value
+
+def repair(value):
+    """Return the nearest allowed value."""
+    return min(max(value, 0), 50)
+
+print(repair(60))    # 50
+print(repair(-3))    # 0
+print(repair(42))    # 42
+refuse(60)
+# ValueError: 60 not in [0, 50]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Refuse} is the normal choice. The caller learns at once that something is wrong.
+\item \textbf{Repair} changes the value silently. This is right only if the rule is part of the meaning, for example for a control that cannot turn further than its stop.
+\item For data from a file, a repaired value is an invention. 60 was perhaps a typing mistake for 6.
+\item Removing spaces or converting \texttt{"10"} to \texttt{10.0} is a harmless repair. The meaning does not change.
+\item Whatever you choose, write it into the docstring.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Class Guards the Import}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+class Plant:
+    def __init__(self, plant_id, mw, lat):
+        mw, lat = float(mw), float(lat)
+        if not 0 < mw < float("inf"):
+            raise ValueError(f"bad capacity {mw}")
+        if not -90 <= lat <= 90:
+            raise ValueError(f"bad latitude {lat}")
+        self.plant_id, self.mw = plant_id, mw
+        self.lat = lat
+
+good, bad = [], []
+with open("check.csv", encoding="utf-8") as file:
+    for line, row in enumerate(csv.DictReader(file),
+                               start=2):
+        try:
+            good.append(Plant(row["plant_id"],
+                row["capacity_mw"], row["lat"]))
+        except ValueError as error:
+            bad.append(f"line {line}: {error}")
+print(len(good))   # 2
+print(bad[0])      # line 4: bad capacity 0.0
+print(bad[1])      # line 5: bad latitude 284.8
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The file has two real plants and two damaged rows, which were added for this example.
+\item The loader contains \textbf{no rule} about power plants. It tries to build an object, and notes what fails.
+\item The rules stand in the class. They hold for a file, for a web form, and for an object made by hand in a test.
+\item The latitude 284.8 is a shifted decimal point: 28.48 was meant. The program can see that it is wrong. It cannot know the right value.
+\item After the loop, every item in \texttt{good} is a valid plant.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Testing the Promises}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Plant:
+    def __init__(self, capacity_mw):
+        self.capacity_mw = capacity_mw
+
+    @property
+    def capacity_mw(self):
+        return self._capacity_mw
+
+    @capacity_mw.setter
+    def capacity_mw(self, value):
+        if not 0 < float(value) < float("inf"):
+            raise ValueError(f"bad value {value!r}")
+        self._capacity_mw = float(value)
+
+plant = Plant("10")
+for bad in (0, -5, "nan", "inf", "ten", ""):
+    try:
+        plant.capacity_mw = bad
+    except ValueError:
+        assert plant.capacity_mw == 10.0
+    else:
+        raise AssertionError(f"accepted {bad!r}")
+print("all refused, value unchanged")
+# all refused, value unchanged
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A class with rules needs tests of the \textbf{bad} cases. Good cases alone never run the checks.
+\item For each bad value, two things are tested: an error is raised, \textbf{and} the old value is still there.
+\item The \texttt{else} branch runs if no exception occurred. Without it, a missing check would go unnoticed.
+\item \textbf{Test the limits.} Is 0 allowed? Are 90 and $-90$ allowed as latitude? Most mistakes happen exactly there, with \texttt{<} instead of \texttt{<=}.
+\item Test the constructor in the same way.
+\end{itemize}
+\end{columns}
+\end{frame}

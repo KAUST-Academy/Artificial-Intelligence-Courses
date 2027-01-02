@@ -1,0 +1,129 @@
+\section{An Hourly Measurement Index}
+
+\begin{frame}{A negative mean needs an explanation}
+An air monitor records carbon monoxide (CO) in milligrams per cubic metre. A direct mean of the supplied CO column gives $-34.21$ mg/m\textsuperscript{3}.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Candidate fault} & \textbf{Evidence to inspect} \\
+\midrule
+Wrong field separator & Column names and shape \\
+Reversed month and day & First timestamp and hourly spacing \\
+Missing readings encoded as numbers & Repeated extreme values \\
+\bottomrule
+\end{tabular}
+\end{center}
+Begin with the file and the measurement convention. A mean can be arithmetically correct while answering the wrong question.
+\end{frame}
+
+\begin{frame}[fragile]{Inspect the exact file variant}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+
+raw = pd.read_csv("AirQualityUCI.csv", encoding="utf-8-sig", sep=",")
+assert raw.shape == (9471, 17)
+assert raw.isna().all(axis=1).sum() == 114
+assert raw.isna().all(axis=0).sum() == 2
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Use the UCI Air Quality data, Kaggle version 1. This comma-separated values (CSV) copy starts with a UTF-8 byte order mark.
+\item \texttt{utf-8-sig} consumes the mark. The final two fields contain no measurements.
+\item Inspect the actual copy before adopting a separator or date format from another export.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Remove structural blanks only}
+\begin{lstlisting}[style=py]
+air = raw.dropna(how="all").dropna(axis=1, how="all").copy()
+assert air.shape == (9357, 15)
+assert air[["Date", "Time"]].notna().all().all()
+print(air.loc[0, ["Date", "Time", "CO(GT)"]].tolist())
+\end{lstlisting}
+The first record contains \texttt{3/10/2004}, \texttt{18:00:00} and 2.6. The shape now counts measurement rows, including those with a missing sensor reading.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{how="all"} requires every field on that axis to be empty.
+\item A row with one missing sensor can still carry valid readings from others.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Build a DatetimeIndex explicitly}
+\begin{lstlisting}[style=py]
+stamp = pd.to_datetime(
+    air["Date"] + " " + air["Time"],
+    format="%m/%d/%Y %H:%M:%S", errors="raise"
+)
+air.index = pd.DatetimeIndex(stamp, name="observed")
+assert air.index.is_monotonic_increasing and air.index.is_unique
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item In this copy the month comes first. The first date is 10 March 2004.
+\item The index runs from 10 March 2004 at 18:00 to 4 April 2005 at 14:00.
+\item These are recorded clock labels. The file supplies no time-zone offset in these fields.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Separate a missing hour from a missing value}
+\begin{lstlisting}[style=py]
+expected = pd.date_range(air.index.min(), air.index.max(), freq="h")
+assert air.index.equals(expected)
+raw_co = air["CO(GT)"]
+assert raw_co.eq(-200).sum() == 1683
+\end{lstlisting}
+The index has 9,357 consecutive hourly labels. At 1,683 of those labels the CO field holds the missing code.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Problem} & \textbf{Appropriate first step} \\
+\midrule
+Absent time label & Compare with an expected index \\
+Existing label with a missing code & Mask the code in the field \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{Replace the domain sentinel}
+\begin{lstlisting}[style=py]
+co = raw_co.replace(-200, np.nan)
+assert co.count() == 7674
+assert np.isclose(co.mean(), raw_co[raw_co != -200].mean())
+print(f"{raw_co.mean():.2f}", f"{co.mean():.2f}")
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Series} & \textbf{Denominator} & \textbf{Mean in mg/m\textsuperscript{3}} \\
+\midrule
+Uncorrected & 9,357 & $-34.21$ \\
+Cleaned & 7,674 & 2.15 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The missing marker \texttt{NaN} is excluded by the default mean. Replacing each code with zero would keep all hours in the denominator and invent measurements.
+\end{frame}
+
+\begin{frame}{Inspect the effect on the vertical scale}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/pandas-timeseries-scipy/sentinel}
+\\[-0.1em]{\scriptsize First 72 hours. UCI Air Quality, CC BY 4.0. Kaggle copy, PDDL. Vertical scales differ.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A plunge to $-200$ stretches the left scale and hides variation among valid readings.
+\item On the right, a break marks an unavailable observation. A line through the gap would suggest a path the sensor did not record.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Slice a calendar interval}
+\begin{lstlisting}[style=py]
+march = co.loc["2004-03"]
+evening = co.loc["2004-03-10 18:00":"2004-03-10 23:00"]
+assert len(march) == 510 and len(evening) == 6
+assert evening.count() == 6
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A partial date selects the matching calendar period. March starts at the first available reading in this file.
+\item A label slice includes both stated endpoints. The six evening values average 1.97 mg/m\textsuperscript{3}.
+\item A positional slice such as \texttt{co.iloc[:6]} excludes its stop position.
+\end{itemize}
+\end{frame}

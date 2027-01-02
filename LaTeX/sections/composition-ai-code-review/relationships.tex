@@ -1,0 +1,108 @@
+\section{Choosing a Relationship}
+
+\begin{frame}{A rule changes during the day}
+A grid operator wants two views of the same stations. One dispatches by a supplied priority list. The other puts renewable sources first.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{What stays fixed} & \textbf{What may change} \\
+\midrule
+Station identifiers & Ordering rule \\
+Capacity ratings & Requested power \\
+Available records & Reporting format \\
+\bottomrule
+\end{tabular}
+\end{center}
+If the rule changes at noon, the stations retain their identities. A design that rebuilds every station to change a rule is doing unnecessary work.
+\end{frame}
+
+\begin{frame}[fragile]{Inheritance makes a promise to callers}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A solar station is an energy asset. A caller that reads an asset's identifier and capacity should also work on a solar station.
+\item A portfolio holds many assets. It does not represent one station with one identifier.
+\end{itemize}
+\begin{lstlisting}[style=py]
+def station_key(asset):
+    return asset.uid
+\end{lstlisting}
+Inheriting from a station just to reuse a helper would require the portfolio to invent a station identity. The mismatch is visible at this call site.
+\end{frame}
+
+\begin{frame}[fragile]{Composition puts collaborators in fields}
+\begin{lstlisting}[style=py]
+class Portfolio:
+    def __init__(self, assets, policy):
+        self.assets = tuple(assets)
+        self.policy = policy
+
+    def ranked(self):
+        return sorted(self.assets, key=self.policy.key)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The portfolio \textbf{has a} policy. It delegates the choice of priority to that object.
+\item The tuple fixes membership for this snapshot. Its elements are still references.
+\item The policy need only provide a callable \texttt{key} compatible with these assets.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Delegation separates two decisions}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Question} & \textbf{Responsible object} \\
+\midrule
+Which stations belong together & Portfolio \\
+Which station is preferred & Policy \\
+How many megawatts can it supply & Asset record \\
+How much demand remains & Portfolio \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The caller asks for a plan. It should not need to know how sorting works.
+\item A policy can be tested on a pair of stations without constructing a full grid.
+\item A capacity check belongs in the allocation logic regardless of the chosen policy.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Recognise a growing hierarchy}
+\begin{lstlisting}[style=py]
+class Grid:
+    pass
+
+class SaudiGrid(Grid):
+    pass
+
+class SaudiMeritGrid(SaudiGrid):
+    pass
+
+class LoggedSaudiMeritGrid(SaudiMeritGrid):
+    pass
+\end{lstlisting}
+These names combine three independent choices. Adding a different priority rule should not require copying the country filter and the event log.
+\end{frame}
+
+\begin{frame}{Move independent choices out of the class name}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/composition-ai-code-review/hierarchy}
+\\[-0.1em]{\scriptsize Left arrows point to base classes. Right arrows point to objects held by the portfolio.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Select the country when choosing assets. Inject the policy when constructing the portfolio.
+\item A separate log can record decisions under either policy.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Composition still needs an ownership rule}
+\begin{lstlisting}[style=py]
+original = ["East", "West"]
+snapshot = tuple(original)
+original.clear()
+assert snapshot == ("East", "West")
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Copying the sequence protects the membership list from the caller's edits.
+\item If each item is a mutable station, changing its rating still affects anyone holding a reference.
+\item Use immutable records when a reported portfolio must preserve past values.
+\end{itemize}
+\end{frame}

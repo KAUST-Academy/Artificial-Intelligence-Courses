@@ -1,0 +1,106 @@
+\section{Recursive Decomposition}
+
+\begin{frame}{A fixed number of loops assumes a fixed depth}
+A geography catalogue contains countries grouped by region and subregion. Some country records have state children. Others stop at the country.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Node} & \textbf{Children} & \textbf{Contribution} \\
+\midrule
+Region & Subregions & Sum their counts \\
+Country with states & State records & One per terminal state \\
+Country without states & None & One for the country \\
+\bottomrule
+\end{tabular}
+\end{center}
+The count must work even when neighbouring branches end at different depths.
+\end{frame}
+
+\begin{frame}[fragile]{Represent every node the same way}
+\begin{lstlisting}[style=py]
+root = {
+    "left": {"a": {}, "b": {}},
+    "right": {}
+}
+assert not root["right"]
+assert len(root["left"]) == 2
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Each key labels an edge to a child dictionary. The empty dictionary denotes a terminal node, called a leaf.
+\item The root sits at depth zero. Each edge increases depth by one.
+\item This representation assumes a finite tree, with one parent per non-root node.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Give a smaller instance the same question}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/object-lifetime-recursion/reduction}
+\\[-0.1em]{\scriptsize Each internal node sums the answers returned by its children. A leaf contributes one.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The left branch returns two. The right branch stops immediately and returns one.
+\item The root adds the two results. Counting the root as well would count an internal node.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{State the contract before the recursive call}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Input: a dictionary whose values are the child trees. Its keys identify children within this parent.
+\item Result: the number of terminal paths beginning at this node.
+\item Base case: no children means the current node contributes one.
+\item Recursive case: ask each child for its count and add those results.
+\end{itemize}
+\begin{lstlisting}[style=py]
+def count_leaves(node):
+    if not node:
+        return 1
+    counts = [count_leaves(child) for child in node.values()]
+    return sum(counts)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Prove progress on every branch}
+Let the height of a node be the maximum number of edges from that node down to a leaf.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Node} & \textbf{Height} & \textbf{Next call} \\
+\midrule
+Root of the example & 2 & A child of height 1 or 0 \\
+Left child & 1 & A leaf of height 0 \\
+Any leaf & 0 & No call \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Every recursive call decreases a nonnegative integer. Each node has finitely many children.
+\item A finite tree therefore terminates mathematically. Very deep trees can still exceed Python's recursion limit.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Explain why every leaf is counted once}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item At height zero the only terminal path ends at the node itself. Returning one is correct.
+\item Suppose each smaller child tree returns its correct count.
+\item Every terminal path through an internal node starts with one particular child edge. Different first edges partition the paths.
+\item Summing the child counts therefore includes every terminal path exactly once.
+\end{itemize}
+\begin{lstlisting}[style=py]
+assert count_leaves({}) == 1
+assert count_leaves({"only": {}}) == 1
+assert count_leaves(root) == 3
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{A cycle breaks the progress argument}
+\begin{lstlisting}[style=py]
+loop = {}
+loop["again"] = loop
+assert loop["again"] is loop
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Following the edge reaches the same dictionary. There is no smaller remaining height and no reachable leaf.
+\item Calling the tree counter here would eventually raise \texttt{RecursionError}.
+\item Garbage collection cannot make an active recursive search terminate. The program still reaches the dictionary.
+\end{itemize}
+\end{frame}

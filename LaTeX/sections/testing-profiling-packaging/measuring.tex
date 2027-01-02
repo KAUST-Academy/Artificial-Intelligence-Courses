@@ -1,0 +1,70 @@
+\section{Measuring Time}
+
+\begin{frame}[fragile]{Measure Before You Change}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def whole_speedup(share, factor):
+    """One part takes this share of the time
+    and becomes faster by this factor."""
+    return 1 / ((1 - share) + share / factor)
+
+for share in (0.05, 0.5, 0.95):
+    print(share,
+          round(whole_speedup(share, 10), 2),
+          round(whole_speedup(share, 1e9), 2))
+# 0.05 1.05 1.05
+# 0.5 1.82 2.0
+# 0.95 6.9 20.0
+\end{lstlisting}
+\src{The formula is known as Amdahl's law.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Three numbers per line: the share of one part, the speedup of the \textbf{whole} program if this part becomes 10 times faster, and the limit if it takes no time at all.
+\item A part with 5\% of the time is not worth the effort. Even a perfect version gains only 5\%.
+\item People are bad at guessing where the time goes. So we measure.
+\item \textbf{The order of work:} first correct, then tested, then measured. Only then, if it is too slow, faster.
+\item Fast enough is a good result. Simple code that takes two seconds may stay as it is.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Small Pieces: timeit}
+\begin{lstlisting}[style=py,language={}]
+python -m timeit -s "x = list(range(10000))" "9999 in x"
+5000 loops, best of 5: 43.9 usec per loop
+
+python -m timeit -s "x = set(range(10000))" "9999 in x"
+20000000 loops, best of 5: 12.5 nsec per loop
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{timeit} repeats a statement many times, because a single run is too short to be measured. It chooses the number of loops itself.
+\item The text after \texttt{-s} is the preparation. It is not measured.
+\item The search in the set is about 3500 times faster here. A list is searched from the front, and a set goes directly to the place.
+\item \textbf{Mind the units:} \texttt{usec} is a millionth and \texttt{nsec} a billionth of a second.
+\item In a program, the same tool is a function: \texttt{timeit.repeat(f, number=100, repeat=5)} returns five times in seconds.
+\end{itemize}
+\src{Times from one computer. Other computers give other numbers, and a similar ratio.}
+\end{frame}
+
+\begin{frame}{Times Are Not Exact}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=6.7cm, height=4.6cm, ybar, bar width=9pt, ymin=0, ymax=110, xlabel={run}, ylabel={time (ms)}, xtick={1,...,8}, tick label style={font=\scriptsize}, label style={font=\small}, axis lines=left, enlarge x limits=0.08]
+\addplot[fill=KAUSTblue!60, draw=KAUSTblue] coordinates {(1,96) (2,79) (3,78) (4,77) (5,90) (6,78) (7,77) (8,81)};
+\draw[KAred, thick, densely dashed] (axis cs:0.4,77) -- (axis cs:8.6,77);
+\end{axis}
+\end{tikzpicture}
+\src{Constructed values. The dashed line is the minimum.}
+\column{0.49\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The same program never takes exactly the same time. Other programs run, and the processor changes its speed.
+\item Disturbances only make a run \textbf{longer}. So the minimum of several runs is a good estimate for the program itself.
+\item The first run is often slower, because files and data are not yet in the fast memory.
+\item Never test for an exact time with \texttt{assert}. Such a test fails on a slower computer. Count something instead: calls, comparisons, or rows.
+\item Use \texttt{time.perf\_counter()} for longer parts. \texttt{time.time()} can jump when the clock is adjusted.
+\end{itemize}
+\end{columns}
+\end{frame}

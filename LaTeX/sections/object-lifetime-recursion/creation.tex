@@ -1,0 +1,114 @@
+\section{Creation and Initialisation}
+
+\begin{frame}[fragile]{A plant can outlive its local name}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, mw):
+        self.name, self.mw = name, mw
+
+def register(grid):
+    p = PowerPlant("East", 18)
+    grid.append(p)
+
+plants = []
+register(plants)
+print(plants[0].name)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The call returns without returning the station. The list still provides a path to East.
+\item A local name has a scope. The referenced object has a lifetime.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Three events in a class call}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Stage} & \textbf{Operation} & \textbf{Result} \\
+\midrule
+Creation & \texttt{\_\_new\_\_} & Supply an object \\
+Initialisation & \texttt{\_\_init\_\_} & Set up its state \\
+Assignment & Bind the result & Give the caller a name \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item In a normal class call, creation supplies an instance of the requested class. Initialisation runs on that instance.
+\item Assignment happens only if the expression completes successfully.
+\item Ordinary classes usually inherit the creation step unchanged.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Watch the two methods run}
+\begin{lstlisting}[style=py]
+class Traced:
+    def __new__(cls, label):
+        print("creating", cls.__name__)
+        return object.__new__(cls)
+
+    def __init__(self, label):
+        print("initialising", label)
+        self.label = label
+
+record = Traced("East")
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{\_\_new\_\_} receives the class. It delegates allocation to the base object implementation.
+\item \texttt{\_\_init\_\_} receives the instance and the original label. The messages appear in that order.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Why initialisation returns None}
+\begin{lstlisting}[style=py]
+class Broken:
+    def __init__(self):
+        return 18
+
+try:
+    item = Broken()
+except TypeError as error:
+    print(error)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item An initialiser cannot replace the result of the class call. Returning a number violates its contract.
+\item Put the number in a field. Use a separate factory if the caller needs a choice of result types.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Creation can choose a different result}
+\begin{lstlisting}[style=py]
+class AsText:
+    def __new__(cls, value):
+        return str(value)
+
+    def __init__(self, value):
+        raise AssertionError("unexpected initialisation")
+
+label = AsText(18)
+assert type(label) is str
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The returned string is outside the requested class, so Python skips this initialiser.
+\item This deliberately surprising example explains the rule. A named conversion function would make the behaviour clearer.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A cached instance can be initialised twice}
+\begin{lstlisting}[style=py]
+class Shared:
+    saved = None
+
+    def __new__(cls, name):
+        if cls.saved is None:
+            cls.saved = object.__new__(cls)
+        return cls.saved
+
+    def __init__(self, name):
+        self.name = name
+
+a = Shared("East")
+b = Shared("West")
+assert a is b and a.name == "West"
+\end{lstlisting}
+Both class calls return the same instance. The second initialisation overwrites the first label.
+\end{frame}

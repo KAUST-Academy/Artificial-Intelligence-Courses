@@ -1,0 +1,232 @@
+\section{CSV and JSON}
+
+\begin{frame}[fragile]{Why Splitting at Commas Fails}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+with open("ten_meteorites.csv",
+          encoding="utf-8", newline="") as file:
+    lines = file.readlines()
+
+print(len(lines[0].split(",")))   # 10
+print(len(lines[1].split(",")))   # 11
+
+with open("ten_meteorites.csv",
+          encoding="utf-8", newline="") as file:
+    rows = list(csv.reader(file))
+print(len(rows), len(rows[1]))    # 11 10
+print(rows[1][9])   # (50.775000, 6.083330)
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \textbf{CSV} means comma-separated values: one record per line, with commas between the fields.
+\item The header has 10 fields. Cutting a data line at each comma gives 11 pieces, because the last field contains a comma.
+\item Such a field stands in quotation marks. The module \texttt{csv} knows this rule and others, for example for line breaks inside a field.
+\item \texttt{csv.reader} delivers each record as a list of strings.
+\item Open CSV files with \texttt{newline=""}. The module then handles the line ends itself.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Records with Field Names}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+with open("ten_meteorites.csv",
+          encoding="utf-8", newline="") as file:
+    rows = list(csv.DictReader(file))
+
+print(len(rows))            # 10
+first = rows[0]
+print(first["name"], first["year"])   # Aachen 1880
+print(type(first["mass"]))  # <class 'str'>
+print(first["mass"] * 2)    # 2121
+print(repr(rows[8]["mass"]))   # ''
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{csv.DictReader} takes the field names from the first line. Each record becomes a dictionary.
+\item \texttt{rows} is a list of dictionaries, and its length is the number of records.
+\item \textbf{Every value is a string.} CSV has no types. The mass \texttt{"21"} times 2 is \texttt{"2121"}.
+\item An empty field is the empty string. Row 8, Aire-sur-la-Lys, has no mass.
+\item The file must still be open while the reader works. \texttt{list(...)} inside the block fetches everything in time.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Converting the Fields}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+def convert(row):
+    """Return a new record with typed fields."""
+    mass = None
+    if row["mass"] != "":
+        mass = float(row["mass"])
+    place = (float(row["reclat"]),
+             float(row["reclong"]))
+    return {"name": row["name"], "mass": mass,
+            "recclass": row["recclass"],
+            "year": int(row["year"]), "place": place}
+
+with open("ten_meteorites.csv",
+          encoding="utf-8", newline="") as file:
+    reader = csv.DictReader(file)
+    records = [convert(row) for row in reader]
+
+print(records[9]["place"])   # (29.51667, 35.05)
+print(records[8]["mass"])    # None
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item One function converts one record. It is easy to test with a small dictionary.
+\item A missing mass becomes \texttt{None}. Zero would be a false measurement.
+\item The two coordinates belong together, so they become one tuple.
+\item \texttt{[convert(row) for row in ...]} is a \textbf{list comprehension}: the short form of ``start empty, visit, append''.
+\item The function expects clean years and coordinates. In the full file, 288 years are missing, and \texttt{int("")} raises a \texttt{ValueError}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Whole Path: Ten Rows to a Summary}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+counts, years, masses = {}, set(), []
+for r in records:
+    c = r["recclass"]
+    counts[c] = counts.get(c, 0) + 1
+    years.add(r["year"])
+    if r["mass"] is not None:
+        masses.append(r["mass"])
+
+print(counts["L6"], counts["EH4"])   # 2 2
+print(len(counts))                   # 8
+print(len(years))                    # 9
+print(len(masses), sum(masses))      # 9 146363.0
+print(round(sum(masses) / len(masses), 1))   # 16262.6
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+\begin{tikzpicture}[bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\scriptsize, minimum height=0.75cm, minimum width=1.3cm}]
+\node[bx] (a) at (0,0) {file\\bytes}; \node[bx] (b) at (1.85,0) {rows of\\strings}; \node[bx] (c) at (3.7,0) {typed\\records}; \node[bx, draw=KAred, fill=KAred!8] (d) at (5.55,0) {summary};
+\draw[ref] (a) -- (b); \draw[ref] (b) -- (c); \draw[ref] (c) -- (d);
+\end{tikzpicture}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \textbf{Check by hand.} $21 + 720 + 107000 + 1914 + 780 + 4239 + 910 + 30000 + 779 = 146363$ grams.
+\item The mean is $146363 / 9 \approx 16262.6$ grams. With a 0 for the missing mass, it would be 14636.3.
+\item Report the number of values with the mean: 9 of 10.
+\item One meteorite, Abee, has 73 percent of the total mass. The mean says little about a typical meteorite. The median of the nine masses is 910 grams.
+\item Each stage can be tested on its own: reading, converting, summarising.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Writing a CSV File}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+counts = {"L6": 2, "EH4": 2, "L5": 1}
+
+with open("counts.csv", "w",
+          encoding="utf-8", newline="") as file:
+    writer = csv.DictWriter(file, ["recclass", "n"])
+    writer.writeheader()
+    for c in sorted(counts):
+        row = {"recclass": c, "n": counts[c]}
+        writer.writerow(row)
+
+with open("counts.csv", encoding="utf-8") as file:
+    print(file.read())
+# recclass,n EH4,2 L5,1 L6,2
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{csv.DictWriter} needs the field names, in the order of the columns.
+\item \texttt{writeheader} writes the first line. \texttt{writerow} writes one record, and adds quotation marks where they are needed.
+\item \texttt{newline=""} is important for writing, too. Without it, Windows shows an empty line after each record.
+\item Sorting makes the output \textbf{reproducible}: the same data give the same file, line by line.
+\item The output shown in the comment has one record per line in the file.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{JSON Keeps the Structure}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import json
+
+summary = {"rows": 10, "mass_known": 9,
+           "place": (29.5, 35.1), "note": None,
+           "by_year": {1949: 2}}
+
+with open("summary.json", "w",
+          encoding="utf-8") as file:
+    json.dump(summary, file, indent=2)
+
+with open("summary.json", encoding="utf-8") as file:
+    back = json.load(file)
+
+print(back["rows"] + 1)    # 11
+print(back["note"])        # None
+print(back["place"])       # [29.5, 35.1]
+print(back["by_year"])     # {'1949': 2}
+print(back == summary)     # False
+\end{lstlisting}
+\column{0.43\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Python & JSON\\
+\midrule
+\texttt{dict} & object \texttt{\{...\}}\\
+\texttt{list}, \texttt{tuple} & array \texttt{[...]}\\
+\texttt{str} & string\\
+\texttt{int}, \texttt{float} & number\\
+\texttt{True}, \texttt{None} & \texttt{true}, \texttt{null}\\
+\texttt{set} & not possible\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item \textbf{JSON} is a text format for nested data. Numbers stay numbers.
+\item Two things are lost: a tuple comes back as a list, and keys come back as strings.
+\item Turn a set into a sorted list before writing it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{CSV or JSON}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.0cm}L{4.8cm}L{4.8cm}@{}}
+\toprule
+ & CSV & JSON\\
+\midrule
+Shape of the data & a flat table, same fields in each row & nested objects and lists\\
+Types & none, everything is text & numbers, strings, true, false, null\\
+Opens in a spreadsheet & yes & not directly\\
+Reading large files & row by row & usually the whole file at once\\
+Typical content & measurements, exports of tables & settings, results, web services\\
+Frequent mistake & forgotten conversion & expecting a tuple or integer keys back\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item In both cases, state the encoding, and check the result after reading: the number of records, the field names, and one record by eye.
+\item Keep the raw file. A program that starts from the raw file can repeat every step.
+\end{itemize}
+\end{frame}

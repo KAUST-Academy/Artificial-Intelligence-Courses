@@ -1,17 +1,18 @@
 # KAUST Academy Artificial Intelligence Courses
 
 Lecture slides, lab notebooks, homeworks and exams for the Artificial Intelligence courses taught at
-**KAUST Academy**. The courses cover data structures and algorithms, probability and statistical inference,
-data science, machine learning, computer vision, language models, reinforcement learning and AI agents.
+**KAUST Academy**. The courses cover programming for AI, data structures and algorithms, probability and
+statistical inference, data science, machine learning, computer vision, language models, reinforcement
+learning and AI agents.
 
 The repository is released under the [GPL-3.0 license](LICENSE).
 
 | At a glance | Total |
 |:---|:---|
-| **Courses** | 9 |
-| **Lecture decks** | 148, as PDFs with their LaTeX sources |
-| **Slides** | 9,473 pages |
-| **Notebooks** | 320 labs, homeworks and exams |
+| **Courses** | 10 |
+| **Lecture decks** | 168, as PDFs with their LaTeX sources |
+| **Slides** | 10,464 pages |
+| **Notebooks** | 332 labs, homeworks and exams |
 
 **Jump to:** [Courses](#courses) · [Labs](#labs) · [Download](#download) · [Contributing](#contributing) · [License](#license)
 
@@ -30,6 +31,7 @@ Open a slides folder to browse a course, or expand a course below to go straight
 | Agentic AI | 6 | 380 | [Slides](Lectures/Agentic_AI) | [7 notebooks](Labs/Agentic_AI) |
 | Data Structures and Algorithms | 15 | 743 | [Slides](Lectures/Data_Structures_and_Algorithms) | [12 notebooks](Labs/Data_Structures_and_Algorithms) |
 | Probability and Statistical Inference | 15 | 710 | [Slides](Lectures/Probability_and_Statistical_Inference) | [12 notebooks](Labs/Probability_and_Statistical_Inference) |
+| Programming for AI | 20 | 991 | [Slides](Lectures/Programming_for_AI) | [12 notebooks](Labs/Programming_for_AI) |
 
 New to AI? Start with **Introduction to AI**, then **Deep Learning**. After those, pick the course that
 matches your interest.
@@ -257,6 +259,34 @@ before Natural Language Processing 23, 31 and 32, which build on agents, tool us
 
 </details>
 
+<details>
+<summary><b>Programming for AI</b> (20 decks)</summary>
+
+| # | Deck | Pages |
+|---|---|---:|
+| 01 | [Paradigms and the Python Object Model](Lectures/Programming_for_AI/01_Paradigms_and_the_Python_Object_Model.pdf) | 52 |
+| 02 | [Collections and File Input/Output](Lectures/Programming_for_AI/02_Collections_and_File_Input_Output.pdf) | 51 |
+| 03 | [Exceptions and Object-Oriented Design](Lectures/Programming_for_AI/03_Exceptions_and_Object_Oriented_Design.pdf) | 50 |
+| 04 | [Classes, Constructors and Object Identity](Lectures/Programming_for_AI/04_Classes_Constructors_and_Object_Identity.pdf) | 49 |
+| 05 | [Object Lifetime and Recursive Thinking](Lectures/Programming_for_AI/05_Object_Lifetime_and_Recursive_Thinking.pdf) | 48 |
+| 06 | [Recursion, Tracing and Iteration](Lectures/Programming_for_AI/06_Recursion_Tracing_and_Iteration.pdf) | 50 |
+| 07 | [Encapsulation, Properties and Invariants](Lectures/Programming_for_AI/07_Encapsulation_Properties_and_Invariants.pdf) | 49 |
+| 08 | [Subtyping, Interfaces and Inheritance](Lectures/Programming_for_AI/08_Subtyping_Interfaces_and_Inheritance.pdf) | 48 |
+| 09 | [Overriding, Dynamic Dispatch and MRO](Lectures/Programming_for_AI/09_Overriding_Dynamic_Dispatch_and_MRO.pdf) | 49 |
+| 10 | [Composition and Responsible AI Code Review](Lectures/Programming_for_AI/10_Composition_and_Responsible_AI_Code_Review.pdf) | 51 |
+| 11 | [Testing, Debugging, Profiling and Packaging](Lectures/Programming_for_AI/11_Testing_Debugging_Profiling_and_Packaging.pdf) | 47 |
+| 12 | [Git, Reproducible Workflows and Polymorphism](Lectures/Programming_for_AI/12_Git_Reproducible_Workflows_and_Polymorphism.pdf) | 48 |
+| 13 | [Iterators, Generators and Special Methods](Lectures/Programming_for_AI/13_Iterators_Generators_and_Special_Methods.pdf) | 49 |
+| 14 | [Operator Overloading and First-Class Functions](Lectures/Programming_for_AI/14_Operator_Overloading_and_First_Class_Functions.pdf) | 50 |
+| 15 | [Closures, Immutability and Functional Pipelines](Lectures/Programming_for_AI/15_Closures_Immutability_and_Functional_Pipelines.pdf) | 51 |
+| 16 | [Functional Versus Object-Oriented and NumPy Arrays](Lectures/Programming_for_AI/16_Functional_Versus_Object_Oriented_and_NumPy_Arrays.pdf) | 47 |
+| 17 | [NumPy Broadcasting and Vectorisation](Lectures/Programming_for_AI/17_NumPy_Broadcasting_and_Vectorisation.pdf) | 51 |
+| 18 | [Pandas Tables, Joins and Grouping](Lectures/Programming_for_AI/18_Pandas_Tables_Joins_and_Grouping.pdf) | 51 |
+| 19 | [Pandas Time Series and the Scientific Stack](Lectures/Programming_for_AI/19_Pandas_Time_Series_and_the_Scientific_Stack.pdf) | 49 |
+| 20 | [Scikit-Learn API and Coding Agents](Lectures/Programming_for_AI/20_Scikit_Learn_API_and_Coding_Agents.pdf) | 51 |
+
+</details>
+
 If a large PDF does not preview in the browser, use GitHub's download button on the file page.
 
 ## Labs
@@ -274,6 +304,7 @@ The labs are Jupyter notebooks. You can run them in Jupyter on your own computer
 | [Agentic AI](Labs/Agentic_AI) | 7 | The agent loop, approval gates, retrieval, multi-agent teams, a research agent, tool use with MCP, and agentic RAG |
 | [Data Structures and Algorithms](Labs/Data_Structures_and_Algorithms) | 12 | Guided CPU labs on sorting, search, trees, graphs, backtracking and dynamic programming |
 | [Probability and Statistical Inference](Labs/Probability_and_Statistical_Inference) | 12 | Guided CPU labs on exploratory graphics, quantile plots, sampling distributions, MLE, t-tests, ANOVA, online A/B audits, contingency tables, and linear and logistic regression diagnostics |
+| [Programming for AI](Labs/Programming_for_AI) | 12 | Guided CPU labs on Python OOP, recursion, testing, packaging, Git, iterators, functional pipelines, NumPy, pandas, SciPy and scikit-learn |
 | [Homeworks](Labs/Homeworks) | 54 | 27 assignments with solutions for computer vision, NLP, machine learning and reinforcement learning |
 | [Exams](Labs/Exams) | 20 | 10 exams with solutions from 2025 and 2026 |
 
@@ -332,19 +363,19 @@ done
 | `--prefix <NN>` | Builds the decks whose names start with `NN`, in every course. |
 | `--keep-logs` | Keeps the LaTeX log and auxiliary files. |
 
-With no options, the script builds all 148 decks. It prints one line per deck, and saves the log of any
+With no options, the script builds all 168 decks. It prints one line per deck, and saves the log of any
 deck that fails in `build/logs/`. Please commit only the PDFs of the decks you changed.
 
 ### Repository layout
 
 ```text
 .
-├── Lectures/<Course>/      Built PDFs, one folder per course (148 decks)
-├── Labs/                   Labs, homeworks and exams (320 notebooks)
+├── Lectures/<Course>/      Built PDFs, one folder per course (168 decks)
+├── Labs/                   Labs, homeworks and exams (332 notebooks)
 ├── LaTeX/                  Slide sources
-│   ├── <Course>/           One main file per deck, in 9 course folders
-│   ├── sections/           Slide content, in 150 topic folders
-│   ├── images/             Figures, in 151 topic folders (plus _scripts/ for plot generators)
+│   ├── <Course>/           One main file per deck, in 10 course folders
+│   ├── sections/           Slide content, in 170 topic folders
+│   ├── images/             Figures, in 159 topic folders (plus _scripts/ for plot generators)
 │   ├── preamble/           Packages, commands and Beamer settings shared by all decks
 │   └── style_files/        Logos and style files
 ├── build.sh                Builds the slides
@@ -356,7 +387,7 @@ Decks are named `NN_Title.tex`, and each PDF has the same name as its source.
 
 ### How a deck is structured
 
-The main file of a deck only lists its parts. The slides themselves live in `LaTeX/sections/`. All 148
+The main file of a deck only lists its parts. The slides themselves live in `LaTeX/sections/`. All 168
 decks share the same packages, style, cover and table of contents:
 
 ```latex

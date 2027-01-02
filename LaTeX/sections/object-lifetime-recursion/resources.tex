@@ -1,0 +1,148 @@
+\section{Resources and Collaborating Classes}
+
+\begin{frame}[fragile]{Give an open stream a precise lifetime}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A file handle is a resource managed outside Python. An object may remain reachable long after its file should be closed.
+\item A \texttt{with} statement defines the region in which the handle must remain usable.
+\item Exiting that region runs the agreed cleanup even when a read or conversion raises an exception.
+\end{itemize}
+\begin{lstlisting}[style=py]
+from io import StringIO
+with StringIO("East,18") as stream:
+    line = stream.readline()
+assert stream.closed
+\end{lstlisting}
+The readable name \texttt{stream} still exists. The stream is closed.
+\end{frame}
+
+\begin{frame}[fragile]{Separate the manager from the managed value}
+\begin{lstlisting}[style=py]
+class Report:
+    def __init__(self, text):
+        self.text = text
+
+    def __enter__(self):
+        self.stream = StringIO(self.text)
+        return self.stream
+
+    def __exit__(self, kind, error, trace):
+        self.stream.close()
+        return False
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{\_\_enter\_\_} supplies the object bound by \texttt{as}. Here it returns the stream.
+\item \texttt{\_\_exit\_\_} receives information about how the block ended. This single-use example leaves exceptions visible.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Normal exit closes the stream}
+\begin{lstlisting}[style=py]
+manager = Report("West,25")
+with manager as data:
+    name, text = data.read().split(",")
+    value = float(text)
+    assert not data.closed
+assert data.closed
+assert manager.stream is data
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Point} & \textbf{State} \\
+\midrule
+After entering & The stream is available \\
+After conversion & The number is independent of the stream \\
+On normal exit & All three exit arguments are \texttt{None} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{An error takes the cleanup path too}
+\begin{lstlisting}[style=py]
+try:
+    with Report("East,unknown") as data:
+        value = float(data.read().split(",")[1])
+except ValueError:
+    assert data.closed
+    print("conversion failed after reading")
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The conversion fails inside the block. The manager receives the exception type, instance and traceback.
+\item Returning a false value lets the error reach the handler. A true value would suppress it.
+\item A failure inside \texttt{\_\_enter\_\_} itself needs its own cleanup because the block has not been entered.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Assign three responsibilities}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Object} & \textbf{Owns} & \textbf{Does not need to know} \\
+\midrule
+\texttt{Report} & Open and close a stream & Capacity rules \\
+\texttt{PlantLoader} & Interpret each line & Lifetime of the grid \\
+\texttt{Portfolio} & Store accepted plants & Text formatting \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A loader can accept any readable stream, including one backed by memory.
+\item A portfolio can accept a plant created without a file.
+\item Interfaces this small make it possible to change the input source without rewriting the domain object.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Give the loader a narrow input contract}
+\begin{lstlisting}[style=py]
+class PlantLoader:
+    def parse(self, line):
+        name, text = line.strip().split(",")
+        mw = float(text)
+        if not name or not 0 < mw < float("inf"):
+            raise ValueError("invalid station")
+        return PowerPlant(name, mw)
+
+    def read(self, stream):
+        return [self.parse(line) for line in stream]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The constructed records have exactly two fields and no embedded commas. General comma-separated values (CSV) need a CSV parser.
+\item The loader builds all records before returning the list. A failure interrupts that return.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Publish the result only after a successful read}
+\begin{lstlisting}[style=py]
+class Portfolio:
+    def __init__(self):
+        self.plants = []
+
+    def replace(self, records):
+        self.plants = list(records)
+
+portfolio = Portfolio()
+with Report("East,18\nWest,25") as stream:
+    records = PlantLoader().read(stream)
+portfolio.replace(records)
+print(sum(p.mw for p in portfolio.plants))
+\end{lstlisting}
+The total is 43 megawatts. Each plant stores values independent of the closed stream. The portfolio owns its list.
+\end{frame}
+
+\begin{frame}[fragile]{A rejected replacement keeps the old portfolio}
+\begin{lstlisting}[style=py]
+old = portfolio.plants
+try:
+    with Report("East,18\nWest,missing") as stream:
+        proposed = PlantLoader().read(stream)
+    portfolio.replace(proposed)
+except ValueError:
+    assert stream.closed
+    assert portfolio.plants is old
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The first record parses. The second raises an error before the loader can return a complete list.
+\item Appending directly into the live portfolio inside the loop would risk publishing half an update.
+\end{itemize}
+\end{frame}

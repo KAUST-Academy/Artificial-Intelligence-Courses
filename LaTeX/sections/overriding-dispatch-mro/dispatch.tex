@@ -1,0 +1,135 @@
+\section{Overriding and Runtime Dispatch}
+
+\begin{frame}{One request, three station reports}
+A register has ratings for several kinds of station. Its caller needs a label for each record and should not need a separate branch for every new type.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Receiver} & \textbf{Request} & \textbf{Required text} \\
+\midrule
+Ordinary asset & \texttt{label()} & Asset \\
+Thermal station & \texttt{label()} & Thermal \\
+Storage unit & \texttt{label()} & Storage \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The shared operation gives each receiver a chance to supply its own text.
+\item A new plant type should be able to enter the register without an edit to the printing loop.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Override a method by name}
+\begin{lstlisting}[style=py]
+class Asset:
+    def label(self):
+        return "Asset"
+
+class Thermal(Asset):
+    def label(self):
+        return "Thermal"
+
+class Storage(Asset):
+    def label(self):
+        return "Storage"
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Each subclass defines the same method name with a compatible call and return type.
+\item The base implementation remains available. Defining an override leaves the base class unchanged.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The receiver selects the implementation}
+\begin{lstlisting}[style=py]
+def describe(plant):
+    return plant.label()
+
+fleet = [Asset(), Thermal(), Storage()]
+print([describe(p) for p in fleet])
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Iteration} & \textbf{Runtime class} & \textbf{Result} \\
+\midrule
+First & \texttt{Asset} & Asset \\
+Second & \texttt{Thermal} & Thermal \\
+Third & \texttt{Storage} & Storage \\
+\bottomrule
+\end{tabular}
+\end{center}
+This selection at call time is \textbf{dynamic dispatch}. The function body stays the same on every iteration.
+\end{frame}
+
+\begin{frame}[fragile]{An inherited method can call an override}
+\begin{lstlisting}[style=py]
+class Meter:
+    def factor(self):
+        return 1.0
+
+    def available(self, rated):
+        return rated * self.factor()
+
+class Limited(Meter):
+    def factor(self):
+        return 0.75
+
+assert Limited().available(20) == 15
+\end{lstlisting}
+The inherited body still receives the limited meter. Its internal call to \texttt{self.factor()} selects the override. The fractions are illustrative.
+\end{frame}
+
+\begin{frame}[fragile]{Trace the two lookups independently}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Expression} & \textbf{Search begins at} & \textbf{Function found in} \\
+\midrule
+\texttt{meter.available} & \texttt{Limited} & \texttt{Meter} \\
+\texttt{self.factor} & \texttt{Limited} & \texttt{Limited} \\
+\texttt{Meter.factor(meter)} & Explicit base & \texttt{Meter} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{lstlisting}[style=py]
+meter = Limited()
+assert meter.available.__self__ is meter
+assert meter.available.__func__ is Meter.available
+assert Meter.factor(meter) == 1.0
+\end{lstlisting}
+Selecting a function explicitly bypasses dispatch for that lookup. Calls through \texttt{self} inside it still dispatch normally.
+\end{frame}
+
+\begin{frame}[fragile]{Method names can be shadowed by data}
+\begin{lstlisting}[style=py]
+meter = Limited()
+meter.factor = 0.5
+try:
+    meter.available(20)
+except TypeError as error:
+    print(error)
+del meter.factor
+assert meter.available(20) == 15
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item For ordinary methods, an instance attribute of the same name can hide the class function.
+\item Here the method body tries to call a number. Removing the instance attribute exposes the class method again.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Inspect the definition without guessing}
+\begin{lstlisting}[style=py]
+def owner(cls, name):
+    for base in cls.__mro__:
+        if name in vars(base):
+            return base
+    raise AttributeError(name)
+
+assert owner(Limited, "available") is Meter
+assert owner(Limited, "factor") is Limited
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The MRO is the ordered tuple of classes Python searches for class attributes.
+\item \texttt{vars(base)} checks that class's own definitions. This diagnostic deliberately ignores instance attributes and custom attribute access.
+\end{itemize}
+\end{frame}

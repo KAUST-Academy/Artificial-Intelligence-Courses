@@ -1,0 +1,112 @@
+\section{Data Classes and Design Choices}
+
+\begin{frame}[fragile]{Declare a record by its fields}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass
+
+@dataclass
+class GridSummary:
+    country: str
+    count: int
+    total_mw: float
+
+report = GridSummary("SAU", 2, 43.0)
+print(report)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Annotations name fields and document their intended types.
+\item The generated initialiser accepts three values in field order. An annotation alone does not convert text into a number.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Read the generated methods}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/classes-constructors-identity/generated}
+\\[-0.1em]{\scriptsize The default decorator generates these methods when the class does not provide its own versions.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Equality compares fields in declaration order and requires identical types.
+\item The default mutable data class with generated equality is unhashable.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A record can validate its own fields}
+\begin{lstlisting}[style=py]
+@dataclass
+class CheckedRating:
+    name: str
+    mw: float
+
+    def __post_init__(self):
+        self.mw = Capacity.checked_mw(self.mw)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The generated initialiser assigns fields, then calls \texttt{\_\_post\_init\_\_}.
+\item The conversion used for raw values can guard a record built directly.
+\item A caller can still reassign a mutable field after construction.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A factory supplies a fresh default}
+\begin{lstlisting}[style=py]
+from dataclasses import field
+
+@dataclass
+class Grid:
+    country: str
+    plants: list = field(default_factory=list)
+
+north = Grid("SAU")
+south = Grid("SAU")
+assert north.plants is not south.plants
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Pass the callable \texttt{list} itself. The generated initialiser calls it when the argument is absent.
+\item An explicitly supplied list remains shared with the caller.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A stable value can serve as a key}
+\begin{lstlisting}[style=py]
+@dataclass(frozen=True)
+class StationKey:
+    country: str
+    registry_id: str
+
+key = StationKey("SAU", "E")
+other = StationKey("SAU", "E")
+assert key == other and hash(key) == hash(other)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item With default equality and frozen fields, the data class generates a hash. Both strings are hashable.
+\item Freezing prevents ordinary field assignment. A list inside a field would still be mutable and unhashable.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reconcile a report with the live grid}
+\begin{lstlisting}[style=py]
+report = GridSummary(a.country, len(a.plants), a.total_mw())
+assert report == GridSummary("SAU", 2, 43.0)
+a.plants.clear()
+assert a.total_mw() == 0
+assert report.total_mw == 43.0
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The summary stores the computed number. The grid computes a fresh number on every request.
+\item An archived report needs its own values. A live display should request the current total.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A station can belong to two snapshots}
+\begin{lstlisting}[style=py]
+history = {}
+history[(key, "morning")] = GridSummary("SAU", 1, 18.0)
+history[(key, "evening")] = GridSummary("SAU", 1, 25.0)
+assert len(history) == 2
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A pair of station key and observation time distinguishes the records.
+\item Using the station alone as the dictionary key would replace the morning entry.
+\item The design follows the question. A current register and a history need different keys.
+\end{itemize}
+\end{frame}

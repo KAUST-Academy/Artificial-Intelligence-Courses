@@ -1,0 +1,238 @@
+\section{A World Tree}
+
+\begin{frame}{Countries and States as a Tree}
+\centering
+\begin{tikzpicture}[
+  c/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=2pt, font=\scriptsize, align=center, minimum height=0.55cm, inner sep=3pt},
+  lf/.style={c, draw=KAred, fill=KAred!8}]
+\node[c] (w) at (5.5,0) {World};
+\node[c] (as) at (2.3,-0.95) {Asia}; \node[c] (eu) at (7.3,-0.95) {Europe}; \node[c] (po) at (10.6,-0.95) {Polar};
+\node[c] (wa) at (2.3,-1.9) {Western Asia}; \node[c] (we) at (6.2,-1.9) {Western Europe}; \node[c] (se) at (8.6,-1.9) {Southern Europe}; \node[c] (ot) at (10.9,-1.9) {Other};
+\node[c] (sa) at (0.9,-2.95) {194\\Saudi Arabia}; \node[c] (ba) at (3.7,-2.95) {18\\Bahrain}; \node[c] (mo) at (6.2,-2.95) {145\\Monaco}; \node[lf] (gi) at (8.6,-2.95) {84\\Gibraltar}; \node[lf] (an) at (10.9,-2.95) {9\\Antarctica};
+\node[lf] (s1) at (0.9,-4.05) {13 states}; \node[lf] (s2) at (3.7,-4.05) {5 states}; \node[lf] (s3) at (6.2,-4.05) {3 states};
+\foreach \p/\q in {w/as,w/eu,w/po,as/wa,eu/we,eu/se,po/ot,wa/sa,wa/ba,we/mo,se/gi,ot/an,sa/s1,ba/s2,mo/s3} {\draw[thick, black!60] (\p) -- (\q);}
+\foreach \d/\y in {0/0,1/-0.95,2/-1.9,3/-2.95,4/-4.05} {\node[note] at (-1.0,\y) {depth \d};}
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item The levels are region, subregion, country and state. The full data have 250 countries and 5,077 states.
+\item A country without states is a leaf itself. So the leaves lie at \textbf{different} depths, 3 and 4.
+\end{itemize}
+\src{Part of the data by CountryStateCity, version 1, ODbL and DbCL. Red: leaves. The boxes of states are drawn together.}
+\end{frame}
+
+\begin{frame}[fragile]{Building the Tree from Two Files}
+\begin{lstlisting}[style=py]
+import csv
+
+def read(name):
+    with open(name, encoding="utf-8-sig", newline="") as file:
+        return list(csv.DictReader(file))
+
+world, country_node = {}, {}
+for row in read("countries.csv"):
+    region = world.setdefault(row["region"] or "Other", {})
+    subregion = region.setdefault(row["subregion"] or "Other", {})
+    subregion[int(row["id"])] = country_node[int(row["id"])] = {}
+for row in read("states.csv"):
+    country_node[int(row["country_id"])][int(row["id"])] = {}
+
+print(len(country_node))        # 250
+print(len(country_node[194]))   # 13
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item \texttt{country\_node} leads to the \textbf{same} dictionaries. A state added through it is also in \texttt{world}.
+\item The keys are \textbf{numbers}. With names as keys, 12 states would be lost, because a name can occur twice in one country.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Recursion and Stack Give the Same Answer}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def paths_recursive(node, path=()):
+    if not node:
+        return [path]
+    result = []
+    for key, child in node.items():
+        result.extend(
+            paths_recursive(child, path + (key,)))
+    return result
+
+def paths_stack(root):
+    result, pending = [], [(root, ())]
+    while pending:
+        node, path = pending.pop()
+        if not node:
+            result.append(path)
+        for key in reversed(list(node)):
+            longer = path + (key,)
+            pending.append((node[key], longer))
+    return result
+
+paths = paths_recursive(world)
+print(len(paths))                    # 5125
+print(paths == paths_stack(world))   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Both functions deliver the same 5,125 paths, in the same order.
+\item The recursion never has more than five frames of this function, one for each level. The limit of Python is far away.
+\item Here the recursive version is the better choice: it is shorter, and the depth is fixed by the meaning of the data.
+\item Equal results of two traversals show that the \textbf{traversals} agree. They do not show that the tree was built correctly.
+\item For this, we need an independent check against the files.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Checking the Total}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+by_depth = {}
+for path in paths:
+    d = len(path)
+    by_depth[d] = by_depth.get(d, 0) + 1
+print(by_depth)   # {4: 5077, 3: 48}
+
+saudi = [p for p in paths if p[2] == 194]
+print(len(saudi))   # 13
+print(saudi[0][:3])
+# ('Asia', 'Western Asia', 194)
+print(len(read("states.csv")))   # 5077
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Countries & Number & Leaves\\
+\midrule
+with states & 202 & 5,077\\
+without states & 48 & 48\\
+\midrule
+total & 250 & 5,125\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The number of leaves has two parts: the states, and the countries that have none. Each part can be counted in the files without any recursion.
+\item A program that counts only the states forgets 48 countries, among them Gibraltar and Antarctica.
+\item \textbf{A good habit:} predict the total in a second way before you trust the first.
+\item The word ``leaf'' mixes two kinds of things here. State this in the report: 5,125 is not a number of states.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Recursion as a Method}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Place:
+    """A named place with places inside it."""
+
+    def __init__(self, name, parts=None):
+        self.name = name
+        self.parts = list(parts or [])
+
+    def count_leaves(self):
+        if not self.parts:
+            return 1
+        total = 0
+        for part in self.parts:
+            total = total + part.count_leaves()
+        return total
+
+monaco = Place("Monaco", [Place("La Colle"),
+                          Place("La Condamine"),
+                          Place("Moneghetti")])
+europe = Place("Europe",
+               [monaco, Place("Gibraltar")])
+print(monaco.count_leaves())   # 3
+print(europe.count_leaves())   # 4
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An object can contain objects of its own class. The structure of the class is recursive, and so is the method.
+\item Each call has another receiver. In the frame of \texttt{europe}, \texttt{self} is Europe, and in the next frame it is Monaco.
+\item The parent \textbf{asks} its parts and adds the answers. It does not look into them.
+\item The name and the children now stand together. The dictionary stored the children alone, with the name or number as the key of the parent.
+\item \texttt{parts or []} gives each place its own list. A list as the default value would be shared by all places.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Method That Uses a Stack}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Place:
+    def __init__(self, name, parts=None):
+        self.name = name
+        self.parts = list(parts or [])
+
+    def find(self, name):
+        """Return the named place, or None."""
+        pending = [self]
+        while pending:
+            place = pending.pop()
+            if place.name == name:
+                return place
+            pending.extend(place.parts)
+        return None
+
+asia = Place("Asia", [
+    Place("Saudi Arabia", [Place("Riyadh")]),
+    Place("Bahrain")])
+print(asia.find("Riyadh").name)   # Riyadh
+print(asia.find("Monaco"))        # None
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The caller writes \texttt{asia.find("Riyadh")}. Whether the class uses recursion or a stack is not visible from outside.
+\item A search can stop early. In the loop, one \texttt{return} ends everything.
+\item In a recursive search, each waiting frame would have to check the answer of its child and pass it on.
+\item \texttt{None} means ``not found''. The caller must test for it before using the result.
+\item A name may occur more than once. \texttt{find} returns the first match in its own order of visit. For a unique answer, search by number.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Deep Chain Shows the Difference}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def leaves_recursive(node):
+    if not node:
+        return 1
+    return sum(leaves_recursive(child)
+               for child in node.values())
+
+def leaves_stack(root):
+    total, pending = 0, [root]
+    while pending:
+        node = pending.pop()
+        if not node:
+            total = total + 1
+        pending.extend(node.values())
+    return total
+
+chain = {}
+for level in range(20000):
+    chain = {level: chain}
+
+print(leaves_stack(chain))   # 1
+leaves_recursive(chain)
+# RecursionError: maximum recursion depth exceeded
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The chain has 20,000 levels and a single leaf. It is small in memory, and too deep for the recursion.
+\item The stack version holds just \textbf{one} entry at a time here. Each node has a single child.
+\item Real data can look like this: a long thread of replies, a version history, or folders inside folders.
+\item \textbf{Ask about the depth.} Is it bounded by the meaning of the data, as with regions and countries, or can a user make it arbitrarily large?
+\item If outsiders supply the data, an unbounded recursion is also a risk for the reliability of a service.
+\end{itemize}
+\end{columns}
+\end{frame}

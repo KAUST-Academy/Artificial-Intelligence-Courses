@@ -1,0 +1,236 @@
+\section{A Family of Energy Assets}
+
+\begin{frame}{The Plan}
+\centering
+\begin{tikzpicture}[
+  cl/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, align=left, font=\ttfamily\small, text width=4.1cm, inner sep=5pt},
+  ab/.style={cl, draw=KAred, fill=KAred!7}]
+\node[ab] (e) at (3.0,2.1) {\textbf{EnergyAsset} \textrm{\textit{abstract}}\\ \scriptsize name, capacity\_mw\\ \scriptsize estimated\_annual\_gwh() \textrm{\textit{abstract}}};
+\node[cl] (s) at (0.4,0) {\textbf{SolarPlant}\\ \scriptsize sun\_hours\\ \scriptsize estimated\_annual\_gwh()}; \node[cl] (t) at (5.6,-0.15) {\textbf{ThermalPlant}\\ \scriptsize load\_factor, output\_mw\\ \scriptsize estimated\_annual\_gwh()\\ \scriptsize set\_output()};
+\node[ab, text width=2.6cm] (d) at (10.6,2.1) {\textbf{Dispatchable}\\ \scriptsize \textrm{\textit{protocol}}\\ \scriptsize set\_output(mw)};
+\draw[ref] (s.north) -- (e.south west); \draw[ref] (t.north) -- (e.south east); \draw[newref, densely dashed] (t.north east) -- node[note, below right, text=KAred, pos=0.45] {fits} (d.south);
+\end{tikzpicture}
+\vspace{0.1em}
+\begin{itemize}\small\setlength\itemsep{0.15em}
+\item The abstract class holds what all assets \textbf{share}: a name, a positive capacity, and the promise of an energy. Each subclass adds its own data and its own formula.
+\item The protocol describes an additional ability that only some assets have.
+\item \texttt{InvalidRecordError} reports each broken rule.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Abstract Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from abc import ABC, abstractmethod
+
+class InvalidRecordError(ValueError):
+    """A plant record breaks a rule."""
+
+class EnergyAsset(ABC):
+    def __init__(self, name, capacity_mw):
+        mw = float(capacity_mw)
+        if not 0 < mw < float("inf"):
+            raise InvalidRecordError(
+                f"{name}: bad capacity {mw}")
+        self.name, self._capacity_mw = name, mw
+
+    @property
+    def capacity_mw(self):
+        return self._capacity_mw
+
+    @abstractmethod
+    def estimated_annual_gwh(self):
+        """Estimate for a year, in GWh."""
+
+    def __str__(self):
+        gwh = self.estimated_annual_gwh()
+        return f"{self.name}: {gwh:.1f} GWh"
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An abstract class may have a constructor, properties and ordinary methods. Only the energy is left open.
+\item The invariant of the capacity is established here. It holds in \textbf{every} subclass, as long as the subclass calls \texttt{super().\_\_init\_\_}.
+\item The capacity is a read-only property, so a subclass cannot change it by accident.
+\item \texttt{\_\_str\_\_} calls a method that does not exist yet. When it runs, \texttt{self} is a concrete object, and Python finds the method there.
+\item The docstring of the abstract method fixes the unit for all.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Concrete Classes}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class SolarPlant(EnergyAsset):
+    def __init__(self, name, mw, sun_hours):
+        super().__init__(name, mw)
+        if not 0 < sun_hours <= 24:
+            raise InvalidRecordError("bad sun")
+        self.sun_hours = sun_hours
+
+    def estimated_annual_gwh(self):
+        hours = self.sun_hours * 365
+        return self.capacity_mw * hours / 1000
+class ThermalPlant(EnergyAsset):
+    def __init__(self, name, mw, load_factor):
+        super().__init__(name, mw)
+        if not 0 <= load_factor <= 1:
+            raise InvalidRecordError("bad load")
+        self.load_factor = load_factor
+    def estimated_annual_gwh(self):
+        most = self.capacity_mw * 8.76
+        return most * self.load_factor
+
+print(SolarPlant("Layla", 10.0, 4.5))
+# Layla: 16.4 GWh
+print(ThermalPlant("GHAZLAN", 4256.0, 0.7))
+# GHAZLAN: 26097.8 GWh
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Each class checks only its \textbf{own} new value. The base class has already checked the capacity.
+\item \textbf{Sun hours} are equivalent hours per day at full power. Morning and evening light is converted into fewer full hours.
+\item The \textbf{load factor} is the share of the largest possible energy. A year has $8760$ hours, so 1 MW gives at most $8.76$ GWh.
+\item The two formulas have different inputs and the same result type and unit. This is what the contract demands.
+\item \texttt{print} uses \texttt{\_\_str\_\_} from the base class, for both.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Comparing with the Database}
+\begin{columns}[T,onlytextwidth]
+\column{0.54\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Plant & MW & Input & Ours & Database\\
+ & & & GWh & GWh\\
+\midrule
+Layla & 10 & 4.5 h & 16.4 & 16.5\\
+GHAZLAN & 4,256 & 0.70 & 26,098 & 26,070\\
+SHAIBA (SEC) & 6,794 & 0.30 & 17,855 & 18,287\\
+\bottomrule
+\end{tabular}}
+\src{Capacities and estimates for 2017 from the Global Power Plant Database, version 1.3.0, CC BY 4.0. The inputs are rounded values, chosen by us.}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The last column is an \textbf{estimate} by the publishers, and no measured value. For all 31 Saudi gas plants, they use the same share of 0.699, and for all 53 oil plants 0.307.
+\item We chose the inputs so that they fit these estimates. So the good agreement proves only that the units are right. It does not prove that the formula predicts well.
+\item SHAIBA is larger than GHAZLAN, and it delivers less energy per year. Capacity alone does not tell the energy.
+\item \textbf{Say where each number comes from:} measured, estimated or assumed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Caller Knows Only the Contract}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def total_gwh(assets):
+    total = 0.0
+    for asset in assets:
+        if not isinstance(asset, EnergyAsset):
+            raise TypeError(f"no asset: {asset!r}")
+        total = total + asset.estimated_annual_gwh()
+    return total
+
+class HydroPlant(EnergyAsset):
+    """Added later, in another file."""
+
+    def estimated_annual_gwh(self):
+        return self.capacity_mw * 8.76 * 0.4
+
+assets = [SolarPlant("Layla", 10.0, 4.5),
+          ThermalPlant("GHAZLAN", 4256.0, 0.7),
+          HydroPlant("Small dam", 15.0)]
+print(round(total_gwh(assets), 1))   # 26166.8
+total_gwh([7])
+# TypeError: no asset: 7
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The function has no branch for any fuel. Each object brings its own formula.
+\item \texttt{HydroPlant} was added without a change in \texttt{total\_gwh}. Code that is \textbf{open for new kinds} and closed for changes is a main goal of this style.
+\item The dam and its factor 0.4 are invented for the example.
+\item One \texttt{isinstance} against the \textbf{abstract} class checks the entrance. This is fine.
+\item A chain of \texttt{isinstance} tests against the concrete classes would bring back the old problem.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Only Some Plants Can Be Controlled}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from typing import Protocol, runtime_checkable
+
+@runtime_checkable
+class Dispatchable(Protocol):
+    def set_output(self, mw: float) -> None:
+        """Set the output in MW."""
+
+class SteeredPlant(ThermalPlant):
+    output_mw = 0.0
+
+    def set_output(self, mw: float) -> None:
+        if not 0 <= mw <= self.capacity_mw:
+            raise InvalidRecordError(f"{mw} MW")
+        self.output_mw = mw
+
+fleet = [SolarPlant("Layla", 10.0, 4.5),
+         SteeredPlant("GHAZLAN", 4256.0, 0.7)]
+for asset in fleet:
+    if isinstance(asset, Dispatchable):
+        asset.set_output(2000.0)
+        print(asset.name, asset.output_mw)
+# GHAZLAN 2000.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The program asks for an \textbf{ability}, and not for a kind of plant. A battery with \texttt{set\_output} would also be included.
+\item The listing extends \texttt{ThermalPlant} only to save space. In the full program, \texttt{set\_output} stands in \texttt{ThermalPlant} itself.
+\item Should \texttt{set\_output} be a part of \texttt{EnergyAsset}? No. A solar plant would have to write a method that only raises an error. This would break the promise of the base class.
+\item \texttt{output\_mw = 0.0} is a class attribute. It serves as the start value until the first assignment.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From a Row to the Right Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+KINDS = {"Solar": (SolarPlant, 4.5),
+         "Gas": (ThermalPlant, 0.7),
+         "Oil": (ThermalPlant, 0.3)}
+
+def make_asset(row):
+    """Return the right asset for a row."""
+    fuel = row["primary_fuel"]
+    if fuel not in KINDS:
+        raise InvalidRecordError(f"unknown {fuel}")
+    cls, factor = KINDS[fuel]
+    return cls(row["name"], row["capacity_mw"],
+               factor)
+
+row = {"name": "GHAZLAN", "capacity_mw": "4256.0",
+       "primary_fuel": "Gas"}
+asset = make_asset(row)
+print(type(asset).__name__)   # ThermalPlant
+print(asset)   # GHAZLAN: 26097.8 GWh
+row["primary_fuel"] = "Waste"
+make_asset(row)
+# InvalidRecordError: unknown Waste
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item At one place, the program must decide which class fits. A function that makes this decision is called a \textbf{factory}.
+\item The decision is a dictionary from the fuel to the class and its assumed factor. A new fuel is a new line.
+\item Classes are objects, so they can be values in a dictionary. \texttt{cls(...)} makes an object of the chosen class.
+\item Gas and oil use the same class with different numbers. Not every fuel needs a class of its own.
+\item An unknown fuel is an error with a clear name. A silent default would hide it.
+\end{itemize}
+\end{columns}
+\end{frame}

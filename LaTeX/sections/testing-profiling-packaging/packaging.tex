@@ -1,0 +1,236 @@
+\section{Building a Package}
+
+\begin{frame}{The Files of a Project}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\centering
+\begin{tikzpicture}[
+  fd/.style={font=\ttfamily\small, anchor=west, text=KAUSTblue}, fi/.style={font=\ttfamily\small, anchor=west}, ln/.style={black!50, semithick}]
+\node[fd] at (0,0) {gridkit-project/};
+\foreach \y/\s/\t in {-0.55/fi/pyproject.toml,-1.1/fi/README.md,-1.65/fd/{src/},-3.85/fd/{tests/}} {\node[\s] at (0.75,\y) {\t}; \draw[ln] (0.35,\y) -- (0.75,\y);}
+\draw[ln] (0.35,-0.25) -- (0.35,-3.85);
+\node[fd] at (1.5,-2.2) {gridkit/}; \draw[ln] (1.1,-1.9) -- (1.1,-2.2) -- (1.5,-2.2);
+\foreach \y/\t in {-2.75/\_\_init\_\_.py,-3.3/geo.py} {\node[fi] at (2.25,\y) {\t}; \draw[ln] (1.85,\y) -- (2.25,\y);} \draw[ln] (1.85,-2.45) -- (1.85,-3.3);
+\node[fi] at (1.5,-4.4) {test\_geo.py}; \draw[ln] (1.1,-4.1) -- (1.1,-4.4) -- (1.5,-4.4);
+\draw[KAred, thick, rounded corners=3pt] (1.4,-3.57) rectangle (4.5,-1.95); \node[note, text=KAred, anchor=west, align=left] at (4.6,-2.75) {goes into\\the wheel};
+\end{tikzpicture}
+\column{0.5\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{module} is a file with Python code. A \textbf{package} is a folder of modules, usually with a file \texttt{\_\_init\_\_.py}.
+\item \texttt{src/gridkit} holds the code that others will import. \texttt{\_\_init\_\_.py} may be empty.
+\item \texttt{tests} stands beside it. Users of the library do not need the tests.
+\item \texttt{pyproject.toml} describes the project: its name, its version, and how to build it.
+\item The function from the script is now imported with\\ \texttt{from gridkit.geo import distance\_km}, in any other program or in a test.
+\item Everything that stands at the top level of a module runs at the import. So a library module defines things, and does nothing else.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Why the src Folder}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.4cm}L{4.6cm}L{4.7cm}@{}}
+\toprule
+ & Package beside the tests & Package in \texttt{src}\\
+\midrule
+in the project folder & \texttt{import gridkit} works always & works only if installed\\
+what the tests use & perhaps the local files & the installed package\\
+file missing in the package & not noticed & the tests fail\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item When you start Python in a folder, this folder is often on the search path. So a package that lies there is found, also if it was never installed.
+\item So the program works for you, and it may fail for everybody who installs it. With \texttt{src}, the project must be installed before the tests can import it. So the tests see the same as the users.
+\item \textbf{During development,} \texttt{python -m pip install -e .} makes an \textbf{editable} installation. Python then uses the files in \texttt{src} directly, and a change is effective at the next start.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Project File}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{pyproject.toml}
+\begin{lstlisting}[style=py,language={}]
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gridkit"
+version = "0.1.0"
+description = "Small tools for power plant data"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The format is TOML: sections in square brackets, and in them names with values.
+\item \texttt{[build-system]} names the tool that builds the package. This tool is called the \textbf{backend}.
+\item \texttt{[project]} is the same for all backends. \texttt{dependencies} lists the libraries that the package needs. Here it needs none.
+\item \texttt{test} is an optional group. \texttt{pip install "gridkit[test]"} also installs \texttt{pytest}.
+\item \texttt{[tool.setuptools...]} belongs to this backend only. It says where the packages are.
+\item The file can be read by Python itself, with the module \texttt{tomllib}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Documentation That Travels with the Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def distance_km(lat1: float, lon1: float,
+                lat2: float, lon2: float) -> float:
+    """Return the great-circle distance in km.
+
+    All four angles are in degrees. The Earth is
+    treated as a sphere with a radius of 6371 km.
+
+    Raises ValueError if a latitude is outside
+    the range from -90 to 90.
+    """
+
+print(distance_km.__doc__.splitlines()[0])
+# Return the great-circle distance in km.
+print(distance_km.__annotations__["return"])
+# <class 'float'>
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{docstring} says what the function does, in which units, and which errors it raises. \texttt{help(distance\_km)} shows it.
+\item \textbf{Type hints} say what goes in and what comes out. Editors use them for suggestions, and type checkers find contradictions.
+\item The hint \texttt{float} cannot say ``degrees''. The unit must stand in the docstring.
+\item Write what the user must know, and not how the code works. Comments inside the function are for the next programmer.
+\item The assumption of a sphere is a limit of the result. So it belongs there, too.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Building a Wheel}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\textbf{The usual command}
+\begin{lstlisting}[style=py,language={}]
+python -m build --wheel
+\end{lstlisting}
+\textbf{The backend called directly}
+\begin{lstlisting}[style=py]
+from setuptools import build_meta
+print(build_meta.build_wheel("dist"))
+# gridkit-0.1.0-py3-none-any.whl
+\end{lstlisting}
+\textbf{What is inside}
+\begin{lstlisting}[style=py]
+import zipfile
+name = "dist/gridkit-0.1.0-py3-none-any.whl"
+with zipfile.ZipFile(name) as wheel:
+    for file in wheel.namelist()[:4]:
+        print(file)
+# gridkit/__init__.py
+# gridkit/geo.py
+# gridkit-0.1.0.dist-info/METADATA
+# gridkit-0.1.0.dist-info/WHEEL
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{wheel} is the finished package in one file. It is an ordinary ZIP archive, and \texttt{pip} only has to unpack it.
+\item The name has a fixed form: name, version, and three tags. \texttt{py3-none-any} means: Python 3, no special interface, any computer.
+\item The tool \texttt{build} is installed separately. It reads \texttt{pyproject.toml} and calls the backend.
+\item \textbf{Look into the archive.} The tests are not there, and \texttt{geo.py} is. A forgotten file is found here, and not by the first user.
+\item \texttt{METADATA} contains the name, the version and the dependencies.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Testing What You Deliver}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import sys
+
+name = "dist/gridkit-0.1.0-py3-none-any.whl"
+sys.path.insert(0, name)
+
+import gridkit.geo as geo
+
+print("whl" in geo.__file__)   # True
+km = geo.distance_km(24.7136, 46.6753,
+                     21.4858, 39.1925)
+print(round(km, 1))   # 845.1
+\end{lstlisting}
+\textbf{In a new environment}
+\begin{lstlisting}[style=py,language={}]
+cd dist
+python -m pip install gridkit-0.1.0-py3-none-any.whl
+cd ..
+python -m pytest tests
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Python can import pure Python code directly from the archive. This is a quick check without an installation.
+\item \texttt{\_\_file\_\_} proves that the module really comes from the wheel, and not from the folder \texttt{src}.
+\item The full test is a \textbf{new} environment: install the wheel, and run the tests against it.
+\item Now all parts work together. The environment isolates, the wheel delivers, and the tests decide.
+\item The distance is the same as in the source: the package contains the repaired function.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Version Numbers Carry a Message}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}
+\foreach \x/\n/\t/\d in {0/2/major/{incompatible\\change},2.1/4/minor/{new function,\\old code works},4.2/1/patch/{fault\\repaired}} {
+  \node[font=\Huge\bfseries, text=KAUSTblue] at (\x,1.4) {\n}; \node[font=\small\bfseries] at (\x,0.55) {\t}; \node[note] at (\x,-0.1) {\d};}
+\node[font=\Huge] at (1.05,1.25) {.}; \node[font=\Huge] at (3.15,1.25) {.};
+\end{tikzpicture}
+\vspace{0.5em}
+
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{4.0cm}l@{}}
+\toprule
+Change in \texttt{gridkit 1.2.0} & Next version\\
+\midrule
+radians repaired & 1.2.1\\
+new function \texttt{nearest} & 1.3.0\\
+arguments in another order & 2.0.0\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This scheme is called \textbf{semantic versioning}. Users see from the number whether an update is dangerous.
+\item It explains ranges such as \texttt{>=2.0,<3}: new functions are welcome, and incompatible changes are not.
+\item Versions that start with 0 promise nothing yet. Each of them may change everything.
+\item \textbf{Never deliver two different files with the same version.} Nobody could say later which of them was used.
+\item A short list of changes for each version helps more than the number alone.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{4.7cm}L{4.1cm}L{4.2cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+expected value copied from the output & the test confirms the fault & take it from another source\\
+exact comparison of floats & fails without a reason & \texttt{pytest.approx}\\
+test that depends on another test & fails alone or in another order & fixtures with fresh data\\
+several repairs at the same time & the cause stays unknown & one change, one check\\
+optimising without a profile & work at the wrong place & \texttt{cProfile} first\\
+\texttt{assert} on a measured time & fails on another computer & count calls\\
+library installed elsewhere & \texttt{ModuleNotFoundError} & \texttt{python -m pip}\\
+wheel never opened & a file is missing & list it, and test it\\
+\bottomrule
+\end{tabular}}
+\end{frame}

@@ -1,0 +1,200 @@
+\section{Separating the Domain from Files}
+
+\begin{frame}[fragile]{One Function That Does Everything}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+def solar_report():
+    solar = total = 0
+    with open("saudi_plants.csv",
+              encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            mw = float(row["capacity_mw"])
+            total = total + mw
+            if row["primary_fuel"] == "Solar":
+                solar = solar + mw
+    print(f"Solar: {100 * solar / total:.2f} %")
+
+solar_report()   # Solar: 0.27 %
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The function is correct and short. For a single use, it is fine.
+\item \textbf{It cannot be tested} without a file at the right place.
+\item \textbf{It cannot be reused.} The result is printed, so no other code can calculate with it.
+\item \textbf{It cannot be extended} without a copy: a second fuel, a JSON file or a chart each need a new version.
+\item Three concerns are mixed: the \textbf{format} of the file, the \textbf{meaning} of the data, and the \textbf{presentation}.
+\item Inside an f-string, \texttt{:.2f} asks for two decimals.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Three Layers}
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=1.25cm, text width=3.1cm},
+  io/.style={bx, draw=black!60, fill=black!5}]
+\node[io] (i) at (0,0) {\textbf{Input}\\ \texttt{PlantLoader}\\ text to objects};
+\node[bx] (d) at (4.6,0) {\textbf{Domain model}\\ \texttt{PowerPlant}\\ \texttt{CountryGrid}};
+\node[io] (o) at (9.2,0) {\textbf{Output}\\ report, chart, file\\ objects to text};
+\draw[ref] (i) -- node[note, above] {uses} (d); \draw[ref] (o) -- node[note, above] {uses} (d);
+\node[note] (f) at (0,-1.55) {CSV, JSON, a database}; \draw[oldref, black!60] (f) -- (i);
+\node[note] at (4.6,-1.55) {no file, no \texttt{print}, no column names};
+\node[note] (s) at (9.2,-1.55) {screen, web page}; \draw[oldref, black!60] (o) -- (s);
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The \textbf{domain model} contains the things and the rules of the subject. Its classes would make sense without computers: plants, capacities, shares.
+\item Input and output know the domain. \textbf{The domain knows neither of them.}
+\item Formats change often and for outside reasons. The meaning of a capacity hardly ever changes. The division keeps the frequent changes away from the stable part.
+\item \textbf{A test for the division:} can the data come from a JSON file without a change in \texttt{CountryGrid}?
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Domain Model}
+\begin{columns}[T,onlytextwidth]
+\column{0.51\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw, fuel):
+        if capacity_mw <= 0:
+            raise ValueError("capacity not positive")
+        self.name = name
+        self.capacity_mw = capacity_mw
+        self.fuel = fuel
+
+class CountryGrid:
+    def __init__(self, code):
+        self.code = code
+        self.plants = {}
+
+    def add(self, plant):
+        if plant.name in self.plants:
+            raise ValueError(f"{plant.name} exists")
+        self.plants[plant.name] = plant
+
+    def total_mw(self, fuel=None):
+        total = 0
+        for plant in self.plants.values():
+            if fuel is None or plant.fuel == fuel:
+                total = total + plant.capacity_mw
+        return total
+\end{lstlisting}
+\column{0.45\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The names are those of the cards. The year and the age are left out to save space.
+\item The grid keeps its plants in a dictionary with the name as key. This makes the test for a second plant of the same name simple.
+\item Nobody outside needs to know this decision. A caller uses \texttt{add} and \texttt{total\_mw}.
+\item \texttt{total\_mw("Solar")} counts one fuel, and \texttt{total\_mw()} counts all.
+\item There is no \texttt{open}, no \texttt{csv} and no \texttt{print} in this code.
+\item In the full database, a name can occur twice in one country. Its column \texttt{gppd\_idnr} is the safe key.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Domain Can Be Tested Without a File}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+grid = CountryGrid("SAU")
+grid.add(PowerPlant("GHAZLAN", 4256.0, "Gas"))
+grid.add(PowerPlant("Layla", 10.0, "Solar"))
+
+assert grid.total_mw() == 4266.0
+assert grid.total_mw("Solar") == 10.0
+assert grid.total_mw("Coal") == 0
+
+try:
+    grid.add(PowerPlant("Layla", 12.0, "Solar"))
+except ValueError as error:
+    print("refused:", error)
+# refused: Layla exists
+print(grid.total_mw())   # 4266.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two plants made by hand are enough. The expected result can be calculated in the head.
+\item \texttt{assert} stops the program with an \texttt{AssertionError} if the condition is false. If it is true, nothing happens.
+\item The test covers the normal case, the empty case and the error case. After the refused plant, the total is unchanged.
+\item If this test passes and the report is still wrong, the mistake lies in the loader or in the output. The search becomes short.
+\item An \texttt{assert} checks the work of the programmer. For wrong \textbf{data}, use \texttt{raise}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Loader}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+class PlantLoader:
+    def __init__(self, path):
+        self.path = path
+        self.problems = []
+
+    def parse_row(self, row):
+        return PowerPlant(row["name"],
+                          float(row["capacity_mw"]),
+                          row["primary_fuel"])
+
+    def load(self, code):
+        grid = CountryGrid(code)
+        with open(self.path, encoding="utf-8",
+                  newline="") as file:
+            rows = csv.DictReader(file)
+            for line, row in enumerate(rows, 2):
+                try:
+                    grid.add(self.parse_row(row))
+                except ValueError as error:
+                    self.problems.append(
+                        f"line {line}: {error}")
+        return grid
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Only this class knows the path, the column names and the word CSV.
+\item \texttt{parse\_row} turns text into an object. It can be tested with one small dictionary.
+\item \texttt{load} catches every \texttt{ValueError}, whether it comes from \texttt{float}, from the plant or from the grid. It adds the line, which only the loader knows.
+\item A missing file or a missing column is not caught. The program should stop then.
+\item A JSON version would be another loader with the same method \texttt{load}. The domain stays as it is.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Main Program Connects the Parts}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def report(grid, fuels):
+    """Return the report as one string."""
+    total = grid.total_mw()
+    lines = [f"{grid.code}: {total:.0f} MW"]
+    for fuel in fuels:
+        share = 100 * grid.total_mw(fuel) / total
+        lines.append(f"{fuel}: {share:.2f} %")
+    return "\n".join(lines)
+
+loader = PlantLoader("saudi_plants.csv")
+grid = loader.load("SAU")
+print("problems:", len(loader.problems))
+# problems: 0
+print(report(grid, ["Oil", "Gas", "Solar"]))
+# SAU: 11080 MW
+# Oil: 61.32 %
+# Gas: 38.41 %
+# Solar: 0.27 %
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The last four statements read like the scenario: load, ask, print.
+\item \texttt{report} is a function. It has nothing to remember between two calls, so a class would add nothing.
+\item It \textbf{returns} the text. The caller can print it, save it or compare it in a test.
+\item The number of problems comes first. A reader can judge whether the total is complete.
+\item \textbf{Check.} $6794 + 4256 + 30 = 11080$, and $61.32 + 38.41 + 0.27 = 100$.
+\item An empty grid would divide by zero. What should the report say then? This is a question for the cards.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,222 @@
+\section{Names and Binding}
+
+\begin{frame}[fragile]{An Assignment Binds a Name to an Object}
+\begin{columns}[T,onlytextwidth]
+\column{0.45\textwidth}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}
+\node[nm] (c) at (0,0.5) {capacity}; \node[nm] (d) at (0,-0.5) {backup};
+\node[ob] (o) at (3.2,0) {\ty{int}\\1000};
+\draw[ref] (c) -- (o); \draw[ref] (d) -- (o);
+\node[note] at (0,-1.2) {names}; \node[note] at (3.2,-1.2) {objects};
+\end{tikzpicture}
+\begin{lstlisting}[style=py]
+capacity = 1000
+backup = capacity
+print(backup)             # 1000
+print(backup is capacity) # True
+\end{lstlisting}
+\column{0.51\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A variable is often described as a box that contains a value. In Python this picture leads to wrong predictions.
+\item Better: an object exists in memory, and a \textbf{name} is a label that refers to it. The arrow is called a \textbf{reference}.
+\item \texttt{capacity = 1000} \textbf{binds} the name to the object.
+\item \texttt{backup = capacity} binds a second name to the \textbf{same} object. No number is copied.
+\item One object can have many names. A name refers to exactly one object at any moment.
+\item \texttt{x is y} is \texttt{True} when both names refer to the same object.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Two Steps of an Assignment}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{\texttt{name = expression}}
+\begin{enumerate}\setlength\itemsep{0.5em}
+\item Evaluate the expression on the right. The result is an object, either a new one or an existing one.
+\item Bind the name on the left to this object. If the name was bound before, its old reference is dropped.
+\end{enumerate}
+\vspace{0.4em}
+\textbf{Consequences}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The right side is finished before the name changes. This is why \texttt{a = a + 1} makes sense.
+\item The sign \texttt{=} is not an equation. Read it as ``refers to, from now on''.
+\item An assignment changes an arrow. It never changes the object at the end of the old arrow.
+\end{itemize}
+\column{0.46\textwidth}
+\centering
+\vspace{0.4em}
+\begin{tikzpicture}[stp/.style={draw=KAUSTblue, fill=KAUSTblue!6, rounded corners=3pt, align=center, font=\small, text width=4.6cm, inner sep=5pt}]
+\node[stp] (s0) at (0,0) {\texttt{a = a + 1}};
+\node[stp] (s1) at (0,-1.35) {\textbf{1. evaluate} \texttt{a + 1}\\ \texttt{a} refers to 1000, so the result is a new object, 1001};
+\node[stp] (s2) at (0,-3.1) {\textbf{2. bind} \texttt{a}\\ \texttt{a} now refers to 1001};
+\draw[ref] (s0) -- (s1); \draw[ref] (s1) -- (s2);
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Tracing Three Assignments}
+\centering
+\vspace{0.1em}
+\begin{tikzpicture}
+\node[note, font=\ttfamily\small] at (1.1,1.5) {a = 1000};
+\node[nm] (a1) at (0,0.5) {a}; \node[ob] (o1) at (2.2,0.5) {\ty{int}\\1000};
+\draw[newref] (a1) -- (o1);
+\begin{scope}[xshift=4.9cm]
+\node[note, font=\ttfamily\small] at (1.1,1.5) {b = a};
+\node[nm] (a2) at (0,0.5) {a}; \node[nm] (b2) at (0,-0.5) {b}; \node[ob] (o2) at (2.2,0.5) {\ty{int}\\1000};
+\draw[ref] (a2) -- (o2); \draw[newref] (b2) -- (o2);
+\end{scope}
+\begin{scope}[xshift=9.8cm]
+\node[note, font=\ttfamily\small] at (1.1,1.5) {a = a + 1};
+\node[nm] (a3) at (0,0.5) {a}; \node[nm] (b3) at (0,-0.5) {b};
+\node[ob] (n3) at (2.2,0.5) {\ty{int}\\1001}; \node[ob] (o3) at (2.2,-0.65) {\ty{int}\\1000};
+\draw[newref] (a3) -- (n3); \draw[ref] (b3) -- (o3);
+\end{scope}
+\end{tikzpicture}
+\begin{columns}[T,onlytextwidth]
+\column{0.36\textwidth}
+\begin{lstlisting}[style=py]
+a = 1000
+b = a
+a = a + 1
+print(a)   # 1001
+print(b)   # 1000
+\end{lstlisting}
+\column{0.6\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item The red arrow is the one that the statement changes.
+\item \texttt{b = a} copies the arrow. It sets up no lasting link between the two names.
+\item \texttt{a = a + 1} makes a new object and moves the arrow of \texttt{a}. Nobody touched the arrow of \texttt{b}.
+\item Rebinding one name never changes what another name refers to.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Same Trace with Strings}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\centering
+\vspace{0.3em}
+\begin{tikzpicture}
+\node[nm] (s1) at (0,0.6) {s1}; \node[nm] (s2) at (0,-0.6) {s2};
+\node[ob, minimum width=2.5cm] (n) at (3,0.6) {\ty{str}\\"SAU-90"}; \node[ob, minimum width=2.5cm] (o) at (3,-0.6) {\ty{str}\\"SAU"};
+\draw[newref] (s1) -- (n); \draw[ref] (s2) -- (o);
+\end{tikzpicture}
+\begin{lstlisting}[style=py]
+s1 = "SAU"
+s2 = s1
+s1 = s1 + "-90"
+print(s1)   # SAU-90
+print(s2)   # SAU
+
+s2.lower()
+print(s2)   # SAU
+s2 = s2.lower()
+print(s2)   # sau
+\end{lstlisting}
+\column{0.49\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{s1 + "-90"} creates a new string. The old string still exists, because \texttt{s2} refers to it.
+\item Objects of type \texttt{int}, \texttt{float}, \texttt{bool} and \texttt{str} are \textbf{immutable}: their value can never change after they are made.
+\item A method such as \texttt{lower} therefore cannot change the string. It returns a new one.
+\item The line \texttt{s2.lower()} on its own computes a result and throws it away. Beginners often forget the assignment.
+\item Because nothing can change these objects, it is harmless that several names share them.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Exchanging Two Names}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+low, high = 90, 10
+
+low = high       # the first attempt
+high = low
+print(low, high)   # 10 10
+
+low, high = 90, 10
+low, high = high, low
+print(low, high)   # 10 90
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\node[nm] (l) at (0,0.55) {low}; \node[nm] (h) at (0,-0.55) {high};
+\node[ob, minimum width=1.2cm] (x) at (3,0.55) {90}; \node[ob, minimum width=1.2cm] (y) at (3,-0.55) {10};
+\draw[oldref] (l) -- (x); \draw[oldref] (h) -- (y);
+\draw[newref] (l) -- (y); \draw[newref] (h) -- (x);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The first attempt fails. After \texttt{low = high}, no name refers to 90, and the value is lost.
+\item A simultaneous assignment evaluates the \textbf{whole} right side first. Both objects are in hand before any arrow moves.
+\item Then the names are bound from left to right.
+\item The diagram shows the exchange: dashed arrows before, red arrows after. The two number objects stay where they are.
+\item The older solution uses a third name: \texttt{t = low}, \texttt{low = high}, \texttt{high = t}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Call Binds Parameters to Arguments}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def upgrade(mw):
+    mw = mw + 5
+    return mw
+
+capacity = 50
+upgrade(capacity)
+print(capacity)   # 50
+
+capacity = upgrade(capacity)
+print(capacity)   # 55
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\node[nm] (c) at (0,0.55) {capacity}; \node[nm] (m) at (0,-0.55) {mw};
+\node[ob, minimum width=1.2cm] (x) at (3.2,0.55) {50}; \node[ob, minimum width=1.2cm] (y) at (3.2,-0.55) {55};
+\draw[ref] (c) -- (x); \draw[oldref] (m) -- (x); \draw[newref] (m) -- (y);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The call \texttt{upgrade(capacity)} starts with a hidden assignment: \texttt{mw} is bound to the object behind \texttt{capacity}.
+\item Inside, \texttt{mw = mw + 5} rebinds the local name \texttt{mw}. The name \texttt{capacity} is not affected.
+\item The new object leaves the function only through \texttt{return}, and only if the caller binds the result.
+\item A function cannot rebind a name of its caller. This holds for every type of object.
+\end{itemize}
+\vspace{0.3em}
+\takeaway{Calling a function and assigning a name follow the same rule: they bind names to objects.}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When an Object Is No Longer Needed}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+first = "Waad Al Shamal"
+second = first
+del first
+print(second)   # Waad Al Shamal
+print(first)
+# NameError: name 'first' is not defined
+\end{lstlisting}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}
+\node[nm, draw=black!30, fill=black!4, text=black!40] (f) at (0,0.5) {first}; \node[nm] (s) at (0,-0.5) {second};
+\node[ob, minimum width=2.9cm] (o) at (3.6,0) {\ty{str}\\"Waad Al Shamal"};
+\draw[oldref] (f) -- (o); \draw[ref] (s) -- (o);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{del first} removes the \textbf{name}. The object survives as long as something refers to it.
+\item When the last reference is gone, the program can no longer reach the object. Python then frees its memory automatically.
+\item This cleaning up is called \textbf{garbage collection}.
+\item You rarely need \texttt{del}. Names inside a function disappear at the end of the call.
+\item An unexpected \texttt{NameError} usually means a spelling mistake, or a line that runs before the assignment.
+\end{itemize}
+\end{columns}
+\end{frame}

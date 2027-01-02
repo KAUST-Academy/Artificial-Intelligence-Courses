@@ -1,0 +1,106 @@
+\section{Reviewing Generated Code}
+
+\begin{frame}{Turn a suggestion into a testable claim}
+A proposed helper for a plant catalogue promises to convert rows, select stations and compute distances. Treat each promised behaviour as a separate claim.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item State the accepted input, output units and expected failure behaviour.
+\item Read every operation that mutates shared state, discards a record or changes units.
+\item Choose evidence independently of the proposed implementation. A second copy of the same error is a weak check.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Three failures can return ordinary values}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/composition-ai-code-review/defects}
+\\[-0.1em]{\scriptsize Each failure has an observable consequence and a targeted check.\par}
+\end{center}
+A successful run rules out some execution errors. It says little about whether a returned list, count or distance means what the caller expects.
+\end{frame}
+
+\begin{frame}[fragile]{A default list carries state between calls}
+\begin{lstlisting}[style=py]
+def collect(uid, chosen=[]):
+    chosen.append(uid)
+    return chosen
+
+east = collect("East")
+west = collect("West")
+assert east is west
+assert west == ["East", "West"]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The default list was allocated once when Python defined the function.
+\item A single test on an empty runtime passes. Calling twice exposes contamination.
+\item A caller holding the first result also sees the second update.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Test both ownership modes}
+\begin{lstlisting}[style=py]
+def collect(uid, chosen=None):
+    if chosen is None:
+        chosen = []
+    chosen.append(uid)
+    return chosen
+
+first = collect("East")
+second = collect("West")
+assert first == ["East"] and second == ["West"]
+supplied = []
+assert collect("East", supplied) is supplied
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Omitting the argument requests a fresh list. Passing an empty list requests that specific list.
+\item A truth test such as \texttt{if not chosen} would confuse those requests.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A broad handler hides two different problems}
+\begin{lstlisting}[style=py]
+def total(rows):
+    result = 0
+    for row in rows:
+        try:
+            result += float(row["capacity_mw"])
+        except Exception:
+            pass
+    return result
+
+sample = [{"capacity_mw": "80"}, {"capacity_mw": "bad"}, {"mw": "60"}]
+assert total(sample) == 80
+\end{lstlisting}
+One row has invalid text and one has the wrong heading. Returning the surviving value hides both failures and the missing capacity.
+\end{frame}
+
+\begin{frame}[fragile]{Make rejected rows visible}
+\begin{lstlisting}[style=py]
+import math
+
+def parse(rows):
+    accepted, rejected = [], []
+    for line, row in enumerate(rows, start=2):
+        try:
+            value = float(row["capacity_mw"])
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError("capacity outside range")
+        except (KeyError, ValueError) as error:
+            rejected.append((line, str(error)))
+        else:
+            accepted.append(value)
+    return accepted, rejected
+\end{lstlisting}
+The contract accepts dictionaries of strings. Unexpected failures still propagate. A caller can stop on any rejection or label a partial report.
+\end{frame}
+
+\begin{frame}[fragile]{Check the accounting independently}
+\begin{lstlisting}[style=py]
+good, rejected = parse(sample)
+assert good == [80.0]
+assert [line for line, message in rejected] == [3, 4]
+assert len(good) + len(rejected) == len(sample)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Checking row counts catches unexplained losses. Checking line numbers ties the rejections to specific records.
+\item A correct count cannot prove the field values are correct. Include positive examples and boundary values too.
+\end{itemize}
+\end{frame}

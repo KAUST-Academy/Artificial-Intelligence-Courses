@@ -1,0 +1,129 @@
+\section{A History of Snapshots}
+
+\begin{frame}{Copies with New Names}
+\begin{columns}[T,onlytextwidth]
+\column{0.46\textwidth}
+\centering
+\begin{tikzpicture}[fl/.style={draw=black!60, fill=black!4, font=\ttfamily\small, minimum width=4.6cm, minimum height=0.55cm, anchor=west}]
+\foreach \y/\t in {0/report.py,-0.7/report\_old.py,-1.4/report\_final.py,-2.1/report\_final2.py,-2.8/report\_final\_new.py} {\node[fl] at (0,\y) {\t};}
+\node[note, text=KAred, align=left, anchor=west] at (0,-3.6) {Which one made the figure in the paper?\\Which one contains the repaired formula?};
+\end{tikzpicture}
+\column{0.5\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This method stores versions and loses everything else: the order, the author, the reason, and the difference between two files.
+\item Two people who work on copies must join their changes by hand.
+\item A \textbf{version control system} records the states of a whole project, in order, with author, time and a message.
+\item \textbf{Git} is such a system. It works on your own computer, without a network and without an account. Services such as GitHub store a copy of a Git history. They are not Git itself.
+\item It answers three questions: what was the state at that time? What has changed since? Why?
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Content Gets an Address}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from hashlib import sha1
+
+def blob_id(content):
+    """Return the name that Git gives a file."""
+    header = f"blob {len(content)}\0".encode()
+    return sha1(header + content).hexdigest()
+
+print(blob_id(b"sample\n"))
+# d64a3d962e787834f9b43312cdcdb96ef357709a
+print(blob_id(b"sample\n")[:7])   # d64a3d9
+print(blob_id(b"Sample\n")[:7])   # 03a05ce
+\end{lstlisting}
+\textbf{The same with Git}
+\begin{lstlisting}[style=py,language={}]
+$ echo "sample" | git hash-object --stdin
+d64a3d962e787834f9b43312cdcdb96ef357709a
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{hash function} turns any content into a number of fixed length. Git writes it with 40 hexadecimal digits.
+\item The same content always gives the same number, on every computer. One changed letter gives a completely different one.
+\item Git uses this number as the \textbf{address} of the content. So two equal files are stored only once.
+\item Git can also check itself: if the content does not fit its address, it is damaged.
+\item In practice, the first seven digits are enough to name an object in a small project.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Three Kinds of Objects}
+\centering
+\begin{tikzpicture}[
+  co/.style={draw=KAred, fill=KAred!10, thick, rounded corners=3pt, align=center, font=\small, minimum width=2.9cm, minimum height=1.1cm},
+  tr/.style={draw=KAUSTblue, fill=KAUSTblue!10, thick, align=center, font=\small, minimum width=2.1cm, minimum height=0.75cm},
+  bl/.style={draw=black!60, fill=black!4, thick, align=center, font=\small, minimum width=2.5cm, minimum height=0.6cm}]
+\node[co] (c) at (0,0) {\textbf{commit} 468349a\\ \scriptsize author, time, message}; \node[co] (p) at (0,-1.9) {\textbf{commit} ba94a39\\ \scriptsize the one before};
+\node[tr] (t) at (3.7,0) {\textbf{tree}\\ \scriptsize main folder}; \node[tr] (t2) at (3.7,-1.9) {\textbf{tree}\\ \scriptsize main folder}; \node[tr] (s) at (7.6,0.25) {\textbf{tree}\\ \scriptsize src};
+\node[bl] (b1) at (7.6,-0.85) {\textbf{blob} .gitignore}; \node[bl] (b2) at (7.6,-1.65) {\textbf{blob} dataset.json}; \node[bl] (b3) at (11.1,0.25) {\textbf{blob} totals.py};
+\draw[newref] (c) -- node[note, left, text=KAred] {parent} (p); \draw[ref] (c) -- (t); \draw[ref] (p) -- (t2);
+\draw[ref] (t) -- (s.west); \draw[ref] (t) -- (b1.west); \draw[ref] (t) -- (b2.west); \draw[ref] (s) -- (b3);
+\draw[ref, densely dashed] (t2) -- (b1.west); \draw[ref, densely dashed] (t2) -- (b2.west);
+\node[note, anchor=west] at (9.2,-1.25) {shared by\\both commits};
+\end{tikzpicture}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.3em}
+\item A \textbf{blob} is the content of a file. A \textbf{tree} is a folder: names with the addresses of blobs and other trees. A \textbf{commit} points to one tree, and to the commit before it.
+\item So a commit is a \textbf{snapshot of the whole project}, and not a list of changes. The differences are computed when you ask for them.
+\item Both commits use the same two blobs. A file that did not change costs no additional space.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Looking into a Commit}
+\begin{lstlisting}[style=py,language={}]
+$ git cat-file -p HEAD
+tree e7c8748f4a51cd46625cfcd48ac1bf960a47b217
+parent 011550c93f0ce39afdca394ed410f93e29ddd71c
+parent 09b09c82b95bc3ddb425bc4b5cf7e3ae3d24379c
+author Student <student@example.org> 1799561340 +0300
+committer Student <student@example.org> 1799561340 +0300
+
+Merge country-report
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item This is everything that a commit contains. The name of the commit is the hash of exactly this text.
+\item \texttt{HEAD} is the commit on which I am working now. The time is given in seconds since 1970.
+\item This commit has \textbf{two} parents, because it joins two lines of work. The first commit of a project has none.
+\item The name of each parent is a part of the text. If anybody changes an old commit, its name changes, and so do the names of \textbf{all later} commits. A history cannot be changed unnoticed.
+\end{itemize}
+\src{Real output of a small project with a fixed author and fixed times. The following frames use the same project.}
+\end{frame}
+
+\begin{frame}[fragile]{A Chain of Hashes}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import hashlib
+
+def commit(content, parent=""):
+    text = (content + "|" + parent).encode()
+    return hashlib.sha1(text).hexdigest()[:7]
+
+def chain(contents):
+    names, parent = [], ""
+    for content in contents:
+        parent = commit(content, parent)
+        names.append(parent)
+    return names
+
+print(chain(["data", "code", "report"]))
+# ['a46ab97', 'f49e20e', '592b7bf']
+print(chain(["Data", "code", "report"]))
+# ['08395a9', '066ad7e', '32dd430']
+print(chain(["data", "code", "Report"]))
+# ['a46ab97', 'f49e20e', '0b4b2d3']
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A tiny model of a history: each name is computed from the content \textbf{and} from the name of the parent.
+\item In the second line, only the first content was changed. All three names are new.
+\item In the third line, the last content was changed. The first two names stay.
+\item So one short name stands for the \textbf{complete} past. If two people have the same commit name, they have the same project with the same history.
+\item This is why a report can say: ``computed with commit 83845f8''. Nothing else is needed to find the exact code.
+\end{itemize}
+\end{columns}
+\end{frame}

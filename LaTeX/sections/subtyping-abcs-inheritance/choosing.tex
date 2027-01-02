@@ -1,0 +1,104 @@
+\section{Choosing a Design}
+
+\begin{frame}{Which Tool for Which Need}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{5.6cm}L{3.6cm}L{3.5cm}@{}}
+\toprule
+Situation & Tool & Example\\
+\midrule
+the same class with other values & attribute & gas and oil\\
+a kind with its own behaviour & subclass & \texttt{SolarPlant}\\
+a family with a shared contract and code & abstract base class & \texttt{EnergyAsset}\\
+an ability that unrelated classes may have & protocol & \texttt{Dispatchable}\\
+an object that contains others & attribute with objects & a grid with plants\\
+an error that callers treat separately & exception subclass & \texttt{InvalidRecordError}\\
+only one class exists, and no second is planned & plain class & a report\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Start with plain classes. Introduce an abstract class when the \textbf{second} or third kind appears, because only then is it clear what they share.
+\item An interface with a single implementation is often just an additional page to read.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Chain of isinstance Is a Warning}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Solar:
+    label = "sun"
+
+class Gas:
+    label = "fire"
+
+def label_chain(plant):
+    if isinstance(plant, Solar):
+        return "sun"
+    elif isinstance(plant, Gas):
+        return "fire"
+    raise TypeError("unknown plant")
+
+def label_asked(plant):
+    return plant.label
+
+class Wind:
+    label = "air"
+
+print(label_asked(Wind()))   # air
+label_chain(Wind())
+# TypeError: unknown plant
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The chain asks each object: ``who are you?'' Then it decides \textbf{for} the object. Each new class requires a change here.
+\item The second version asks: ``what is your label?'' Each class answers for itself.
+\item \textbf{Good uses of} \texttt{isinstance}: to check input at an entrance, to handle values of built-in types such as \texttt{str} and \texttt{list}, and to ask for an ability.
+\item \textbf{Bad use:} to choose between the subclasses of your own family.
+\item If the same chain appears in two functions, move the decision into the classes.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Cost of a Base Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.44\textwidth}
+\centering
+\begin{tikzpicture}[
+  cl/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=2pt, font=\small, minimum width=3.0cm, minimum height=0.6cm}]
+\foreach \y/\n/\t in {4/a/Asset,3.1/b/EnergyAsset,2.2/c/Plant,1.3/d/ThermalPlant,0.4/e/GasPlant} {\node[cl] (\n) at (0,\y) {\t};}
+\node[cl, draw=KAred, fill=KAred!8] (f) at (0,-0.5) {CombinedCyclePlant};
+\foreach \p/\q in {b/a,c/b,d/c,e/d,f/e} {\draw[ref] (\p) -- (\q);}
+\node[note, align=left, anchor=west] at (1.75,1.75) {where is\\\texttt{capacity\_mw}\\defined?};
+\end{tikzpicture}
+\column{0.53\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Who reads the lowest class must know all classes above it. With six levels, the answer to a simple question lies in six places.
+\item A change in a base class reaches \textbf{all} subclasses, also those in other programs. This is the strongest connection between two classes.
+\item \textbf{Keep the tree flat.} One abstract class with concrete classes directly below it is enough in most cases.
+\item Derive from abstract classes rather than from concrete ones. A concrete class was written for its own purpose, and not as a foundation.
+\item If you need only a part of another class, use an object of it as an attribute.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{4.8cm}L{4.1cm}L{4.0cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+\texttt{super().\_\_init\_\_} forgotten & attributes are missing & call it first\\
+\texttt{ABC} forgotten & abstract class can have objects & derive from \texttt{ABC}\\
+abstract method misspelt & \texttt{TypeError} at the first object & compare the names\\
+subclass returns another unit & wrong total, no error & test the contract\\
+subclass accepts less than the base & old callers fail & loosen the rule, or no subclass\\
+\texttt{except ValueError} before the subclass & precise clause never runs & subclass first\\
+\texttt{type(x) == Plant} & subclasses are refused & \texttt{isinstance(x, Plant)}\\
+\bottomrule
+\end{tabular}}
+\end{frame}

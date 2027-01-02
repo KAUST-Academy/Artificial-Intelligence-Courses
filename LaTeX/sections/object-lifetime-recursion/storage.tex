@@ -1,0 +1,84 @@
+\section{Measuring Record Storage}
+
+\begin{frame}[fragile]{Two layouts for the same pair of fields}
+\begin{lstlisting}[style=py]
+class Compact:
+    __slots__ = ("name", "mw")
+
+    def __init__(self, name, mw):
+        self.name, self.mw = name, mw
+
+plain = PowerPlant("East", 18)
+small = Compact("East", 18)
+assert (plain.name, plain.mw) == (small.name, small.mw)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item An ordinary instance supports a dictionary of attributes.
+\item In this direct subclass of \texttt{object}, slots reserve named storage for references and omit the per-instance dictionary.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{An extra attribute exposes the trade-off}
+\begin{lstlisting}[style=py]
+plain.notes = "surveyed"
+try:
+    small.notes = "surveyed"
+except AttributeError as error:
+    print(error)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The ordinary record accepts a field created after construction. The slotted definition reserves no place for it.
+\item Slots constrain names. They cannot check the type or range of \texttt{mw}.
+\item Extensions that depend on attaching arbitrary metadata need a different design.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Define the measurement boundary}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Counted} & \textbf{Excluded} \\
+\midrule
+Shallow size of each instance & Referenced strings and numbers \\
+Materialised dictionary if present & Outer list holding the records \\
+Storage for slot references & Class object and shared definitions \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{sys.getsizeof} reports a shallow size. Following every reference without tracking identity would count shared values repeatedly.
+\item Reading \texttt{\_\_dict\_\_} can itself materialise dictionary storage. This is an explicit comparison of two layouts.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Measure a population of records}
+\begin{lstlisting}[style=py]
+from statistics import mean
+
+class Ordinary:
+    def __init__(self, name, mw):
+        self.name, self.mw = name, mw
+
+ordinary = [Ordinary("East", 18) for _ in range(10000)]
+compact = [Compact("East", 18) for _ in range(10000)]
+shell = mean(map(sys.getsizeof, ordinary))
+fields = mean(sys.getsizeof(x.__dict__) for x in ordinary)
+slots = mean(map(sys.getsizeof, compact))
+print(shell, fields, shell + fields, slots)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Use a fresh class. Extra attribute names used on earlier instances can change the size of a shared key layout.
+\item Each list holds distinct instances with the same payload.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Account for the dictionary separately}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/object-lifetime-recursion/memory}
+\\[-0.1em]{\scriptsize Mean of 10,000 instances per layout on 64-bit Windows, CPython 3.13.16.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The ordinary shell uses 48 bytes and its dictionary adds 88. The slotted record uses 48 bytes in this measurement.
+\item The figures describe shallow storage on this build. They cannot predict the memory of an entire application.
+\end{itemize}
+\end{frame}

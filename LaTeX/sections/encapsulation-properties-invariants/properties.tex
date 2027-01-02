@@ -1,0 +1,257 @@
+\section{Properties}
+
+\begin{frame}[fragile]{First Idea: Methods for Reading and Writing}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw):
+        self.name = name
+        self.set_capacity(capacity_mw)
+
+    def get_capacity(self):
+        return self._capacity_mw
+
+    def set_capacity(self, value):
+        if value <= 0:
+            raise ValueError("not positive")
+        self._capacity_mw = value
+
+layla = PowerPlant("Layla", 10.0)
+layla.set_capacity(layla.get_capacity() + 2)
+print(layla.get_capacity())   # 12.0
+layla.set_capacity(-1)
+# ValueError: not positive
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The check now runs at every change. The problem is solved.
+\item The price is a heavier interface. Compare the line that adds 2 MW with \texttt{layla.capacity\_mw += 2}.
+\item There is a second price. To be safe for the future, a programmer would write such methods for \textbf{every} attribute, even if no check is needed today.
+\item In some languages this is the custom, because a public field cannot receive a check later without changing all users.
+\item Python has a better answer: a method that looks like an attribute.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Property Is Read Like an Attribute}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw):
+        self.name = name
+        self._capacity_mw = capacity_mw
+
+    @property
+    def capacity_mw(self):
+        """Capacity in megawatts."""
+        return self._capacity_mw
+
+layla = PowerPlant("Layla", 10.0)
+print(layla.capacity_mw)   # 10.0
+layla.capacity_mw = -5
+# AttributeError: property 'capacity_mw' of
+# 'PowerPlant' object has no setter
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The decorator \texttt{@property} turns a method into an attribute that is \textbf{computed when it is read}.
+\item It is used without parentheses. \texttt{layla.capacity\_mw()} would try to call the number 10.0, and raise a \texttt{TypeError}.
+\item The stored value has another name, with an underscore. The public name belongs to the property.
+\item Without further code, the property is \textbf{read-only}. An assignment raises an \texttt{AttributeError}.
+\item For a value that never changes, such as an identification number, this is already the complete solution.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Setter Runs at Every Assignment}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw):
+        self.name = name
+        self.capacity_mw = capacity_mw
+
+    @property
+    def capacity_mw(self):
+        return self._capacity_mw
+
+    @capacity_mw.setter
+    def capacity_mw(self, value):
+        if value <= 0:
+            raise ValueError(f"capacity {value} MW "
+                             "is not positive")
+        self._capacity_mw = value
+
+layla = PowerPlant("Layla", 10.0)
+layla.capacity_mw += 2
+print(layla.capacity_mw)   # 12.0
+layla.capacity_mw = -5
+# ValueError: capacity -5 MW is not positive
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The second method has the \textbf{same name} and the decorator \texttt{@capacity\_mw.setter}. It receives the value on the right of the equals sign.
+\item \texttt{layla.capacity\_mw += 2} reads through the getter, adds, and writes through the setter.
+\item The constructor assigns to \texttt{self.capacity\_mw}, \textbf{without} the underscore. So the check also runs there, and the rule is written only once.
+\item If the setter raises, the last line of it is not reached. The old value remains.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What Happens at the Dot}
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.85cm, text width=2.9cm},
+  cd/.style={draw=black!60, fill=black!5, thick, font=\ttfamily\small, minimum height=0.7cm, minimum width=3.5cm},
+  st/.style={draw=KAred, fill=KAred!8, thick, font=\ttfamily\small, minimum height=0.7cm, minimum width=2.3cm}]
+\node[cd] (r) at (0,0.95) {p.capacity\_mw}; \node[cd] (w) at (0,-0.35) {p.capacity\_mw = 12}; \node[cd] (d) at (0,-1.65) {del p.capacity\_mw};
+\node[bx] (g) at (5.0,0.95) {getter\\ \texttt{return ...}}; \node[bx] (s) at (5.0,-0.35) {setter\\ check, then store}; \node[bx] (x) at (5.0,-1.65) {deleter\\ or error};
+\node[st] (v) at (9.9,-0.35) {\_capacity\_mw};
+\draw[ref] (r) -- (g); \draw[ref] (w) -- (s); \draw[ref] (d) -- (x);
+\draw[ref] (g) -- node[note, above, sloped] {reads} (v.north west); \draw[newref] (s) -- node[note, above, text=KAred] {writes} (v); \draw[ref] (x) -- node[note, below, sloped] {removes} (v.south west);
+\node[note] at (2.5,1.75) {Python finds a property in the class};
+\end{tikzpicture}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.15em}
+\item For \texttt{p.capacity\_mw}, Python looks into the \textbf{class} first. If it finds a property there, it calls the matching method.
+\item Only if the class has no such property does Python use the attribute that is stored in the object.
+\item A property belongs to the class. All objects share it, and each object has its own \texttt{\_capacity\_mw}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Where the Property Is Stored}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, capacity_mw):
+        self._capacity_mw = capacity_mw
+
+    @property
+    def capacity_mw(self):
+        return self._capacity_mw
+
+layla = PowerPlant(10.0)
+print(vars(layla))   # {'_capacity_mw': 10.0}
+print("capacity_mw" in vars(PowerPlant))   # True
+print(type(PowerPlant.capacity_mw))
+# <class 'property'>
+
+vars(layla)["capacity_mw"] = 99
+print(layla.capacity_mw)   # 10.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The object stores one value, under the internal name. The property itself is an object, and it is stored in the \textbf{class}.
+\item The experiment at the end puts an entry with the public name into the object. Reading still goes to the property, because Python asks the class first.
+\item So a property cannot be hidden by accident.
+\item An object with such methods for reading and writing an attribute is called a \textbf{descriptor}. Properties are the most common kind.
+\item Nobody should write into \texttt{vars(obj)} in a real program. Here it shows the order of the search.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Property That Calls Itself}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, capacity_mw):
+        self.capacity_mw = capacity_mw
+
+    @property
+    def capacity_mw(self):
+        return self.capacity_mw
+
+    @capacity_mw.setter
+    def capacity_mw(self, value):
+        self.capacity_mw = value
+
+PowerPlant(10.0)
+# RecursionError: maximum recursion depth exceeded
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The underscore is missing in the setter. The assignment inside the setter is again an assignment to the property, so it calls the setter, and so on.
+\item The getter has the same mistake.
+\item \textbf{Rule.} Inside getter and setter, use the stored name, \texttt{\_capacity\_mw}. Everywhere else, use the public name.
+\item This also applies to the other methods of the class. If they use the public name, they profit from the check.
+\item A \texttt{RecursionError} in a class without any recursion almost always has this cause.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Deleter for an Optional Value}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, owner=None):
+        self.name = name
+        self._owner = owner
+
+    @property
+    def owner(self):
+        """Name of the owner, or None if unknown."""
+        return self._owner
+
+    @owner.deleter
+    def owner(self):
+        self._owner = None
+
+plant = PowerPlant("GHAZLAN", "SEC")
+print(plant.owner)   # SEC
+del plant.owner
+print(plant.owner)   # None
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The \textbf{deleter} runs at \texttt{del plant.owner}. Here it marks the value as unknown.
+\item Afterwards the attribute still exists. Code that reads \texttt{owner} does not fail.
+\item For a required value, such as the capacity, write no deleter. Python then refuses the \texttt{del} statement with an \texttt{AttributeError}.
+\item Deleters are rare. A method with a clear name, such as \texttt{forget\_owner()}, is often easier to understand.
+\item Getter, setter and deleter form one property. The docstring belongs to the getter.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From Attribute to Property Without a Break}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{Version 1}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, fuel):
+        self.fuel = fuel
+
+print(PowerPlant(" Gas ").fuel == "Gas")   # False
+\end{lstlisting}
+\textbf{Version 2}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, fuel):
+        self.fuel = fuel
+
+    @property
+    def fuel(self):
+        return self._fuel
+
+    @fuel.setter
+    def fuel(self, text):
+        self._fuel = text.strip()
+
+print(PowerPlant(" Gas ").fuel == "Gas")   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The class was published with a plain attribute. Later it turns out that some texts have spaces at the ends.
+\item Version 2 adds a property. The constructor and \textbf{all users} stay as they are: they still write \texttt{plant.fuel}.
+\item So you need no methods ``just in case''. Start with a plain public attribute if it has no rule.
+\item Add a property when a rule, a conversion or a computation appears.
+\item In the other direction it works, too. A property without any purpose can become a plain attribute again.
+\end{itemize}
+\end{columns}
+\end{frame}

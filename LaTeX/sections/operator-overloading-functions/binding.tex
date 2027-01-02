@@ -1,0 +1,66 @@
+\section{Partial Application}
+
+\begin{frame}[fragile]{Adapt a rule to a one-argument interface}
+\begin{lstlisting}[style=py]
+def rank(large_first, plant):
+    value = checked_rating(plant)
+    score = -value if large_first else value
+    return (fuel(plant), score)
+
+assert rank(True, b) == ("Gas", -70)
+assert rank(False, b) == ("Gas", 70)
+\end{lstlisting}
+The rule has two inputs. A sort passes only one record per call. The direction belongs to the report and should remain constant across all records.
+\end{frame}
+
+\begin{frame}[fragile]{Bind a positional argument}
+\begin{lstlisting}[style=py]
+from functools import partial
+
+high = partial(rank, True)
+low = partial(rank, False)
+assert high(b) == rank(True, b)
+assert sorted(plants, key=high) == [b, a, c]
+assert sorted(plants, key=low) == [a, b, c]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{partial} creates a callable without evaluating \texttt{rank}.
+\item At invocation, Python places the stored positional arguments before the new arguments.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Trace the bound and incoming values}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/operator-overloading-functions/binding}
+\\[-0.1em]{\scriptsize The option enters when the callable is built. The station enters when the sort asks for a key.\par}
+\end{center}
+\texttt{high.func} refers to \texttt{rank} and \texttt{high.args} is \texttt{(True,)}. The callable keeps its configuration across calls without storing any plant results.
+\end{frame}
+
+\begin{frame}[fragile]{Place keyword options after the record}
+\begin{lstlisting}[style=py]
+def scaled(plant, *, factor=1.0):
+    return rating(plant) * factor
+
+in_gw = partial(scaled, factor=0.001)
+assert math.isclose(in_gw(b), 0.07)
+assert in_gw(b, factor=1) == 70
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A keyword supplied at call time can replace a stored keyword. The asterisk makes \texttt{factor} keyword-only.
+\item One gigawatt (GW) equals 1,000 MW. Binding the scale keeps unit conversion explicit.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Avoid assigning a parameter twice}
+\begin{lstlisting}[style=py]
+bad = partial(rank, large_first=True)
+try:
+    bad(b)
+except TypeError as error:
+    print(type(error).__name__)
+
+assert high(b) == bad(plant=b)
+\end{lstlisting}
+The positional record fills \texttt{large\_first}, which already receives a keyword. Python raises \texttt{TypeError}. A sort will call the key positionally. Bind the leading option positionally or put a keyword-only option after the record.
+\end{frame}

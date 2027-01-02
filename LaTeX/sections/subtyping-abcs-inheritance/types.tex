@@ -1,0 +1,92 @@
+\section{Types as Promises}
+
+\begin{frame}[fragile]{One Function, Many Kinds of Plants}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def annual_gwh(plant):
+    if plant["fuel"] == "Solar":
+        hours = plant["sun_hours"] * 365
+    elif plant["fuel"] in ("Oil", "Gas"):
+        hours = plant["load_factor"] * 8760
+    else:
+        raise ValueError(f"unknown {plant['fuel']}")
+    return plant["mw"] * hours / 1000
+
+layla = {"fuel": "Solar", "mw": 10.0,
+         "sun_hours": 4.5}
+print(annual_gwh(layla))   # 16.425
+annual_gwh({"fuel": "Hydro", "mw": 15.0})
+# ValueError: unknown Hydro
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item How much energy does a plant deliver in a year? The formula depends on the kind of plant.
+\item The function knows all kinds. Each new kind needs another branch, here and in every similar function.
+\item Each kind also has its own data. A solar plant has no load factor of this form, and a gas plant has no sun hours.
+\item \textbf{Better:} each kind of plant computes its own energy. The caller only says: ``tell me your annual energy''.
+\item For this, all kinds must keep the same \textbf{promise}: there is a method with this name, without arguments, and it returns a number in GWh.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Interface, Type and Subtype}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\centering
+\begin{tikzpicture}[
+  cl/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, font=\small, minimum width=2.0cm, minimum height=0.75cm}]
+\node[draw=KAred, fill=KAred!8, thick, rounded corners=3pt, font=\small, minimum width=4.6cm, minimum height=0.95cm, align=center] (c) at (0,2.5) {the calling program\\ \scriptsize knows only the interface};
+\node[draw=black!70, fill=black!5, thick, font=\small, minimum width=4.6cm, minimum height=0.95cm, align=center] (i) at (0,0.9) {\textbf{energy asset}\\ \scriptsize capacity, annual energy};
+\node[cl] (a) at (-2.25,-0.9) {solar plant}; \node[cl] (b) at (0,-0.9) {gas plant}; \node[cl] (d) at (2.25,-0.9) {hydro plant};
+\draw[ref] (c) -- node[note, right] {uses} (i); \foreach \n in {a,b,d} {\draw[ref] (\n.north) -- (i);}
+\node[note] at (0,-1.6) {each keeps the promise in its own way};
+\end{tikzpicture}
+\column{0.5\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An \textbf{interface} is the set of operations that a user may rely on: names, arguments, results, and their meaning.
+\item A \textbf{type} is a set of objects that offer a certain interface.
+\item A type is a \textbf{subtype} of another one if each of its objects can be used wherever an object of the other type is expected.
+\item The program at the top does not change when a new kind of plant is added. This is the gain.
+\item \textbf{Two questions follow.} How does a class take over code from another one? And how do we state that a class keeps a promise? These are different questions, and we answer them one after the other.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Python Asks for the Method, Not for the Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class SolarPlant:
+    def __init__(self, mw, sun_hours):
+        self.mw, self.sun_hours = mw, sun_hours
+
+    def annual_gwh(self):
+        return self.mw * self.sun_hours * 365 / 1000
+
+class PowerContract:
+    def __init__(self, gwh):
+        self.gwh = gwh
+
+    def annual_gwh(self):
+        return self.gwh
+
+def total(assets):
+    return sum(a.annual_gwh() for a in assets)
+
+print(total([SolarPlant(10.0, 4.5),
+             PowerContract(100.0)]))   # 116.425
+total([SolarPlant(10.0, 4.5), 7])
+# AttributeError: 'int' object has no
+# attribute 'annual_gwh'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The two classes have nothing in common but the name of a method. For \texttt{total}, this is enough.
+\item This style is called \textbf{duck typing}: if it walks like a duck and quacks like a duck, we treat it as a duck.
+\item It is flexible. Even a contract with another company can be added up, although it is no plant.
+\item The weakness: the promise is written nowhere. The error appears only when the method is called, perhaps after an hour of work.
+\item An equal name is no equal meaning. Another class could return MWh.
+\end{itemize}
+\end{columns}
+\end{frame}

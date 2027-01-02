@@ -1,0 +1,118 @@
+\section{Mixins and Order-Sensitive Behaviour}
+
+\begin{frame}[fragile]{Add a small capability with a mixin}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A mixin contributes a focused behaviour to a host class. Its method may rely on a host attribute or another method in the chain.
+\item Document that requirement. A mixin expecting a site label cannot operate on arbitrary objects.
+\end{itemize}
+\begin{lstlisting}[style=py]
+class SiteMixin:
+    def location(self):
+        return self.site
+
+class LocatedUnit(SiteMixin, Unit):
+    pass
+
+assert LocatedUnit(mw=20, site="East").location() == "East"
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Combine wrappers around a terminal method}
+\begin{lstlisting}[style=py]
+class Base:
+    def text(self):
+        return "20"
+
+class PrefixMixin:
+    def text(self):
+        return "East: " + super().text()
+
+class UnitMixin:
+    def text(self):
+        return super().text() + " MW"
+
+class Report(PrefixMixin, UnitMixin, Base):
+    pass
+\end{lstlisting}
+The two wrappers expect a string from the next method. Base supplies it and deliberately ends this operation.
+\end{frame}
+
+\begin{frame}{Entry and return run in opposite directions}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/overriding-dispatch-mro/mixins}
+\\[-0.1em]{\scriptsize Calls move to the right. Each waiting caller receives a completed string from its neighbour.\par}
+\end{center}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Returning method} & \textbf{Value} \\
+\midrule
+Base & 20 \\
+UnitMixin & 20 MW \\
+PrefixMixin & East: 20 MW \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{A passing example can conceal order sensitivity}
+\begin{lstlisting}[style=py]
+class Reordered(UnitMixin, PrefixMixin, Base):
+    pass
+
+assert Report().text() == Reordered().text() == "East: 20 MW"
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item One method prepends a label and the other appends a unit. They happen to produce the same text in either order.
+\item A wrapper that changes the entire string can expose which operations happened before it returned.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Use a wrapper whose position is visible}
+\begin{lstlisting}[style=py]
+class Brackets:
+    def text(self):
+        return "[" + super().text() + "]"
+
+class Whole(Brackets, UnitMixin, Base):
+    pass
+
+class Number(UnitMixin, Brackets, Base):
+    pass
+
+assert Whole().text() == "[20 MW]"
+assert Number().text() == "[20] MW"
+\end{lstlisting}
+The outer wrapper enters first and finishes last. Its position determines whether the unit is inside the brackets.
+\end{frame}
+
+\begin{frame}[fragile]{A terminal method can hide a mixin}
+\begin{lstlisting}[style=py]
+class Hidden(Base, UnitMixin):
+    pass
+
+assert UnitMixin in Hidden.__mro__
+assert Hidden().text() == "20"
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The first definition is \texttt{Base.text} and it ends the chain. Merely appearing in the order does not guarantee participation.
+\item A test of class membership alone would miss the absent unit. Check the returned text too.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Review a proposed hierarchy}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Evidence} & \textbf{Defect it can expose} \\
+\midrule
+Calls through the base interface & Incompatible signatures \\
+Expected output on two receivers & Wrong override or units \\
+Full MRO tuple & Unexpected precedence \\
+Ordered trace of initialisation & Skipped or repeated side effects \\
+Reversed wrapper example & Dependence on base order \\
+\bottomrule
+\end{tabular}
+\end{center}
+If an ordering requirement is hard to state, separate the behaviours and give one object explicit responsibility for coordinating them.
+\end{frame}

@@ -1,0 +1,195 @@
+\section{Protocols}
+
+\begin{frame}[fragile]{An Interface by Shape}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from typing import Protocol
+
+class Dispatchable(Protocol):
+    """Its output can be set by an operator."""
+
+    def set_output(self, mw: float) -> None:
+        """Set the output in MW."""
+
+class GasPlant:
+    def __init__(self):
+        self.output = 0.0
+
+    def set_output(self, mw: float) -> None:
+        self.output = mw
+
+def start_all(units: list[Dispatchable],
+              mw: float) -> None:
+    for unit in units:
+        unit.set_output(mw)
+
+plant = GasPlant()
+start_all([plant], 250.0)
+print(plant.output)   # 250.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{protocol} lists the methods that an object must have. It is the written form of duck typing.
+\item \texttt{GasPlant} does not mention \texttt{Dispatchable} anywhere. It has the right method, so it fits.
+\item The operator of a grid can decide how much a gas plant delivers. This is called \textbf{dispatching}. Nobody can order more sunshine.
+\item The type hint \texttt{list[Dispatchable]} says what \texttt{start\_all} needs, and nothing more.
+\item An editor or a type checker compares the methods \textbf{before} the program runs. Python itself ignores the hint.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{By Name or by Shape}
+\centering
+\begin{tikzpicture}[
+  cl/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum width=2.9cm, minimum height=0.85cm},
+  ab/.style={cl, draw=KAred, fill=KAred!8}, ttl/.style={font=\small\bfseries}]
+\node[ttl] at (1.7,2.5) {nominal: abstract base class}; \node[ttl] at (9.5,2.5) {structural: protocol};
+\node[ab] (e) at (1.7,1.75) {EnergyAsset\\ \scriptsize estimated\_annual\_gwh()}; \node[cl] (s) at (0,0.15) {SolarPlant\\ \scriptsize (EnergyAsset)}; \node[cl] (t) at (3.4,0.15) {ThermalPlant\\ \scriptsize (EnergyAsset)};
+\draw[ref] (s.north) -- (e); \draw[ref] (t.north) -- (e);
+\node[ab] (d) at (9.5,1.75) {Dispatchable\\ \scriptsize set\_output(mw)}; \node[cl] (t2) at (7.85,0.15) {ThermalPlant\\ \scriptsize has set\_output}; \node[cl] (b) at (11.05,0.15) {Battery\\ \scriptsize has set\_output};
+\draw[ref, densely dashed] (t2.north) -- (d); \draw[ref, densely dashed] (b.north) -- (d);
+\node[note] at (1.7,-0.55) {the class \textbf{declares}: ``I belong to it''}; \node[note] at (9.5,-0.55) {the class \textbf{fits}, without saying so};
+\end{tikzpicture}
+\vspace{0.1em}
+\begin{itemize}\small\setlength\itemsep{0.15em}
+\item \textbf{Nominal} subtyping looks at the name: is the base class mentioned in the definition?
+\item \textbf{Structural} subtyping looks at the structure: are all methods there, with suitable arguments and results?
+\item One class can do both. \texttt{ThermalPlant} is an energy asset by name, and dispatchable by shape.
+\item A battery stores energy, and it produces none. It is no energy asset, and nevertheless an operator can control it.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Type Hint Does Not Stop Anyone}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from typing import Protocol
+
+class Dispatchable(Protocol):
+    def set_output(self, mw: float) -> None:
+        """Set the output in MW."""
+
+class SolarPlant:
+    def __init__(self, mw):
+        self.mw = mw
+
+def start(unit: Dispatchable) -> None:
+    print("start")
+    unit.set_output(50.0)
+
+start(SolarPlant(10.0))
+# start
+# AttributeError: 'SolarPlant' object has no
+# attribute 'set_output'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The call contradicts the hint, and Python starts the function all the same. The error comes one line later, when the method is missing.
+\item A \textbf{type checker} such as \texttt{mypy} or \texttt{pyright} reads the program without running it. It reports that \texttt{SolarPlant} has no \texttt{set\_output}.
+\item The checker needs hints. Without them, it has nothing to compare.
+\item So a protocol is useful in two ways: as a description for people, and as a rule for tools.
+\item It does not replace a check of data that arrives while the program runs.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Asking for a Shape While the Program Runs}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from typing import Protocol, runtime_checkable
+
+@runtime_checkable
+class Dispatchable(Protocol):
+    def set_output(self, mw: float) -> None:
+        """Set the output in MW."""
+
+class Battery:
+    def set_output(self, mw: float) -> None:
+        self.output = mw
+
+class Printer:
+    def set_output(self):
+        return "paper tray 2"
+
+print(isinstance(Battery(), Dispatchable))   # True
+print(isinstance(7, Dispatchable))           # False
+print(isinstance(Printer(), Dispatchable))   # True
+Printer().set_output(50.0)
+# TypeError: Printer.set_output() takes 1 positional
+# argument but 2 were given
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Normally, \texttt{isinstance} refuses a protocol with a \texttt{TypeError}. The decorator \texttt{@runtime\_checkable} allows it.
+\item The test asks only whether a method with this \textbf{name} exists. Arguments, results and meaning are not compared.
+\item A printer has an ``output'' too, in another sense. It passes the test, and the call fails.
+\item So a ``yes'' means: it may fit. A ``no'' is reliable.
+\item A static type checker is stricter. It also compares the arguments and the result.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Ask for Little}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import Iterable
+from typing import Protocol
+
+class HasEnergy(Protocol):
+    def annual_gwh(self) -> float:
+        """Energy of a year, in GWh."""
+
+def total(assets: Iterable[HasEnergy]) -> float:
+    result = 0.0
+    for asset in assets:
+        result = result + asset.annual_gwh()
+    return result
+
+class FixedEnergy:
+    """A stand-in for tests."""
+
+    def __init__(self, gwh: float):
+        self.gwh = gwh
+
+    def annual_gwh(self) -> float:
+        return self.gwh
+
+pair = (FixedEnergy(1.5), FixedEnergy(2.0))
+print(total(pair))   # 3.5
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{total} needs one method. So its interface has one method. It does not demand a complete power plant.
+\item The smaller the demand, the more objects fit: plants, contracts, whole grids.
+\item \textbf{Testing becomes easy.} A tiny class with fixed values replaces a real plant. The expected total is known in advance.
+\item Several small interfaces are better than a large one. A class should never have to write methods that it does not need.
+\item The place for a protocol is near the function that \textbf{uses} it, and not near the classes that fulfil it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Three Ways to Rely on a Method}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.2cm}L{2.9cm}L{3.3cm}L{3.3cm}@{}}
+\toprule
+ & Duck typing & Abstract base class & Protocol\\
+\midrule
+promise written down & no & yes & yes\\
+class must inherit & no & yes & no\\
+missing method found & at the call & at the first object & by a type checker\\
+can share code & no & yes & rarely used for it\\
+fits foreign classes & yes & only with \texttt{register} & yes\\
+good for & short scripts & a family of classes that you write & the needs of one function\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The three ways do not exclude each other. Large programs use all of them.
+\item None of them checks the \textbf{meaning}. Units, limits and side effects belong in the docstring and in tests.
+\end{itemize}
+\end{frame}

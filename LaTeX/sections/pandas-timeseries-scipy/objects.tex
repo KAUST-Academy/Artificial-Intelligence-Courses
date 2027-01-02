@@ -1,0 +1,156 @@
+\section{Matplotlib Objects}
+
+\begin{frame}{Plan a figure that shows coverage}
+A day with one usable reading can produce the same mean as a day with every reading available. A single curve hides that difference.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Use an upper panel for the measured concentration and a lower panel for the count.
+\item Share the date axis to align evidence across panels.
+\item Keep separate vertical scales and label the units. Concentrations and counts cannot share one scale meaningfully.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Follow the object hierarchy}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/pandas-timeseries-scipy/artists}
+\\[-0.1em]{\scriptsize A Figure contains Axes. The panels hold drawable objects called Artists.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item An \texttt{Axes} is a plotting region. Each \texttt{Axis} manages a coordinate scale, ticks and tick labels.
+\item Lines, text and individual bars are Artists. Figures and Axes are also Artists that contain other Artists.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Construct a figure without a current panel}
+\begin{lstlisting}[style=py]
+from matplotlib.figure import Figure
+
+fig = Figure(figsize=(8, 4), layout="constrained")
+upper, lower = fig.subplots(2, 1, sharex=True)
+assert upper.figure is fig and lower.figure is fig
+assert len(fig.axes) == 2
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The size is in inches. The layout engine makes room for labels as the figure is drawn.
+\item Explicit handles decide which panel receives each command. No call depends on the most recently selected plotting area.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Keep the artist returned by a plot}
+\begin{lstlisting}[style=py]
+view = daily.loc["2004-03-10":"2004-03-20"]
+line, = upper.plot(view.index, view["mean"], label="Daily mean")
+line.set_color("navy")
+line.set_marker("o")
+upper.set(ylabel="CO (mg/m^3)", title="Daily carbon monoxide")
+upper.legend()
+\end{lstlisting}
+\texttt{plot} returns a list of lines. The comma in \texttt{line,} unpacks the single result. The stored handle lets us change that line without drawing another copy.
+\end{frame}
+
+\begin{frame}[fragile]{Show the denominator underneath}
+\begin{lstlisting}[style=py]
+bars = lower.bar(view.index, view["count"], color="teal")
+lower.set(ylabel="Valid hours", xlabel="March 2004", ylim=(0, 25))
+lower.axhline(24, color="grey", linestyle=":")
+assert len(bars) == len(view)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The bars use exactly the same date labels as the mean curve.
+\item A horizontal reference at 24 shows complete coverage on the recorded grid.
+\item The first short bar has a known explanation. The recording begins at 18:00.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Anchor an annotation to data}
+\begin{lstlisting}[style=py]
+point = (view.index[0], view["count"].iloc[0])
+note = lower.annotate(
+    "Starts\nat 18:00", ha="center", fontsize=8,
+    xy=point, xycoords="data",
+    xytext=(0, 24), textcoords="offset points",
+    arrowprops={"arrowstyle": "->"}
+)
+assert note.axes is lower
+\end{lstlisting}
+\texttt{xy} identifies an observation. The text offset uses typographic points so the label remains near the observation when the date range changes. Check the rendered result at the intended output size.
+\end{frame}
+
+\begin{frame}[fragile]{Allocate unequal panel heights}
+\begin{lstlisting}[style=py]
+panel = Figure(figsize=(8, 4), layout="constrained")
+layout = panel.add_gridspec(2, 1, height_ratios=[3, 1])
+main = panel.add_subplot(layout[0, 0])
+counts = panel.add_subplot(layout[1, 0], sharex=main)
+main.plot(view.index, view["mean"])
+counts.bar(view.index, view["count"])
+\end{lstlisting}
+A \texttt{GridSpec} allocates slots before the Axes are created. Here the upper slot has three times the relative height of the lower slot. A panel can also span several slots using a slice.
+\end{frame}
+
+\begin{frame}[fragile]{Keep the time scale readable}
+\begin{lstlisting}[style=py]
+from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+
+locator = AutoDateLocator(minticks=3, maxticks=6)
+lower.xaxis.set_major_locator(locator)
+lower.xaxis.set_major_formatter(ConciseDateFormatter(locator))
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The locator chooses positions. The formatter converts positions to displayed labels.
+\item The two panels share the horizontal scale. Configure its ticks once.
+\item A tick at a calendar boundary does not imply that a measurement occurred there.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Mark a daily statistic honestly}
+\begin{lstlisting}[style=py]
+noon = view.index + pd.Timedelta(hours=12)
+assert noon[0].hour == 12
+assert view.index[0].hour == 0
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Position} & \textbf{Meaning} \\
+\midrule
+Midnight label & Beginning of the daily bin \\
+Noon marker & Chosen centre for display \\
+Last recorded hour & Latest observation in that bin \\
+\bottomrule
+\end{tabular}
+\end{center}
+Moving a marker does not change the data used in its mean. An online display must not claim that the full day's mean was available at noon.
+\end{frame}
+
+\begin{frame}[fragile]{Export the intended object}
+\begin{lstlisting}[style=py]
+from io import BytesIO
+
+vector = BytesIO()
+fig.savefig(vector, format="pdf", bbox_inches="tight")
+assert vector.getvalue().startswith(b"%PDF")
+fig.savefig("daily_co.png", dpi=180, bbox_inches="tight")
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Use a vector file for sharp text and curves. A raster export needs a resolution appropriate to its display size.
+\item \texttt{fig.savefig} targets the figure explicitly, even when \texttt{panel} also exists.
+\item Check the saved version for cropped labels, ambiguous colours and the source credit.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Review a publication figure}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Check} & \textbf{Evidence in the export} \\
+\midrule
+Units & Concentration and count labels \\
+Coverage & Missing values and daily counts \\
+Transformation & Window width and minimum count \\
+Provenance & Dataset, version and licence \\
+Reproducibility & Script and pinned file digest \\
+\bottomrule
+\end{tabular}
+\end{center}
+A strong caption identifies the operation that produced each mark. The reader should be able to distinguish an hourly observation from an estimate made with surrounding data.
+\end{frame}

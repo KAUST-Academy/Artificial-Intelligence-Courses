@@ -1,0 +1,147 @@
+\section{Identity and Equality}
+
+\begin{frame}[fragile]{Two Questions About Two Names}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}
+\node[nm] (x) at (0,0.9) {x}; \node[nm] (y) at (0,0) {y}; \node[nm] (z) at (0,-0.9) {z};
+\node[ob] (o) at (3,0.45) {\ty{int}\\1000}; \node[ob] (p) at (3,-0.9) {\ty{int}\\1000};
+\draw[ref] (x) -- (o); \draw[ref] (y) -- (o); \draw[ref] (z) -- (p);
+\end{tikzpicture}
+\begin{lstlisting}[style=py]
+x = int("1000")
+y = x
+z = int("1000")
+print(x == y, x is y)   # True True
+print(x == z, x is z)   # True False
+\end{lstlisting}
+\column{0.49\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{x == y} asks: do the objects have the same \textbf{value}?
+\item \texttt{x is y} asks: is it the same \textbf{object}? It compares identities, and means the same as \texttt{id(x) == id(y)}.
+\item Each conversion \texttt{int("1000")} makes a new object here. So \texttt{x} and \texttt{z} are equal, and they are two objects.
+\item In the diagram, \texttt{==} compares what is written in the boxes. \texttt{is} checks whether two arrows end at the same box.
+\item The opposite questions are \texttt{x != y} and \texttt{x is not y}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Small Integers Are Shared}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+x = int("5")
+y = int("5")
+print(x == y)   # True
+print(x is y)   # True
+
+x = int("1000")
+y = int("1000")
+print(x == y)   # True
+print(x is y)   # False
+\end{lstlisting}
+\caveat{Never test numbers or strings with \texttt{is}. The answer can change with the value, the Python version and the way the program is run.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Small integers occur all the time. The standard Python program, CPython, makes the integers from $-5$ to 256 once and reuses them.
+\item This saves time and memory. It is safe, because integers are immutable.
+\item So \texttt{x is y} is \texttt{True} for 5 and \texttt{False} for 1000. This says something about the implementation. It says nothing about the numbers.
+\item Python may also share equal constants that are written in the same program text.
+\item A test with \texttt{is} can pass during your checks and fail later with larger data.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Where the Identity Test Belongs: None}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def read_mass(text):
+    if text == "":
+        return None
+    return float(text)
+
+mass = read_mass("")
+print(mass is None)   # True
+
+mass = read_mass("0")
+print(mass is None)   # False
+if not mass:
+    print("looks missing")   # looks missing
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item There is exactly one object \texttt{None}. Every ``no value'' refers to it, so an identity test is exact.
+\item Write \texttt{x is None} and \texttt{x is not None}.
+\item \texttt{if not mass:} is a different test. It is also true for 0, for 0.0 and for the empty string.
+\item A measured mass of 0 and a missing mass are different facts. The short test mixes them up.
+\item \texttt{None} makes ``missing'' visible. Returning 0 for a blank field would pull every average down.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Equality Across Types}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+print(1 == 1.0)      # True
+print(1 == "1")      # False
+print(True == 1)     # True
+print(True + True)   # 2
+print(type(1) is type(1.0))   # False
+x = 1
+print(x is not None)          # True
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Question & Test\\
+\midrule
+same value & \texttt{x == y}\\
+no value & \texttt{x is None}\\
+a kind of integer & \texttt{isinstance(x, int)}\\
+same object & \texttt{x is y}\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item Number types are compared by their mathematical value, so \texttt{1 == 1.0}.
+\item A number and a string are never equal. Python does not convert, and it does not complain. A comparison with unconverted input is simply \texttt{False} every time.
+\item \texttt{bool} is a special kind of \texttt{int}: \texttt{True} behaves like 1 and \texttt{False} like 0. Adding up conditions therefore counts how many are true.
+\item For the same reason, \texttt{isinstance(True, int)} is \texttt{True}.
+\item Use \texttt{is} for \texttt{None}, and \texttt{==} for values.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Equality of Floating-Point Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import math
+
+x = 0.1 + 0.2
+print(x)                     # 0.30000000000000004
+print(x == 0.3)              # False
+print(math.isclose(x, 0.3))  # True
+
+missing = float("nan")
+print(missing == missing)    # False
+print(missing is missing)    # True
+print(math.isnan(missing))   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A \texttt{float} has 53 binary digits. The number 0.1 cannot be written exactly in binary, just as 1/3 cannot be written exactly in decimal.
+\item Small errors add up, so two routes to the same number can differ in the last digits.
+\item Compare computed floats with \texttt{math.isclose}. Its default tolerance is relative: one part in a billion.
+\item \texttt{nan} means ``not a number''. By definition it is unequal to everything, even to itself. Many data files use it for missing values.
+\item The object is still identical to itself. Value and identity are two questions.
+\end{itemize}
+\end{columns}
+\end{frame}

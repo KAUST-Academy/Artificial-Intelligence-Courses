@@ -1,0 +1,288 @@
+\section{A Catalog of Plants}
+
+\begin{frame}{The Goal}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{2.8cm}L{3.6cm}@{}}
+\toprule
+The user writes & The catalog answers\\
+\midrule
+\texttt{len(cat)} & the number of plants\\
+\texttt{cat[0]}, \texttt{cat[-1]} & one plant\\
+\texttt{cat[:5]} & a smaller catalog\\
+\texttt{plant in cat} & \texttt{True} or \texttt{False}\\
+\texttt{for p in cat} & one plant after the other\\
+\bottomrule
+\end{tabular}}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item We build the class \texttt{PlantCatalog}. It stores power plants in a fixed order.
+\item Why not simply a list? The catalog promises more: it contains only plants, no identifier occurs twice, and nobody changes it by accident.
+\item Who knows lists can use the catalog \textbf{at once}. There is no method \texttt{get\_number\_of\_plants} to look up.
+\item A type with a length and with integer positions is a \textbf{sequence}.
+\item Each plant is a small frozen dataclass with an identifier, a name, a fuel and a capacity.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Length and Position}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class Plant:
+    id: str
+    name: str
+    fuel: str
+    mw: float
+
+class PlantCatalog:
+    def __init__(self, plants):
+        self._plants = tuple(plants)
+
+    def __len__(self):
+        return len(self._plants)
+
+    def __getitem__(self, index):
+        return self._plants[index]
+
+cat = PlantCatalog([
+    Plant("K1", "Layla", "Solar", 10.0),
+    Plant("K2", "GHAZLAN", "Gas", 4256.0),
+    Plant("K3", "Duba 1", "Solar", 43.0)])
+print(len(cat), cat[-1].name)   # 3 Duba 1
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The catalog \textbf{contains} a tuple, and it does not inherit from \texttt{list}. So it offers only what we decide.
+\item Each special method passes the question on. This is called \textbf{delegation}.
+\item The tuple brings the rest: negative positions work, and a position that is too large raises \texttt{IndexError}.
+\item \texttt{tuple(plants)} makes a copy. If the caller changes the original list later, the catalog stays the same.
+\item There is no \texttt{\_\_setitem\_\_}. So \texttt{cat[0] = x} is refused with a \texttt{TypeError}.
+\end{itemize}
+\end{columns}
+\src{The identifiers are shortened for the slides.}
+\end{frame}
+
+\begin{frame}[fragile]{Slices Arrive as Objects}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Show:
+    def __getitem__(self, index):
+        return index
+
+show = Show()
+print(show[2])      # 2
+print(show[:5])     # slice(None, 5, None)
+print(show[1:9:2])  # slice(1, 9, 2)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+# in PlantCatalog
+def __getitem__(self, index):
+    if isinstance(index, slice):
+        return type(self)(self._plants[index])
+    return self._plants[index]
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+print(slice(None, 5).indices(3))    # (0, 3, 1)
+print(slice(-2, None).indices(3))   # (1, 3, 1)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item There is no separate method for slices. Python packs \texttt{:5} into an object of the type \texttt{slice}, and calls \texttt{\_\_getitem\_\_} with it.
+\item In the first version, \texttt{cat[:2]} returns a plain tuple. All abilities of the catalog are lost.
+\item The new version returns a \textbf{catalog}. This is the rule of the built-in types: a part of a list is a list, and a part of a string is a string.
+\item \texttt{type(self)} also works for a derived class.
+\item \texttt{indices} computes the real start, end and step for a given length. You need it when no inner tuple does the work.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What Python Adds by Itself}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Letters:
+    """Only __getitem__, and nothing else."""
+    def __init__(self, text):
+        self.text = text
+        self.calls = 0
+
+    def __getitem__(self, index):
+        self.calls = self.calls + 1
+        return self.text[index]
+
+word = Letters("grid")
+print([letter for letter in word])
+# ['g', 'r', 'i', 'd']
+print(word.calls)      # 5
+
+word.calls = 0
+print("i" in word, word.calls)   # True 3
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Without \texttt{\_\_iter\_\_}, the loop asks for the positions 0, 1, 2 and so on. It stops at the first \texttt{IndexError}. So there are five calls for four letters.
+\item Without \texttt{\_\_contains\_\_}, the operator \texttt{in} walks through the same loop, and compares each item.
+\item So our catalog can already be looped over, and \texttt{in} works.
+\item This is an old rule, kept for older programs. It fails if the class raises another error at the end, such as \texttt{KeyError}.
+\item \textbf{Say clearly what you offer:} write \texttt{\_\_iter\_\_}, or inherit from \texttt{Sequence}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Base Class Sequence}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import Sequence
+
+class Names(Sequence):
+    def __init__(self, names):
+        self._names = tuple(names)
+
+    def __len__(self):
+        return len(self._names)
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return type(self)(self._names[index])
+        return self._names[index]
+
+names = Names(["Layla", "GHAZLAN", "Duba 1"])
+print(names.index("GHAZLAN"))    # 1
+print(names.count("Layla"))      # 1
+print(list(reversed(names))[0])  # Duba 1
+print("SHAIBA" in names)         # False
+print(isinstance(names, Sequence))   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item We write two methods, and \texttt{Sequence} adds five: \texttt{index}, \texttt{count}, \texttt{\_\_contains\_\_}, \texttt{\_\_iter\_\_} and \texttt{\_\_reversed\_\_}.
+\item The added methods use only \texttt{\_\_len\_\_} and \texttt{\_\_getitem\_\_}. So they are right for every sequence, and not always fast.
+\item If one of our two methods is missing, no object can be created. The mistake is found at the start.
+\item The class is now recognised as a \texttt{Sequence}, also by functions of other authors.
+\item Replace an added method only if you can do it better. The next frame does so.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Complete Catalog}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import Sequence
+class PlantCatalog(Sequence):
+    """Plants in a fixed order, with unique ids."""
+    def __init__(self, plants):
+        self._plants = tuple(plants)
+        self._by_id = {p.id: p for p in self._plants}
+        if len(self._by_id) != len(self._plants):
+            raise ValueError("an id occurs twice")
+
+    def __len__(self):
+        return len(self._plants)
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return type(self)(self._plants[index])
+        return self._plants[index]
+
+    def __iter__(self):
+        return iter(self._plants)
+
+    def __contains__(self, plant):
+        found = self._by_id.get(
+            getattr(plant, "id", None))
+        return found is not None and found == plant
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{\_\_contains\_\_} goes directly to the plant with this identifier, and compares it. It needs one step, and not a walk through all plants.
+\item \texttt{in} should never fail only because the question is odd. With \texttt{getattr}, an object without an identifier, such as \texttt{None}, is simply not inside.
+\item \texttt{\_\_iter\_\_} returns the iterator of the tuple. This is faster than asking for each position.
+\item The check in the constructor guarantees the \textbf{invariant}. All other methods may rely on it.
+\item With a few lines of logic, the class behaves like a part of the language.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Tests for a Sequence}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass
+import pytest
+
+@dataclass(frozen=True)
+class Plant:
+    id: str
+    mw: float
+
+A, B, C = [Plant("K1", 10), Plant("K2", 20),
+           Plant("K3", 5)]
+cat = PlantCatalog([A, B, C])
+
+assert len(cat) == 3 and cat[-1] == C
+assert type(cat[1:]) is PlantCatalog
+assert list(cat[1:]) == [B, C]
+assert A in cat and None not in cat
+assert Plant("K1", 99) not in cat
+assert len([1 for p in cat for q in cat]) == 9
+assert len(PlantCatalog([])) == 0
+with pytest.raises(IndexError):
+    cat[3]
+with pytest.raises(ValueError, match="twice"):
+    PlantCatalog([A, A])
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The promises of a sequence are known in advance. So the list of tests is nearly the same for every such class.
+\item \textbf{Often forgotten:} the type of a slice, the empty catalog, the position directly after the end, and two nested loops.
+\item A plant with a known identifier and another capacity is \textbf{not} inside. The test fixes this decision.
+\item The comparison with a \texttt{list} is short and clear: both must give the same items in the same order.
+\item In a project, each line would be a test of its own.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Catalog with Real Plants}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+# the class Plant with its four fields, as before
+
+with open("GlobalPowerPlantDB.csv", newline="",
+          encoding="utf-8") as file:
+    cat = PlantCatalog(
+        Plant(row["gppd_idnr"], row["name"],
+              row["primary_fuel"],
+              float(row["capacity_mw"]))
+        for row in csv.DictReader(file))
+
+print(len(cat), cat[0].name)
+# 34936 Kajaki Hydroelectric Power Plant Afghanistan
+print(type(cat[:5]).__name__, len(cat[:5]))
+# PlantCatalog 5
+print(cat[0] in cat, cat[0] in cat[1:])
+# True False
+solar = [p for p in cat if p.fuel == "Solar"]
+print(len(solar))   # 10665
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item All five expressions from the goal work, with the complete table of 34,936 plants.
+\item The constructor received a \textbf{generator expression}. It takes one plant after the other from the file, and no list is built in between.
+\item The check for double identifiers ran over the whole table. In these data, each one occurs only once.
+\item Python itself uses our methods: \texttt{random.choice(cat)}, \texttt{reversed(cat)} and \texttt{sorted(cat, key=...)} work without further code.
+\item This is the reward for following the data model.
+\end{itemize}
+\end{columns}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}

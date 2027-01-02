@@ -1,0 +1,228 @@
+\section{Linear and Branching Recursion}
+
+\begin{frame}{One Call or Several Calls}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[c/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, circle, minimum size=0.55cm, inner sep=0pt, font=\small}, e/.style={thick, black!70}]
+\foreach \v/\y in {4/0,3/-0.85,2/-1.7,1/-2.55,0/-3.4} {\node[c] (l\v) at (0,\y) {\v};}
+\foreach \a/\b in {4/3,3/2,2/1,1/0} {\draw[e] (l\a) -- (l\b);}
+\node[c, draw=KAred, fill=KAred!8] (r) at (3.6,0) {3};
+\node[c, draw=KAred, fill=KAred!8] (a) at (2.5,-1.1) {2}; \node[c, draw=KAred, fill=KAred!8] (b) at (4.7,-1.1) {2};
+\foreach \n/\x/\p in {c/1.95/a,d/3.05/a,g/4.15/b,h/5.25/b} {\node[c, draw=KAred, fill=KAred!8] (\n) at (\x,-2.2) {1}; \draw[e] (\p) -- (\n);}
+\draw[e] (r) -- (a); \draw[e] (r) -- (b);
+\node[note, font=\small\bfseries] at (0,0.65) {linear}; \node[note, font=\small\bfseries] at (3.6,0.65) {branching};
+\node[note] at (0,-3.95) {5 calls, depth 5}; \node[note] at (3.6,-2.8) {7 calls, depth 3};
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \textbf{Linear recursion:} each call makes at most one further call. The calls form a chain.
+\item \textbf{Branching recursion:} a call can make two or more further calls. The calls form a tree, the \textbf{recursion tree}.
+\item The number of \textbf{calls} measures the time. Count all nodes of the tree.
+\item The greatest number of frames at one time measures the \textbf{memory}. It is the length of the longest path from the top.
+\item A tree with two branches at each of $d$ levels has $2^d - 1$ nodes. For $d = 30$, this is more than one billion, and only 30 frames exist at a time.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Linear Recursion on a List}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def total(values, start=0):
+    """Return the sum of values[start:]."""
+    if start == len(values):
+        return 0
+    return values[start] + total(values, start + 1)
+
+capacities = [4256, 6794, 10, 20]
+print(total(capacities))   # 11080
+print(total([]))           # 0
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}crr@{}}
+\toprule
+\texttt{start} & \texttt{values[start]} & Returned value\\
+\midrule
+4 & none & 0\\
+3 & 20 & 20\\
+2 & 10 & 30\\
+1 & 6794 & 6824\\
+0 & 4256 & 11080\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The problem gets smaller because \texttt{start} moves towards the end of the list. The list itself is never copied or changed.
+\item A list with $n$ items leads to $n + 1$ calls and to $n + 1$ frames at the deepest point.
+\item The version \texttt{values[0] + total(values[1:])} is often shown in books. It copies the rest of the list in each call, which costs about $n^2/2$ copied items.
+\item Read the table from top to bottom. This is the order in which the results are returned.
+\item For a simple sum, a loop or \texttt{sum} is the better tool. The example shows the mechanism.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Halving the Problem}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def power(x, n):
+    """Return (x ** n, number of calls)."""
+    if n == 0:
+        return 1, 1
+    half, calls = power(x, n // 2)
+    result = half * half
+    if n % 2 == 1:
+        result = result * x
+    return result, calls + 1
+
+print(power(2, 10))       # (1024, 5)
+print(power(2, 1000)[1])  # 11
+print(power(2, 1000)[0] == 2 ** 1000)   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item $x^{10} = (x^5)^2$, and $x^5 = (x^2)^2 \cdot x$. Each call halves the exponent: 10, 5, 2, 1, 0.
+\item Only one recursive call appears in the body, so the recursion is still linear. The depth grows with $\log_2 n$, and not with $n$.
+\item For $n = 1000$, 11 calls are enough. A reduction by one would need 1001 calls, and it would exceed the limit of Python.
+\item \textbf{Be careful.} With \texttt{power(x, n // 2) * power(x, n // 2)}, the same value is computed twice at every level. The number of calls rises to about $2n$.
+\item One saved name, \texttt{half}, makes the difference.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Branching over Nested Data}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def flatten(item):
+    """Return all numbers in a nested list."""
+    if not isinstance(item, list):
+        return [item]
+    result = []
+    for part in item:
+        result.extend(flatten(part))
+    return result
+
+data = [1, [2, 3], [[4], 5]]
+print(flatten(data))   # [1, 2, 3, 4, 5]
+print(flatten([]))     # []
+print(flatten(7))      # [7]
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+\begin{tikzpicture}[c/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=2pt, font=\ttfamily\scriptsize, minimum height=0.45cm, inner sep=3pt}, lf/.style={c, draw=KAred, fill=KAred!8}]
+\node[c] (r) at (2.2,0) {[1, [2, 3], [[4], 5]]};
+\node[lf] (a) at (0.1,-0.95) {1}; \node[c] (b) at (1.5,-0.95) {[2, 3]}; \node[c] (e) at (3.9,-0.95) {[[4], 5]};
+\node[lf] (b1) at (1.1,-1.9) {2}; \node[lf] (b2) at (1.9,-1.9) {3}; \node[c] (e1) at (3.3,-1.9) {[4]}; \node[lf] (e2) at (4.5,-1.9) {5}; \node[lf] (f) at (3.3,-2.8) {4};
+\foreach \p/\q in {r/a,r/b,r/e,b/b1,b/b2,e/e1,e/e2,e1/f} {\draw[thick, black!70] (\p) -- (\q);}
+\end{tikzpicture}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The loop makes one call for each part. The number of branches follows the data.
+\item The recursion tree has the same shape as the data: nine calls for nine boxes.
+\item Each number is visited once. Branching alone is \textbf{not} wasteful.
+\item A fixed number of nested loops could handle only a fixed depth.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Combining the Answers with a Maximum}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+tree = {"A": {"C": {}, "D": {"E": {}}}, "B": {}}
+
+def height(node):
+    """Return the longest path down, in edges."""
+    best = 0
+    for child in node.values():
+        best = max(best, 1 + height(child))
+    return best
+
+def size(node):
+    """Return the number of nodes."""
+    total = 1
+    for child in node.values():
+        total = total + size(child)
+    return total
+
+print(height(tree), size(tree))   # 3 6
+print(height({}), size({}))       # 0 1
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Each node is a dictionary of its children. An empty dictionary is a leaf.
+\item Both functions visit every node once. They differ only in how they \textbf{combine} the answers: with a maximum or with a sum.
+\item There is no \texttt{if} for the base case. For a leaf, the loop has no rounds, and the start value is the answer.
+\item \textbf{Design in two questions.} What is the answer for a leaf? Given the answers of all children, what is the answer of the parent?
+\item \texttt{size} is the number of calls, and \texttt{height + 1} is the largest number of frames. So these functions measure their own cost.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Branches: With or Without an Item}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def best_sum(values, limit, start=0):
+    """Largest sum of some values, at most limit."""
+    if start == len(values):
+        return 0
+    without = best_sum(values, limit, start + 1)
+    value = values[start]
+    if value > limit:
+        return without
+    with_it = value + best_sum(
+        values, limit - value, start + 1)
+    return max(with_it, without)
+
+print(best_sum([50, 43, 20, 10], 75))   # 73
+print(best_sum([50, 43, 20, 10], 5))    # 0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Which solar plants together come as close as possible to 75 MW, without exceeding it? The answer is $43 + 20 + 10 = 73$.
+\item For each item there are two possibilities. One branch takes the item, and the other leaves it out.
+\item The better of the two answers wins. The function never lists the combinations, and it still considers all of them.
+\item With $n$ items, there are up to $2^n$ combinations. Each further item can double the time.
+\item Two parameters describe the smaller problem: where to continue, and how much room is left.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Doubling at Every Level: Towers of Hanoi}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def hanoi(n, source, target, spare):
+    """Return the moves for n discs."""
+    if n == 0:
+        return []
+    return (hanoi(n - 1, source, spare, target)
+            + [(source, target)]
+            + hanoi(n - 1, spare, target, source))
+
+print(hanoi(2, "A", "C", "B"))
+# [('A', 'B'), ('A', 'C'), ('B', 'C')]
+print(len(hanoi(3, "A", "C", "B")))    # 7
+print(len(hanoi(10, "A", "C", "B")))   # 1023
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\foreach \x/\l in {0/A,2/B,4/C} {\draw[thick, black!70] (\x-0.8,0) -- (\x+0.8,0); \draw[thick, black!70] (\x,0) -- (\x,0.95); \node[note] at (\x,-0.22) {\l};}
+\foreach \w/\y in {0.7/0.02,0.5/0.27,0.3/0.52} {\draw[KAUSTblue, thick, fill=KAUSTblue!25] (-\w,\y) rectangle (\w,\y+0.22);}
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item Move the tower from A to C, one disc at a time. A larger disc may never lie on a smaller one.
+\item \textbf{The idea.} Move $n - 1$ discs out of the way, move the largest disc, and then move the $n - 1$ discs onto it.
+\item The function solves the smaller problem by trust. It does not plan single moves.
+\item Each further disc doubles the work and adds one: $2^n - 1$ moves.
+\item Here the cost is unavoidable: the result itself contains $2^n - 1$ moves. No clever program can write a long list in a short time.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,102 @@
+\section{Choosing a SciPy Routine}
+
+\begin{frame}{Start from the mathematical question}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Given} & \textbf{Required} & \textbf{Routine} \\
+\midrule
+Linear equations & Unknown vector & \texttt{linalg.solve} \\
+Ordered knots & Intermediate values & \texttt{interpolate.PchipInterpolator} \\
+Mostly zero matrix & Efficient product & \texttt{sparse.diags} \\
+Scalar objective & Minimising parameters & \texttt{optimize.minimize} \\
+Observations and a curve & Fitted parameters & \texttt{optimize.curve\_fit} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each routine imposes a contract on shapes, units and valid inputs. Choose a check that follows from the original question.
+\end{frame}
+
+\begin{frame}[fragile]{Solve a small calibration system}
+Two readings constrain unknown offsets $u$ and $v$. Suppose $2u+v=5$ and $u+3v=5$.
+\begin{lstlisting}[style=py]
+from scipy import linalg
+
+A = np.array([[2., 1.], [1., 3.]])
+rhs = np.array([5., 5.])
+solution = linalg.solve(A, rhs)
+np.testing.assert_allclose(solution, [2., 1.])
+np.testing.assert_allclose(A @ solution, rhs)
+\end{lstlisting}
+The columns correspond to unknowns and the rows to equations. Substitution checks the solution in the original system without forming an inverse.
+\end{frame}
+
+\begin{frame}[fragile]{Detect two copies of one constraint}
+\begin{lstlisting}[style=py]
+singular = np.array([[1., 2.], [2., 4.]])
+assert np.linalg.matrix_rank(singular) == 1
+assert np.allclose(singular @ [1., 1.], [3., 6.])
+assert np.allclose(singular @ [3., 0.], [3., 6.])
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Doubling the first equation gives the second. Two different vectors satisfy both.
+\item A square array does not guarantee a unique solution. An independent measurement would constrain the missing direction.
+\item For nearly dependent equations even a small residual may accompany substantial uncertainty in the answer.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Interpolate only within the observed range}
+\begin{lstlisting}[style=py]
+from scipy.interpolate import PchipInterpolator
+
+times = np.array([0., 1., 2.])
+values = np.array([2., 3., 4.])
+estimate = PchipInterpolator(times, values, extrapolate=False)
+np.testing.assert_allclose(estimate(times), values)
+assert np.isclose(estimate(1.5), 3.5)
+assert np.isnan(estimate(3.0))
+\end{lstlisting}
+The piecewise cubic interpolator passes through the supplied knots. Strictly increasing times are required. On this straight line the halfway estimate is 3.5.
+A reconstructed value needs a separate flag if it enters a measurement table.
+\end{frame}
+
+\begin{frame}[fragile]{Store only the differences that matter}
+\begin{lstlisting}[style=py]
+from scipy import sparse
+
+D = sparse.diags([-1., 1.], [0, 1], shape=(3, 4), format="csr")
+readings = np.array([2., 5., 4., 8.])
+assert D.nnz == 6
+np.testing.assert_allclose(D @ readings, [3., -1., 4.])
+np.testing.assert_allclose(D @ readings, np.diff(readings))
+\end{lstlisting}
+Each row subtracts one neighbour from the next. The main diagonal holds $-1$ and the next diagonal holds $1$. Compressed sparse row (CSR) storage keeps the nonzero entries and indexing information.
+\end{frame}
+
+\begin{frame}[fragile]{Check the sparse operator on a constant}
+\begin{lstlisting}[style=py]
+np.testing.assert_allclose(D @ np.ones(4), np.zeros(3))
+assert D.shape == (len(readings) - 1, len(readings))
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A constant sequence has no changes. This test catches a sign error that adds adjacent readings.
+\item For $n$ inputs the operator has $n-1$ rows and $2(n-1)$ nonzero entries.
+\item For a single difference vector \texttt{np.diff} is simpler. An explicit operator helps when the differences enter a larger system.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Minimise a scalar objective}
+\begin{lstlisting}[style=py]
+from scipy.optimize import minimize
+
+def cost(theta):
+    u, v = theta
+    return (u - 2) ** 2 + 4 * (v + 1) ** 2
+
+result = minimize(cost, x0=[0., 0.])
+assert result.success, result.message
+np.testing.assert_allclose(result.x, [2., -1.], atol=1e-5)
+assert result.fun < 1e-9
+\end{lstlisting}
+The squares cannot be negative. At $(2,-1)$ both vanish, which verifies the global minimum for this particular objective. A success flag alone would not prove that claim.
+\end{frame}

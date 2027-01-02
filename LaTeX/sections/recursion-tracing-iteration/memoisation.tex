@@ -1,0 +1,232 @@
+\section{Remembering Results}
+
+\begin{frame}[fragile]{Memoisation by Hand}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+known = {}
+
+def fib(n):
+    if n in known:
+        return known[n]
+    if n < 2:
+        result = n
+    else:
+        result = fib(n - 1) + fib(n - 2)
+    known[n] = result
+    return result
+
+print(fib(6))       # 8
+print(len(known))   # 7
+print(fib(100))     # 354224848179261915075
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Memoisation} means: store each result under its arguments, and look there before computing.
+\item A dictionary is the natural store. The argument is the key, and the result is the value.
+\item The first three lines of the function are new. The rest is the same definition as before.
+\item \texttt{fib(100)} is now immediate. The naive version would need more than $10^{20}$ calls.
+\item The price is memory: one entry for each different argument.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Eleven Calls Instead of 25}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\centering
+\begin{tikzpicture}[x=1.08cm,
+  c/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, circle, minimum size=0.62cm, inner sep=0pt, font=\small}]
+\foreach \v/\x in {6/0,5/1,4/2,3/3,2/4,1/5,0/6} {\node[c] (n\v) at (\x,0) {\v};}
+\draw[ref] (-0.8,0) -- (n6);
+\foreach \a/\b in {6/5,5/4,4/3,3/2,2/1} {\draw[ref, KAUSTblue] (n\a) -- (n\b);}
+\draw[ref, KAUSTblue] (n2) to[bend left=45] (n0);
+\foreach \a/\b in {6/4,5/3,4/2,3/1} {\draw[newref, densely dashed] (n\a) to[bend right=45] (n\b);}
+\end{tikzpicture}
+\vspace{0.3em}
+
+\src{Solid blue arrows: the value is computed. Dashed red arrows: the value is found in the store. Eleven arrows, seven circles.}
+\vspace{0.3em}
+
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Calls & Calls that compute\\
+\midrule
+naive & 25 & 25\\
+with memory & 11 & 7\\
+\bottomrule
+\end{tabular}}
+\column{0.4\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item Equal subproblems are now \textbf{one} circle. The tree has become a graph without cycles, in which several arrows can lead to the same circle.
+\item The left branch runs first and fills the store down to 1 and 0.
+\item On the way back, each second call finds its answer and returns at once.
+\item Count the arrows: one from outside, six solid and four dashed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Ready-Made Version: lru\_cache}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from functools import lru_cache
+
+@lru_cache(maxsize=None)
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+print(fib(6))   # 8
+print(fib.cache_info())
+# CacheInfo(hits=4, misses=7, maxsize=None, currsize=7)
+fib.cache_clear()
+print(fib.cache_info().currsize)   # 0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The line with \texttt{@} is a \textbf{decorator}. It replaces \texttt{fib} by a function that first looks in a store, and calls the original only if needed.
+\item \texttt{cache\_info()} confirms the picture: 7 misses are the computed values, 4 hits were found. Together they are the 11 calls.
+\item \textbf{LRU} stands for ``least recently used''. With a number as \texttt{maxsize}, the entry that was unused for the longest time is dropped first.
+\item \texttt{maxsize=None} keeps everything. Python also offers \texttt{functools.cache} for this case.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When Remembering Is Safe}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from functools import lru_cache
+rate = 2
+
+@lru_cache(maxsize=None)
+def cost(mwh):
+    return rate * mwh
+
+print(cost(10))   # 20
+rate = 3
+print(cost(10))   # 20
+
+@lru_cache(maxsize=None)
+def total(values):
+    return sum(values)
+
+print(total((1, 2)))   # 3
+total([1, 2])
+# TypeError: unhashable type: 'list'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The second \texttt{cost(10)} should be 30. The store knows nothing about the changed \texttt{rate}.
+\item \textbf{Rule 1.} Remember only the results of \textbf{pure} functions: the result depends on the arguments alone, and the call has no other effect.
+\item \textbf{Rule 2.} The arguments must be hashable, because they become keys. Pass a tuple instead of a list.
+\item \textbf{Rule 3.} The store helps only if the same arguments return. For the nested list, it would cost memory and save nothing.
+\item If a remembered result is a list, every caller receives the \textbf{same} list. Return a tuple.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Second Example: Counting Routes}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from functools import lru_cache
+
+@lru_cache(maxsize=None)
+def routes(right, down):
+    """Count routes that go only right or down."""
+    if right == 0 or down == 0:
+        return 1
+    return (routes(right - 1, down)
+            + routes(right, down - 1))
+
+print(routes(2, 2))     # 6
+print(routes(16, 16))   # 601080390
+print(routes.cache_info().misses)   # 288
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+\begin{tikzpicture}[x=1.05cm, y=0.78cm]
+\foreach \x in {0,1,2} {\foreach \y in {0,1,2} {\fill[KAUSTblue] (\x,-\y) circle (2pt);}}
+\foreach \y in {0,1,2} {\draw[ref, black!45] (0.08,-\y) -- (0.92,-\y); \draw[ref, black!45] (1.08,-\y) -- (1.92,-\y);}
+\foreach \x in {0,1,2} {\draw[ref, black!45] (\x,-0.1) -- (\x,-0.9); \draw[ref, black!45] (\x,-1.1) -- (\x,-1.9);}
+\draw[newref] (0.08,0) -- (0.92,0); \draw[newref] (1,-0.1) -- (1,-0.9); \draw[newref] (1.08,-1) -- (1.92,-1); \draw[newref] (2,-1.1) -- (2,-1.9);
+\node[note, anchor=east] at (-0.15,0) {start}; \node[note, anchor=west] at (2.15,-2) {goal};
+\end{tikzpicture}
+\src{One of the six routes through a grid of two by two steps.}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A route starts with a step to the right or with a step down. This gives the two branches.
+\item The same crossing is reached in many ways, so the subproblems overlap.
+\item 288 values are computed here. Without the store, there would be more than a billion calls.
+\item The key is the pair of both arguments.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From the Bottom Up: a Loop}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def fib(n):
+    """Return F(n) for an integer n >= 0."""
+    if n == 0:
+        return 0
+    before, now = 0, 1
+    for _ in range(n - 1):
+        before, now = now, before + now
+    return now
+
+print([fib(n) for n in range(7)])
+# [0, 1, 1, 2, 3, 5, 8]
+print(len(str(fib(10000))))   # 2090
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Round & start & 1 & 2 & 3 & 4 & 5\\
+\midrule
+\texttt{before} & 0 & 1 & 1 & 2 & 3 & 5\\
+\texttt{now} & 1 & 1 & 2 & 3 & 5 & 8\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The recursion asks from the top: what do I need for $F(6)$? The loop starts at the bottom and builds upwards.
+\item The graph shows why two names are enough. Each value depends only on the two values before it.
+\item For $n = 6$: five additions, one frame, and no store.
+\item The tuple on the right is complete before the names are rebound. In two separate lines, the old value would be lost.
+\item The number of additions is $n - 1$. \texttt{fib(10000)} has 2090 digits, and no recursion limit is in the way.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Three Programs, One Function}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}L{3.5cm}L{2.4cm}L{4.1cm}L{2.7cm}@{}}
+\toprule
+ & Naive recursion & With memory & Loop\\
+\midrule
+Calls for $n = 6$ & 25 & 11 & 1\\
+Additions for $n = 6$ & 12 & 5 & 5\\
+Time for large $n$ & exponential & proportional to $n$ & proportional to $n$\\
+Extra memory & $n$ frames & $n$ frames and $n + 1$ entries & two numbers\\
+Close to the definition & yes & yes & less\\
+Largest practical $n$ & about 35 & below the recursion limit & no fixed limit\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item ``Time'' counts additions. For very large $n$, a single addition also takes longer, because the numbers have thousands of digits.
+\item \textbf{A good order of work:} write the recursive definition, test it on small inputs, add a store if arguments repeat, and use a loop if the order of the subproblems is simple.
+\end{itemize}
+\end{frame}

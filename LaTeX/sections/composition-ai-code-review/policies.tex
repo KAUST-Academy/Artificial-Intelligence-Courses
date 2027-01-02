@@ -1,0 +1,135 @@
+\section{Pluggable Dispatch Policies}
+
+\begin{frame}[fragile]{Give a station a stable key}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class EnergyAsset:
+    uid: str
+    fuel: str
+    mw: float
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Use \texttt{gppd\_idnr} from the Global Power Plant Database as the unique identifier.
+\item Across 34,936 rows there are 408 name entries beyond the first occurrence of each name. The identifiers are all distinct.
+\item \texttt{mw} denotes rated capacity in megawatts (MW). We assume those ratings are available for the illustration.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Specify what a strategy returns}
+\begin{lstlisting}[style=py]
+from abc import ABC, abstractmethod
+
+class DispatchPolicy(ABC):
+    @abstractmethod
+    def key(self, asset):
+        raise NotImplementedError
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item An abstract base class (ABC) identifies the required operation. A strategy is an interchangeable implementation of one decision.
+\item The key must be comparable across all members and stable throughout the sort.
+\item Smaller keys are served first. A unique identifier resolves equal priorities.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{An illustrative merit order}
+\begin{lstlisting}[style=py]
+class MeritOrderPolicy(DispatchPolicy):
+    def key(self, asset):
+        rank = {"Gas": 0, "Oil": 1, "Solar": 2}
+        return rank.get(asset.fuel, 3), asset.uid
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A real merit order can rank bids by price. The catalogue has no such bids. We supply a teaching order to make the consequences visible.
+\item Unlisted fuels share the last rank. Among equal ranks, identifiers compare as strings.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reuse the rule for ties}
+\begin{lstlisting}[style=py]
+class RenewablesFirstPolicy(DispatchPolicy):
+    def __init__(self):
+        self.base = MeritOrderPolicy()
+
+    def key(self, asset):
+        renewable = asset.fuel in {"Solar", "Hydro", "Wind"}
+        return (not renewable, self.base.key(asset))
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The first component is \texttt{False} for the selected renewables. Python orders \texttt{False} before \texttt{True}.
+\item The second component retains the merit rule within each group.
+\item The three named fuels define this scenario's preferred group.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Trace the keys on two constructed records}
+\begin{lstlisting}[style=py]
+gas = EnergyAsset("G", "Gas", 80)
+sun = EnergyAsset("S", "Solar", 60)
+merit = MeritOrderPolicy()
+green = RenewablesFirstPolicy()
+
+assert merit.key(gas) < merit.key(sun)
+assert green.key(sun) < green.key(gas)
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Station} & \textbf{Merit key} & \textbf{Renewables-first key} \\
+\midrule
+Gas & \texttt{(0, 'G')} & \texttt{(True, (0, 'G'))} \\
+Solar & \texttt{(2, 'S')} & \texttt{(False, (2, 'S'))} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Only the policy changes. Both objects retain their identity and rating.
+\end{frame}
+
+\begin{frame}[fragile]{Reject double counting at the boundary}
+\begin{lstlisting}[style=py]
+import math
+
+class PortfolioInputs:
+    def __init__(self, members, policy):
+        self.members = tuple(members)
+        ids = {p.uid for p in self.members}
+        if len(ids) != len(self.members):
+            raise ValueError("duplicate station")
+        for p in self.members:
+            if not p.uid or not math.isfinite(p.mw) or p.mw <= 0:
+                raise ValueError("invalid station")
+        self.policy = policy
+\end{lstlisting}
+The input object validates the portfolio once. Two copies of one identifier would otherwise inflate supply and overwrite the same plan entry.
+\end{frame}
+
+\begin{frame}[fragile]{Delegate priority and retain the allocation loop}
+\begin{lstlisting}[style=py]
+class GridPortfolio:
+    def __init__(self, members, policy):
+        checked = PortfolioInputs(members, policy)
+        self.members = checked.members
+        self.policy = checked.policy
+
+    def dispatch(self, demand):
+        if not math.isfinite(demand) or demand < 0:
+            raise ValueError("invalid demand")
+        plan = {}
+        for p in sorted(self.members, key=self.policy.key):
+            if demand <= 0:
+                break
+            plan[p.uid] = min(p.mw, demand)
+            demand -= plan[p.uid]
+        return plan, demand
+\end{lstlisting}
+The returned pair contains allocations by identifier and the unmet part of the request.
+\end{frame}
+
+\begin{frame}{Follow the messages between objects}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/composition-ai-code-review/sequence}
+\\[-0.1em]{\scriptsize Read from top to bottom. Sorting computes a key once per input record. The portfolio then allocates in key order.\par}
+\end{center}
+Only the portfolio subtracts allocations from demand. Asking a policy for a key should leave the plant unchanged.
+\end{frame}

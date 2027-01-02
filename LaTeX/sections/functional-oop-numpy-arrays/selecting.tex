@@ -1,0 +1,227 @@
+\section{Selecting Data}
+
+\begin{frame}[fragile]{Slices in Two Dimensions}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+table = np.arange(12).reshape(3, 4)
+print(table[1, 2])      # 6
+print(table[1])         # [4 5 6 7]
+print(table[:, 2])      # [ 2  6 10]
+print(table[:2, 1:3])
+# [[1 2]
+#  [5 6]]
+print(table[:, 2].shape)     # (3,)
+print(table[:, 2:3].shape)   # (3, 1)
+print(table[:2][1])     # [4 5 6 7]
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+\begin{tikzpicture}[ce/.style={draw=black!60, minimum width=0.7cm, minimum height=0.45cm, font=\scriptsize}]
+\fill[KAUSTcyan!45] (0.35,0.225) rectangle (1.75,-0.675);
+\foreach \r in {0,1,2} {\foreach \k in {0,1,2,3} {\pgfmathtruncatemacro\v{4*\r+\k} \node[ce] at (0.7*\k,-0.45*\r) {\v};}}
+\node[note, anchor=west] at (2.7,-0.45) {\texttt{table[:2, 1:3]}};
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item One pair of brackets holds one entry \textbf{for each axis}, separated by commas. A single \texttt{:} means the whole axis.
+\item A single number removes the axis. A slice keeps it, even if it has the length 1. This difference will matter for combining arrays.
+\item \texttt{table[:2][1]} is not the same as \texttt{table[:2, 1]}. The first one takes two rows, and then the second of these rows.
+\item Missing entries at the end stand for whole axes: \texttt{table[1]} is \texttt{table[1, :]}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Image Is an Array}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+rng = np.random.default_rng(42)
+image = rng.integers(0, 256, size=(100, 150, 3),
+                     dtype="uint8")
+print(image.shape, image.nbytes)
+# (100, 150, 3) 45000
+
+crop = image[20:60, 30:90]
+red = image[:, :, 0]
+mirrored = image[:, ::-1]
+small = image[::2, ::2]
+print(crop.shape)              # (40, 60, 3)
+print(red.shape)               # (100, 150)
+print(small.shape)             # (50, 75, 3)
+print(np.shares_memory(image, mirrored))   # True
+
+crop[:] = 0
+print(image[20, 30], image[0, 0].sum() > 0)
+# [0 0 0] True
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A colour image has three axes: rows, columns, and the channels red, green and blue.
+\item Cropping, mirroring, choosing a channel, and a simple reduction are all \textbf{slices}. No pixel is copied.
+\item \texttt{crop[:] = 0} writes into the buffer. So a part of the original image is black now. \texttt{crop = 0} would only give the name another value.
+\item A collection of images has four axes. The first one is then the number of the image.
+\item The random image stands for a photograph. The shapes are what matters.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Selecting by a Condition}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+fuel = np.array(["Solar", "Gas", "Solar", "Oil"])
+mw = np.array([10.0, 4256.0, 43.0, 1200.0])
+
+mask = mw > 1000
+print(mask)           # [False  True False  True]
+print(mw[mask])       # [4256. 1200.]
+print(fuel[mask])     # ['Gas' 'Oil']
+print(mask.sum(), mask.mean())       # 2 0.5
+print(mw[(fuel == "Solar") & (mw > 20)])   # [43.]
+print(mw[~mask])      # [10. 43.]
+
+mw[fuel == "Solar" and mw > 20]
+# ValueError: The truth value of an array with more
+# than one element is ambiguous. Use a.any() or
+# a.all()
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{mask} is an array of truth values with the same length. It keeps the items where it is true.
+\item One mask can select from several arrays that belong together.
+\item \texttt{True} counts as 1. So \texttt{sum} counts the matches, and \texttt{mean} gives their share.
+\item Combine masks with \texttt{\&}, \texttt{|} and \texttt{\~{}}, and put each comparison into \textbf{parentheses}.
+\item \texttt{and} asks for one truth value of the whole array, and there is none.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Questions to a Real Table}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+import numpy as np
+
+with open("GlobalPowerPlantDB.csv", newline="",
+          encoding="utf-8") as file:
+    rows = list(csv.DictReader(file))
+country = np.array([r["country"] for r in rows])
+fuel = np.array([r["primary_fuel"] for r in rows])
+mw = np.array([float(r["capacity_mw"])
+               for r in rows])
+
+print(mw.shape, mw.nbytes)      # (34936,) 279488
+home = country == "SAU"
+print(home.sum(), mw[home].sum().round(1))
+# 90 84341.6
+print(mw[home & (fuel == "Gas")].mean().round(1))
+# 1113.0
+print((mw >= 1000).mean().round(3))   # 0.046
+print((mw[mw >= 1000].sum() / mw.sum()).round(2))
+# 0.54
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Three arrays of the same length, one for each column. The position connects them.
+\item Each question is one line, and no loop is visible.
+\item The last two lines show how unequal the sizes are: 4.6\% of the plants have 54\% of the capacity.
+\item \textbf{The weakness:} nothing protects the connection. If you sort only \texttt{mw}, the rows no longer fit together. Tables with labels solve this problem.
+\item The reading of the file still uses Python objects. Only the calculation is fast.
+\end{itemize}
+\end{columns}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}[fragile]{Selecting by Positions}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+name = np.array(["Layla", "GHAZLAN", "Duba 1"])
+mw = np.array([10.0, 4256.0, 43.0])
+
+print(mw[[2, 0, 0]])     # [43. 10. 10.]
+order = np.argsort(mw)
+print(order)             # [0 2 1]
+print(name[order])
+# ['Layla' 'Duba 1' 'GHAZLAN']
+print(name[order[::-1][:2]])
+# ['GHAZLAN' 'Duba 1']
+print(name[mw.argmax()])      # GHAZLAN
+
+table = np.arange(12).reshape(3, 4)
+print(table[[0, 2], [1, 3]])   # [ 1 11]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A list of positions selects in \textbf{any order}, and also several times. This is called \textbf{fancy indexing}.
+\item \texttt{argsort} returns the positions that would sort the array. With them, you can sort several arrays \textbf{in the same way}.
+\item The last positions, reversed, give the largest values.
+\item With two lists, NumPy takes \textbf{pairs}: the items \texttt{[0, 1]} and \texttt{[2, 3]}, and not a block of four.
+\item The result is always a copy.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Writing Through a Selection}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10.0, -5.0, 43.0, -1.0])
+mw[mw < 0] = 0.0
+print(mw)          # [10.  0. 43.  0.]
+
+mw[mw > 5][0] = 999.0
+print(mw)          # [10.  0. 43.  0.]
+mw[np.flatnonzero(mw > 5)[0]] = 999.0
+print(mw)          # [999.   0.  43.   0.]
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+import numpy as np
+count = np.zeros(3, dtype=int)
+count[[0, 0, 2]] += 1
+print(count)       # [1 0 1]
+np.add.at(count, [0, 0, 2], 1)
+print(count)       # [3 0 2]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An assignment with \textbf{one} pair of brackets writes into the array itself, for a mask as well.
+\item With \textbf{two} pairs, the first one makes a copy. The value is written into this copy, and then it is lost. No error appears.
+\item \textbf{Repeated positions:} \texttt{+=} reads first, and then writes. So position 0 is increased only once.
+\item \texttt{np.add.at} performs every addition. For counting, \texttt{np.bincount} is simpler.
+\item \texttt{flatnonzero} gives the positions where a mask is true.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{4.8cm}L{4.2cm}L{4.0cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+class without state or rule & a hidden order of calls & functions\\
+the same rule in many functions & one place is forgotten & a class that checks\\
+Python loop over an array & slower than a list & one array operation\\
+change in a slice & the original changes, too & \texttt{.copy()}\\
+\texttt{x -= ...} in a function & the input is damaged & \texttt{x = x - ...}\\
+\texttt{and} between masks & \texttt{ValueError} & \texttt{\&} with parentheses\\
+\texttt{a[mask][0] = v} & nothing is stored & one pair of brackets\\
+small integer type & the value starts again at 0 & \texttt{astype} first\\
+\bottomrule
+\end{tabular}}
+\end{frame}

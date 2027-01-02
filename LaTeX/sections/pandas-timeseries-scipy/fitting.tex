@@ -1,0 +1,125 @@
+\section{Fitting Orbital Durations}
+
+\begin{frame}{Define the population and units}
+The NASA Kepler catalogue lists candidate signals and their dispositions. Use the \texttt{cumulative.csv} file from Kaggle version 2.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Field} & \textbf{Meaning} & \textbf{Use} \\
+\midrule
+\texttt{koi\_disposition} & Catalogue status & Keep confirmed signals \\
+\texttt{koi\_srad} & Host radius in solar units & Restrict to 0.8 through 1.2 \\
+\texttt{koi\_period} & Orbital period in days & Input $P$ \\
+\texttt{koi\_duration} & Transit duration in hours & Response $D$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The host-radius restriction produces a more comparable sample. It does not fix stellar mass, transit geometry or orbital eccentricity.
+\end{frame}
+
+\begin{frame}[fragile]{Filter before extracting paired arrays}
+\begin{lstlisting}[style=py]
+stars = pd.read_csv("cumulative.csv", low_memory=False)
+confirmed = stars["koi_disposition"].eq("CONFIRMED")
+similar = stars["koi_srad"].between(0.8, 1.2)
+cols = ["koi_period", "koi_duration"]
+pairs = stars.loc[confirmed & similar, cols].to_numpy()
+assert pairs.shape == (1175, 2)
+assert np.isfinite(pairs).all() and (pairs > 0).all()
+period, hours = pairs.T
+\end{lstlisting}
+The mask selects 1,175 pairs. Extract both columns together to preserve alignment. Positivity is also necessary for a logarithmic display.
+\end{frame}
+
+\begin{frame}{Derive a reference exponent}
+For a circular orbit around a star of fixed mass, Kepler's third law gives orbital radius $r\propto P^{2/3}$.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Orbital speed is $2\pi r/P$, proportional to $P^{-1/3}$.
+\item For a central transit across a fixed stellar diameter, approximate the path by a fixed chord and the speed by the projected orbital speed.
+\item Duration is approximately path length divided by speed. This gives $D\propto P^{1/3}$.
+\end{itemize}
+The reference describes an idealised geometry. The catalogue contains different stars and different transit chords.
+\end{frame}
+
+\begin{frame}[fragile]{Fit the curve on its original scale}
+\begin{lstlisting}[style=py]
+from scipy.optimize import curve_fit
+
+def duration(days, a, b):
+    return a * days ** b
+
+params, cov = curve_fit(duration, period, hours, p0=(1., 1 / 3))
+a, b = params
+predicted = duration(period, a, b)
+residual = hours - predicted
+\end{lstlisting}
+The routine minimises $\sum_i(D_i-aP_i^b)^2$. Each residual is in hours. The initial guess supplies a starting point, with the amplitude first and the exponent second.
+\end{frame}
+
+\begin{frame}[fragile]{Read a fitted power law}
+\begin{lstlisting}[style=py]
+print(f"a = {a:.3f}, b = {b:.3f}")
+assert np.isclose(duration(1., a, b), a)
+assert residual.shape == hours.shape
+\end{lstlisting}
+The fitted relationship is $\widehat{D}=1.576\,P^{0.353}$ for period in days and duration in hours.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The amplitude is the fitted duration at a period of one day.
+\item Changing the period unit changes the numerical amplitude. The exponent governs the relative change when the period is multiplied by a factor.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Verify the amplitude independently}
+Hold $b$ fixed. Set $z_i=P_i^b$. The minimum over $a$ satisfies $(z^\top z)a=z^\top D$.
+\begin{lstlisting}[style=py]
+z = period ** b
+coefficient = np.array([[z @ z]])
+right = np.array([z @ hours])
+refit = linalg.solve(coefficient, right)[0]
+assert np.isclose(refit, a, rtol=1e-4)
+\end{lstlisting}
+This check uses the linear structure of the amplitude. It can catch a swapped parameter or a unit error in the evaluation path. It does not verify the optimal exponent.
+\end{frame}
+
+\begin{frame}{Separate plot scale from fitting scale}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/pandas-timeseries-scipy/transit}
+\\[-0.1em]{\scriptsize NASA Kepler, Kaggle version 2, CC0. The dashed curve shares the fitted one-day amplitude.\par}
+\end{center}
+Both axes are logarithmic so a power law appears straight. The fit still penalises errors in hours. Fitting log duration would change the loss and the influence of large absolute errors.
+\end{frame}
+
+\begin{frame}[fragile]{Draw the fitted curve in period order}
+\begin{lstlisting}[style=py]
+grid = np.geomspace(period.min(), period.max(), 250)
+plot = Figure(figsize=(7, 3), layout="constrained")
+ax = plot.subplots()
+ax.scatter(period, hours, s=8, alpha=0.3)
+ax.plot(grid, duration(grid, a, b), color="navy")
+ax.set(xscale="log", yscale="log",
+       xlabel="Period (days)", ylabel="Duration (hours)")
+\end{lstlisting}
+A scatter plot accepts unsorted pairs. A line connects successive points in the supplied order. A geometrically spaced grid progresses steadily across the log axis.
+\end{frame}
+
+\begin{frame}[fragile]{Compare the exponent with one third}
+\begin{lstlisting}[style=py]
+se = np.sqrt(cov[1, 1])
+offset = (b - 1 / 3) / se
+print(f"{b:.6f}", f"{se:.6f}", f"{offset:.2f}")
+\end{lstlisting}
+The fitted exponent is $0.352535$. Its approximate standard error (SE) is $0.006498$. The difference from one third is about 2.96 SE.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A short report gives $0.353\pm0.006$ with one estimated SE. Use the unrounded values for the offset.
+\item The exponent is qualitatively near one third but sits about three estimated SE above it. The fit does not demonstrate equality.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Inspect what the covariance leaves out}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The covariance estimate uses local sensitivity near the fitted parameters. Uneven residual spread can affect the reported precision.
+\item Several candidate signals can share a host. Treating rows as independent can understate uncertainty.
+\item The radius cut and confirmation process affect which signals enter the fit. A small reported SE cannot correct that selection.
+\end{itemize}
+Plot signed residuals against period with a linear vertical axis. A log axis would exclude negative errors.
+\end{frame}

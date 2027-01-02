@@ -1,0 +1,244 @@
+\section{Broadcasting}
+
+\begin{frame}{Combining Different Shapes}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!60, minimum width=0.75cm, minimum height=0.5cm, font=\small}, gh/.style={draw=KAred!60, densely dashed, fill=KAred!8, minimum width=0.75cm, minimum height=0.5cm, font=\small, text=KAred}]
+\foreach \v/\r/\c in {0/0/0,1/0/1,2/0/2,3/1/0,4/1/1,5/1/2} {\node[ce, fill=KAUSTblue!12] at (0.75*\c,-0.5*\r) {\v};}
+\node[font=\Large] at (2.2,-0.25) {$+$};
+\foreach \v/\c in {10/0,20/1,30/2} {\node[ce, fill=KAUSTcyan!25] at (2.95+0.75*\c,0) {\v}; \node[gh] at (2.95+0.75*\c,-0.5) {\v};}
+\node[font=\Large] at (5.15,-0.25) {$=$};
+\foreach \v/\r/\c in {10/0/0,21/0/1,32/0/2,13/1/0,24/1/1,35/1/2} {\node[ce] at (5.9+0.75*\c,-0.5*\r) {\v};}
+\node[note] at (0.75,-1.05) {(2, 3)}; \node[note] at (3.7,-1.05) {(3,)}; \node[note] at (6.65,-1.05) {(2, 3)};
+\node[note, text=KAred, anchor=west] at (8.1,-0.5) {the red row is not stored,\\ only thought};
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The table has two rows, and the other array has only one. NumPy acts as if this row were repeated. This is called \textbf{broadcasting}.
+\item Nothing is copied. The stride of the repeated axis is simply zero, so the same numbers are read again.
+\item The simplest case is known already: in \texttt{a * 2}, the number 2 is used for every item.
+\item Broadcasting replaces a loop by a \textbf{shape}. This is the central idea of fast NumPy code, and also of the libraries for neural networks.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Three Rules}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{enumerate}\setlength\itemsep{0.8em}
+\item \textbf{Align at the right.} Write the shapes under each other, so that the last axes stand in one column. A missing axis on the left counts as 1.
+\item \textbf{Stretch the ones.} In each column, the lengths must be equal, or one of them must be 1. The 1 is stretched to the other length.
+\item \textbf{Otherwise, stop.} If two lengths differ and none of them is 1, NumPy raises a \texttt{ValueError}.
+\end{enumerate}
+\column{0.44\textwidth}
+\centering
+\begin{tikzpicture}[ce/.style={minimum width=0.95cm, minimum height=0.55cm, font=\small}]
+\foreach \y/\l/\a/\b/\c in {0/first/8/1/6,-0.55/second/{}/5/1} {\node[note, anchor=east] at (-0.6,\y) {\l}; \node[ce] at (0,\y) {\a}; \node[ce] at (0.95,\y) {\b}; \node[ce] at (1.9,\y) {\c};}
+\node[ce, text=KAred] at (0,-0.55) {1}; \draw (-0.5,-0.9) -- (2.4,-0.9);
+\node[note, anchor=east] at (-0.6,-1.25) {result}; \foreach \x/\v in {0/8,0.95/5,1.9/6} {\node[ce, font=\small\bfseries, text=KAUSTblue] at (\x,-1.25) {\v};}
+\begin{scope}[yshift=-2.7cm]
+\foreach \y/\l/\b/\c in {0/first/3/2,-0.55/second/{}/3} {\node[note, anchor=east] at (-0.6,\y) {\l}; \node[ce] at (0.95,\y) {\b}; \node[ce] at (1.9,\y) {\c};}
+\node[ce, text=KAred] at (0.95,-0.55) {1}; \draw (-0.5,-0.9) -- (2.4,-0.9);
+\node[note, anchor=east] at (-0.6,-1.25) {result}; \node[ce, font=\small\bfseries, text=KAUSTblue] at (0.95,-1.25) {3}; \node[ce, text=KAred, font=\small\bfseries] at (1.9,-1.25) {2, 3};
+\node[note, text=KAred, anchor=west] at (2.3,-1.25) {error};
+\end{scope}
+\end{tikzpicture}
+\end{columns}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item A red 1 was added by the first rule. The lower example is the failed division from before.
+\item The numbers in the arrays play no role. You can decide everything from the shapes, with a pencil.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Checking the Rules with Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+print(np.broadcast_shapes((8, 1, 6), (5, 1)))
+# (8, 5, 6)
+print(np.broadcast_shapes((2, 3), (3,)))
+# (2, 3)
+print(np.broadcast_shapes((4, 1), (1, 7)))
+# (4, 7)
+np.broadcast_shapes((3, 2), (3,))
+# ValueError: shape mismatch: objects cannot be
+# broadcast to a single shape.  Mismatch is
+# between arg 0 with shape (3, 2) and arg 1 with
+# shape (3,).
+
+row = np.array([10, 20, 30])
+wide = np.broadcast_to(row, (2, 3))
+print(wide.strides, np.shares_memory(row, wide))
+# (0, 8) True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{np.broadcast\_shapes} applies the rules without any data. Use it to test your prediction.
+\item In the first example, \textbf{both} arrays are stretched: one along the second axis, and the other along the first and the last.
+\item The error message names the shapes. Write them under each other, and the wrong column is found at once.
+\item The last lines show that nothing was copied: the stride along the repeated axis is 0.
+\item A stretched array is made for reading. NumPy does not allow writing into it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Adding an Axis}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+x = np.array([1, 2, 3])
+print(x.shape)            # (3,)
+print(x[:, None].shape)   # (3, 1)
+print(x[None, :].shape)   # (1, 3)
+print(np.newaxis is None)   # True
+print(x[:, None])
+# [[1]
+#  [2]
+#  [3]]
+
+print(x + x)     # [2 4 6]
+print(x[:, None] + x)
+# [[2 3 4]
+#  [3 4 5]
+#  [4 5 6]]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{None} at a position in the brackets adds an axis of length 1 there. \texttt{np.newaxis} is another name for it, and says more clearly what it does.
+\item The result is a view. No number is copied.
+\item \texttt{x[:, None]} is a \textbf{column}, and \texttt{x[None, :]} is a row.
+\item A column and a row together give a \textbf{table}: shape \texttt{(3, 1)} and shape \texttt{(1, 3)} give \texttt{(3, 3)}. Each item of the column meets each item of the row.
+\item This is a loop inside a loop, written as a shape.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Standardising the Columns of a Table}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+X = np.array([[10.0, 1998.0],
+              [43.0, 2013.0],
+              [4256.0, 1980.0],
+              [120.0, 2001.0]])   # (plant, feature)
+
+mean = X.mean(axis=0)
+spread = X.std(axis=0)
+print(mean)      # [1107.25 1998.  ]
+Z = (X - mean) / spread
+print(Z.round(2))
+# [[-0.6   0.  ]
+#  [-0.59  1.27]
+#  [ 1.73 -1.52]
+#  [-0.54  0.25]]
+print(np.allclose(Z.mean(axis=0), 0),
+      np.allclose(Z.std(axis=0), 1))   # True True
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Many models need features of similar size. So each column is moved to the mean 0, and scaled to the spread 1.
+\item The shapes: \texttt{X} is \texttt{(4, 2)}, and \texttt{mean} is \texttt{(2,)}. Aligned at the right, the 2 meets the 2, and the rows are stretched.
+\item One line treats all plants and all features. It would not change for a million rows.
+\item For the mean of each \textbf{row}, we would need \texttt{keepdims=True}.
+\item The last line checks the promise, with a tolerance.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Function on a Grid}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+slope = np.linspace(0, 2, 5)        # (5,)
+offset = np.linspace(-1, 1, 3)      # (3,)
+x = np.array([0.0, 1.0, 2.0, 3.0])
+y = np.array([0.1, 0.9, 2.1, 2.9])
+
+line = (slope[:, None, None] * x
+        + offset[None, :, None])
+print(line.shape)           # (5, 3, 4)
+loss = ((line - y)**2).mean(axis=2)
+print(loss.shape)           # (5, 3)
+i, j = np.unravel_index(loss.argmin(), loss.shape)
+print(slope[i], offset[j], loss[i, j].round(3))
+# 1.0 0.0 0.01
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Which straight line fits the four points best? We try 5 slopes with 3 offsets, which makes 15 lines.
+\item The plan is \texttt{(slope, offset, point)}. Each input gets a length of 1 where it has no axis of its own. \texttt{x} has only the last axis, so it fits without a change.
+\item The mean over the points uses up the last axis. One loss for each line remains.
+\item This is called a \textbf{grid search}. Three nested loops have become three axes.
+\item With more parameters, the grid grows quickly. Then better methods are needed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When Broadcasting Hides a Mistake}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+truth = np.array([1.0, 2.0, 3.0])
+predicted = np.array([[1.0], [2.0], [3.0]])
+
+error = truth - predicted
+print(error.shape)          # (3, 3)
+print((error**2).mean().round(2))   # 1.33
+
+error = truth - predicted[:, 0]
+print(error.shape)          # (3,)
+print((error**2).mean())    # 0.0
+
+def mse(truth, predicted):
+    if truth.shape != predicted.shape:
+        raise ValueError(
+            f"{truth.shape} and {predicted.shape}")
+    return ((truth - predicted)**2).mean()
+
+mse(truth, predicted)
+# ValueError: (3,) and (3, 1)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The prediction is perfect, and the error is 1.33. The shapes \texttt{(3,)} and \texttt{(3, 1)} gave a table of all pairs.
+\item No message appears. The rules were followed, and the \textbf{intention} was not.
+\item This is one of the most frequent faults in programs for machine learning. Many models return a column.
+\item \textbf{The cure:} where two arrays must have the same shape, check it. One \texttt{if} at the border of a function is enough.
+\item \textbf{A warning sign:} a result that needs much more memory than the inputs.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Predicting Shapes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}llL{3.0cm}L{5.2cm}@{}}
+\toprule
+First & Second & Result & Meaning\\
+\midrule
+\texttt{(100, 150, 3)} & \texttt{(3,)} & \texttt{(100, 150, 3)} & a factor for each colour\\
+\texttt{(100, 150, 3)} & \texttt{(100, 150)} & \textcolor{KAred}{error} & 3 meets 150\\
+\texttt{(100, 150, 3)} & \texttt{(100, 150, 1)} & \texttt{(100, 150, 3)} & a factor for each pixel\\
+\texttt{(600, 1)} & \texttt{(1, 600)} & \texttt{(600, 600)} & all pairs\\
+\texttt{(600,)} & \texttt{(600,)} & \texttt{(600,)} & item by item\\
+\texttt{(32, 10)} & \texttt{(32,)} & \textcolor{KAred}{error} & 10 meets 32\\
+\texttt{(32, 10)} & \texttt{(32, 1)} & \texttt{(32, 10)} & a factor for each row\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{A plan for new code:} write down the shape of the result that you want. Then place the axes of both inputs under it, and put a 1 where an input does not have this axis.
+\item The errors in the table are helpful. The dangerous cases are those that work by accident, for example with a square table.
+\end{itemize}
+\end{frame}

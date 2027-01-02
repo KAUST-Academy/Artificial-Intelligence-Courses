@@ -1,0 +1,202 @@
+\section{Single Inheritance}
+
+\begin{frame}[fragile]{A Class Built on Another Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, mw):
+        self.name = name
+        self.mw = mw
+
+    def describe(self):
+        return f"{self.name}: {self.mw} MW"
+
+class SolarPlant(PowerPlant):
+    """A plant that also knows its sun hours."""
+
+    def set_sun(self, hours):
+        self.sun_hours = hours
+
+    def annual_gwh(self):
+        return self.mw * self.sun_hours * 365 / 1000
+
+layla = SolarPlant("Layla", 10.0)
+layla.set_sun(4.5)
+print(layla.describe())     # Layla: 10.0 MW
+print(layla.annual_gwh())   # 16.425
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The class in parentheses is the \textbf{base class}. The new class is the \textbf{subclass}, or derived class.
+\item \texttt{SolarPlant} has no constructor and no \texttt{describe} of its own. It \textbf{inherits} both.
+\item It adds two methods. The base class does not know them: a plain \texttt{PowerPlant} has no \texttt{annual\_gwh}.
+\item Each object has one set of attributes, no matter which class has set them.
+\item A class without parentheses has the base class \texttt{object}. From there come, for example, the standard versions of \texttt{\_\_repr\_\_} and \texttt{\_\_eq\_\_}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Where Python Looks for a Method}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[
+  cl/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, align=left, font=\ttfamily\small, text width=3.5cm, inner sep=5pt}]
+\node[cl] (o) at (0,3.75) {\textbf{object}\\ \scriptsize \_\_repr\_\_, \_\_eq\_\_};
+\node[cl] (p) at (0,2.3) {\textbf{PowerPlant}\\ \scriptsize \_\_init\_\_, describe};
+\node[cl] (s) at (0,0.6) {\textbf{SolarPlant}\\ \scriptsize set\_sun, annual\_gwh};
+\node[cl, draw=black!60, fill=black!5] (x) at (0,-1.0) {\textbf{layla} \scriptsize (object)\\ \scriptsize name, mw, sun\_hours};
+\draw[newref] (x) -- node[note, right, text=KAred] {1} (s); \draw[newref] (s) -- node[note, right, text=KAred] {2} (p); \draw[ref] (p) -- node[note, right] {3} (o);
+\end{tikzpicture}
+\column{0.47\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item For \texttt{layla.describe()}, Python finds nothing in \texttt{SolarPlant}. Then it finds the method in \texttt{PowerPlant}.
+\item The search goes from the class of the object upwards, and it takes the \textbf{first} match.
+\item For a name that is found nowhere, the result is an \texttt{AttributeError}.
+\item In the method, \texttt{self} is still the object \texttt{layla}.
+\item The arrows show the direction of the search. A base class does not know its subclasses.
+\item With \textbf{single inheritance}, each class has one base class, and the way upwards is a simple line.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Constructor with More Arguments}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, mw):
+        if not mw > 0:
+            raise ValueError("bad capacity")
+        self.name = name
+        self.mw = mw
+
+class SolarPlant(PowerPlant):
+    def __init__(self, name, mw, sun_hours):
+        super().__init__(name, mw)
+        self.sun_hours = sun_hours
+
+layla = SolarPlant("Layla", 10.0, 4.5)
+print(vars(layla))
+# {'name': 'Layla', 'mw': 10.0, 'sun_hours': 4.5}
+SolarPlant("Wrong", -10.0, 4.5)
+# ValueError: bad capacity
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The subclass needs one more value, so it writes its own constructor. This one \textbf{replaces} the inherited one.
+\item \texttt{super().\_\_init\_\_(name, mw)} calls the constructor of the base class for the same object. It sets the name and the capacity, with all checks.
+\item Without this line, the object would have only \texttt{sun\_hours}. The first use of \texttt{name} would fail.
+\item \textbf{Rule.} Call the constructor of the base class first. Then add what is new.
+\item The subclass does not repeat the check. The rule stays in one place.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{isinstance and issubclass}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    pass
+
+class SolarPlant(PowerPlant):
+    pass
+
+class GasPlant(PowerPlant):
+    pass
+
+layla = SolarPlant()
+print(isinstance(layla, SolarPlant))       # True
+print(isinstance(layla, PowerPlant))       # True
+print(isinstance(layla, GasPlant))         # False
+print(issubclass(SolarPlant, PowerPlant))  # True
+print(issubclass(PowerPlant, SolarPlant))  # False
+print(issubclass(PowerPlant, PowerPlant))  # True
+print(type(layla) == PowerPlant)           # False
+issubclass(layla, PowerPlant)
+# TypeError: issubclass() arg 1 must be a class
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{isinstance} asks about an \textbf{object}: does it belong to this class, or to one of its subclasses?
+\item \texttt{issubclass} asks about a \textbf{class}: is it derived from this class? Each class counts as a subclass of itself.
+\item A solar plant \textbf{is a} power plant. The reverse is not true.
+\item The comparison with \texttt{type} refuses objects of subclasses. So it breaks the idea of a subtype. Use \texttt{isinstance}.
+\item The second argument may be a tuple: \texttt{isinstance(x, (int, float))}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Reading the Two Questions as a Table}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\texttt{isinstance} & \multicolumn{3}{c}{class}\\
+\cmidrule(l){2-4}
+object & PowerPlant & SolarPlant & GasPlant\\
+\midrule
+a power plant & yes & no & no\\
+a solar plant & yes & yes & no\\
+a gas plant & yes & no & yes\\
+the number 7 & no & no & no\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+
+{\small
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\texttt{issubclass} & \multicolumn{3}{c}{second class}\\
+\cmidrule(l){2-4}
+first class & PowerPlant & SolarPlant & GasPlant\\
+\midrule
+PowerPlant & yes & no & no\\
+SolarPlant & yes & yes & no\\
+GasPlant & yes & no & yes\\
+\bottomrule
+\end{tabular}}
+\column{0.42\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Both tables have the same pattern. An object answers like its class.
+\item The first column is full of ``yes''. All plants are power plants. This is the column that a general program uses.
+\item The two subclasses do not know each other. Siblings are no subtypes of one another.
+\item \textbf{A surprise of the language:} \texttt{isinstance(True, int)} is true, because \texttt{bool} is a subclass of \texttt{int}. So \texttt{True} passes a check for whole numbers.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Is It Really an ``Is a'' Relation}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.0cm}L{1.1cm}L{2.4cm}@{}}
+\toprule
+Sentence & True & Design\\
+\midrule
+A solar plant is a power plant. & yes & subclass\\
+A grid is a power plant. & no & grid contains plants\\
+A plant is a place. & no & plant has a place\\
+Layla is a solar plant. & yes & object, no class\\
+A large plant is a plant. & yes & attribute is enough\\
+\bottomrule
+\end{tabular}}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Say the sentence aloud. If it sounds wrong, inheritance is wrong.
+\item A subclass is for a \textbf{kind} with its own behaviour. For a different value, an attribute is enough.
+\item Do not inherit only to reuse some lines. The subclass takes over \textbf{all} public methods, including those that make no sense for it.
+\item The sentence is necessary, and it is not sufficient. The next section shows a famous example that passes this test and still fails.
+\end{itemize}
+\end{columns}
+\end{frame}

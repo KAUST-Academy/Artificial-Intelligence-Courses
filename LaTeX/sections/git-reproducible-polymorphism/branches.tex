@@ -1,0 +1,171 @@
+\section{Branches and Merging}
+
+\begin{frame}{A Plan with Five Commits}
+\begin{columns}[T,onlytextwidth]
+\column{0.56\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}rL{3.9cm}L{2.6cm}@{}}
+\toprule
+ & Message & Files\\
+\midrule
+1 & Pin the dataset version and hash & \texttt{.gitignore}, \texttt{dataset.json}\\
+2 & Add total\_mw with a test & \texttt{src/}, \texttt{tests/}\\
+3 & Let total\_mw select a country & \texttt{src/}, \texttt{tests/}\\
+4 & Add a report script & \texttt{report.py}\\
+5 & Describe the project & \texttt{README.md}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+
+{\small Commits 3 and 4 are made on the branch\\ \texttt{country-report}, the others on \texttt{main}.\par}
+\column{0.41\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The project has three layers: the \textbf{data} that were used, the \textbf{library} with its tests, and the \textbf{script} that produces the result.
+\item Each commit belongs to one layer and has one purpose.
+\item The new feature needs two commits. During this time, \texttt{main} should stay in a state that works.
+\item So the feature is developed on its own \textbf{branch}. Meanwhile, somebody else can work on \texttt{main}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Branch Is Only a Name}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[
+  kn/.style={draw=KAUSTblue, fill=KAUSTblue!10, thick, circle, minimum size=0.55cm, font=\small, inner sep=1pt},
+  br/.style={draw=black!70, fill=white, font=\ttfamily\scriptsize, minimum height=0.45cm, inner xsep=3pt}]
+\node[note, anchor=west] at (-0.4,1.75) {after \texttt{git switch -c country-report}};
+\node[kn] (a) at (0,0.5) {1}; \node[kn] (b) at (1.5,0.5) {2}; \draw[ref] (b) -- (a);
+\node[br] (m) at (3.0,0.95) {main}; \node[br, draw=KAred] (c) at (3.4,0.1) {country-report}; \draw[ref] (m.west) -- (b); \draw[ref] (c.west) -- (b); \node[br, fill=KAred!12] (h) at (5.3,0.1) {HEAD}; \draw[newref] (h) -- (c);
+\node[note, anchor=west] at (-0.4,-0.85) {after the next commit};
+\node[kn] (a2) at (0,-1.9) {1}; \node[kn] (b2) at (1.5,-1.9) {2}; \node[kn, draw=KAred, fill=KAred!10] (c2) at (3.0,-2.4) {3}; \draw[ref] (b2) -- (a2); \draw[ref] (c2) -- (b2);
+\node[br] (m2) at (3.0,-1.45) {main}; \draw[ref] (m2.west) -- (b2); \node[br, draw=KAred] (d2) at (4.7,-2.4) {country-report}; \draw[ref] (d2) -- (c2); \node[br, fill=KAred!12] (h2) at (4.7,-1.6) {HEAD}; \draw[newref] (h2) -- (d2);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A branch is a movable name for one commit. Making a branch copies \textbf{no file}, so it takes no time.
+\item \texttt{HEAD} points to the current branch. A new commit gets the current commit as its parent, and the name of the branch moves on.
+\item \texttt{main} stays where it was.
+\item \texttt{git switch main} changes back. The files in the working tree are then replaced by those of commit 2.
+\item The arrows point to the \textbf{past}. A commit knows its parent, and no commit knows its children.
+\item Older texts use \texttt{git checkout} for both commands.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Lines of Work}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[
+  kn/.style={draw=KAUSTblue, fill=KAUSTblue!10, thick, circle, minimum size=0.6cm, font=\small, inner sep=1pt},
+  br/.style={draw=black!70, fill=white, font=\ttfamily\scriptsize, minimum height=0.45cm, inner xsep=3pt}]
+\node[kn] (a) at (0,0) {1}; \node[kn] (b) at (1.4,0) {2}; \node[kn] (e) at (4.2,0) {5}; \node[kn, draw=KAred, fill=KAred!10] (c) at (2.8,-1.2) {3}; \node[kn, draw=KAred, fill=KAred!10] (d) at (4.2,-1.2) {4};
+\draw[ref] (b) -- (a); \draw[ref] (e) -- (b); \draw[ref] (c) -- (b); \draw[ref] (d) -- (c);
+\node[br] at (5.5,0) {main}; \node[br, draw=KAred] at (5.0,-1.95) {country-report};
+\foreach \x/\y/\t in {0/0.55/ba94a39,1.4/0.55/468349a,4.2/0.55/011550c,2.6/-1.75/4dc47e9} {\node[note, font=\ttfamily\tiny] at (\x,\y) {\t};} \node[note, font=\ttfamily\tiny] at (4.85,-0.85) {09b09c8};
+\end{tikzpicture}
+\vspace{0.3em}
+\begin{lstlisting}[style=py,language={}]
+$ git log --oneline --graph --all
+* 011550c Describe the project
+| * 09b09c8 Add a report script
+| * 4dc47e9 Let total_mw select a country
+|/
+* 468349a Add total_mw with a test
+* ba94a39 Pin the dataset version and hash
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The graph has split. Commits 3, 4 and 5 all build on commit 2, directly or indirectly.
+\item The commits form a \textbf{directed graph without cycles}. Each arrow goes to an older commit, so no way leads back to its start.
+\item \texttt{git log} prints the same graph as text. The newest commit is at the top, and each star is a commit.
+\item The state of \texttt{main} does not contain the report script. The branch does not contain the description.
+\item Both lines changed \textbf{different} files. So it will be easy to join them.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Joining the Lines}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py,language={}]
+$ git switch main
+$ git merge --no-ff country-report
+Merge made by the 'ort' strategy.
+ report.py             | 26 ++++++++++++++++++++++
+ src/gridkit/totals.py |  4 +++-
+ tests/test_totals.py  |  4 ++++
+
+$ git log --oneline --graph
+*   83845f8 Merge country-report
+|\
+| * 09b09c8 Add a report script
+| * 4dc47e9 Let total_mw select a country
+* | 011550c Describe the project
+|/
+* 468349a Add total_mw with a test
+* ba94a39 Pin the dataset version and hash
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The merge looks for the last common commit, here commit 2. It compares both ends with it, and takes the changes from both sides.
+\item The result is a new commit with \textbf{two parents}. Nothing was copied by hand.
+\item If \texttt{main} had not moved, Git would only push the name forward. This is a \textbf{fast-forward}. With \texttt{--no-ff}, a merge commit is made in any case.
+\item The branch has done its work. \texttt{git branch -d country-report} removes the \textbf{name}. The commits stay.
+\item Run the tests after the merge. Two correct changes can be wrong together.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When Both Sides Change the Same Line}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py,language={}]
+$ git merge mw-unit
+Auto-merging src/gridkit/totals.py
+CONFLICT (content): Merge conflict in
+src/gridkit/totals.py
+Automatic merge failed; fix conflicts and
+then commit the result.
+\end{lstlisting}
+\textbf{totals.py}
+\begin{lstlisting}[style=py,language={}]
+def total_mw(rows, country=None):
+<<<<<<< HEAD
+    """Return the total of the capacities in MW."""
+=======
+    """Return the sum of the capacities in megawatts."""
+>>>>>>> mw-unit
+\end{lstlisting}
+\column{0.42\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A \textbf{conflict} is no error and no damage. Git cannot know which text is right, so it asks.
+\item Above the line of equals signs stands the version of the current branch, and below it the other one.
+\item \textbf{Solve it in four steps:} edit the file so that it is right, remove the three marks, run the tests, and then \texttt{git add} and \texttt{git commit}.
+\item The right text can be one of the two, a mixture, or something new.
+\item \texttt{git merge --abort} goes back to the state before the merge.
+\item Short branches and small commits lead to few conflicts.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Working with Others}
+\centering
+\begin{tikzpicture}[
+  rp/.style={draw=KAUSTblue, fill=KAUSTblue!7, thick, rounded corners=4pt, align=center, font=\small, minimum width=3.0cm, minimum height=0.95cm}]
+\node[rp] (a) at (0,0) {your repository\\ \scriptsize complete history}; \node[rp, draw=KAred, fill=KAred!7] (s) at (5.2,0) {shared repository\\ \scriptsize for example on a server}; \node[rp] (b) at (10.4,0) {repository of a colleague\\ \scriptsize complete history};
+\draw[ref, thick] ([yshift=6pt]a.east) -- node[note, above] {\texttt{git push}} ([yshift=6pt]s.west); \draw[ref, thick] ([yshift=-6pt]s.west) -- node[note, below] {\texttt{git pull}} ([yshift=-6pt]a.east);
+\draw[ref, thick] ([yshift=6pt]b.west) -- node[note, above] {\texttt{git push}} ([yshift=6pt]s.east); \draw[ref, thick] ([yshift=-6pt]s.east) -- node[note, below] {\texttt{git pull}} ([yshift=-6pt]b.west);
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{git clone} copies a repository with its whole history. \texttt{push} sends your commits to the shared one. \texttt{pull} fetches the commits of others and merges them.
+\item Before a branch is merged, a colleague reads the difference and asks questions. Many services call this a \textbf{pull request}. The tests can run there automatically.
+\item A review finds faults, and it spreads knowledge: afterwards, two people understand the code.
+\item Review code from an AI assistant in the same way. \textbf{You} are the author of the commit, and you must be able to explain every line.
+\end{itemize}
+\end{frame}

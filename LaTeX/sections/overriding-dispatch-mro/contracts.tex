@@ -1,0 +1,142 @@
+\section{Contracts and Extensions}
+
+\begin{frame}[fragile]{A matching name can hide an incompatible call}
+\begin{lstlisting}[style=py]
+class RegionMeter(Meter):
+    def factor(self, region):
+        return 0.5 if region == "south" else 1.0
+
+try:
+    RegionMeter().available(20)
+except TypeError as error:
+    print(error)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The inherited computation calls \texttt{factor()} with no explicit arguments.
+\item The override requires a region. Its caller can no longer rely on the original signature.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Store context when the instance is created}
+\begin{lstlisting}[style=py]
+class Regional(Meter):
+    def __init__(self, region):
+        self.region = region
+
+    def factor(self):
+        return 0.5 if self.region == "south" else 1.0
+
+south = Regional("south")
+assert south.available(20) == 10
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A region is fixed for this meter. Store it once instead of changing the shared method signature.
+\item Both the original and the specialised meter accept the same call.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Behaviour also belongs to the contract}
+Suppose a meter promises a fraction between zero and one. For a nonnegative rating, the result must lie between zero and the rating.
+\begin{lstlisting}[style=py]
+class PercentMeter(Meter):
+    def factor(self):
+        return 75
+
+assert PercentMeter().available(20) == 1500
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The computation succeeds, yet it interprets a percentage as a fraction.
+\item A type check for a numeric result cannot catch the unit error.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Check the same examples on every receiver}
+\begin{lstlisting}[style=py]
+def check_meter(meter):
+    for rated in (0, 1, 20):
+        value = meter.available(rated)
+        assert 0 <= value <= rated
+
+for item in (Meter(), Limited(), Regional("south")):
+    check_meter(item)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Zero checks a boundary. A positive rating exposes the percentage defect.
+\item The bound alone would accept a method that always returns zero. Add known input-output pairs for each type.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Extend an operation while keeping its result}
+\begin{lstlisting}[style=py]
+class Logged(Limited):
+    def available(self, rated):
+        value = super().available(rated)
+        print("available:", value)
+        return value
+
+assert Logged().available(20) == 15
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{super()} supplies a proxy for continuing the search after the class containing this method.
+\item The returned value still belongs to the caller. An override that only printed it would implicitly return \texttt{None}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{An override can accidentally call itself}
+\begin{lstlisting}[style=py]
+class Repeating(Meter):
+    def factor(self):
+        return self.factor()
+
+class Scaled(Meter):
+    def factor(self):
+        return 0.5 * super().factor()
+
+assert Scaled().factor() == 0.5
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item In \texttt{Repeating} every lookup restarts on the same receiver. There is no progress toward a result.
+\item In \texttt{Scaled} the search continues beyond the current class and finds the base implementation.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Calling an override during construction}
+\begin{lstlisting}[style=py]
+class Reading:
+    def __init__(self):
+        self.text = self.label()
+
+    def label(self):
+        return "reading"
+
+class NamedReading(Reading):
+    def __init__(self, name):
+        super().__init__()
+        self.name = name
+
+    def label(self):
+        return self.name
+\end{lstlisting}
+Constructing \texttt{NamedReading} raises \texttt{AttributeError}. The base calls the override before the subclass assigns \texttt{name}.
+\end{frame}
+
+\begin{frame}[fragile]{Delay the read until the object is ready}
+\begin{lstlisting}[style=py]
+class ReadyReading:
+    def label(self):
+        return "reading"
+
+    def display(self):
+        return self.label()
+
+class Named(ReadyReading):
+    def __init__(self, name):
+        self.name = name
+
+    def label(self):
+        return self.name
+
+assert Named("East").display() == "East"
+\end{lstlisting}
+Computing the label on demand removes the initialisation dependency and reflects subsequent name changes.
+\end{frame}

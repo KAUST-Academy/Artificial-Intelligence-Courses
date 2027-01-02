@@ -1,0 +1,109 @@
+\section{Methods and Attribute Lookup}
+
+\begin{frame}[fragile]{The receiver supplies the first argument}
+\begin{lstlisting}[style=py]
+print(east.gigawatts())
+print(PowerPlant.gigawatts(east))
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item For this ordinary method both expressions pass \texttt{east} as the first argument.
+\item The name \texttt{self} is a convention. Its position in the parameter list is what binds the instance.
+\item Calling \texttt{PowerPlant.gigawatts()} without a receiver leaves that argument missing.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A bound method remembers its receiver}
+\begin{lstlisting}[style=py]
+read_capacity = east.gigawatts
+print(read_capacity.__self__ is east)
+print(read_capacity.__func__ is PowerPlant.gigawatts)
+print(read_capacity())
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Retrieving the method without parentheses creates a bound method. Both identity tests return \texttt{True}.
+\item Calling it reads the current capacity. Saving the method does not freeze the earlier result.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Two sets of fields share a method definition}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/classes-constructors-identity/lookup}
+\\[-0.1em]{\scriptsize The right-hand arrows show lookup through the type. The class link is separate from the field dictionary.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{vars(east)} exposes the instance dictionary of this ordinary class.
+\item The class stores a single function. Binding supplies a different receiver each time.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Trace a read and a write}
+\begin{lstlisting}[style=py]
+print(east.unit, west.unit)
+east.unit = "megawatts"
+print(east.unit, west.unit, PowerPlant.unit)
+del east.unit
+print(east.unit)
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Expression} & \textbf{Where the simple attribute is found} \\
+\midrule
+\texttt{east.unit} initially & Class, giving MW \\
+\texttt{east.unit} after assignment & Instance, giving megawatts \\
+\texttt{west.unit} throughout & Class, giving MW \\
+\texttt{east.unit} after deletion & Class again, giving MW \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{A parameter and a field have different owners}
+\begin{lstlisting}[style=py]
+def relabel(plant, name):
+    old = plant.name
+    plant.name = name
+    name = "unused"
+    return old
+
+previous = relabel(east, "East Solar")
+east.name = previous
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The local name \texttt{name} first denotes the supplied string. Assigning a different string to it changes that local binding.
+\item The assignment to \texttt{plant.name} changes the instance. The caller restores East using the returned label.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Move the behaviour onto the instance}
+\begin{lstlisting}[style=py]
+class Label:
+    def __init__(self, name):
+        self.name = name
+
+    def rename(self, name):
+        if not name.strip():
+            raise ValueError("empty label")
+        previous = self.name
+        self.name = name.strip()
+        return previous
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Check the proposed label before changing the field. A rejected request leaves the old value intact.
+\item Returning the previous value makes a change log possible without exposing the validation steps.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Read a field through a saved method}
+\begin{lstlisting}[style=py]
+original = east.capacity_mw
+east.capacity_mw = 25
+assert read_capacity() == 0.025
+east.capacity_mw = original
+assert read_capacity() == 0.018
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The saved method keeps the same receiver while its fields change.
+\item Saving \texttt{read\_capacity()} instead would save a floating-point result. It would have no link to future edits.
+\end{itemize}
+\end{frame}

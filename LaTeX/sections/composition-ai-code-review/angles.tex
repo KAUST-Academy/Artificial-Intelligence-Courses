@@ -1,0 +1,80 @@
+\section{Verifying a Distance Calculation}
+
+\begin{frame}{Specify the units before reading the helper}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Input or result} & \textbf{Contract} \\
+\midrule
+Point order & Latitude, then longitude \\
+Input angles & Degrees \\
+Trigonometric functions & Radians \\
+Earth model & Sphere of radius 6,371 km \\
+Output & Great-circle distance in kilometres \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Riyadh is represented by $(24.7136,46.6753)$ and Jeddah by $(21.4858,39.1925)$.
+\item These are fixed test points. Road length and a more detailed Earth model answer different questions.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Read the formula with radians}
+For latitudes $a,c$ and longitudes $b,d$ in radians, the haversine formula uses
+\[ h = \sin^2\!\left(\frac{c-a}{2}\right) + \cos a\cos c\,\sin^2\!\left(\frac{d-b}{2}\right). \]
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The central angle is $2\arcsin(\sqrt{h})$. Multiply by the Earth's radius to obtain a distance.
+\item Mathematically $0\leq h\leq 1$. A clamp can absorb small floating-point errors after validation.
+\item Passing degrees directly changes both the differences and the cosine factors.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A candidate that omits the conversion}
+\begin{lstlisting}[style=py]
+import math
+
+def candidate(a, b, c, d):
+    h = math.sin((c - a) / 2) ** 2
+    h += math.cos(a) * math.cos(c) * math.sin((d - b) / 2) ** 2
+    return 12742 * math.asin(math.sqrt(h))
+
+pair = (24.7136, 46.6753, 21.4858, 39.1925)
+assert round(candidate(*pair), 1) == 13247.6
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The latitude difference is about $-3.228$ degrees. In radians it is about $-0.0563$.
+\item The candidate accepts degree inputs without complaint. Its 13,247.6 km result exposes the missing boundary conversion.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Repair and validate the boundary}
+\begin{lstlisting}[style=py]
+def distance(a, b, c, d):
+    if not (-90 <= a <= 90 and -90 <= c <= 90):
+        raise ValueError("latitude")
+    if not (-180 <= b <= 180 and -180 <= d <= 180):
+        raise ValueError("longitude")
+    a, b, c, d = map(math.radians, (a, b, c, d))
+    h = math.sin((c - a) / 2) ** 2
+    h += math.cos(a) * math.cos(c) * math.sin((d - b) / 2) ** 2
+    return 12742 * math.asin(math.sqrt(min(1, max(0, h))))
+
+assert round(distance(*pair), 1) == 845.1
+\end{lstlisting}
+Convert once after checking the degree ranges. The radius and trigonometric expression are unchanged.
+\end{frame}
+
+\begin{frame}[fragile]{Use a benchmark independent of the helper}
+At the equator, a quarter turn in longitude subtends $\pi/2$ radians. The expected arc is $6371\pi/2$ km.
+\begin{lstlisting}[style=py]
+arc = 6371 * math.pi / 2
+assert math.isclose(distance(0, 0, 0, 90), arc)
+assert not math.isclose(candidate(0, 0, 0, 90), arc)
+assert candidate(0, 0, 0, 0) == distance(0, 0, 0, 0) == 0
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The identical-point test passes even with the defect. The quarter turn separates the implementations.
+\item Reversing the cities also checks symmetry, but the wrong formula is symmetric too.
+\end{itemize}
+\end{frame}

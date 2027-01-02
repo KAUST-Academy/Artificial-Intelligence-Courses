@@ -1,0 +1,139 @@
+\section{Combining Generators}
+
+\begin{frame}[fragile]{Generator Expressions}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import sys
+
+as_list = [n * n for n in range(100_000)]
+as_gen = (n * n for n in range(100_000))
+
+print(sum(as_list) == sum(as_gen))   # True
+print(sys.getsizeof(as_list) > 800_000)   # True
+print(sys.getsizeof(as_gen) < 300)        # True
+
+capacities = [10.0, 4256.0, 43.0]
+print(max(mw / 1000 for mw in capacities))
+# 4.256
+print(any(mw > 1000 for mw in capacities))
+# True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Round brackets instead of square ones: a \textbf{generator expression}. It computes each value when it is asked for.
+\item The list of 100,000 numbers needs more than 800 kB, and this only for the references. The generator always needs about 200 bytes.
+\item As the \textbf{only} argument of a function, it needs no brackets of its own.
+\item \texttt{any} and \texttt{all} stop as soon as the answer is known. With a list, all comparisons would already have been done.
+\item \textbf{Use it} if the result is consumed at once. Make a list if you need a length, a position, or a second pass.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Values Are Looked Up Late}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+factor = 1000
+in_kw = (mw * factor for mw in [10, 43])
+factor = 1
+print(list(in_kw))    # [10, 43]
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+def scaled(values, factor):
+    for value in values:
+        yield value * factor
+
+factor = 1000
+in_kw = scaled([10, 43], factor)
+factor = 1
+print(list(in_kw))    # [10000, 43000]
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+values = [10, 43]
+doubled = (v * 2 for v in values)
+values.append(100)
+print(list(doubled))   # [20, 86, 200]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The expression reads \texttt{factor} when it \textbf{computes} a value. At this time, the name already has another value.
+\item A parameter of a function is bound at the call. So the second version is safe.
+\item The third listing shows the same effect with the data: the generator works on the living list, and not on a copy.
+\item \textbf{The rule:} between the creation and the use of a generator, do not change what it reads.
+\item This is a reason to prefer functions without side effects in a chain of generators.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Passing the Work On: yield from}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def plants_of(regions):
+    for names in regions.values():
+        yield from names
+
+regions = {"North": ["Duba 1", "Layla"],
+           "East": ["GHAZLAN"]}
+print(list(plants_of(regions)))
+# ['Duba 1', 'Layla', 'GHAZLAN']
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+def leaves(tree):
+    """Yield all names of a nested dictionary."""
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            yield from leaves(value)
+        else:
+            yield key
+
+grid = {"KSA": {"North": {"Layla": 10.0},
+                "GHAZLAN": 4256.0},
+        "Kom Ombo": 26.0}
+print(list(leaves(grid)))
+# ['Layla', 'GHAZLAN', 'Kom Ombo']
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{yield from x} gives out all items of \texttt{x}, one after the other. It replaces a loop with a \texttt{yield} inside.
+\item \texttt{x} can be any iterable: a list, a file, or another generator.
+\item The second function calls \textbf{itself}. Each level passes on what the lower level gives out.
+\item Without \texttt{yield from}, the recursive call alone would do nothing. It would only create a generator, and nobody would ask it.
+\item The result is one flat stream. The calling code does not see how deep the data are nested.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Ready-Made Parts: itertools}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from itertools import (accumulate, batched, chain,
+                       groupby, pairwise)
+
+print(list(chain([1, 2], [3])))     # [1, 2, 3]
+print(list(accumulate([1, 4, 9])))  # [1, 5, 14]
+print(list(batched([1, 2, 3], 2)))
+# [(1, 2), (3,)]
+print(list(pairwise([1, 4, 9])))
+# [(1, 4), (4, 9)]
+
+fuels = ["Gas", "Oil", "Gas"]
+print([(k, len(list(g)))
+       for k, g in groupby(fuels)])
+# [('Gas', 1), ('Oil', 1), ('Gas', 1)]
+print([(k, len(list(g)))
+       for k, g in groupby(sorted(fuels))])
+# [('Gas', 2), ('Oil', 1)]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The module \texttt{itertools} contains fast building blocks. All of them take iterables and return iterators.
+\item \texttt{chain} joins, \texttt{batched} forms groups of one size, \texttt{pairwise} gives neighbours, and \texttt{accumulate} gives running totals.
+\item \textbf{A trap:} \texttt{groupby} only joins \textbf{neighbouring} items. \texttt{Gas} appears twice in the first result. The data must be sorted by the same key.
+\item For counting, \texttt{collections.Counter} is simpler, and needs no order.
+\item \texttt{batched} exists since Python 3.12.
+\end{itemize}
+\end{columns}
+\end{frame}

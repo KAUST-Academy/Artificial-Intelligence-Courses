@@ -1,0 +1,127 @@
+\section{Alternative Constructors}
+
+\begin{frame}{Choose one place for conversion}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Column} & \textbf{Field} & \textbf{Conversion} \\
+\midrule
+\texttt{name} & \texttt{name} & Preserve the label \\
+\texttt{country} & \texttt{country} & Keep the country code \\
+\texttt{primary\_fuel} & \texttt{fuel} & Rename the column \\
+\texttt{capacity\_mw} & \texttt{capacity\_mw} & Positive finite number \\
+\texttt{latitude}, \texttt{longitude} & \texttt{lat}, \texttt{lon} & Floating-point numbers \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A CSV reader supplies strings. A direct caller might already have numbers.
+\item Both routes should enforce the same capacity rule.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A static method checks one input}
+\begin{lstlisting}[style=py]
+import math
+
+class Capacity:
+    @staticmethod
+    def checked_mw(value):
+        mw = float(value)
+        if not math.isfinite(mw) or mw <= 0:
+            raise ValueError("expected positive finite MW")
+        return mw
+
+print(Capacity.checked_mw("18"))
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The decorator \texttt{staticmethod} leaves the argument list unchanged. No instance or class is supplied automatically.
+\item The check rejects infinity and NaN (not a number). A sign check alone lets NaN pass.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Connect validation to the class call}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, country, fuel, capacity_mw, lat, lon):
+        self.capacity_mw = Capacity.checked_mw(capacity_mw)
+        self.name, self.country, self.fuel = name, country, fuel
+        self.lat, self.lon = float(lat), float(lon)
+
+    @classmethod
+    def from_csv_row(cls, row):
+        return cls(row["name"], row["country"], row["primary_fuel"],
+                   row["capacity_mw"], row["latitude"], row["longitude"])
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The decorator supplies the class as \texttt{cls}.
+\item Calling \texttt{cls} sends all six values through the initialiser. This compact definition focuses on construction.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Follow a row through the factory}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/classes-constructors-identity/factory}
+\\[-0.1em]{\scriptsize A factory returns an object. Only the selection step needs the file headings.\par}
+\end{center}
+\begin{lstlisting}[style=py]
+row = {"name": "East", "country": "SAU", "primary_fuel": "Solar",
+       "capacity_mw": "18", "latitude": "24.7", "longitude": "46.7"}
+p1 = PowerPlant.from_csv_row(row)
+assert p1.capacity_mw == 18.0
+\end{lstlisting}
+The factory reads the row without modifying it.
+\end{frame}
+
+\begin{frame}{Locate a failure by its exception}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Input change} & \textbf{Failure site} & \textbf{Exception} \\
+\midrule
+Remove \texttt{latitude} & Dictionary lookup & \texttt{KeyError} \\
+Use \texttt{unknown} for MW & Conversion to float & \texttt{ValueError} \\
+Use a negative value & Capacity check & \texttt{ValueError} \\
+Swap two valid coordinates & No check catches it & None \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A loader can add a line number when reporting the failure.
+\item Even checking the bounds of each coordinate cannot identify every swapped pair.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Keep file handling outside the plant}
+\begin{lstlisting}[style=py]
+def parse_plant(row, line):
+    try:
+        return PowerPlant.from_csv_row(row)
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"invalid plant on line {line}") from error
+
+plant = parse_plant(row, 2)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The caller knows where the record came from. The class knows how to interpret a row.
+\item Chaining retains the original exception so a missing column can be distinguished from invalid text.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Choose a receiver from the information needed}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Operation} & \textbf{Receiver} & \textbf{Call site} \\
+\midrule
+Read capacity & Instance, \texttt{self} & \texttt{east.gigawatts()} \\
+Build from a row & Class, \texttt{cls} & \texttt{PowerPlant.from\_csv\_row(row)} \\
+Check a number & None & \texttt{Capacity.checked\_mw(value)} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A utility that needs neither instance nor class could also be a module function.
+\item Use a static method when grouping the utility under a class helps readers find it.
+\end{itemize}
+\end{frame}

@@ -1,0 +1,166 @@
+\section{A Family of Exceptions}
+
+\begin{frame}{Exceptions Are Classes}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\centering
+\begin{tikzpicture}[
+  ex/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=2pt, font=\ttfamily\scriptsize, minimum height=0.6cm, inner xsep=4pt},
+  mine/.style={ex, draw=KAred, fill=KAred!10}]
+\node[ex] (e) at (0,3.6) {Exception};
+\node[ex] (v) at (-2.6,2.3) {ValueError}; \node[ex] (l) at (0,2.3) {LookupError}; \node[ex] (o) at (2.5,2.3) {OSError};
+\node[mine] (i) at (-2.6,1.0) {InvalidRecordError}; \node[ex] (k) at (-0.35,1.0) {KeyError}; \node[ex] (x) at (1.25,1.0) {IndexError}; \node[ex] (f) at (2.5,-0.1) {FileNotFoundError};
+\foreach \n in {v,l,o} {\draw[ref] (\n.north) -- (e);} \draw[newref] (i) -- (v); \draw[ref] (k.north) -- (l); \draw[ref] (f) -- (o); \draw[ref] (x.north) -- (l);
+\end{tikzpicture}
+\src{A small part of the built-in classes. The red class is our own.}
+\column{0.42\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The built-in exceptions form a tree of classes. \texttt{KeyError} and \texttt{IndexError} are both subclasses of \texttt{LookupError}.
+\item \texttt{except LookupError} catches both. The clause tests like \texttt{isinstance}: it accepts the class \textbf{and all its subclasses}.
+\item So a caller can choose: a precise reaction to one error, or a general one to a whole family.
+\item We can add classes of our own. They take their place in the tree like all others.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Exception for Our Own Domain}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class InvalidRecordError(ValueError):
+    """A plant record breaks a rule."""
+
+def checked_mw(text):
+    mw = float(text)
+    if not 0 < mw < float("inf"):
+        raise InvalidRecordError(
+            f"bad capacity {mw} MW")
+    return mw
+
+print(checked_mw("10.0"))   # 10.0
+try:
+    checked_mw("-5")
+except ValueError as error:
+    print(type(error).__name__, "-", error)
+# InvalidRecordError - bad capacity -5.0 MW
+print(issubclass(InvalidRecordError, ValueError))
+# True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A docstring is enough. Everything else is inherited: the message, the traceback and the use with \texttt{raise}.
+\item The new \textbf{name} tells what happened in the language of the domain. In a log, \texttt{InvalidRecordError} says more than \texttt{ValueError}.
+\item The base class is chosen with care. A bad record \textbf{is a} bad value. Old code with \texttt{except ValueError} continues to work.
+\item This is the substitution principle again: the more precise error can stand wherever the general one was expected.
+\item By convention, the name ends with \texttt{Error}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Precise Clauses First}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class InvalidRecordError(ValueError):
+    """A plant record breaks a rule."""
+
+def checked_mw(text):
+    mw = float(text)
+    if not mw > 0:
+        raise InvalidRecordError(f"{mw} MW")
+    return mw
+
+def classify(text):
+    try:
+        checked_mw(text)
+    except InvalidRecordError:
+        return "rule broken"
+    except ValueError:
+        return "no number"
+    return "good"
+
+print(classify("10"))    # good
+print(classify("-5"))    # rule broken
+print(classify("ten"))   # no number
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Python tests the clauses from top to bottom, and takes the \textbf{first} one that fits.
+\item If \texttt{except ValueError} stood first, it would also catch the subclass. The precise clause would never run, and no message would tell us.
+\item \textbf{Rule.} Subclasses first, base classes last.
+\item The two cases need different reactions. ``ten'' is a wrong format, perhaps another language. $-5$ is a number that breaks a rule of the domain.
+\item With \texttt{ValueError} alone, we would have to read the text of the message to tell them apart. Messages can change, and classes stay.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Exception That Carries Data}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class InvalidRecordError(ValueError):
+    """A bad record, with line and field."""
+
+    def __init__(self, line, field, value):
+        super().__init__(
+            f"line {line}: bad {field} {value!r}")
+        self.line = line
+        self.field = field
+
+errors = []
+for line, mw in enumerate(["10", "-5", "0"], 2):
+    try:
+        if not 0 < float(mw) < float("inf"):
+            raise InvalidRecordError(
+                line, "capacity_mw", mw)
+    except InvalidRecordError as error:
+        errors.append(error)
+
+print(errors[0])   # line 3: bad capacity_mw '-5'
+print([e.line for e in errors])   # [3, 4]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The constructor takes the facts and builds the message from them. \texttt{super().\_\_init\_\_} passes the message on to \texttt{ValueError}.
+\item The facts also remain as attributes. The program can sort the errors by line, or count them by field.
+\item All messages get the same form, because it is written in one place.
+\item Keep such a class \textbf{small}. An exception reports a problem, and it does not solve it.
+\item Exceptions are objects. So they can be collected in a list and reported at the end.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Translating an Error}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class InvalidRecordError(ValueError):
+    """A plant record breaks a rule."""
+
+def read_mw(row):
+    try:
+        return float(row["capacity_mw"])
+    except (KeyError, ValueError) as error:
+        raise InvalidRecordError(
+            "capacity is missing or no number"
+        ) from error
+
+print(read_mw({"capacity_mw": "10"}))   # 10.0
+try:
+    read_mw({"name": "Layla"})
+except InvalidRecordError as error:
+    print(error)
+    print(repr(error.__cause__))
+# capacity is missing or no number
+# KeyError('capacity_mw')
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Inside, two different errors can occur. The caller should not need to know that the row is a dictionary.
+\item The function catches both and raises \textbf{one} error of the domain. The promise becomes simple: a number, or an \texttt{InvalidRecordError}.
+\item \texttt{from error} keeps the original cause. The traceback shows both, and \texttt{\_\_cause\_\_} gives access to it.
+\item If the inner format changes later, for example to a list, the callers stay as they are.
+\item Translate only errors that you expect. A \texttt{TypeError} from a mistake in the program should stay visible.
+\end{itemize}
+\end{columns}
+\end{frame}

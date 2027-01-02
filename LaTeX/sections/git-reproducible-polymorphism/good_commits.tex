@@ -1,0 +1,99 @@
+\section{Commits That Help}
+
+\begin{frame}{One Commit, One Purpose}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{2.9cm}L{3.3cm}@{}}
+\toprule
+One large commit & Atomic commits\\
+\midrule
+\emph{Changes} & \emph{Convert angles to radians}\\
+ & \emph{Rename lon to longitude}\\
+ & \emph{Add a test for the poles}\\
+\midrule
+300 lines to read & three short texts to read\\
+take back all or nothing & take back one of them\\
+where is the fault & the search ends at a few lines\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An \textbf{atomic} commit contains one complete change, and nothing else. After it, the program works and the tests pass.
+\item A test belongs into the same commit as the code that it tests.
+\item Separate a change of the \textbf{form}, such as new names, from a change of the \textbf{behaviour}. Otherwise, the important line disappears among a hundred harmless ones.
+\item If the message needs the word ``and'', the commit probably contains two changes.
+\item \texttt{git bisect} searches for the commit that brought a fault, by halving the history. With atomic commits, its answer is precise.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Message for the Reader}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py,language={}]
+Convert angles to radians in distance_km
+
+The coordinates come in degrees, and math.sin
+expects radians. Riyadh to Jeddah was 13,247.6 km
+instead of 845.1 km.
+
+Add parametrized tests with a known distance and
+with a quarter of the equator.
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Weak & Better\\
+\midrule
+fix & Refuse an empty fuel\\
+update report.py & Print the total in GW\\
+more changes & Add a test for two equal names\\
+\bottomrule
+\end{tabular}}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The first line is a short title of about 50 characters. It completes the sentence: ``This commit will ...''
+\item Then come an empty line and the \textbf{reason}. The difference shows \emph{what} has changed. Only the message can say \emph{why}.
+\item The reader is often you, half a year later.
+\item Numbers help: the wrong and the right distance make the fault easy to recognise.
+\item If a part of the code came from an AI assistant, and the rules of your project ask for it, the message is a good place to say so.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Marking a Version}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py,language={}]
+$ git tag -a v0.1.0 -m "First report"
+$ git describe
+v0.1.0
+
+$ git revert --no-edit 4dc47e9
+[main 967eed4] Revert "Let total_mw select a country"
+ 2 files changed, 1 insertion(+), 7 deletions(-)
+
+$ git log --oneline -2
+967eed4 Revert "Let total_mw select a country"
+83845f8 Merge country-report
+
+$ git describe
+v0.1.0-1-g967eed4
+\end{lstlisting}
+\src{Real output of a copy of the project. Here the report script would no longer work: it needs the argument that was taken back.}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{tag} is a name for one commit, like a branch. But it does not move. Use it for the state that was delivered, or that made a report.
+\item \texttt{git describe} names the current commit by the last tag. \texttt{v0.1.0-1-g967eed4} means: one commit after \texttt{v0.1.0}.
+\item This name fits well into the output of a program, next to the result.
+\item \texttt{git revert} took back one old commit, and the later ones stayed. This is possible because the commit had one purpose.
+\item Afterwards, run the tests \textbf{and} the script. Other code may depend on what was removed.
+\end{itemize}
+\end{columns}
+\end{frame}

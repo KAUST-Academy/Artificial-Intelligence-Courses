@@ -1,0 +1,234 @@
+\section{Sharing and Copying}
+
+\begin{frame}[fragile]{Two Names for One List}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}
+\node[nm] (a) at (0,0.5) {a}; \node[nm] (b) at (0,-0.5) {b};
+\foreach \v [count=\i from 0] in {21,720,780} {\node[slot, minimum width=0.9cm] (s\i) at (2.2+0.9*\i,0) {\v};}
+\node[slot, minimum width=0.9cm, draw=KAred, fill=KAred!8] at (4.9,0) {99};
+\draw[ref] (a) -- (s0.west); \draw[ref] (b) -- (s0.west);
+\end{tikzpicture}
+\begin{lstlisting}[style=py]
+a = [21, 720, 780]
+b = a
+b.append(99)
+print(a)        # [21, 720, 780, 99]
+print(a is b)   # True
+
+b = b + [5]
+print(a)        # [21, 720, 780, 99]
+print(b)        # [21, 720, 780, 99, 5]
+\end{lstlisting}
+\column{0.48\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{b = a} copies the reference. There is still one list, now with two names. This is called \textbf{aliasing}.
+\item \texttt{b.append(99)} changes the object. The change is visible through both names.
+\item \texttt{b = b + [5]} makes a \textbf{new} list and rebinds \texttt{b}. The list of \texttt{a} stays as it was.
+\item With numbers and strings, aliasing could do no harm, because they never change. With a mutable object it can.
+\item Always ask: does this statement \textbf{change an object}, or does it \textbf{rebind a name}?
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Function Can Change Its Argument}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def drop_largest(values):
+    values.remove(max(values))
+    return sum(values) / len(values)
+
+masses = [21, 720, 780, 107000]
+print(drop_largest(masses))  # 507.0
+print(masses)                # [21, 720, 780]
+
+def trimmed_mean(values):
+    rest = sorted(values)[:-1]
+    return sum(rest) / len(rest)
+
+masses = [21, 720, 780, 107000]
+print(trimmed_mean(masses))  # 507.0
+print(masses)     # [21, 720, 780, 107000]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The parameter \texttt{values} is another name for the caller's list. \texttt{remove} changes that list.
+\item The first function returns the right mean and silently damages the data. A second call would give a different answer.
+\item \texttt{sorted} makes a new list, so the second function leaves its argument untouched.
+\item \textbf{Convention.} A function either changes its argument and returns \texttt{None}, or returns a result and changes nothing. Python's own \texttt{sort} and \texttt{sorted} follow this rule.
+\item State an intended change in the docstring.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Shallow Copy}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+a = [21, 720, 780]
+b = a.copy()
+b.append(99)
+print(a)   # [21, 720, 780]
+print(b)   # [21, 720, 780, 99]
+print(a is b)   # False
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}
+\node[nm] (a) at (0,0.5) {a}; \node[nm] (b) at (0,-0.5) {b};
+\foreach \v [count=\i from 0] in {21,720,780} {
+  \node[slot, minimum width=0.9cm] (s\i) at (2.2+0.9*\i,0.5) {\v};
+  \node[slot, minimum width=0.9cm] (t\i) at (2.2+0.9*\i,-0.5) {\v};}
+\node[slot, minimum width=0.9cm, draw=KAred, fill=KAred!8] at (4.9,-0.5) {99};
+\draw[ref] (a) -- (s0); \draw[ref] (b) -- (t0);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{a.copy()} makes a new list with the same items. \texttt{a[:]} and \texttt{list(a)} do the same.
+\item From then on, each list grows and shrinks on its own.
+\item The copy is \textbf{shallow}: only the outer list is new. The references inside are copied, and the objects behind them are not.
+\item For a list of numbers or strings this is enough, because those objects cannot change.
+\item It is a question of content: what happens if the items themselves are lists?
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Shallow Copy of Nested Records}
+\begin{columns}[T,onlytextwidth]
+\column{0.45\textwidth}
+\begin{lstlisting}[style=py]
+a = [["Aachen", 21], ["Aarhus", 720]]
+b = a.copy()
+b.append(["Abee", 107000])
+print(len(a))      # 2
+b[0][1] = 0
+print(a[0])        # ['Aachen', 0]
+print(a[0] is b[0])   # True
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item \texttt{append} changed the outer list of \texttt{b}. This list is its own.
+\item \texttt{b[0][1] = 0} changed an inner list, and both outer lists refer to it.
+\item The original data are damaged, although ``a copy was made''.
+\end{itemize}
+\column{0.52\textwidth}
+\centering
+\vspace{0.4em}
+\begin{tikzpicture}
+\node[nm] (a) at (0,1.3) {a}; \node[nm] (b) at (0,-1.3) {b};
+\foreach \i in {0,1} {\node[slot] (s\i) at (1.6+0.75*\i,1.3) {};}
+\foreach \i in {0,1,2} {\node[slot] (t\i) at (1.6+0.75*\i,-1.3) {};}
+\node[slot, minimum width=1.5cm, font=\ttfamily\scriptsize] (x) at (5.0,1.1) {"Aachen"}; \node[slot, minimum width=0.9cm, font=\ttfamily\scriptsize, draw=KAred, fill=KAred!8] at (6.2,1.1) {0};
+\node[slot, minimum width=1.5cm, font=\ttfamily\scriptsize] (y) at (5.0,0) {"Aarhus"}; \node[slot, minimum width=0.9cm, font=\ttfamily\scriptsize] at (6.2,0) {720};
+\node[slot, minimum width=1.5cm, font=\ttfamily\scriptsize] (z) at (5.0,-1.5) {"Abee"}; \node[slot, minimum width=0.9cm, font=\ttfamily\scriptsize] at (6.2,-1.5) {107000};
+\draw[ref] (a) -- (s0); \draw[ref] (b) -- (t0);
+\draw[ref] (s0.center) to[bend left=28] (x.west); \draw[ref] (s1.center) -- (y.west);
+\draw[newref] (t0.center) -- ([yshift=-1.5mm]x.west); \draw[newref] (t1.center) -- ([yshift=-1.5mm]y.west); \draw[ref] (t2.center) -- (z.west);
+\end{tikzpicture}
+\src{The red arrows are copied references. They lead to the same inner lists as those of \texttt{a}.}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Deep Copy}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import copy
+
+a = [["Aachen", 21], ["Aarhus", 720]]
+b = copy.deepcopy(a)
+b[0][1] = 0
+print(a[0])           # ['Aachen', 21]
+print(b[0])           # ['Aachen', 0]
+print(a[0] is b[0])   # False
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Statement & New outer & New inner\\
+\midrule
+\texttt{b = a} & no & no\\
+\texttt{b = a.copy()} & yes & no\\
+\texttt{b = copy.deepcopy(a)} & yes & yes\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{copy.deepcopy} copies the list, the lists inside, the lists inside those, and so on.
+\item The two structures share no mutable object. A change in one is never seen in the other.
+\item The price is time and memory. For 45,716 records, a deep copy makes 45,716 new inner lists.
+\item Often a new list with only the needed values is better than a copy of everything.
+\item To find out what is shared, test the inner objects: \texttt{a[0] is b[0]}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Rows That Are Secretly the Same}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+grid = [[0, 0]] * 3
+grid[0][0] = 9
+print(grid)   # [[9, 0], [9, 0], [9, 0]]
+
+grid = []
+for i in range(3):
+    grid.append([0, 0])
+grid[0][0] = 9
+print(grid)   # [[9, 0], [0, 0], [0, 0]]
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}
+\node[nm] (g) at (0,0) {grid};
+\foreach \i in {0,1,2} {\node[slot, minimum width=0.6cm] (s\i) at (1.5,0.6-0.6*\i) {};}
+\node[slot, draw=KAred, fill=KAred!8] (x) at (3.7,0) {9}; \node[slot] at (4.45,0) {0};
+\draw[ref] (g) -- (s1);
+\foreach \i in {0,1,2} {\draw[newref] (s\i.center) -- (x.west);}
+\end{tikzpicture}
+\src{After \texttt{[[0, 0]] * 3}: three references to one inner list.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The expression \texttt{[0, 0]} is evaluated once. The star repeats the \textbf{reference}, three times.
+\item In the second version, \texttt{[0, 0]} is evaluated in every round of the loop. This gives three separate lists.
+\item \texttt{[0] * 3} is harmless. Its items are numbers, and \texttt{grid[0] = 9} replaces one reference.
+\item \textbf{Rule.} Repeat with \texttt{*} only what cannot change.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Mutable Default Value}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def collect(mass, seen=[]):
+    seen.append(mass)
+    return seen
+
+print(collect(21))    # [21]
+print(collect(720))   # [21, 720]
+
+def collect_safely(mass, seen=None):
+    if seen is None:
+        seen = []
+    seen.append(mass)
+    return seen
+
+print(collect_safely(21))    # [21]
+print(collect_safely(720))   # [720]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The second call was expected to return \texttt{[720]}. It still contains the 21 of the first call.
+\item Python evaluates a default value \textbf{once}, when it runs the \texttt{def}. The list is stored with the function, and every call without a second argument uses this one list.
+\item The cure: use \texttt{None} as the default, and make the list inside the function.
+\item Defaults that cannot change, such as numbers, strings and \texttt{None}, are safe.
+\item The mistake shows only from the second call on. Test a function at least twice.
+\end{itemize}
+\end{columns}
+\end{frame}

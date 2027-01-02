@@ -1,0 +1,211 @@
+\section{Two Styles, One Task}
+
+\begin{frame}[fragile]{The Same Report in Two Styles}
+\begin{columns}[T,onlytextwidth]
+\column{0.49\textwidth}
+\textbf{Functional}
+\begin{lstlisting}[style=py]
+plants = [("Layla", "Solar", 10.0),
+          ("GHAZLAN", "Gas", 4256.0),
+          ("Duba 1", "Solar", 43.0)]
+
+def of_fuel(plants, fuel):
+    return [p for p in plants if p[1] == fuel]
+
+def total_mw(plants):
+    return sum(p[2] for p in plants)
+
+solar = of_fuel(plants, "Solar")
+print(total_mw(solar))   # 53.0
+\end{lstlisting}
+\column{0.49\textwidth}
+\textbf{Object-oriented}
+\begin{lstlisting}[style=py]
+class Portfolio:
+    def __init__(self, plants):
+        self._plants = list(plants)
+
+    def of_fuel(self, fuel):
+        return Portfolio(p for p in self._plants
+                         if p[1] == fuel)
+
+    def total_mw(self):
+        return sum(p[2] for p in self._plants)
+
+fleet = Portfolio(plants)
+solar = fleet.of_fuel("Solar")
+print(solar.total_mw())   # 53.0
+\end{lstlisting}
+\end{columns}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.25em}
+\item Both are correct, and both can be tested. So the result does not decide between them.
+\item On the left, the data travel through functions. On the right, the data live in an object, and the object answers questions.
+\item The difference becomes important when the program \textbf{changes}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What Stands in the Centre}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.2cm}L{4.8cm}L{4.8cm}@{}}
+\toprule
+ & Functional & Object-oriented\\
+\midrule
+unit of design & a function & a class\\
+data & passed in and returned & kept inside, behind methods\\
+change & a new value & a method changes the state\\
+a rule about the data & checked by each function that needs it & checked once, by the class\\
+variation & another function as argument & another subclass or component\\
+combination & one function after the other & objects that contain objects\\
+test & input and expected output & prepare a state, call, inspect\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The imperative style is the third member of the family: statements that change variables, step by step. Most function bodies and method bodies are written this way.
+\item Python supports all three. A class with frozen data and pure methods already belongs to two of them.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Thing with a State and a Rule}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Battery:
+    """Charge is always from 0 to the capacity."""
+    def __init__(self, capacity_mwh):
+        self._capacity = capacity_mwh
+        self._charge = 0.0
+
+    @property
+    def charge(self):
+        return self._charge
+
+    def store(self, mwh):
+        """Store energy. Return the rest."""
+        if mwh < 0:
+            raise ValueError("negative energy")
+        room = self._capacity - self._charge
+        stored = min(mwh, room)
+        self._charge = self._charge + stored
+        return mwh - stored
+
+battery = Battery(100.0)
+print(battery.store(70.0))   # 0.0
+print(battery.store(50.0))   # 20.0
+print(battery.charge)        # 100.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A battery has an \textbf{identity}. It is the same battery before and after charging, although its state is different.
+\item It has an \textbf{invariant}: the charge never leaves its range.
+\item The result of \texttt{store(50.0)} depends on what happened before. This is natural for a real thing.
+\item The class is the \textbf{only} place where the charge changes. So the rule is written once, and nobody can forget it.
+\item These three signs speak for an object: identity, a state that changes, and a rule to protect.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Battery Without a Changing Object}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass, replace
+from functools import reduce
+
+@dataclass(frozen=True)
+class Battery:
+    capacity: float
+    charge: float = 0.0
+
+def store(battery, mwh):
+    """Return the battery after storing energy."""
+    charge = min(battery.charge + mwh,
+                 battery.capacity)
+    return replace(battery, charge=charge)
+
+start = Battery(100.0)
+end = reduce(store, [70.0, 50.0], start)
+print(start.charge, end.charge)   # 0.0 100.0
+
+states = [start]
+for mwh in [70.0, 50.0]:
+    states.append(store(states[-1], mwh))
+print([state.charge for state in states])
+# [0.0, 70.0, 100.0]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Each step returns a \textbf{new} state. All old states still exist, so the history is free.
+\item This is useful for simulation, for undo, and for comparing several plans from the same start.
+\item \textbf{The price:} the caller must carry the current state from step to step. If two parts of a program keep different versions, which one is the real battery?
+\item The rule is no longer protected: \texttt{Battery(100, 500)} is accepted. A check in \texttt{\_\_post\_init\_\_} would repair this.
+\item The energy that did not fit is lost in silence here. A full version would return both values.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Calculation Without a Memory}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{Three functions}
+\begin{lstlisting}[style=py]
+def read_mw(texts):
+    return [float(text) for text in texts]
+
+def large(values, limit):
+    return [v for v in values if v >= limit]
+
+def to_gw(values):
+    return [v / 1000 for v in values]
+
+texts = ["10", "4256", "1200"]
+print(to_gw(large(read_mw(texts), 1000)))
+# [4.256, 1.2]
+\end{lstlisting}
+\column{0.47\textwidth}
+\textbf{The same with a class}
+\begin{lstlisting}[style=py]
+class CapacityProcessor:
+    def __init__(self, texts):
+        self.texts = texts
+    def read(self):
+        self.values = [float(t)
+                       for t in self.texts]
+    def select(self, limit):
+        self.values = [v for v in self.values
+                       if v >= limit]
+
+job = CapacityProcessor(["10", "4256"])
+job.select(1000)
+# AttributeError: 'CapacityProcessor' object has
+# no attribute 'values'
+\end{lstlisting}
+\end{columns}
+\vspace{0.1em}
+\begin{itemize}\small\setlength\itemsep{0.15em}
+\item Nothing here has an identity, and nothing must be remembered. The class invents a state, and with it a new mistake: the methods work only in \textbf{one order}, and no signature says so.
+\item With functions, the order is visible: each one needs the result of the one before.
+\item A name such as \texttt{Processor}, \texttt{Manager} or \texttt{Helper} is often a sign of a class without a real thing behind it.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Which Kind of Change Is Easy}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!50, fill=white, minimum width=2.3cm, minimum height=0.6cm, font=\small, align=center},
+  hd/.style={minimum width=2.3cm, minimum height=0.6cm, font=\small\bfseries, align=center}]
+\foreach \c/\t in {1/Solar,2/Gas,3/Oil} {\node[hd] at (2.4*\c,0) {\t};} \node[hd, text=KAred] at (9.6,0) {Battery (new)};
+\foreach \r/\t in {1/energy,2/cost} {\node[hd] at (0,-0.7*\r) {\t}; \foreach \c in {1,2,3} {\node[ce] at (2.4*\c,-0.7*\r) {done};} \node[ce, draw=KAred, fill=KAred!10] at (9.6,-0.7*\r) {to write};}
+\node[hd, text=KAUSTblue] at (0,-2.1) {risk (new)}; \foreach \c in {1,2,3} {\node[ce, draw=KAUSTblue, fill=KAUSTblue!10] at (2.4*\c,-2.1) {to write};}
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Every program of this kind fills a table: each \textbf{type} of plant needs each \textbf{operation}.
+\item \textbf{Classes group the columns.} A new type is one new class, and no old code changes. A new operation needs a change in every class.
+\item \textbf{Functions group the rows.} A new operation is one new function. A new type needs a change in every function.
+\item So ask what will grow: the kinds of things, or the things that we do with them. In data analysis, the record types are stable, and new questions come every week.
+\end{itemize}
+\end{frame}

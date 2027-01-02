@@ -1,0 +1,144 @@
+\section{From Rows to Instances}
+
+\begin{frame}{Two reports for one station}
+The station East appears in a plant register and in a grid report. A correction changes its capacity. Which report should change with it?
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Relationship} & \textbf{Meaning of the correction} \\
+\midrule
+One shared record & Both reports see the edit \\
+Independent snapshots & The old report keeps its value \\
+Two different stations & A shared name proves little \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item East and West are constructed examples. Their fields follow the Global Power Plant Database.
+\item The choice between sharing and copying is part of the design.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Separate the fields from the operations}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Field on a plant} & \textbf{Example} & \textbf{Use} \\
+\midrule
+\texttt{name} & East & Display label \\
+\texttt{country} & SAU & Choose a grid \\
+\texttt{fuel} & Solar & Group records \\
+\texttt{capacity\_mw} & 18 & Add capacities \\
+\texttt{lat} and \texttt{lon} & 24.7 and 46.7 & Locate the site \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A megawatt (MW) measures power. Installed capacity alone cannot tell us how much energy a plant delivered.
+\item Converting capacity to gigawatts belongs with the record. Reading a whole file belongs with the loader.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A class defines a new type}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    unit = "MW"
+
+    def gigawatts(self):
+        return self.capacity_mw / 1000
+
+east = PowerPlant()
+east.capacity_mw = 18
+print(east.gigawatts())
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Executing the class body defines a class object. Calling that object here creates a distinct instance.
+\item The method reads an attribute on that instance and returns 0.018.
+\item There is a gap between creation and assigning the capacity.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A method can see an incomplete record}
+\begin{lstlisting}[style=py]
+west = PowerPlant()
+try:
+    print(west.gigawatts())
+except AttributeError as error:
+    print(error)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Lookup finds \texttt{gigawatts} on the class, so the call starts normally.
+\item Inside the method, neither the instance nor its class provides \texttt{capacity\_mw}.
+\item The failure points to the read. Its cause is the missing assignment at construction.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Make the constructor request all six fields}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    unit = "MW"
+
+    def __init__(self, name, country, fuel, capacity_mw, lat, lon):
+        self.name = name
+        self.country = country
+        self.fuel = fuel
+        self.capacity_mw = float(capacity_mw)
+        self.lat = float(lat)
+        self.lon = float(lon)
+
+    def gigawatts(self):
+        return self.capacity_mw / 1000
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The class call supplies a new instance to \texttt{\_\_init\_\_}. The remaining arguments come from the caller.
+\item An initialiser sets state and returns \texttt{None} implicitly.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Read a class call from left to right}
+\begin{lstlisting}[style=py]
+east = PowerPlant("East", "SAU", "Solar", 18, 24.7, 46.7)
+west = PowerPlant("West", "SAU", "Gas", 25, 21.5, 39.2)
+print(east.name, west.name)
+print(east.gigawatts(), west.gigawatts())
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Step} & \textbf{Result} \\
+\midrule
+Evaluate the arguments & Six values for each call \\
+Initialise the instances & Separate attributes for East and West \\
+Bind the names & Two references to two objects \\
+Call the methods & 0.018 and 0.025 gigawatts \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{Keyword arguments expose a swapped coordinate}
+\begin{lstlisting}[style=py]
+site = PowerPlant(name="East", country="SAU", fuel="Solar",
+                  capacity_mw=18, lat=24.7, lon=46.7)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Switching two positional numbers can yield a plausible site thousands of kilometres away.
+\item The keywords let a reader see the intended field beside each value.
+\item A missing required argument or an unknown keyword raises \texttt{TypeError}. A valid call can still carry bad data.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Check a failed constructor call}
+\begin{lstlisting}[style=py]
+saved = east
+try:
+    east = PowerPlant("East", "SAU", "Solar", "?", 24.7, 46.7)
+except ValueError:
+    assert east is saved
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Python evaluates the right-hand side before assigning to \texttt{east}.
+\item The failed conversion interrupts construction. The name still points to the original station.
+\item A constructor that writes to an external file could leave side effects even when the assignment fails.
+\end{itemize}
+\end{frame}

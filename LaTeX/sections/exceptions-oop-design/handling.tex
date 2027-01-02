@@ -1,0 +1,200 @@
+\section{Handling Exceptions}
+
+\begin{frame}[fragile]{try and except}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def read_mass(text):
+    """Return the mass in grams, or None."""
+    try:
+        mass = float(text)
+    except ValueError:
+        return None
+    return mass
+
+print(read_mass("2500"))   # 2500.0
+print(read_mass(""))       # None
+print(read_mass("2,500"))  # None
+print(read_mass(["21"]))
+# TypeError: float() argument must be a string
+# or a real number, not 'list'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Python runs the \texttt{try} block. If a \texttt{ValueError} occurs, it leaves the block \textbf{at once} and continues in the \texttt{except} block.
+\item If nothing goes wrong, the \texttt{except} block is skipped.
+\item Another type of exception is not caught here. It travels on to the caller, as the last call shows. A list as an argument is a mistake in the program, and it should be seen.
+\item \texttt{"2,500"} also becomes \texttt{None}. Is this a missing value or a badly written one? The function can no longer tell.
+\item A handler is a decision. Make it only where you know the right answer.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Full Form: else and finally}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\centering
+\vspace{0.1em}
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\ttfamily\small, minimum height=0.65cm, minimum width=1.9cm}]
+\node[bx] (t) at (2.0,0) {try};
+\node[bx] (e) at (0,-1.5) {else}; \node[bx, draw=KAred, fill=KAred!8] (x) at (3.6,-1.5) {except};
+\node[bx, minimum width=5.4cm] (f) at (1.8,-3.0) {finally};
+\node[note] (n) at (0.4,-4.25) {the program\\goes on}; \node[note, text=KAred] (c) at (3.4,-4.25) {the exception goes\\to the caller};
+\draw[ref] (t) -- node[note, left] {no exception} (e);
+\draw[newref] (t) -- node[note, right, pos=0.35] {matching exception} (x);
+\draw[ref] (e) -- (e |- f.north); \draw[ref] (x) -- (x |- f.north);
+\draw[newref, densely dashed] (t) -- (1.9,-2.67);
+\node[note, text=KAred, anchor=west] at (1.05,-2.2) {other};
+\draw[ref] (0.4,-3.33) -- (n); \draw[newref, densely dashed] (3.4,-3.33) -- (c);
+\end{tikzpicture}
+\column{0.45\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{try}: the few lines that may fail.
+\item \texttt{except}: what to do about a certain type.
+\item \texttt{else}: runs only if the \texttt{try} block ended without an exception. Errors in it are not caught by the handlers above.
+\item \texttt{finally}: runs in \textbf{every} case, also when an exception travels on, or when \texttt{return} leaves the function.
+\item Use \texttt{finally} to clean up. For files, \texttt{with} does this for you.
+\item \texttt{else} and \texttt{finally} are optional. Most handlers need only \texttt{try} and \texttt{except}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Tracing Three Cases}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def share(part, whole):
+    try:
+        result = part / whole
+    except ZeroDivisionError:
+        print("no total")
+        result = None
+    else:
+        print("computed")
+    finally:
+        print("checked")
+    return result
+
+print(share(1, 4))    # computed checked 0.25
+print(share(1, 0))    # no total checked None
+print(share("1", 4))  # checked
+# TypeError: unsupported operand type(s)
+# for /: 'str' and 'int'
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Block & \texttt{(1, 4)} & \texttt{(1, 0)} & \texttt{("1", 4)}\\
+\midrule
+\texttt{try} & complete & stops & stops\\
+\texttt{except} & skipped & runs & skipped\\
+\texttt{else} & runs & skipped & skipped\\
+\texttt{finally} & runs & runs & runs\\
+\texttt{return} & 0.25 & \texttt{None} & not reached\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item In the third case, no handler fits a \texttt{TypeError}. The \texttt{finally} block runs, and then the exception travels on.
+\item The comments show the printed words of one call in one line.
+\item After an exception, Python never returns to the line that failed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Several Handlers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def read_field(row, field):
+    try:
+        return float(row[field])
+    except KeyError:
+        print("no column", field)
+    except ValueError as error:
+        print("bad value:", error)
+
+row = {"name": "Ur", "mass": "", "year": "2501"}
+print(read_field(row, "year"))   # 2501.0
+read_field(row, "Mass")
+# no column Mass
+read_field(row, "mass")
+# bad value: could not convert string to float: ''
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Python tests the handlers from top to bottom and runs the \textbf{first} one that fits.
+\item Put the special types before the general ones. After \texttt{except Exception}, no later handler would ever run.
+\item \texttt{as error} binds a name to the exception object. \texttt{print(error)} shows its message. The name is removed at the end of the handler.
+\item One handler can serve two types: \texttt{except (KeyError, ValueError):}.
+\item The year 2501 passes this function. It is a correct number with an impossible meaning. Python cannot know that.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Handler That Hides a Bug}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def count_heavy(rows):
+    n = 0
+    for row in rows:
+        try:
+            if float(row["mass"]) > limit:
+                n = n + 1
+        except:
+            pass
+    return n
+
+rows = [{"mass": "2500"}, {"mass": ""},
+        {"mass": "107000"}]
+print(count_heavy(rows))   # 0
+\end{lstlisting}
+\caveat{\texttt{except: pass} turns every mistake into silence. The answer 0 is wrong, and nothing says so.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The handler was written for the blank mass. It also catches the \texttt{NameError}, because \texttt{limit} was never defined.
+\item A bare \texttt{except:} even catches the request to stop the program with Ctrl+C.
+\item \textbf{Three rules.} Name the type that you expect. Keep the \texttt{try} block as short as possible. Do something visible in the handler.
+\item With \texttt{except ValueError:}, the bug would have been reported at the first row.
+\item A program that stops is a nuisance. A program that is wrong in silence is dangerous.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Ask First or Try First}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{Look before you leap}
+\begin{lstlisting}[style=py]
+row = {"name": "Ur", "mass": ""}
+
+if "mass" in row and row["mass"] != "":
+    mass = float(row["mass"])
+else:
+    mass = None
+print(mass)   # None
+\end{lstlisting}
+\textbf{Easier to ask forgiveness than permission}
+\begin{lstlisting}[style=py]
+row = {"name": "Ur", "mass": ""}
+
+try:
+    mass = float(row["mass"])
+except (KeyError, ValueError):
+    mass = None
+print(mass)   # None
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The first style tests the conditions, then acts. The second acts, and deals with the failure. The short names are \textbf{LBYL} and \textbf{EAFP}.
+\item The tests of the first version are incomplete: \texttt{"2,500"} passes them, and \texttt{float} still fails.
+\item Trying first needs no list of all bad cases. It is common in Python, above all for files: a file can vanish between the test and the opening.
+\item Asking first is better when the check is simple and the bad case is \textbf{normal}, as for an optional field.
+\end{itemize}
+\end{columns}
+\end{frame}

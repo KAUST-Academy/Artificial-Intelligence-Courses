@@ -1,0 +1,141 @@
+\section{When Data Are Wrong}
+
+\begin{frame}{Four Records, Three Problems}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+Name & Class & Mass (g) & Year & Latitude & Problem\\
+\midrule
+Tathlith & L6 & 2500 & 1967 & 19.38333 & none\\
+Aire-sur-la-Lys & Unknown & \textcolor{KAred}{blank} & 1769 & 50.66667 & the mass is missing\\
+Ur & Iron & \textcolor{KAred}{blank} & \textcolor{KAred}{2501} & 30.90000 & the year lies in the future\\
+Mason Gully & H5 & 24.54 & 2010 & \textcolor{KAred}{0.00000} & (0, 0) stands for an unknown place\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The mean of the four years is 2061.75, a year that has not come yet. Without the entry 2501 it is 1915.3.
+\item If a blank mass is read as 0, the mean mass is 631.1 grams. The mean of the two known masses is 1262.3 grams.
+\item Latitude 0 and longitude 0 is a point in the Atlantic Ocean. Mason Gully fell in Australia.
+\item None of these results looks like an error. The program would print them without hesitation.
+\end{itemize}
+\src{Rows from NASA Open Data, \emph{Meteorite Landings}, CC0. The file has 131 missing masses and 6,214 places given as (0, 0).}
+\end{frame}
+
+\begin{frame}[fragile]{An Exception Stops the Program and Reports}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def read_mass(text):
+    return float(text)
+
+def mean_mass(fields):
+    total = 0
+    for text in fields:
+        total = total + read_mass(text)
+    return total / len(fields)
+
+print(mean_mass(["2500", "", "24.54"]))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+Traceback (most recent call last):
+  File "masses.py", line 10, in <module>
+    print(mean_mass(["2500", "", "24.54"]))
+  File "masses.py", line 7, in mean_mass
+    total = total + read_mass(text)
+  File "masses.py", line 2, in read_mass
+    return float(text)
+ValueError: could not convert string to float: ''
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An \textbf{exception} is an object that describes a problem. Raising it ends the normal order of execution.
+\item The report is called a \textbf{traceback}. Read it from the bottom.
+\item The \textbf{last line} gives the type, \texttt{ValueError}, and the message.
+\item The lines above show the chain of calls. The newest call is at the bottom.
+\item The line that fails is often innocent. Here \texttt{read\_mass} did its job, and the blank field came from the data.
+\item The program printed no mean. This is better than a wrong one.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Common Exception Types}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\begin{lstlisting}[style=py]
+int("2013.0")
+# ValueError: invalid literal for int()
+# with base 10: '2013.0'
+\end{lstlisting}
+\vspace{-0.6em}
+\begin{lstlisting}[style=py]
+"50" + 2
+# TypeError: can only concatenate str
+# (not "int") to str
+\end{lstlisting}
+\vspace{-0.6em}
+\begin{lstlisting}[style=py]
+{"mass": 21}["Mass"]
+# KeyError: 'Mass'
+\end{lstlisting}
+\vspace{-0.6em}
+\begin{lstlisting}[style=py]
+[21, 720][2]
+# IndexError: list index out of range
+\end{lstlisting}
+\vspace{-0.6em}
+\begin{lstlisting}[style=py]
+sum([]) / len([])
+# ZeroDivisionError: division by zero
+\end{lstlisting}
+\vspace{-0.6em}
+\begin{lstlisting}[style=py]
+open("meteors.csv", encoding="utf-8")
+# FileNotFoundError: [Errno 2] No such file
+# or directory: 'meteors.csv'
+\end{lstlisting}
+\column{0.48\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}L{2.95cm}L{3.2cm}@{}}
+\toprule
+Type & Meaning\\
+\midrule
+\texttt{ValueError} & unsuitable value\\
+\texttt{TypeError} & unsuitable type\\
+\texttt{KeyError} & no such key\\
+\texttt{IndexError} & no such position\\
+\texttt{ZeroDivisionError} & division by zero\\
+\texttt{FileNotFoundError} & no file at this path\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The type tells a program what happened. The message tells a person.
+\item A \texttt{SyntaxError} is different: the text is no valid Python, and the program does not start.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Family of Exceptions}
+\centering
+\vspace{0.1em}
+\begin{tikzpicture}[
+  ex/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=2pt, font=\ttfamily\scriptsize, minimum height=0.5cm, inner sep=4pt},
+  st/.style={ex, draw=black!50, fill=black!6}]
+\node[st] (b) at (5.6,0) {BaseException};
+\node[st] (s) at (1.2,-0.95) {SystemExit}; \node[st] (k) at (4.0,-0.95) {KeyboardInterrupt}; \node[ex, draw=KAred, fill=KAred!8] (e) at (8.0,-0.95) {Exception};
+\node[ex] (v) at (0.6,-2.0) {ValueError}; \node[ex] (t) at (2.75,-2.0) {TypeError}; \node[ex] (l) at (5.1,-2.0) {LookupError}; \node[ex] (a) at (8.0,-2.0) {ArithmeticError}; \node[ex] (o) at (11.3,-2.0) {OSError};
+\node[ex] (i) at (4.1,-3.0) {IndexError}; \node[ex] (y) at (6.1,-3.0) {KeyError}; \node[ex] (z) at (8.6,-3.0) {ZeroDivisionError}; \node[ex] (f) at (11.5,-3.0) {FileNotFoundError};
+\foreach \p/\c in {b/s,b/k,b/e,e/v,e/t,e/l,e/a,e/o,l/i,l/y,a/z,o/f} {\draw[black!70] (\p.south) -- ++(0,-0.14) -| (\c.north);}
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Read a line as ``is a kind of''. A \texttt{KeyError} is a kind of \texttt{LookupError}, and this is a kind of \texttt{Exception}.
+\item A handler for a type also catches everything below it: \texttt{LookupError} covers \texttt{IndexError} and \texttt{KeyError}.
+\item Ordinary errors are below \texttt{Exception}. The two grey types on the left are requests to stop the program, for example with Ctrl+C.
+\end{itemize}
+\end{frame}

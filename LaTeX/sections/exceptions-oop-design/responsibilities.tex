@@ -1,0 +1,119 @@
+\section{Finding Classes and Responsibilities}
+
+\begin{frame}{Candidates from the Task Description}
+\small
+\begin{block}{Task}
+The program reads the \textcolor{KAUSTblue}{\textbf{power plants}} of a \textcolor{KAUSTblue}{\textbf{country}} from a \textcolor{KAUSTblue}{\textbf{file}}. Each plant has a \textcolor{KAUSTblue}{\textbf{name}}, a \textcolor{KAUSTblue}{\textbf{capacity}}, a \textcolor{KAUSTblue}{\textbf{fuel}} and a \textcolor{KAUSTblue}{\textbf{year}}. The program \textcolor{KAred}{\textbf{computes}} the total capacity, \textcolor{KAred}{\textbf{finds}} the share of each fuel, \textcolor{KAred}{\textbf{lists}} old plants, \textcolor{KAred}{\textbf{rejects}} invalid rows, and \textcolor{KAred}{\textbf{prints}} a \textcolor{KAUSTblue}{\textbf{report}}.
+\end{block}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{3.0cm}L{2.9cm}L{6.9cm}@{}}
+\toprule
+Noun & Decision & Reason\\
+\midrule
+power plant & class & several fields that belong together, and rules\\
+country & class \texttt{CountryGrid} & owns many plants, and answers about them\\
+file & class \texttt{PlantLoader} & knows the format, and turns rows into plants\\
+name, capacity, \ldots & attributes & single values, described by a plant\\
+report & function & one action, nothing to remember\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.3em}
+\item \textbf{Nouns} suggest classes and attributes. \textbf{Verbs} suggest responsibilities.
+\item The list is only a start. Most nouns do not become classes.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{What a Responsibility Is}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\textbf{A responsibility is one of two things}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{something to know:} a plant knows its fuel, a grid knows its plants
+\item \textbf{something to do:} a grid computes the total, a loader turns a row into a plant
+\end{itemize}
+\vspace{0.5em}
+\textbf{Who should get it}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The class that has the information for it.
+\item If the information is spread, the class that knows the parts.
+\item If nobody fits, a class may be missing.
+\end{itemize}
+\column{0.48\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.9cm}L{2.25cm}@{}}
+\toprule
+Responsibility & Class\\
+\midrule
+capacity is positive & \texttt{PowerPlant}\\
+age in a given year & \texttt{PowerPlant}\\
+total capacity & \texttt{CountryGrid}\\
+share of a fuel & \texttt{CountryGrid}\\
+no two plants with one name & \texttt{CountryGrid}\\
+names of the CSV columns & \texttt{PlantLoader}\\
+text to number & \texttt{PlantLoader}\\
+\bottomrule
+\end{tabular}}
+\end{columns}
+\vspace{0.7em}
+\takeaway{Describe the purpose of a class in one sentence. If you need ``and'' several times, it has too many.}
+\end{frame}
+
+\begin{frame}{Cohesion: Does It Belong Together}
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!5, thick, align=left, font=\ttfamily\scriptsize, inner sep=6pt, text width=3.3cm},
+  bad/.style={bx, draw=KAred, fill=KAred!5}]
+\node[bad] (m) at (0,0) {\textbf{PowerManager}\\[3pt] plants\\ csv\_path\\ column\_names\\ report\_width\\[3pt] read\_file()\\ parse\_row()\\ total\_mw()\\ fuel\_share()\\ print\_report()};
+\node[bx] (p) at (6.4,1.15) {\textbf{PlantLoader}\\[2pt] column names\\ parse\_row(), load()};
+\node[bx] (g) at (6.4,-0.45) {\textbf{CountryGrid}\\[2pt] plants\\ total\_mw(), fuel\_share()};
+\node[bx] (r) at (6.4,-1.85) {\textbf{print\_report} (function)};
+\draw[ref, very thick] (m.east) -- node[note, above] {divide by purpose} (4.35,0);
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item \textbf{Cohesion} measures how well the parts of a class serve one purpose. High cohesion is good.
+\item \textbf{Warning signs:} a name such as Manager, Helper or Data, and methods that never use the same attributes.
+\item \texttt{PowerManager} has three reasons to change: a new file format, a new question, and a new layout of the report.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Coupling: How Much Must Others Know}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class CountryGrid:
+    def __init__(self, code, plants):
+        self.code = code
+        self.plants = plants
+
+    def total_mw(self):
+        total = 0
+        for plant in self.plants:
+            total = total + plant.capacity_mw
+        return total
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+# takes the grid apart
+total = 0
+for plant in grid.plants:
+    total = total + plant.capacity_mw
+
+# asks the grid
+total = grid.total_mw()
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Coupling} is the amount that one part of a program must know about another. Low coupling is good.
+\item The loop below the class knows that \texttt{plants} is a list, and that the items have \texttt{capacity\_mw}. If either changes, this code breaks.
+\item The last line knows only the name of a method. The inside of the grid can change freely.
+\item The loop would also be repeated in every program that needs the total. One copy may soon differ from another.
+\item \textbf{Rule.} Ask the object that has the data. Do not fetch the data and do its work outside.
+\end{itemize}
+\end{columns}
+\end{frame}

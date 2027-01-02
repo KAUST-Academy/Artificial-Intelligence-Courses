@@ -1,0 +1,179 @@
+\section{From a Failing Test to a Repair}
+
+\begin{frame}[fragile]{Build a fixture that can expose a swap}
+\begin{lstlisting}[style=py]
+def fixture():
+    return pd.DataFrame({
+        "duration": [4., 6.],
+        "note": ["first", "second"],
+        "period": [20., 30.]
+    }, index=[8, 3])
+
+requested = ["period", "duration"]
+expected = np.array([[20., 4.], [30., 6.]])
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Different magnitudes distinguish periods in days from durations in hours.
+\item An unrelated text column tests selection. The unsorted index exposes an accidental row sort.
+\item Write the expected values by hand so the test does not reproduce the selector's mistake.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Write the test before editing the selector}
+Place the fixture and this test in \texttt{tests/test\_features.py}. Import \texttt{select} from \texttt{transit.features} and use the same NumPy and pandas imports as the client.
+\begin{lstlisting}[style=py]
+def test_requested_order():
+    frame = fixture()
+    saved = frame.copy(deep=True)
+    result = select(frame, ["period", "duration"])
+    assert result.shape == (2, 2)
+    np.testing.assert_array_equal(result, [[20., 4.], [30., 6.]])
+    pd.testing.assert_frame_equal(frame, saved)
+\end{lstlisting}
+The final assertion protects callers that reuse the original table. The middle assertion is the one that distinguishes the two feature orders.
+\end{frame}
+
+\begin{frame}[fragile]{Trace the faulty implementation}
+\begin{lstlisting}[style=py]
+def select(frame, fields):
+    chosen = [name for name in frame.columns if name in fields]
+    return frame.loc[:, chosen].to_numpy(dtype=float)
+
+wrong = select(fixture(), requested)
+assert wrong.shape == expected.shape
+assert not np.array_equal(wrong, expected)
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Row label} & \textbf{Expected pair} & \textbf{Actual pair} \\
+\midrule
+8 & 20, 4 & 4, 20 \\
+3 & 30, 6 & 6, 30 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The list comprehension iterates over source columns. Testing membership in \texttt{fields} filters names but never changes their order.
+\end{frame}
+
+\begin{frame}{Confirm the reason for failure}
+Run \texttt{python -m pytest -q tests/test\_features.py} from the package root. Inspect the failing assertion and both arrays.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Check} & \textbf{Original selector} \\
+\midrule
+Two rows, two columns & Pass \\
+First entry equals 20 & Fail, observed 4 \\
+Full array equals the fixture answer & Fail, all four positions differ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The equality assertion fails before the final input-preservation check runs. A test that stops at its first failure cannot establish the later conditions.
+\end{frame}
+
+\begin{frame}[fragile]{Reject a patch that merely sorts the names}
+\begin{lstlisting}[style=py]
+alphabetical = sorted(requested)
+assert alphabetical == ["duration", "period"]
+assert alphabetical != requested
+\end{lstlisting}
+Alphabetical order happens to match the defective output. Reversing the current columns would also be fragile because a new export could already have the correct order.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The source of truth is the caller's ordered sequence.
+\item Choose a repair that works for every permitted order, including a one-field request.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Select by the requested sequence}
+\begin{lstlisting}[style=py]
+def select(frame, fields):
+    names = list(fields)
+    if not names or len(names) != len(set(names)):
+        raise ValueError("invalid feature list")
+    if not frame.columns.is_unique:
+        raise ValueError("ambiguous columns")
+    return frame.loc[:, names].to_numpy(dtype=float)
+
+test_requested_order()
+\end{lstlisting}
+In \texttt{transit/features.py} the new selector indexes by the requested list. A missing name raises \texttt{KeyError}. The call shown here checks the repaired definition with the unchanged test.
+\end{frame}
+
+\begin{frame}[fragile]{Test invalid schemas explicitly}
+\begin{lstlisting}[style=py]
+import pytest
+
+def test_rejections():
+    frame = fixture()
+    with pytest.raises(KeyError):
+        select(frame, ["unknown"])
+    with pytest.raises(ValueError):
+        select(frame, ["period", "period"])
+    with pytest.raises(ValueError):
+        select(frame, [])
+    duplicate = pd.concat([frame, frame[["period"]]], axis=1)
+    with pytest.raises(ValueError):
+        select(duplicate, ["period"])
+
+test_rejections()
+\end{lstlisting}
+Each exception names a contract. Catching every exception would also accept unrelated defects such as a misspelt variable.
+\end{frame}
+
+\begin{frame}[fragile]{Check a single feature and a missing value}
+\begin{lstlisting}[style=py]
+def test_missing_value():
+    frame = fixture()
+    frame.loc[8, "period"] = np.nan
+    result = select(frame, ["period"])
+    assert result.shape == (2, 1)
+    assert result.dtype.kind == "f"
+    assert np.isnan(result[0, 0])
+    assert result[1, 0] == 30.
+
+test_missing_value()
+\end{lstlisting}
+One feature must still form a matrix. A missing measurement stays in its row. The fitted pipeline owns imputation and must see the missing entry.
+\end{frame}
+
+\begin{frame}[fragile]{Vary the export without changing the answer}
+\begin{lstlisting}[style=py]
+def test_permutations():
+    from itertools import permutations
+    frame = fixture()
+    for order in permutations(frame.columns):
+        exported = frame.loc[:, list(order)]
+        actual = select(exported, ["period", "duration"])
+        np.testing.assert_array_equal(actual, [[20., 4.], [30., 6.]])
+
+test_permutations()
+\end{lstlisting}
+The three source columns have six possible orders. This one test visits each of them. It still says nothing about text in a requested numeric field. Record that boundary.
+\end{frame}
+
+\begin{frame}{Read the diff across the two files}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{File} & \textbf{Expected change} & \textbf{Reason to pause} \\
+\midrule
+\texttt{features.py} & Ordered selection & New file or network access \\
+\texttt{test\_features.py} & Reversal and edge cases & Deleted assertions \\
+\texttt{report.py} & No changes & Different prediction code \\
+\texttt{pyproject.toml} & No changes & New dependency \\
+\bottomrule
+\end{tabular}
+\end{center}
+Inspect \texttt{git status --short} for untracked files as well as \texttt{git diff} for edits to tracked files. Review any staged changes separately. The list of intended files is part of the specification.
+\end{frame}
+
+\begin{frame}{Verify the package as a caller would}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Run the original failing test on the patch. It must reach the value and input-preservation assertions.
+\item Run the complete test suite from the project root with the same interpreter. Check that all four example tests were collected.
+\item Repeat on a clean checkout of the proposed revision. Confirm the import resolves to the intended package.
+\item Record skipped or unavailable checks separately. A focused pass cannot stand in for an unexecuted suite.
+\end{itemize}
+The four-test example produced three failures and one pass before repair. After repair, all four passed with the same fixture.
+\end{frame}

@@ -1,0 +1,160 @@
+\section{Many Cases, Little Code}
+
+\begin{frame}[fragile]{One Test, Four Cases}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pytest
+from gridkit.geo import distance_km
+
+RIYADH = (24.7136, 46.6753)
+JEDDAH = (21.4858, 39.1925)
+
+
+@pytest.mark.parametrize("start, end, expected", [
+    (RIYADH, RIYADH, 0.0),
+    (RIYADH, JEDDAH, 845.1),
+    (JEDDAH, RIYADH, 845.1),
+    ((0, 0), (0, 90), 10007.5),
+])
+def test_distance(start, end, expected):
+    km = distance_km(*start, *end)
+    assert km == pytest.approx(expected, abs=0.1)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The decorator \texttt{parametrize} receives the names of the parameters and a list of cases. \texttt{pytest} runs the function once for each case.
+\item Each case is a test of its own. If one fails, the others still run. A loop inside one test would stop at the first failure.
+\item \texttt{*start} passes the two coordinates as two arguments.
+\item A new case is a new line. So there is no excuse for leaving it out.
+\item The cases come from the sources that we listed: a reference, a symmetry, and a value computed by hand.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Three Failures Tell a Story}
+\begin{lstlisting}[style=py,language={}]
+.FFF                                                                   [100%]
+FAILED tests/test_geo.py::test_distance[start1-end1-845.1] - assert 13247.6...
+FAILED tests/test_geo.py::test_distance[start2-end2-845.1] - assert 13247.6...
+FAILED tests/test_geo.py::test_distance[start3-end3-10007.5] - assert 12967...
+3 failed, 1 passed in 0.03s
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A dot is a passed case, and \texttt{F} is a failed one. The square brackets name the case. These are the important lines of the report.
+\item \textbf{The pattern is a hint.} All cases with a real distance fail. Only the distance from a place to itself is right.
+\item The two directions give the same wrong number. So the formula is symmetric, and its structure is probably right.
+\item The fourth case has round inputs: 0 and 90 degrees. The expected quarter of the circle is missed, and this points to the \textbf{angles}.
+\item With the first case alone, the faulty function would have passed.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Repair}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import math
+
+def distance_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance. Angles in degrees."""
+    lat1, lon1, lat2, lon2 = map(
+        math.radians, (lat1, lon1, lat2, lon2))
+    half = (math.sin((lat2 - lat1) / 2) ** 2
+            + math.cos(lat1) * math.cos(lat2)
+            * math.sin((lon2 - lon1) / 2) ** 2)
+    return 2 * 6371 * math.asin(math.sqrt(half))
+
+km = distance_km(24.7136, 46.6753, 21.4858, 39.1925)
+print(round(km, 1))   # 845.1
+quarter = distance_km(0, 0, 0, 90)
+print(round(quarter, 1))   # 10007.5
+\end{lstlisting}
+\begin{lstlisting}[style=py,language={}]
+....                                       [100%]
+4 passed in 0.03s
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The conversion stands at one place, at the entrance of the function. The formula below it stays as in the textbook.
+\item \texttt{map} applies \texttt{math.radians} to all four angles.
+\item The docstring now says that the angles are in degrees. This question was open before.
+\item One change repaired all three cases. This confirms that they had one common cause.
+\item The tests remain in the project. If somebody removes the conversion one day, they turn red again.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Fixture Prepares the Data}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+@pytest.fixture
+def rows():
+    return [{"mw": "4256.0"}, {"mw": "10.0"}]
+
+
+def test_total_is_saved(rows, tmp_path):
+    target = tmp_path / "total.json"
+    save_total(rows, target)
+    saved = json.loads(target.read_text())
+    assert saved == {"mw": 4266.0}
+
+
+def test_empty_input_is_refused(rows, tmp_path):
+    rows.clear()
+    with pytest.raises(ValueError, match="no rows"):
+        save_total(rows, tmp_path / "total.json")
+    assert list(tmp_path.iterdir()) == []
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{fixture} is a function that prepares something for tests. A test asks for it by using its name as a \textbf{parameter}.
+\item \texttt{pytest} calls the fixture and passes the result. The test never calls it.
+\item \textbf{Each test gets a fresh list.} The second test empties its list, and the first one does not notice, in whatever order they run.
+\item \texttt{tmp\_path} is a ready-made fixture: a new, empty folder for each test. No test leaves files in the project.
+\item The last line checks that the refused call has written nothing.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How pytest Builds the Calls}
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.85cm, minimum width=2.7cm},
+  tc/.style={draw=black!60, fill=black!4, thick, align=center, font=\ttfamily\scriptsize, minimum height=0.55cm, minimum width=3.0cm}]
+\node[bx] (c) at (0,0) {collect\\ \texttt{test\_*.py}}; \node[bx] (p) at (3.8,0.9) {parametrize:\\ list of cases}; \node[bx] (f) at (3.8,-0.9) {fixture:\\ prepared data};
+\foreach \k/\y/\t in {1/0.9/{test\_x[case 1]},2/0/{test\_x[case 2]},3/-0.9/{test\_x[case 3]}} {\node[tc] (t\k) at (8.0,\y) {\t}; \draw[ref] (p.east) -- (t\k.west); \draw[ref, KAred] (f.east) -- (t\k.west);}
+\node[bx, minimum width=1.9cm] (r) at (11.6,0) {report}; \draw[ref] (c) -- (p.west); \draw[ref] (c) -- (f.west); \foreach \k in {1,2,3} {\draw[ref] (t\k.east) -- (r.west);}
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{Parameters} multiply the number of tests. \textbf{Fixtures} supply each of them with new data.
+\item \texttt{pytest} compares the names of the parameters with the cases and with the fixtures. A name that it does not know is an error.
+\item Code after a \texttt{yield} in a fixture runs when the test is over, also if it failed. This is the place for closing files and connections.
+\item Useful options: \texttt{-v} lists each test, \texttt{-x} stops at the first failure, and \texttt{-k name} selects tests by their name.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Which Cases Are Worth Testing}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{2.9cm}L{5.0cm}L{4.8cm}@{}}
+\toprule
+Kind of case & Example for \texttt{total\_mw} & What it finds\\
+\midrule
+normal & two plants & a wrong formula\\
+empty & no plants: the total is 0 & a division by zero, a missing start\\
+single & one plant & mistakes at the ends of a loop\\
+limits & a latitude of exactly 90 & \texttt{<} instead of \texttt{<=}\\
+invalid & an empty text as capacity & a missing check\\
+repeated & the same plant twice & lost or double entries\\
+found in practice & every fault that once occurred & its return\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Tests can show that faults are present. They can never show that there are none.
+\item Do not test Python or the library. Test the decisions that \textbf{you} have made.
+\end{itemize}
+\end{frame}

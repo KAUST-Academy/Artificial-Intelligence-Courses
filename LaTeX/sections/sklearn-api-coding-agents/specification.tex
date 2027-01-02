@@ -1,0 +1,54 @@
+\section{A Testable Change Request}
+
+\begin{frame}{Write the contract before the prompt}
+The function \texttt{select(frame, fields)} prepares an array for a fitted estimator. A caller supplies a table with unique column names and a nonempty sequence of distinct feature names.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Return a two-dimensional float array in the requested order, preserving input row order.
+\item Ignore unrequested columns. Preserve numeric missing values for the fitted imputer.
+\item Reject an absent field or ambiguous column labels. Leave the caller's table unchanged.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Name the files and their responsibilities}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Path} & \textbf{Role in the example} \\
+\midrule
+\texttt{transit/features.py} & Implement \texttt{select} \\
+\texttt{tests/test\_features.py} & Test ordering and invalid schemas \\
+\texttt{transit/report.py} & Read-only consumer \\
+\texttt{pyproject.toml} & Read-only package configuration \\
+\bottomrule
+\end{tabular}
+\end{center}
+The caller imports the selector from the package. The tests should import that same function. A copied implementation inside a test would make it possible to pass without repairing the package.
+\end{frame}
+
+\begin{frame}{Turn a vague instruction into a precise prompt}
+\textbf{Initial request}\\
+Fix the Kepler reader.
+\par\medskip
+\textbf{Revised request}\\
+Read the selector and its caller. Change only the selector and its tests. First add a failing test with reversed input columns. Return floats in requested order, preserve rows and missing values, and reject missing or duplicate fields. Keep the estimator unchanged.
+\par\medskip
+Run the focused test before and after the patch, then run the full suite. Report changed files, failures and any check you could not run.
+\end{frame}
+
+\begin{frame}{Specify evidence and stopping conditions}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A failing test must expose the value reversal. An import failure does not establish that defect.
+\item If the caller requires a different return type, stop and report the disagreement.
+\item Do not install dependencies or fetch a catalogue to test a two-row fixture.
+\item Report the exact command, result and remaining uncertainty. Leave changes available for human inspection.
+\end{itemize}
+The instruction makes it possible to review both the proposed solution and the steps taken to obtain it.
+\end{frame}
+
+\begin{frame}{Follow the evidence across files}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/sklearn-api-coding-agents/workflow}
+\\[-0.1em]{\scriptsize The test defines an expected result independently of the implementation.\par}
+\end{center}
+Preserve the original failure and the repaired result. A passing test by itself cannot show whether it would have detected the original bug.
+\end{frame}

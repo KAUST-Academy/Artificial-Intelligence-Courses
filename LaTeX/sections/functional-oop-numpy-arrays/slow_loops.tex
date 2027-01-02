@@ -1,0 +1,162 @@
+\section{Why Loops over Floats Are Slow}
+
+\begin{frame}[fragile]{A Number Is an Object}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import sys
+
+x = 10.0
+print(type(x).__name__, sys.getsizeof(x))
+# float 24
+print((10.0).is_integer())   # True
+
+print(sys.getsizeof(7))         # 28
+print(sys.getsizeof(True))      # 28
+print(sys.getsizeof(10**100))   # 72
+\end{lstlisting}
+\vspace{0.4em}
+\centering
+\begin{tikzpicture}[sg/.style={draw=black!60, minimum height=0.75cm, font=\small, align=center}]
+\node[sg, fill=black!6, minimum width=2.0cm] at (0,0) {reference\\[-2pt] count}; \node[sg, fill=black!6, minimum width=2.0cm] at (2.0,0) {type}; \node[sg, fill=KAUSTcyan!30, minimum width=2.0cm] at (4.0,0) {value 10.0};
+\foreach \x in {0,2,4} {\node[note] at (\x,-0.62) {8 bytes};}
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The value of a float needs 8 bytes. The Python object around it needs 24.
+\item The other 16 bytes say how many names refer to the object, and which type it has. This is called \textbf{boxing}: the number lies in a box with a label.
+\item The label makes Python flexible. Any name can refer to any object, and the program finds out the type while it runs.
+\item For one number, the price does not matter. For a million numbers, it is paid a million times.
+\item Integers are boxed, too, and they grow with the value.
+\end{itemize}
+\end{columns}
+\src{Sizes for 64-bit CPython 3.13.}
+\end{frame}
+
+\begin{frame}{A List of Boxes and a Row of Numbers}
+\centering
+\begin{tikzpicture}[
+  pt/.style={draw=KAUSTblue, fill=KAUSTblue!10, minimum width=1.1cm, minimum height=0.55cm, font=\small},
+  bx/.style={draw=KAred, fill=KAred!8, rounded corners=2pt, minimum width=1.5cm, minimum height=0.75cm, font=\small, align=center},
+  nu/.style={draw=KAUSTcyan, fill=KAUSTcyan!25, minimum width=1.5cm, minimum height=0.6cm, font=\small}]
+\node[font=\small\bfseries, anchor=west] at (-3.4,0) {list}; \foreach \i in {0,...,4} {\node[pt] (p\i) at (1.1*\i,0) {};\fill (p\i.center) circle (1.5pt);}
+\node[bx] (b0) at (3.3,-1.35) {float\\[-2pt] 10.0}; \node[bx] (b1) at (-0.8,-1.65) {float\\[-2pt] 43.0}; \node[bx] (b2) at (6.6,-1.15) {float\\[-2pt] 4256.0}; \node[bx] (b3) at (1.3,-1.75) {float\\[-2pt] 1.5}; \node[bx] (b4) at (5.0,-1.8) {float\\[-2pt] 20.0};
+\foreach \i in {0,...,4} {\draw[ref] (p\i.center) -- (b\i.north);}
+\node[note, anchor=west] at (7.6,0) {8 bytes for each pointer}; \node[note, anchor=west] at (7.6,-1.2) {24 bytes for each box,\\ anywhere in memory};
+\node[font=\small\bfseries, anchor=west] at (-3.4,-2.95) {array}; \foreach \i/\t in {0/10.0,1/43.0,2/4256.0,3/1.5,4/20.0} {\node[nu] at (1.5*\i,-2.95) {\t};}
+\node[note, anchor=west] at (7.6,-2.95) {8 bytes for each value,\\ side by side};
+\end{tikzpicture}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item A list stores \textbf{pointers}. Each pointer leads to a box, and the boxes may lie anywhere.
+\item A NumPy array stores the \textbf{values} themselves, in one block. The type is written down once, for all of them.
+\item The processor loads memory in blocks. In an array, the next numbers are already there when they are needed.
+\item \textbf{The price of the array:} all items have the same type, and the length is fixed.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Memory of a Million Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import sys
+import numpy as np
+
+array = np.random.default_rng(42).random(1_000_000)
+values = array.tolist()
+
+pointers = sys.getsizeof(values)
+boxes = sum(sys.getsizeof(v) for v in values)
+print(pointers, boxes)   # 8000056 24000000
+print(f"{(pointers + boxes) / 1e6:.2f} MB")
+# 32.00 MB
+print(f"{array.nbytes / 1e6:.2f} MB")
+# 8.00 MB
+print(round((pointers + boxes) / array.nbytes, 1))
+# 4.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The list needs 32 bytes for each number: 8 for the pointer and 24 for the box. The array needs 8.
+\item \texttt{sys.getsizeof(values)} alone counts only the pointers. To compare honestly, the boxes must be added.
+\item \texttt{nbytes} is the size of the data. The array object itself adds about 100 bytes, once.
+\item With \texttt{float32}, the array needs only 4 MB. Neural networks often use this type.
+\item A list that was built with \texttt{append} is a little larger, because Python reserves room for more items.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What One Addition Costs}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{\texttt{total = total + v} in a Python loop}
+\begin{enumerate}\small\setlength\itemsep{0.3em}
+\item Take the next pointer from the list.
+\item Follow it to the box.
+\item Look up the type of both operands.
+\item Find the addition for this pair of types.
+\item Take the numbers out of the boxes.
+\item \textcolor{KAred}{\textbf{Add them.}}
+\item Make a new box for the result.
+\item Let the name \texttt{total} refer to it, and release the old box.
+\end{enumerate}
+\column{0.47\textwidth}
+\textbf{\texttt{array.sum()}}
+\begin{enumerate}\small\setlength\itemsep{0.3em}
+\item Look up the type \textbf{once}.
+\item Start a compiled loop for this type.
+\item \textcolor{KAred}{\textbf{Add the numbers,}} several at a time.
+\item Make one box for the result.
+\end{enumerate}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The loop has not disappeared. It moved from Python into compiled code.
+\item The addition is the cheapest step on the left. Everything around it costs more.
+\item This is what \textbf{vectorised} means: one Python instruction for the whole array.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Measuring the Difference}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from timeit import repeat
+
+def loop_sum(values):
+    total = 0.0
+    for v in values:
+        total = total + v
+    return total
+
+def best_ms(f):
+    return min(repeat(f, number=1, repeat=7)) * 1e3
+
+print(best_ms(lambda: loop_sum(values)))
+print(best_ms(lambda: sum(values)))
+print(best_ms(lambda: array.sum()))
+print(best_ms(lambda: loop_sum(array)))
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Sum of 1,000,000 numbers & Time\\
+\midrule
+loop over the list & 9.9 ms\\
+\texttt{sum(list)} & 3.8 ms\\
+\texttt{array.sum()} & 0.2 ms\\
+loop over the array & 31.5 ms\\
+\bottomrule
+\end{tabular}}
+\src{Best of 7 runs on one computer.}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The array method is about 50 times faster than the loop.
+\item \textbf{The last line is a warning.} A Python loop over an array is the slowest of all: each item is put into a new box.
+\item So an array is fast only if the \textbf{whole} operation is left to NumPy.
+\end{itemize}
+\end{columns}
+\end{frame}

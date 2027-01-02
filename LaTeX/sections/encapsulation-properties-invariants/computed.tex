@@ -1,0 +1,103 @@
+\section{Computed Properties}
+
+\begin{frame}[fragile]{Compute Instead of Storing a Copy}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, capacity_mw, lat):
+        self.capacity_mw = capacity_mw
+        self.lat = lat
+
+    @property
+    def capacity_gw(self):
+        return self.capacity_mw / 1000
+
+    @property
+    def hemisphere(self):
+        return "north" if self.lat >= 0 else "south"
+
+ghazlan = PowerPlant(4256.0, 26.85)
+print(ghazlan.capacity_gw)   # 4.256
+print(ghazlan.hemisphere)    # north
+ghazlan.capacity_mw = 5000.0
+print(ghazlan.capacity_gw)   # 5.0
+ghazlan.capacity_gw = 1
+# AttributeError: property 'capacity_gw' of
+# 'PowerPlant' object has no setter
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two attributes, one in MW and one in GW, would have to be changed together. Sooner or later, one is forgotten.
+\item The property stores nothing. It is calculated at each reading, so it always fits.
+\item Without a setter, nobody can set a contradictory value.
+\item For the user, both look the same: \texttt{plant.capacity\_mw} and \texttt{plant.capacity\_gw}. Which one is stored can change in a later version.
+\item \textbf{Store the facts. Compute the consequences.}
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Property or Method}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.1cm}L{3.3cm}@{}}
+\toprule
+Property & Method\\
+\midrule
+feels like a feature of the object & feels like an action\\
+needs no further information & needs arguments\\
+quick & may take long\\
+same answer if nothing changed & may change something\\
+\texttt{plant.capacity\_gw} & \texttt{plant.age(2026)}\\
+\texttt{grid.total\_mw} & \texttt{grid.add(plant)}\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A reader expects that an attribute costs nothing. A property that reads a file or asks a server disappoints this expectation.
+\item A property must \textbf{never} change the object when it is read. A debugger or a printout would otherwise change the program.
+\item Parentheses are a signal: here something is done.
+\item The total of a grid is a border case. For some hundred plants it is quick, and a property is fine. For millions, a method such as \texttt{compute\_total()} is more honest.
+\end{itemize}
+\end{columns}
+\vspace{0.5em}
+\takeaway{If you have to think about when to read it, it should be a method.}
+\end{frame}
+
+\begin{frame}[fragile]{A Stored Result That Becomes Outdated}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from functools import cached_property
+
+class Grid:
+    def __init__(self, capacities):
+        self._capacities = list(capacities)
+
+    def add(self, mw):
+        self._capacities.append(mw)
+
+    @cached_property
+    def total_mw(self):
+        return sum(self._capacities)
+
+grid = Grid([4256.0, 10.0])
+print(grid.total_mw)   # 4266.0
+grid.add(20.0)
+print(grid.total_mw)   # 4266.0
+del grid.total_mw
+print(grid.total_mw)   # 4286.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{cached\_property} computes the value at the first reading, and stores it in the object.
+\item After \texttt{add}, the stored total is wrong. \texttt{del} throws it away, and the next reading computes it again.
+\item A class that uses it must do this \textbf{itself}, in every method that changes the plants. This is one more duty.
+\item It is worth the trouble only if the computation is slow \textbf{and} the object rarely changes.
+\item Begin with a plain property. Measure before you store.
+\end{itemize}
+\end{columns}
+\end{frame}

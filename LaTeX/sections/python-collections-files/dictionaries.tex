@@ -1,0 +1,209 @@
+\section{Dictionaries}
+
+\begin{frame}[fragile]{Looking Up a Value by a Key}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+akaba = {"name": "Akaba", "recclass": "L6",
+         "mass": 779.0, "year": 1949}
+print(akaba["mass"])     # 779.0
+akaba["fall"] = "Fell"   # add a pair
+akaba["mass"] = 780.0    # replace a value
+print(len(akaba))        # 5
+del akaba["fall"]
+print(akaba)
+# {'name': 'Akaba', 'recclass': 'L6',
+#  'mass': 780.0, 'year': 1949}
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\foreach \k/\v [count=\i from 0] in {"name"/"Akaba","recclass"/"L6","mass"/780.0,"year"/1949} {
+  \node[nm, minimum width=1.9cm, font=\ttfamily\scriptsize, minimum height=0.44cm] (k\i) at (0,-0.53*\i) {\k};
+  \node[ob, minimum width=1.5cm, font=\ttfamily\scriptsize, minimum height=0.44cm, inner sep=1pt] (v\i) at (3.3,-0.53*\i) {\v};
+  \draw[ref] (k\i) -- (v\i);}
+\node[note] at (0,0.5) {keys}; \node[note] at (3.3,0.5) {values};
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{dictionary} stores pairs of a \textbf{key} and a \textbf{value}. Square brackets with a key give the value.
+\item Each key occurs once. An assignment to an existing key replaces the value.
+\item A dictionary can serve as a record. \texttt{akaba["mass"]} explains itself, while \texttt{akaba[2]} does not.
+\item The pairs keep the order in which the keys were first inserted.
+\item The time of a lookup hardly depends on the number of pairs. A search in a list takes longer as the list grows.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Keys That May Be Missing}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+counts = {"L6": 2, "EH4": 2, "H5": 1}
+print("LL5" in counts)        # False
+print(counts.get("LL5"))      # None
+print(counts.get("LL5", 0))   # 0
+print(counts.get("L6", 0))    # 2
+print(len(counts))            # 3
+print(counts["LL5"])
+# KeyError: 'LL5'
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Expression & If the key is missing\\
+\midrule
+\texttt{d[k]} & \texttt{KeyError}\\
+\texttt{d.get(k)} & \texttt{None}\\
+\texttt{d.get(k, x)} & \texttt{x}\\
+\texttt{d.setdefault(k, x)} & \texttt{x}, also stored\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{in} tests the \textbf{keys}. It does not look at the values.
+\item \texttt{get} answers without an error, and it does not change the dictionary.
+\item Which one is right depends on the meaning. For a count, a missing class means zero, so \texttt{get(k, 0)} is honest.
+\item For a column that must exist, use \texttt{d[k]}. A \texttt{KeyError} at the first row is better than thousands of silent \texttt{None} values.
+\item Typical cause of a \texttt{KeyError}: a spelling such as \texttt{"Mass"} for \texttt{"mass"}. Upper and lower case count.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Visiting a Dictionary}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+counts = {"L5": 1, "EH4": 2, "L6": 2}
+
+for key in counts:
+    print(key)
+# L5 EH4 L6
+
+for key, n in counts.items():
+    print(key, n)
+# L5 1 EH4 2 L6 2
+
+print(sum(counts.values()))   # 5
+print(sorted(counts))         # ['EH4', 'L5', 'L6']
+print(max(counts, key=counts.get))   # EH4
+print(list(counts.items())[0])       # ('L5', 1)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A loop over a dictionary visits its \textbf{keys}.
+\item \texttt{items()} delivers pairs, as tuples. Unpack them in the \texttt{for} line.
+\item \texttt{values()} delivers the values alone.
+\item \texttt{max(counts, key=counts.get)} compares the keys by their counts. The method \texttt{counts.get} is passed as a function.
+\item EH4 and L6 both have 2. \texttt{max} returns the first one it meets. A report should mention such a tie.
+\item Do not add or remove keys during the loop. Collect them in a list first.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Counting}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+classes = ["L5", "H6", "EH4", "L6", "EH4"]
+
+counts = {}
+for c in classes:
+    counts[c] = counts.get(c, 0) + 1
+print(counts)
+# {'L5': 1, 'H6': 1, 'EH4': 2, 'L6': 1}
+
+from collections import Counter
+print(Counter(classes) == counts)   # True
+print(Counter(classes).most_common(1))
+# [('EH4', 2)]
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcl@{}}
+\toprule
+\texttt{c} & \texttt{get(c, 0)} & \texttt{counts} afterwards\\
+\midrule
+\texttt{"L5"} & 0 & L5: 1\\
+\texttt{"H6"} & 0 & L5: 1, H6: 1\\
+\texttt{"EH4"} & 0 & L5: 1, H6: 1, EH4: 1\\
+\texttt{"L6"} & 0 & \ldots, EH4: 1, L6: 1\\
+\texttt{"EH4"} & 1 & \ldots, EH4: 2, L6: 1\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item One line does the work: read the old count, with 0 for a new key, add 1, store.
+\item One pass through the data is enough, for any number of classes.
+\item \texttt{Counter} from the standard library does the same. \texttt{most\_common} sorts by count.
+\item \textbf{Check.} The counts must add up to the number of items, here 5.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Grouping}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+pairs = [("L5", "Aachen"), ("EH4", "Abee"),
+         ("L6", "Achiras"), ("EH4", "Adhi Kot")]
+
+groups = {}
+for recclass, name in pairs:
+    groups.setdefault(recclass, []).append(name)
+print(groups["EH4"])   # ['Abee', 'Adhi Kot']
+
+from collections import defaultdict
+groups = defaultdict(list)
+for recclass, name in pairs:
+    groups[recclass].append(name)
+print(groups["EH4"])   # ['Abee', 'Adhi Kot']
+print(groups["H5"])    # []
+print(len(groups))     # 4
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The values of a dictionary can be lists. Each key then leads to its group.
+\item \texttt{setdefault(k, [])} returns the list of the key. If there is none yet, it first stores an empty one.
+\item \texttt{defaultdict(list)} calls \texttt{list()} whenever a missing key is read with brackets.
+\item \textbf{Be careful:} even the question \texttt{groups["H5"]} creates a group. There were three classes, and now there are four keys.
+\item Use \texttt{in} or \texttt{get} if a question must not leave a trace.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A List of Dictionaries}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+rows = [
+  {"name": "Abee", "class": "EH4", "mass": 107000},
+  {"name": "Achiras", "class": "L6", "mass": 780},
+  {"name": "Akaba", "class": "L6", "mass": 779}]
+
+print(rows[2]["mass"])   # 779
+
+total = {}
+for row in rows:
+    c = row["class"]
+    total[c] = total.get(c, 0) + row["mass"]
+print(total)   # {'EH4': 107000, 'L6': 1559}
+
+def mass_of(row):
+    return row["mass"]
+print(min(rows, key=mass_of)["name"])   # Akaba
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This is the usual form of a small table in plain Python: one dictionary for each row, with the column names as keys.
+\item \texttt{rows[2]["mass"]} first picks the row, then the field.
+\item The counting pattern also adds up: replace \texttt{+ 1} by \texttt{+ row["mass"]}.
+\item \texttt{min(rows, key=mass\_of)} returns the whole row with the smallest mass.
+\item \textbf{Weak point.} Nothing guarantees that every row has the same keys, or that \texttt{mass} is a number. The program has to check this itself.
+\end{itemize}
+\end{columns}
+\end{frame}

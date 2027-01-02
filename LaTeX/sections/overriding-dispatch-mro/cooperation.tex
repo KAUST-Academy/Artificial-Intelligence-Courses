@@ -1,0 +1,140 @@
+\section{Cooperative Initialisation}
+
+\begin{frame}[fragile]{Count effects rather than checking one field}
+In a constructor trace, each entry records a call. A second write of the same identifier might otherwise go unnoticed.
+\begin{lstlisting}[style=py]
+trace = []
+
+class Asset:
+    def __init__(self, uid):
+        trace.append("Asset")
+        self.uid = uid
+        super().__init__()
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item This fresh hierarchy uses a shared initialiser that consumes the identifier.
+\item The remaining base, \texttt{object}, receives no extra arguments.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A direct call fixes the destination}
+\begin{lstlisting}[style=py]
+class DirectThermal(Asset):
+    def __init__(self, uid):
+        trace.append("Thermal")
+        Asset.__init__(self, uid)
+
+class DirectStorage(Asset):
+    def __init__(self, uid):
+        trace.append("Storage")
+        Asset.__init__(self, uid)
+\end{lstlisting}
+Each branch can initialise a standalone instance. Each also assumes it has sole responsibility for calling Asset.
+\end{frame}
+
+\begin{frame}[fragile]{Calling both branches repeats their shared work}
+\begin{lstlisting}[style=py]
+class BrokenHybrid(DirectThermal, DirectStorage):
+    def __init__(self, uid):
+        DirectThermal.__init__(self, uid)
+        DirectStorage.__init__(self, uid)
+
+trace.clear()
+broken = BrokenHybrid("A7")
+assert broken.uid == "A7"
+assert trace == ["Thermal", "Asset", "Storage", "Asset"]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Both calls act on the same receiver. The final identifier looks correct.
+\item An initialiser that registered a station would register it twice.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Let each branch forward once}
+\begin{lstlisting}[style=py]
+class Thermal(Asset):
+    def __init__(self, uid):
+        trace.append("Thermal")
+        super().__init__(uid)
+
+class Storage(Asset):
+    def __init__(self, uid):
+        trace.append("Storage")
+        super().__init__(uid)
+
+class HybridPlant(Thermal, Storage):
+    pass
+\end{lstlisting}
+The branches agree on the signature. The hybrid inherits the first implementation and lets the MRO determine the rest.
+\end{frame}
+
+\begin{frame}[fragile]{The receiver determines where super continues}
+\begin{lstlisting}[style=py]
+trace.clear()
+single = Thermal("T1")
+assert trace == ["Thermal", "Asset"]
+trace.clear()
+hybrid = HybridPlant("A7")
+assert trace == ["Thermal", "Storage", "Asset"]
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Inside Thermal} & \textbf{Search continues at} \\
+\midrule
+Receiver is Thermal & Asset \\
+Receiver is HybridPlant & Storage \\
+\bottomrule
+\end{tabular}
+\end{center}
+In an ordinary instance method, zero-argument \texttt{super()} acts like \texttt{super(Thermal, self)} here. Both the defining class and receiver matter.
+\end{frame}
+
+\begin{frame}[fragile]{Compare the call traces}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/overriding-dispatch-mro/paths}
+\\[-0.1em]{\scriptsize Arrows show entry order for the branch and shared initialisers. Both objects end with the same identifier.\par}
+\end{center}
+\begin{lstlisting}[style=py]
+assert hybrid.uid == broken.uid
+assert trace.count("Asset") == 1
+\end{lstlisting}
+A unique entry in the MRO only controls lookup. Each method must cooperate for the call path to follow that order.
+\end{frame}
+
+\begin{frame}[fragile]{A missing forward call cuts the chain}
+\begin{lstlisting}[style=py]
+class Silent(Thermal):
+    def __init__(self, uid):
+        self.source = "local"
+
+class Incomplete(Silent, Storage):
+    pass
+
+trace.clear()
+partial = Incomplete("A7")
+assert not hasattr(partial, "uid")
+assert trace == []
+\end{lstlisting}
+The MRO is valid. The first initialiser returns without asking for the next one. No later initialiser runs automatically.
+\end{frame}
+
+\begin{frame}[fragile]{Share a keyword protocol across branches}
+\begin{lstlisting}[style=py]
+class Rated:
+    def __init__(self, *, mw, **rest):
+        self.mw = mw
+        super().__init__(**rest)
+
+class Located:
+    def __init__(self, *, site, **rest):
+        self.site = site
+        super().__init__(**rest)
+
+class Unit(Rated, Located):
+    pass
+
+unit = Unit(mw=20, site="East")
+\end{lstlisting}
+Each method consumes its named argument and forwards the remaining keywords. By the time \texttt{object} runs, none should remain.
+\end{frame}

@@ -1,0 +1,200 @@
+\section{Long and Wide Tables}
+
+\begin{frame}{The Same Numbers in Two Forms}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!50, text height=1.5ex, text depth=0.4ex, minimum height=0.5cm, font=\ttfamily\small, minimum width=1.35cm}, hd/.style={ce, fill=KAUSTblue!20}, ix/.style={ce, fill=KAUSTcyan!30}]
+\foreach \x/\t in {0/country,1.35/fuel,2.7/gw} {\node[hd] at (\x,0) {\t};}
+\foreach \y/\a/\b/\c in {-0.5/SAU/Gas/34.5,-1.0/SAU/Oil/49.7,-1.5/OMN/Gas/4.9,-2.0/QAT/Gas/10.5} {\node[ce] at (0,\y) {\a}; \node[ce] at (1.35,\y) {\b}; \node[ce] at (2.7,\y) {\c};}
+\foreach \x/\t in {8.0/country,9.35/Gas,10.7/Oil} {\node[hd] at (\x,-0.25) {\t};}
+\foreach \y/\a/\b/\c in {-0.75/OMN/4.9/NaN,-1.25/QAT/10.5/NaN,-1.75/SAU/34.5/49.7} {\node[ix] at (8.0,\y) {\a}; \node[ce] at (9.35,\y) {\b}; \node[ce] at (10.7,\y) {\c};}
+\draw[ref, KAUSTblue, thick] (3.7,-0.75) -- node[note, above, text=KAUSTblue] {\texttt{pivot\_table}} (7.0,-0.75); \draw[newref] (7.0,-1.45) -- node[note, below, text=KAred] {\texttt{melt}} (3.7,-1.45);
+\node[note] at (1.35,0.5) {\textbf{long}: one row for each observation}; \node[note] at (9.35,0.5) {\textbf{wide}: one column for each fuel};
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The \textbf{long} form is good for programs: filtering, joining and grouping need the fuel as a \textbf{value} in a column.
+\item The \textbf{wide} form is good for people, and for matrix calculations. A reader can compare along rows and columns.
+\item In the long form, a combination that does not exist has no row. In the wide form, it needs a field, and becomes \texttt{NaN}.
+\item Keep the data long, and make them wide for the report.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{From Long to Wide}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+long = pd.DataFrame({
+    "country": ["SAU", "SAU", "OMN", "SAU"],
+    "fuel": ["Gas", "Oil", "Gas", "Gas"],
+    "gw": [4.0, 7.0, 2.0, 1.0]})
+
+wide = long.pivot_table(
+    index="country", columns="fuel", values="gw",
+    aggfunc="sum")
+print(wide)
+# fuel     Gas  Oil
+# country
+# OMN      2.0  NaN
+# SAU      5.0  7.0
+print(long.pivot_table(
+    index="country", columns="fuel", values="gw",
+    aggfunc="sum", margins=True).loc["All"].tolist())
+# [7.0, 7.0, 14.0]
+long.pivot(index="country", columns="fuel",
+           values="gw")
+# ValueError: Index contains duplicate entries,
+# cannot reshape
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Three columns have three roles: the rows, the columns, and the numbers in the fields.
+\item \texttt{SAU} and \texttt{Gas} occur twice. So the field needs a \textbf{reduction}, and \texttt{aggfunc} names it.
+\item \textbf{The default is the mean.} For capacities this is almost always wrong: the field would show 2.5 and not 5. Always write \texttt{aggfunc}.
+\item \texttt{margins=True} adds the sums. They are a quick check.
+\item \texttt{pivot} does not reduce. It stops if a field has two values. Use it when this must not happen.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Regions and Fuels}
+\begin{columns}[T,onlytextwidth]
+\column{0.56\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+countries = pd.read_csv("countries.csv",
+    keep_default_na=False, na_values=[""])
+joined = plants.merge(
+    countries[["iso3", "region"]], how="left",
+    left_on="country", right_on="iso3")
+fuels = ["Coal", "Gas", "Hydro", "Solar"]
+part = joined[joined["primary_fuel"].isin(fuels)]
+gw = part.pivot_table(
+    index="region", columns="primary_fuel",
+    values="capacity_mw", aggfunc="sum") / 1000
+print(gw.round(0).to_string())
+# primary_fuel    Coal    Gas  Hydro  Solar
+# region
+# Africa          45.0   64.0   30.0    5.0
+# Americas       279.0  644.0  355.0   51.0
+# Asia          1375.0  473.0  439.0   96.0
+# Europe         239.0  291.0  215.0   33.0
+# Oceania         26.0   21.0   13.0    4.0
+share = gw.div(gw.sum(axis=1), axis=0)
+print(share["Coal"].round(2).tolist())
+# [0.31, 0.21, 0.58, 0.31, 0.41]
+\end{lstlisting}
+\column{0.4\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item More than 24,000 rows become a table that fits on one slide.
+\item \texttt{div(..., axis=0)} divides each row by its own sum. Here, the labels of the rows do what \texttt{keepdims} does in NumPy.
+\item In Asia, coal has more than half of these four fuels. In the Americas, gas leads.
+\item The shares concern \textbf{only these four fuels}. The title of the table must say so.
+\item The plants without a region are missing here. In a report, fill missing regions before pivoting.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From Wide to Long}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+wide = pd.DataFrame({
+    "country": ["SAU", "OMN"],
+    "gwh_2016": [300.0, 30.0],
+    "gwh_2017": [310.0, None]})
+
+long = wide.melt(id_vars="country",
+                 var_name="year",
+                 value_name="gwh")
+long["year"] = long["year"].str.removeprefix(
+    "gwh_").astype(int)
+print(long)
+#   country  year    gwh
+# 0     SAU  2016  300.0
+# 1     OMN  2016   30.0
+# 2     SAU  2017  310.0
+# 3     OMN  2017    NaN
+print(long.dropna().groupby("year")["gwh"]
+      .agg(["count", "sum"]))
+#       count    sum
+# year
+# 2016      2  330.0
+# 2017      1  310.0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Many files have one column for each year. The year is then hidden in the \textbf{name} of a column, where no filter can find it.
+\item \texttt{melt} turns the names into values. \texttt{id\_vars} are the columns that stay, and are repeated.
+\item The new column contains text. We remove the prefix, and convert the rest.
+\item The sums of the two years cannot be compared, because one country is missing in 2017. The count shows it.
+\item The plant file has such columns, too: \texttt{generation\_gwh\_2013} and the following years.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Whole Report as One Function}
+\begin{columns}[T,onlytextwidth]
+\column{0.57\textwidth}
+\begin{lstlisting}[style=py]
+import math
+import pandas as pd
+def capacity_by_region(plants, countries):
+    """GW for each region. Checks that nothing is lost."""
+    regions = countries[["iso3", "region"]].rename(
+        columns={"iso3": "country"})
+    gw = (plants.merge(regions, on="country", how="left",
+                       validate="many_to_one")
+          .fillna({"region": "unmatched"})
+          .groupby("region")["capacity_mw"].sum() / 1000)
+    total = plants["capacity_mw"].sum() / 1000
+    if not math.isclose(gw.sum(), total):
+        raise ValueError("capacity was lost")
+    return gw.sort_values(ascending=False)
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+countries = pd.read_csv("countries.csv",
+    keep_default_na=False, na_values=[""])
+report = capacity_by_region(plants, countries)
+print(report.head(3).round(1).to_string())
+# region
+# Asia        2711.3
+# Americas    1702.5
+# Europe      1057.9
+\end{lstlisting}
+\column{0.39\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two tables go in, one goes out. The function changes neither of them.
+\item The steps are \textbf{chained}: each method returns a new table for the next one.
+\item The checks are inside. They will also run with next year's file.
+\item It can be tested with three invented plants and two countries.
+\item Reading the files stays outside. So the core does not depend on a disk.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{4.9cm}L{4.1cm}L{4.1cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+\texttt{t[mask]["x"] = v} & nothing is stored & \texttt{t.loc[mask, "x"] = v}\\
+default gap words & Namibia is missing & \texttt{keep\_default\_na=False}\\
+\texttt{errors="coerce"} without a look & values disappear & list what was lost\\
+inner join by default & rows disappear & \texttt{how="left"}, indicator\\
+double key on the right & sums are too large & \texttt{validate}\\
+missing key in \texttt{groupby} & the group is dropped & \texttt{dropna=False}\\
+\texttt{pivot\_table} without \texttt{aggfunc} & a mean and no sum & name the function\\
+\texttt{iterrows} for arithmetic & very slow & formulas with columns\\
+\bottomrule
+\end{tabular}}
+\end{frame}

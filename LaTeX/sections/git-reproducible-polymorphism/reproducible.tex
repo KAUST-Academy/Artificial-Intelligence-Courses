@@ -1,0 +1,176 @@
+\section{Results That Can Be Repeated}
+
+\begin{frame}{What a Result Depends On}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{2.5cm}L{4.9cm}L{5.3cm}@{}}
+\toprule
+Ingredient & What can change & How it is fixed\\
+\midrule
+code & every edit & commit name\\
+data & a new version, a damaged download & version and SHA-256 hash\\
+libraries & another default or algorithm & exact versions in a file\\
+settings & a number changed by hand & a configuration file, or arguments\\
+random numbers & every run & a seed that is stored\\
+order of steps & cells or files run by hand & one script from start to end\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A result is \textbf{reproducible} if another person gets the same numbers from the same ingredients. The first ``other person'' is you, next year.
+\item \textbf{Reproducible does not mean right.} A wrong formula gives the same wrong number each time. But only a repeatable result can be examined.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Check the Data Before You Use Them}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import hashlib
+from pathlib import Path
+
+PINNED = {
+    "file": "GlobalPowerPlantDB.csv",
+    "sha256": "4b1f93e0fd93664f18684d9b05d0a52e"
+              "d9658c6a8cf0d21ff2520791379ba7fc"}
+
+def checked_path(pinned):
+    path = Path(pinned["file"])
+    content = path.read_bytes()
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != pinned["sha256"]:
+        raise ValueError(f"{path} has changed")
+    return path
+
+print(checked_path(PINNED))
+# GlobalPowerPlantDB.csv
+checked_path({**PINNED, "sha256": "0" * 64})
+# ValueError: GlobalPowerPlantDB.csv has changed
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The expected hash stands in the repository, and the file does not. So the commit fixes the data without containing them.
+\item The check needs a moment, and it finds a damaged download, an edited cell, and a silent new version.
+\item The program \textbf{stops}. A warning in the middle of a long output would be overlooked.
+\item The call at the end uses a wrong hash, to show that the check can really fail.
+\item If you change the data on purpose, change the pinned hash in the same commit, and say why.
+\end{itemize}
+\end{columns}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}[fragile]{Random Numbers with a Seed}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import random
+
+def sample_mean(values, size, rng):
+    chosen = rng.sample(values, size)
+    return sum(chosen) / size
+
+values = list(range(1, 101))
+
+a = sample_mean(values, 10, random.Random(42))
+b = sample_mean(values, 10, random.Random(42))
+print(a == b)   # True
+
+rng = random.Random(42)
+first = sample_mean(values, 10, rng)
+second = sample_mean(values, 10, rng)
+print(first == a, second == a)   # True False
+
+means = [sample_mean(values, 10, random.Random(s))
+         for s in range(5)]
+print(min(means), max(means))   # 33.4 54.6
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The \textbf{seed} is the start value of the generator. The same seed gives the same sequence of numbers.
+\item Pass the generator as an \textbf{argument}. With one hidden global generator, a new line at the top of the program would change all later results.
+\item The second call continues the sequence. So its result is different, and it is repeatable, too.
+\item \textbf{One seed is one sample.} The last lines show how much the result depends on it. Report this range, and not only the best seed.
+\item NumPy does the same with \texttt{np.random.default\_rng(42)}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Settings in One Place}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import json
+from dataclasses import asdict, dataclass
+
+@dataclass(frozen=True)
+class Settings:
+    country: str
+    min_mw: float = 0.0
+    seed: int = 42
+
+    def __post_init__(self):
+        if self.min_mw < 0:
+            raise ValueError("min_mw is negative")
+
+text = '{"country": "SAU", "min_mw": 100.0}'
+settings = Settings(**json.loads(text))
+print(settings)
+# Settings(country='SAU', min_mw=100.0, seed=42)
+print(json.dumps(asdict(settings)))
+# {"country": "SAU", "min_mw": 100.0, "seed": 42}
+
+Settings(**json.loads('{"county": "SAU"}'))
+# TypeError: Settings.__init__() got an unexpected
+# keyword argument 'county'. Did you mean 'country'?
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Numbers that are spread over the code are changed and forgotten. One object holds all settings.
+\item The text would stand in a file such as \texttt{config.json}, which is stored in Git. So each commit also fixes the settings.
+\item The class gives three checks for free: unknown names, missing names, and values that are not allowed.
+\item The misspelt \texttt{county} is refused. A plain dictionary would accept it, and the program would use a default in silence.
+\item \texttt{asdict} gives the \textbf{complete} settings, with the defaults. Store these with the result, and not only the file.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Result with Its Origin}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import json
+import platform
+
+def record(value, settings, commit, data_hash):
+    """Describe a result and where it comes from."""
+    return {
+        "value": value,
+        "settings": settings,
+        "commit": commit,
+        "data_sha256": data_hash[:12],
+        "python": platform.python_version()}
+
+result = record(84341.6, {"country": "SAU"},
+                "83845f8", "4b1f93e0fd93664f")
+print(json.dumps(result, indent=1))
+# {
+#  "value": 84341.6,
+#  "settings": {
+#   "country": "SAU"
+#  },
+#  "commit": "83845f8",
+#  "data_sha256": "4b1f93e0fd93",
+#  "python": "3.13.16"
+# }
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The number alone says little. With this record, everybody can find the code, the data and the settings again.
+\item Write the record \textbf{automatically}, together with the result. Notes that are written by hand are forgotten or wrong.
+\item The name of the commit is correct only if everything was committed. The output of \texttt{git status --short} should be empty before an important run.
+\item The result files themselves are not stored in Git. They can be produced again.
+\item The record is also a part of honest work: it shows what was really done.
+\end{itemize}
+\end{columns}
+\end{frame}

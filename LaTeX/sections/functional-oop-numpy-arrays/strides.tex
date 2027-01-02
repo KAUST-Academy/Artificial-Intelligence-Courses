@@ -1,0 +1,120 @@
+\section{Shape and Strides}
+
+\begin{frame}{A Table in a One-Dimensional Memory}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!60, minimum width=0.95cm, minimum height=0.6cm, font=\small}]
+\foreach \r/\c in {0/KAUSTblue!20,1/KAUSTcyan!30,2/KAred!15} {\foreach \k in {0,1,2,3} {\pgfmathtruncatemacro\v{4*\r+\k} \node[ce, fill=\c] (t\v) at (0.95*\k,-0.6*\r) {\v};}}
+\node[note] at (1.42,0.6) {the table: shape (3, 4)};
+\draw[newref] (4.1,0.1) -- node[note, right, text=KAred] {next row:\\ 4 items = 32 bytes} (4.1,-1.3); \draw[ref, KAUSTblue] (-0.3,-1.75) -- node[note, below, text=KAUSTblue] {next column: 1 item = 8 bytes} (3.2,-1.75);
+\foreach \v in {0,...,11} {\pgfmathtruncatemacro\r{\v/4} \ifcase\r \def\c{KAUSTblue!20}\or \def\c{KAUSTcyan!30}\or \def\c{KAred!15}\fi \node[ce, fill=\c] (m\v) at (-1.3+0.95*\v,-3.2) {\v};}
+\node[note, anchor=east] at (-1.95,-3.2) {the buffer};
+\draw[newref] (m0.south) to[bend right=25] node[note, below, text=KAred] {32 bytes} (m4.south); \draw[ref, KAUSTblue] (m8.south) to[bend right=50] node[note, below, text=KAUSTblue] {8 bytes} (m9.south);
+\end{tikzpicture}
+\vspace{-0.55em}
+\begin{itemize}\small\setlength\itemsep{0.1em}
+\item Memory has only one dimension. NumPy puts the rows one after the other into the buffer. This is \textbf{row order}, or C order.
+\item The \textbf{strides} say how many bytes to walk for one step along each axis. Here they are \texttt{(32, 8)}.
+\item Position \texttt{[i, j]} lies at byte $32\,i + 8\,j$. So every item is found with one small calculation.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reading the Strides}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+table = np.arange(12).reshape(3, 4)
+print(table.dtype, table.shape, table.strides)
+# int64 (3, 4) (32, 8)
+
+i, j = 2, 1
+byte = i * table.strides[0] + j * table.strides[1]
+print(byte, byte // table.itemsize)   # 72 9
+print(table[i, j])                    # 9
+
+print(table.T.shape, table.T.strides)
+# (4, 3) (8, 32)
+print(table[:, ::2].shape, table[:, ::2].strides)
+# (3, 2) (32, 16)
+print(table[::-1].strides)   # (-32, 8)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The calculation gives byte 72, which is item 9 of the buffer.
+\item \textbf{Exchanging rows and columns} (\texttt{table.T}) moves no number. NumPy only exchanges the two strides.
+\item \textbf{Every second column:} the step along the row becomes 16 bytes.
+\item \textbf{Rows in reverse order:} the step becomes negative, and the start moves to the last row.
+\item So an array is a \textbf{description} of a buffer: where to start, which type, which shape, and which strides. Changing the description is free, also for a billion numbers.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Another Shape for the Same Buffer}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+line = np.arange(6)
+table = line.reshape(2, 3)
+print(table)
+# [[0 1 2]
+#  [3 4 5]]
+print(np.shares_memory(line, table))   # True
+
+print(line.reshape(3, -1).shape)   # (3, 2)
+print(table.ravel())       # [0 1 2 3 4 5]
+print(table.T.ravel())     # [0 3 1 4 2 5]
+
+line.reshape(4, 2)
+# ValueError: cannot reshape array of size 6 into
+# shape (4,2)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{reshape} gives the same numbers another shape. The number of items must stay the same.
+\item One length may be \texttt{-1}. Then NumPy computes it.
+\item \texttt{ravel} makes one line out of a table, row by row.
+\item \textbf{A frequent confusion:} \texttt{reshape(3, 2)} and \texttt{.T} both turn a table of shape \texttt{(2, 3)} into \texttt{(3, 2)}, but with the numbers in different places. Use \texttt{.T} to exchange rows and columns.
+\item An image of 28 x 28 pixels becomes a line of 784 numbers in this way.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Walking Along or Across the Memory}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+big = np.ones((4000, 4000))     # 128 MB
+
+def by_rows():
+    return [big[i].sum() for i in range(4000)]
+
+def by_columns():
+    return [big[:, j].sum() for j in range(4000)]
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Step & Time\\
+\midrule
+\texttt{by\_rows} & 8 bytes & 14 ms\\
+\texttt{by\_columns} & 32,000 bytes & 50 ms\\
+\bottomrule
+\end{tabular}}
+\src{Best of 7 runs on one computer.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Both functions add the same 16 million numbers, with the same number of Python steps.
+\item The processor fetches memory in blocks of 64 bytes. Along a row, one block contains the next eight numbers.
+\item Along a column, each number lies in another block. Most of each block is fetched in vain.
+\item So the \textbf{layout} of the data can matter as much as the number of operations.
+\item In practice: let the last axis be the one that you go through most often, and use \texttt{big.sum(axis=0)} instead of a loop.
+\end{itemize}
+\end{columns}
+\end{frame}

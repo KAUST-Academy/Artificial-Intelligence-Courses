@@ -1,0 +1,158 @@
+\section{Classes and Objects}
+
+\begin{frame}{A Class Describes, an Object Is}
+\centering
+\begin{tikzpicture}[
+  cl/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, align=left, font=\ttfamily\scriptsize, inner sep=5pt},
+  ob2/.style={draw=black!70, fill=white, thick, rounded corners=5pt, align=left, font=\ttfamily\scriptsize, inner sep=5pt, minimum width=3.3cm}]
+\node[cl] (c) at (0,0) {\textbf{class PowerPlant}\\[2pt] name\\ capacity\_mw\\ fuel\\ year};
+\node[ob2] (a) at (4.9,0) {name = "GHAZLAN"\\ capacity\_mw = 4256.0\\ fuel = "Gas"\\ year = 2003};
+\node[ob2] (b) at (9.3,0) {name = "Layla"\\ capacity\_mw = 10.0\\ fuel = "Solar"\\ year = None};
+\draw[oldref, black!60] (a) -- node[note, above] {instance of} (c);
+\draw[oldref, black!60] (b.south) -- ++(0,-0.35) -| node[note, pos=0.25, below] {instance of} (c.south);
+\end{tikzpicture}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A \textbf{class} is a description of one kind of thing. It is written once, in the program.
+\item An \textbf{object} of this class, also called an \textbf{instance}, is one particular case. It is made while the program runs.
+\item All objects of a class have the same attributes with \textbf{their own values}. They share the methods.
+\item You know this already. \texttt{str} is a class, \texttt{"Layla"} is an object of it, and \texttt{"Layla".upper()} calls a method.
+\item \textbf{A test for the word:} ``Layla is a power plant'' makes sense. ``Capacity is a power plant'' does not.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Small Class in Python}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    """One power plant and its rules."""
+
+    def __init__(self, name, capacity_mw,
+                 fuel, year=None):
+        self.name = name
+        self.capacity_mw = capacity_mw
+        self.fuel = fuel
+        self.year = year
+
+    def runs_on(self, fuel):
+        return self.fuel == fuel
+
+ghazlan = PowerPlant("GHAZLAN", 4256.0, "Gas", 2003)
+layla = PowerPlant("Layla", 10.0, "Solar")
+print(layla.capacity_mw)        # 10.0
+print(layla.runs_on("Solar"))   # True
+print(ghazlan.runs_on("Solar")) # False
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{class} starts the description. By convention, class names are written like \texttt{PowerPlant}.
+\item \texttt{PowerPlant(...)} makes a new object. Python then runs \texttt{\_\_init\_\_}, which fills in the attributes.
+\item \texttt{self} is the object in question. In \texttt{layla.runs\_on("Solar")}, it is the object that \texttt{layla} refers to.
+\item An \textbf{attribute} is read with a dot and no parentheses. A \textbf{method} is called with parentheses.
+\item For a design, the outside view is enough: \emph{what} can I ask a plant? \emph{How} it finds the answer is a matter of the class.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Attribute or Method}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.5cm}L{2.9cm}@{}}
+\toprule
+Phrase in the task & In the class\\
+\midrule
+the plant's name & attribute \texttt{name}\\
+its capacity in MW & \texttt{capacity\_mw}\\
+the year it started & \texttt{year}, may be \texttt{None}\\
+how old it is & method \texttt{age(now)}\\
+whether it runs on solar & \texttt{runs\_on("Solar")}\\
+the share of the country & neither\\
+\bottomrule
+\end{tabular}}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \textbf{Attributes} are what an object \emph{knows}. Use nouns.
+\item \textbf{Methods} are what an object \emph{does} or can \emph{work out}. Use verbs, or questions.
+\item The age is not stored. It follows from the year, and it changes every year.
+\item A share needs \textbf{all} plants of the country. One plant cannot know it. It belongs to another class.
+\item Write the unit into the name: \texttt{capacity\_mw}. A wrong unit causes no error message.
+\end{itemize}
+\end{columns}
+\vspace{0.5em}
+\takeaway{For each value, ask: does \emph{this} object have all the information for it?}
+\end{frame}
+
+\begin{frame}[fragile]{Stored Values Can Become Outdated}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class StoredTotal:
+    def __init__(self, capacities):
+        self.capacities = capacities
+        self.total = sum(capacities)
+
+class ComputedTotal:
+    def __init__(self, capacities):
+        self.capacities = capacities
+
+    def total(self):
+        return sum(self.capacities)
+
+a = StoredTotal([4256.0, 10.0])
+b = ComputedTotal([4256.0, 10.0])
+a.capacities.append(20.0)
+b.capacities.append(20.0)
+print(a.total)     # 4266.0
+print(b.total())   # 4286.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The first class stores the total when the object is made. After the change, the two attributes contradict each other.
+\item The second class computes the total when it is asked. It cannot be outdated.
+\item \textbf{Rule.} Store each fact once. Derive everything else by a method.
+\item Storing a derived value can be worth it if the computation is slow. Then the class must update it at every change.
+\item The same problem appeared with the parallel dictionaries: several places that have to agree.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Object That Refuses Impossible Values}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw,
+                 fuel, year=None):
+        if capacity_mw <= 0:
+            raise ValueError(f"{name}: capacity "
+                f"{capacity_mw} MW is not positive")
+        self.name = name
+        self.capacity_mw = capacity_mw
+        self.fuel = fuel
+        self.year = year
+
+    def age(self, now):
+        """Return the age, or None if unknown."""
+        if self.year is None:
+            return None
+        return now - self.year
+
+print(PowerPlant("Layla", 10.0, "Solar").age(2026))
+# None
+PowerPlant("Layla", -5, "Solar")
+# ValueError: Layla: capacity -5 MW is not positive
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The rule ``a capacity is positive'' stands in the class. Every way of making a plant passes this check.
+\item The exception leaves \texttt{\_\_init\_\_}, so the caller never receives a plant with a wrong capacity.
+\item A statement that holds for every object of a class is called an \textbf{invariant}.
+\item The unknown year is also settled in one place. \texttt{age} answers \texttt{None}, and its docstring says so.
+\item The class does not print and does not skip. As before, the caller decides what an error means.
+\end{itemize}
+\end{columns}
+\end{frame}

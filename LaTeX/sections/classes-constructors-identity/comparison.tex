@@ -1,0 +1,136 @@
+\section{Representations and Equality}
+
+\begin{frame}[fragile]{Display a value for two audiences}
+\begin{lstlisting}[style=py]
+class Rating:
+    def __init__(self, name, mw):
+        self.name, self.mw = name, mw
+
+    def __str__(self):
+        return f"{self.name}: {self.mw:g} MW"
+
+    def __repr__(self):
+        return f"Rating({self.name!r}, {self.mw!r})"
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{str} prepares a readable label. The \texttt{:g} format suppresses unneeded trailing zeros.
+\item \texttt{repr} helps diagnose the contents. The \texttt{!r} conversion preserves quotes around a string.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A list uses the diagnostic representation}
+\begin{lstlisting}[style=py]
+rating = Rating("East", 18.0)
+print(rating)
+print([rating])
+print(f"record={rating!r}")
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Expression} & \textbf{Text} \\
+\midrule
+\texttt{print(rating)} & \texttt{East: 18 MW} \\
+\texttt{print([rating])} & \texttt{[Rating('East', 18.0)]} \\
+Diagnostic message & \texttt{record=Rating('East', 18.0)} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both methods must return strings. Printing inside them and returning nothing breaks their contract.
+\end{frame}
+
+\begin{frame}[fragile]{Three names, two objects}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/classes-constructors-identity/identity}
+\\[-0.1em]{\scriptsize The labels A and B distinguish objects holding matching fields.\par}
+\end{center}
+\begin{lstlisting}[style=py]
+p2 = PowerPlant.from_csv_row(row)
+alias = p1
+assert alias is p1 and p1 is not p2
+\end{lstlisting}
+Identity compares the objects reached by two names.
+\end{frame}
+
+\begin{frame}[fragile]{Matching fields alone do not define equality}
+\begin{lstlisting}[style=py]
+assert vars(p1) == vars(p2)
+assert p1 != p2
+assert p1 == alias
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The field dictionaries already compare their key-value pairs.
+\item This plain plant class still uses default equality. Distinct instances compare unequal.
+\item A meaningful comparison must specify the fields that count. Site identity and snapshot equality answer different questions.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Compare snapshots field by field}
+These methods belong inside the plant class.
+\begin{lstlisting}[style=py]
+    def values(self):
+        return (self.name, self.country, self.fuel,
+                self.capacity_mw, self.lat, self.lon)
+
+    def __eq__(self, other):
+        if type(self) is not type(other):
+            return NotImplemented
+        return self.values() == other.values()
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item With these methods, two fresh instances from the same valid row compare equal.
+\item \texttt{NotImplemented} allows Python to try the other operand. It is a return value, distinct from an exception.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{An edit separates equal snapshots}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Action with value-comparing plants} & \textbf{\texttt{p1 is p2}} & \textbf{\texttt{p1 == p2}} \\
+\midrule
+Construct both from one row & False & True \\
+Assign \texttt{alias = p1} & False & True \\
+Set \texttt{alias.capacity\_mw = 25} & False & False \\
+Restore the original capacity & False & True \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Both objects retain their identity throughout. Only the compared fields change.
+\item For a physical register, a stable station identifier may matter more than equality of these six fields.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Dictionary keys require stable hashes}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A hash is an integer used to narrow the search for a key. Equality resolves collisions.
+\item If \texttt{a == b}, then \texttt{hash(a) == hash(b)} must hold for hashable objects. The converse need not hold.
+\item Changing a field that determines a stored key's hash can send a lookup to the wrong place.
+\end{itemize}
+\begin{lstlisting}[style=py]
+key = ("SAU", "East")
+capacities = {key: 18}
+assert capacities[("SAU", "East")] == 18
+\end{lstlisting}
+This pair works for a small example. Real station names can repeat within a country.
+\end{frame}
+
+\begin{frame}[fragile]{Avoid hashing a changing snapshot}
+\begin{lstlisting}[style=py]
+class Snapshot:
+    def __init__(self, mw):
+        self.mw = mw
+
+    def __eq__(self, other):
+        if type(other) is not type(self):
+            return NotImplemented
+        return self.mw == other.mw
+
+assert Snapshot.__hash__ is None
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Defining equality without supplying a hash makes this class unhashable. A dictionary rejects an instance as a key.
+\item Store the mutable object as a value and use a stable identifier as its key.
+\end{itemize}
+\end{frame}

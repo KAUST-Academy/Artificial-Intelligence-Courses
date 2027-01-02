@@ -1,0 +1,87 @@
+\section{Counting a Geography Tree}
+
+\begin{frame}{Choose keys that preserve records}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Level} & \textbf{Example key} & \textbf{Meaning} \\
+\midrule
+Root & World & Starting node \\
+Region & Asia & Group label \\
+Subregion & Western Asia & Group within Asia \\
+Country & 18 & Bahrain country identifier \\
+State & 1992 & Capital state identifier \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The two numeric levels use identifiers from CountryStateCity. Keep display names in a separate lookup table.
+\item A state name need not be unique, even within a country. A repeated dictionary key replaces its older value.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Read three countries at different depths}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/object-lifetime-recursion/geography}
+\\[-0.1em]{\scriptsize CountryStateCity version 1, ODbL and DbCL. Bottom boxes group sibling state identifiers for space.\par}
+\end{center}
+Bahrain and Monaco end at depth four. Antarctica has no state rows and ends at depth three.
+\end{frame}
+
+\begin{frame}[fragile]{Construct a branch even when there are no states}
+\begin{lstlisting}[style=py]
+records = [
+    ("Asia", "Western Asia", 18, [1992, 1996, 1995, 1994, 1993]),
+    ("Europe", "Western Europe", 145, [4917, 4918, 4919]),
+    ("Polar", "", 9, []),
+]
+world = {}
+for region, subregion, country, states in records:
+    group = world.setdefault(region or "Other", {})
+    countries = group.setdefault(subregion or "Other", {})
+    countries[country] = {sid: {} for sid in states}
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{setdefault} returns the existing dictionary or inserts the supplied empty one.
+\item The blank subregion becomes Other. An empty list of states still produces a country node.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reconcile by branch before trusting a total}
+\begin{lstlisting}[style=py]
+for region, child in world.items():
+    print(region, count_leaves(child))
+
+assert count_leaves(world) == 9
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Branch} & \textbf{State records} & \textbf{Terminal countries} & \textbf{Leaves} \\
+\midrule
+Asia & 5 & 0 & 5 \\
+Europe & 3 & 0 & 3 \\
+Polar & 0 & 1 & 1 \\
+Total & 8 & 1 & 9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+These totals apply only to the three chosen countries. A loop that counts state rows alone loses the Polar path.
+\end{frame}
+
+\begin{frame}[fragile]{Distinguish an empty dataset from a leaf}
+\begin{lstlisting}[style=py]
+def catalogue_count(world):
+    if not world:
+        return 0
+    return count_leaves(world)
+
+assert catalogue_count({}) == 0
+assert count_leaves({}) == 1
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A bare empty dictionary means one terminal node to the general counter.
+\item An empty catalogue can instead mean that no country record was loaded.
+\item A wrapper translates that domain rule once, leaving the recursive contract consistent.
+\end{itemize}
+\end{frame}

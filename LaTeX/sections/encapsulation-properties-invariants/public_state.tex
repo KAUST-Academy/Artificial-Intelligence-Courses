@@ -1,0 +1,124 @@
+\section{Why Open State Is a Risk}
+
+\begin{frame}[fragile]{A Plant That Anyone Can Change}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw):
+        if capacity_mw <= 0:
+            raise ValueError("not positive")
+        self.name = name
+        self.capacity_mw = capacity_mw
+
+layla = PowerPlant("Layla", 10.0)
+ghazlan = PowerPlant("GHAZLAN", 4256.0)
+
+ghazlan.capacity_mw = -4256.0
+layla.capacity_mw = "10"
+print(ghazlan.capacity_mw)   # -4256.0
+print(layla.capacity_mw + ghazlan.capacity_mw)
+# TypeError: can only concatenate str
+# (not "float") to str
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The constructor refuses a negative capacity. This check runs \textbf{once}, when the object is made.
+\item Afterwards, every line of the program can assign to the attribute. No check runs then.
+\item The mistake and the error message are far apart. The wrong assignment passes in silence, and the addition fails later.
+\item With the negative number there is not even an error. The total of the country would simply be too small.
+\item The class promised: ``a capacity is positive''. It has no means to keep this promise.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Four Promises of a Power Plant}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{2.1cm}L{4.1cm}@{}}
+\toprule
+Attribute & Rule\\
+\midrule
+capacity & $\text{capacity\_mw} > 0$\\
+latitude & $-90 \leq \text{lat} \leq 90$\\
+longitude & $-180 \leq \text{lon} \leq 180$\\
+fuel & a text that is not empty\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{2.9cm}r@{}}
+\toprule
+In all 34,936 rows & \\
+\midrule
+smallest capacity & 1 MW\\
+latitudes & $-77.85$ to 71.29\\
+longitudes & $-179.98$ to 179.39\\
+empty fuels & 0\\
+\bottomrule
+\end{tabular}}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An \textbf{invariant} is a condition that holds for every object of a class, from the end of the constructor to the end of its life.
+\item The raw file fulfils all four rules. So the file is not the danger here.
+\item The danger is our own program: a typing mistake, a wrong unit, or latitude and longitude exchanged.
+\item Code that uses a plant may \textbf{rely} on the invariants. It needs no test for a negative capacity or an empty fuel.
+\item One guard at the object replaces many tests all over the program.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A Boundary Around the State}
+\centering
+\begin{tikzpicture}[
+  ext/.style={draw=black!60, fill=black!5, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.75cm, text width=2.5cm},
+  st/.style={draw=KAUSTblue, fill=KAUSTcyan!15, thick, font=\ttfamily\small, minimum width=2.4cm, minimum height=0.55cm}]
+\draw[KAUSTblue, line width=2.2pt, fill=KAUSTblue!5, rounded corners=8pt] (4.2,-1.75) rectangle (9.0,1.75);
+\node[font=\small\bfseries, text=KAUSTblue] at (6.6,1.42) {PowerPlant};
+\node[st] at (7.3,0.72) {\_capacity\_mw}; \node[st] at (7.3,0.05) {\_lat, \_lon}; \node[st] at (7.3,-0.62) {\_fuel};
+\node[note] at (7.3,-1.25) {state};
+\foreach \n/\y/\t/\g in {a/0.9/read/get,b/0/assign/check,c/-0.9/call a method/check} {\node[ext] (o\n) at (0.6,\y) {\t};
+  \node[draw=KAred, fill=KAred!12, thick, font=\scriptsize\bfseries, minimum width=0.85cm, minimum height=0.45cm] (g\n) at (4.2,\y) {\g};
+  \draw[ref] (o\n) -- (g\n); \draw[ref] (g\n) -- (5.95,\y*0.7);}
+\draw[newref, densely dashed] (11.0,0.05) -- node[note, above, text=KAred, pos=0.35] {direct access} (9.1,0.05); \node[font=\Large, text=KAred] at (9.05,0.05) {$\times$};
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{Encapsulation} means that the state is reached only through the class. The class can then check, convert or refuse.
+\item The outside sees \emph{what} an object can do. \emph{How} it stores its data is an inner matter, and it can change later.
+\item Python does not build a wall. It offers a convention, and a tool that runs a check at every assignment. The next sections show both.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Spelling Mistake Creates a New Attribute}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw):
+        self.name = name
+        self.capacity_mw = capacity_mw
+
+layla = PowerPlant("Layla", 10.0)
+layla.capacity_MW = 12.0
+print(layla.capacity_mw)   # 10.0
+print(vars(layla))
+# {'name': 'Layla', 'capacity_mw': 10.0,
+#  'capacity_MW': 12.0}
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An assignment to an unknown name adds an attribute. Python does not complain, and the old value remains.
+\item \texttt{vars(obj)} shows the dictionary in which an object stores its attributes. It is a good tool for such a search.
+\item \texttt{\_\_slots\_\_} fixes the set of allowed names. Then this assignment raises an \texttt{AttributeError}.
+\item A property does not prevent a wrong \textbf{name}. It checks the \textbf{value} that is assigned under the right name.
+\item Editors and type checkers find many of these mistakes before the program runs.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,135 @@
+\section{Testing with pytest}
+
+\begin{frame}[fragile]{A File of Tests}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\textbf{test\_fuels.py}
+\begin{lstlisting}[style=py]
+def count_fuels(plants):
+    counts = {}
+    for plant in plants:
+        counts[plant["fuel"]] = 1
+    return counts
+
+
+def test_count_fuels():
+    plants = [{"fuel": "Gas"}, {"fuel": "Oil"},
+              {"fuel": "Gas"}]
+    assert count_fuels(plants) == {"Gas": 2, "Oil": 1}
+\end{lstlisting}
+\textbf{In the terminal}
+\begin{lstlisting}[style=py,language={}]
+python -m pytest test_fuels.py
+\end{lstlisting}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{pytest} collects all files named \texttt{test\_*.py}, and in them all functions named \texttt{test\_*}. It calls each function and reports the result.
+\item No class and no special method is needed. A normal \texttt{assert} is enough.
+\item \texttt{python -m pytest} uses the Python of the current environment. The short command \texttt{pytest} may belong to another one.
+\item In a real project, the tested function stands in its own module, and the test file imports it.
+\item This function contains a mistake. Look for it before you read on.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Reading a Failure Report}
+\begin{lstlisting}[style=py,language={}]
+    def test_count_fuels():
+        plants = [{"fuel": "Gas"}, {"fuel": "Oil"},
+                  {"fuel": "Gas"}]
+>       assert count_fuels(plants) == {"Gas": 2, "Oil": 1}
+E       AssertionError: assert {'Gas': 1, 'Oil': 1} == {'Gas': 2, 'Oil': 1}
+E
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'Gas': 1} != {'Gas': 2}
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The line with \texttt{>} is the one that failed. The lines with \texttt{E} explain the error.
+\item \texttt{pytest} shows \textbf{both sides} of the comparison, and then only the difference. With a plain \texttt{assert}, Python would say only \texttt{AssertionError}.
+\item This works because \texttt{pytest} rewrites the \texttt{assert} statements of the test files when it loads them.
+\item The report leads to the cause: \texttt{Gas} was counted once instead of twice. The function assigns 1 where it should add 1.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Comparing Numbers with a Tolerance}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pytest
+
+print(0.1 + 0.2 == 0.3)   # False
+print(0.1 + 0.2)          # 0.30000000000000004
+print(0.1 + 0.2 == pytest.approx(0.3))   # True
+
+km = 845.1007518917855
+print(km == pytest.approx(845.1, abs=0.1))   # True
+print(km == pytest.approx(845.1))            # True
+print(km == pytest.approx(845.1, abs=1e-6))  # False
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Most decimal fractions cannot be stored exactly as a \texttt{float}. So two correct ways of computing can differ in the last digits.
+\item \texttt{pytest.approx} compares with a tolerance. Without further arguments, it allows a relative error of $10^{-6}$.
+\item \texttt{abs=0.1} allows a difference of 0.1 in the unit of the value. Here this is 100 metres.
+\item \textbf{Choose the tolerance from the problem.} The reference value has one decimal. A stricter test would fail without a reason.
+\item Integers, texts and \texttt{Decimal} values are compared with \texttt{==}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Testing That an Error Is Raised}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pytest
+
+def checked_mw(text):
+    mw = float(text)
+    if not mw > 0:
+        raise ValueError(f"capacity {mw} MW")
+    return mw
+
+def test_negative_capacity_is_refused():
+    with pytest.raises(ValueError, match="-5.0 MW"):
+        checked_mw("-5")
+
+test_negative_capacity_is_refused()
+
+with pytest.raises(ValueError):
+    checked_mw("10")
+# Failed: DID NOT RAISE <class 'ValueError'>
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Refusing bad input is a part of the behaviour. So it is tested, too.
+\item The test passes only if the block raises the named error. If nothing is raised, the test \textbf{fails}.
+\item \texttt{match} also checks the message. It is a regular expression that is searched in the text.
+\item Why the message? \texttt{float("")} also raises a \texttt{ValueError}. Without \texttt{match}, the test could pass for the wrong reason.
+\item Put only \textbf{one} call into the block. Otherwise, it is unclear which line raised the error.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Red, Green, Refactor}
+\begin{columns}[T,onlytextwidth]
+\column{0.46\textwidth}
+\centering
+\begin{tikzpicture}[
+  st/.style={thick, rounded corners=4pt, align=center, font=\small, minimum width=2.6cm, minimum height=1.05cm}]
+\node[st, draw=KAred, fill=KAred!12] (r) at (0,2.9) {\textbf{red}\\ write a test\\ that fails};
+\node[st, draw=KAUSTcyan, fill=KAUSTcyan!12] (g) at (1.85,0.3) {\textbf{green}\\ write code until\\ it passes};
+\node[st, draw=KAUSTblue, fill=KAUSTblue!12] (b) at (-1.85,0.3) {\textbf{refactor}\\ tidy the code,\\ tests stay green};
+\draw[ref, thick] (r.east) to[bend left=28] (g.north); \draw[ref, thick] (g.south west) to[bend left=28] (b.south east); \draw[ref, thick] (b.north) to[bend left=28] (r.west);
+\end{tikzpicture}
+\column{0.5\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Red.} Write the test first, run it, and see it fail. A test that has never failed may be unable to fail.
+\item \textbf{Green.} Write the simplest code that makes it pass.
+\item \textbf{Refactor.} Improve names and structure. The behaviour does not change, and the tests confirm this.
+\item One round takes a few minutes. So a mistake is always in the last few lines.
+\item The same cycle repairs a fault: first a test that shows the fault, then the repair.
+\item The order is a habit and no law. What counts is that you have \textbf{seen} the test fail for the right reason.
+\end{itemize}
+\end{columns}
+\end{frame}

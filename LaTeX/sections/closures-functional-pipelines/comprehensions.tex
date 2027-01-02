@@ -1,0 +1,85 @@
+\section{Comprehensions and Loops}
+
+\begin{frame}[fragile]{Read a comprehension from the loop outward}
+\begin{lstlisting}[style=py]
+result = []
+for p in sample:
+    if gas(p):
+        result.append(p.mw)
+
+ratings = [p.mw for p in sample if gas(p)]
+assert ratings == result == [40, 70]
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Loop step} & \textbf{Comprehension component} \\
+\midrule
+Bind one record & \texttt{for p in sample} \\
+Keep matching records & \texttt{if gas(p)} \\
+Append a value & Leading expression \texttt{p.mw} \\
+\bottomrule
+\end{tabular}
+\end{center}
+The output expression is written first and evaluated only for records that pass the condition.
+\end{frame}
+
+\begin{frame}[fragile]{Select a shape for the answer}
+\begin{lstlisting}[style=py]
+by_id = {p.uid: p.mw for p in sample}
+labels = {p.fuel for p in sample}
+all_mw = [p.mw for p in sample]
+assert by_id["B"] == 70
+assert labels == {"Gas", "Oil"}
+assert all_mw == [40, 70, 70]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A dictionary provides lookup by identifier. Check uniqueness before trusting its size.
+\item A set answers which fuels occur. A list keeps the ratings in sequence, including both appearances of 70.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Repeated keys replace earlier entries}
+\begin{lstlisting}[style=py]
+last = {p.fuel: p.mw for p in sample}
+assert last == {"Gas": 70, "Oil": 70}
+assert grouped(sample)["Gas"] == 110
+\end{lstlisting}
+Each assignment to a repeated key replaces the value. The expression for the final Gas record sees only that record.
+\begin{lstlisting}[style=py]
+totals = {}
+for p in sample:
+    totals[p.fuel] = totals.get(p.fuel, 0.0) + p.mw
+assert totals == grouped(sample)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}[fragile]{Compare a generator with a list}
+\begin{lstlisting}[style=py]
+values = [p.mw for p in sample if gas(p)]
+once = (p.mw for p in sample if gas(p))
+assert sum(values) == sum(once) == 110
+assert sum(values) == 110
+assert sum(once) == 0
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A generator expression supplies items on demand. The second consumer receives an exhausted iterator.
+\item A list retains references and permits indexing or repeated scans. Storing it is worthwhile if several consumers need the same values.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Choose a readable form}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Task} & \textbf{Short form} & \textbf{When a loop helps} \\
+\midrule
+Keep selected ratings & List comprehension & Record rejection reasons \\
+Build a lookup & Dict comprehension & Check for collisions \\
+Collect distinct fuels & Set comprehension & Count occurrences \\
+Feed one consumer & Generator expression & Stop with a diagnostic \\
+\bottomrule
+\end{tabular}
+\end{center}
+Prefer the form that makes omissions easy to explain. If a row can fail several checks, a loop can identify the exact reason and preserve the rejected record.
+\end{frame}

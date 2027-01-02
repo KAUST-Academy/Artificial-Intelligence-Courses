@@ -1,0 +1,70 @@
+\section{Combining Iterators}
+
+\begin{frame}[fragile]{Take a prefix without reading the rest}
+\begin{lstlisting}[style=py]
+from itertools import islice, chain, groupby
+
+stream = iter(sample)
+head = tuple(islice(stream, 2))
+assert head == sample[:2]
+assert next(stream) == sample[2]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{islice} advances its input as results are requested. It works with a stream that has no indexing operation.
+\item The prefix and the remaining iterator have different lifetimes. The prefix can be revisited after the stream is exhausted.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Join regional streams in sequence}
+\begin{lstlisting}[style=py]
+left = iter(sample[:1])
+right = iter(sample[1:])
+joined = chain(left, right)
+assert next(joined) == sample[0]
+assert tuple(joined) == sample[1:]
+assert tuple(left) == tuple(right) == ()
+\end{lstlisting}
+\texttt{chain} consumes the first iterable before moving to the second. It does not sort, reconcile duplicate identifiers or validate units. Those checks belong at the input boundary.
+\end{frame}
+
+\begin{frame}[fragile]{Find the trap in consecutive groups}
+\begin{lstlisting}[style=py]
+def fuel(p):
+    return p.fuel
+
+runs = [(k, len(list(g))) for k, g in groupby(sample, fuel)]
+assert runs == [("Gas", 1), ("Oil", 1), ("Gas", 1)]
+assert dict(runs)["Gas"] == 1
+\end{lstlisting}
+The input order is Gas, Oil, Gas. \texttt{groupby} starts a new group each time the key changes. A dictionary keeps only the last value for a repeated key. One Gas station has disappeared from the count.
+\end{frame}
+
+\begin{frame}[fragile]{Make one run for each fuel}
+\begin{lstlisting}[style=py]
+def grouped(plants):
+    ordered = sorted(plants, key=fuel)
+    return {
+        key: reduce(add, map(capacity, group), 0.0)
+        for key, group in groupby(ordered, key=fuel)
+    }
+
+assert grouped(sample) == {"Gas": 110, "Oil": 70}
+assert grouped(()) == {}
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item For one global group per fuel, ensure equal keys are contiguous. Sorting by the same key guarantees this.
+\item The sort materialises all records. An already grouped stream can skip that step if its ordering is guaranteed.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Consume a group before advancing}
+\begin{lstlisting}[style=py]
+groups = groupby(sorted(sample, key=fuel), key=fuel)
+name, first_group = next(groups)
+other, second_group = next(groups)
+assert (name, other) == ("Gas", "Oil")
+assert list(first_group) == []
+assert list(second_group) == [sample[1]]
+\end{lstlisting}
+The outer iterator and its groups share the source. Requesting Oil skipped the unread Gas records. Reduce each group immediately or copy it to a tuple before advancing.
+\end{frame}

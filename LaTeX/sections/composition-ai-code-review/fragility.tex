@@ -1,0 +1,123 @@
+\section{The Fragile Base Class}
+
+\begin{frame}[fragile]{Count how many stations entered a grid}
+\begin{lstlisting}[style=py]
+class Register:
+    def __init__(self):
+        self.items = []
+
+    def add(self, plant):
+        self.items.append(plant)
+
+    def extend(self, plants):
+        self.items.extend(plants)
+\end{lstlisting}
+The public promise is to append all supplied plants in order. A subclass author also wants a cumulative count of accepted entries.
+\end{frame}
+
+\begin{frame}[fragile]{An override tracks two entry points}
+\begin{lstlisting}[style=py]
+class Counting(Register):
+    def __init__(self):
+        super().__init__()
+        self.accepted = 0
+
+    def add(self, plant):
+        super().add(plant)
+        self.accepted += 1
+
+    def extend(self, plants):
+        batch = list(plants)
+        super().extend(batch)
+        self.accepted += len(batch)
+\end{lstlisting}
+The counter assumes that the base implementation of \texttt{extend} bypasses \texttt{add}. That assumption is absent from the public promise.
+\end{frame}
+
+\begin{frame}[fragile]{Verify the original sequence}
+\begin{lstlisting}[style=py]
+register = Counting()
+register.add("East")
+register.extend(["West", "North"])
+assert register.accepted == len(register.items) == 3
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Step} & \textbf{Entries} & \textbf{Count} \\
+\midrule
+Start & Empty & 0 \\
+Single addition & East & 1 \\
+Batch addition & East, West, North & 3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The observed result fits the requested behaviour. The test has only exercised one implementation of the base class.
+\end{frame}
+
+\begin{frame}[fragile]{A reasonable base change breaks the count}
+Suppose the maintainer replaces the body of \texttt{Register.extend} with this method to centralise checks in \texttt{add}.
+\begin{lstlisting}[style=py]
+def extend(self, plants):
+    for plant in plants:
+        self.add(plant)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The base still appends each entry once and in the same order.
+\item For a Counting receiver, \texttt{self.add} now calls the override. The batch is counted both inside the loop and on return.
+\item This dependence on an internal choice is the \textbf{fragile base-class problem}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Trace the double count}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Event} & \textbf{Stored entries} & \textbf{Reported count} \\
+\midrule
+After East & 1 & 1 \\
+Add West inside the loop & 2 & 2 \\
+Add North inside the loop & 3 & 3 \\
+Return to the outer override & 3 & 5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The final increment adds the batch size a second time. The records are correct but the counter is wrong.
+\item An assertion on output rows alone would miss the failure.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Wrap the register at a single boundary}
+\begin{lstlisting}[style=py]
+class Intake:
+    def __init__(self, store):
+        self.store = store
+        self.accepted = 0
+
+    def add(self, plant):
+        self.store.add(plant)
+        self.accepted += 1
+
+    def extend(self, plants):
+        for plant in plants:
+            self.add(plant)
+\end{lstlisting}
+The wrapper owns the batch loop and increments once per successful call. Its contract counts entries admitted through this wrapper.
+\end{frame}
+
+\begin{frame}[fragile]{Check the boundary of the repair}
+\begin{lstlisting}[style=py]
+store = Register()
+intake = Intake(store)
+intake.extend(["East", "West"])
+assert intake.accepted == 2
+store.add("North")
+assert intake.accepted == 2 and len(store.items) == 3
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A client that writes straight to the store bypasses the wrapper.
+\item If the desired quantity is the current number of stored entries, compute \texttt{len(store.items)} directly.
+\item Choose the quantity before choosing how to track it.
+\end{itemize}
+\end{frame}

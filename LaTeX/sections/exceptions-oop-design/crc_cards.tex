@@ -1,0 +1,135 @@
+\section{CRC Cards}
+
+\begin{frame}{Class, Responsibilities, Collaborators}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}
+\draw[thick, fill=KAUSTcyan!6] (0,0) rectangle (6.6,-3.6);
+\draw[KAred, thick] (0,-0.7) -- (6.6,-0.7); \draw[black!50] (4.1,-0.7) -- (4.1,-3.6);
+\node[anchor=west, font=\small\bfseries] at (0.15,-0.36) {Class name};
+\node[anchor=north west, font=\small, align=left, text width=3.6cm] at (0.1,-0.85) {\textbf{Responsibilities}\\[3pt] what it knows\\ what it does\\[3pt] at most about five lines};
+\node[anchor=north west, font=\small, align=left, text width=2.2cm] at (4.2,-0.85) {\textbf{Collaborators}\\[3pt] the classes it needs for this};
+\end{tikzpicture}
+\src{One card for each class. The method was described by Kent Beck and Ward Cunningham in 1989.}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{CRC card} describes one class on a small paper card.
+\item A \textbf{collaborator} is another class that this class asks for something, or whose objects it uses.
+\item The small size is intended. If the card is full, the class does too much.
+\item Write in the words of the task, without types, parameters or code.
+\item Cards are cheap. They can be moved, rewritten and thrown away, before any code makes a change expensive.
+\item They work best in a group of three to five people, each playing one or two cards.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A First Set of Cards}
+\centering
+\begin{tikzpicture}
+\crc{0}{0}{PowerPlant}{knows name, capacity, fuel, year\\ refuses a capacity that is not positive\\ tells its age in a given year}{none}
+\crc{6.9}{0}{CountryGrid}{knows its plants\\ adds a plant, refuses a second one with the same name\\ gives total and share of a fuel\\ finds plants older than some age}{PowerPlant}
+\crc{0}{-2.7}{PlantLoader}{knows file and column names\\ turns a row of text into a plant\\ collects rows that fail, with line number and reason}{PowerPlant\\ CountryGrid}
+\node[anchor=north west, align=left, text width=6.3cm, font=\small] at (6.9,-2.75) {\textbf{Read the right column.} \texttt{PowerPlant} needs nobody. \texttt{CountryGrid} needs plants, and no file. Only \texttt{PlantLoader} knows that CSV files exist.\\[4pt] The arrows of need point in \textbf{one} direction, from the file towards the domain.};
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Playing a Scenario}
+\textbf{Scenario.} Print the share of solar power for the four plants of the file.
+\vspace{0.3em}
+
+\centering
+{\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}cL{2.5cm}L{7.3cm}L{2.3cm}@{}}
+\toprule
+Step & Who acts & What happens & Who is asked\\
+\midrule
+1 & main program & asks for the grid of the file & \texttt{PlantLoader}\\
+2 & \texttt{PlantLoader} & makes an empty grid & \texttt{CountryGrid}\\
+3 & \texttt{PlantLoader} & reads a row, and makes a plant from it & \texttt{PowerPlant}\\
+4 & \texttt{PlantLoader} & hands the plant to the grid; 3 and 4 repeat & \texttt{CountryGrid}\\
+5 & main program & asks for the share of solar & \texttt{CountryGrid}\\
+6 & \texttt{CountryGrid} & asks each plant for fuel and capacity: $30 / 11080 = 0.27$ percent & \texttt{PowerPlant}\\
+7 & main program & prints the number & none\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item Hold up the card whose turn it is. At each step, ask: is this responsibility on the card?
+\item A step that nobody can do shows a \textbf{missing} responsibility. A card that never acts may be \textbf{superfluous}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{A Scenario in Which Something Fails}
+\textbf{Scenario.} A row has the capacity \texttt{"n/a"}, and a later row repeats the name Layla.
+\vspace{0.3em}
+
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\ttfamily\small, minimum height=0.75cm, minimum width=2.3cm},
+  msg/.style={note, font=\sffamily\scriptsize}]
+\node[bx] (m) at (0,0) {main}; \node[bx] (l) at (4.1,0) {PlantLoader}; \node[bx] (p) at (8.9,0.85) {PowerPlant}; \node[bx] (g) at (8.9,-0.85) {CountryGrid};
+\draw[ref] ([yshift=1.5mm]m.east) -- node[msg, above] {load} ([yshift=1.5mm]l.west);
+\draw[ref] ([yshift=-1.5mm]l.west) -- node[msg, below] {grid, problems} ([yshift=-1.5mm]m.east);
+\draw[ref] (l.north east) -- node[msg, above, sloped] {make} (p.west);
+\draw[ref] (l.east) -- node[msg, below, sloped, pos=0.35] {add} (g.north west);
+\draw[newref, densely dashed] (g.west) to[bend left=18] node[msg, below, text=KAred, sloped] {ValueError: name exists} (l.south east);
+\node[msg, text=KAred] (v) at (4.1,1.25) {\texttt{float("n/a")} raises ValueError}; \draw[newref, densely dashed] (v) -- (l);
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The text \texttt{"n/a"} fails in the loader, because converting text is its task. No plant is made.
+\item The repeated name is detected by the grid. No single plant could notice it.
+\item In both cases, the loader adds the line number, notes the problem and goes on. The main program decides whether two problems are acceptable.
+\item \textbf{Result for the cards:} each rule has exactly one place, and each failure has a receiver.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Repairing a Weak Design}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{5.0cm}L{4.8cm}L{3.3cm}@{}}
+\toprule
+Found while playing & Diagnosis & Change\\
+\midrule
+\texttt{CountryGrid} opens the CSV file & a test of the total would need a file & move to \texttt{PlantLoader}\\
+\texttt{PowerPlant} knows its share & it would have to know all plants & move to \texttt{CountryGrid}\\
+a class \texttt{Fuel} with only a name & no rule, no operation & a string attribute\\
+\texttt{PlantLoader} prints each bad row & useless in a web page or a test & return the problems\\
+main program adds up capacities & the work of the grid done outside & ask \texttt{total\_mw()}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A design is not found in one step. Play, notice, move a line to another card, and play again.
+\item Two or three scenarios, with at least one failure, show most of the problems.
+\item \textbf{A simple \texttt{Fuel} can become a class later,} for example when each fuel has a price and emissions.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{From Cards to a Class Diagram}
+\begin{columns}[T,onlytextwidth]
+\column{0.6\textwidth}
+\centering
+\begin{tikzpicture}[
+  ub/.style={draw=KAUSTblue, thick, fill=white, align=left, font=\ttfamily\scriptsize, text width=2.8cm, inner sep=5pt}]
+\node[ub] (g) at (0,0) {\textbf{CountryGrid}\\[3pt] code\\ plants\\[3pt] add(plant)\\ total\_mw()\\ fuel\_share(fuel)};
+\node[ub] (p) at (4.7,0) {\textbf{PowerPlant}\\[3pt] name, fuel\\ capacity\_mw, year\\[3pt] age(now)\\ runs\_on(fuel)};
+\node[ub] (l) at (0,-3.05) {\textbf{PlantLoader}\\[3pt] path, problems\\[3pt] parse\_row(row)\\ load(code)};
+\foreach \n/\a/\b in {g/0.5/1.09,p/0.5/1.09,l/0.5/0.82} {\draw[KAUSTblue, thick] ([yshift=-\a cm]\n.north west) -- ([yshift=-\a cm]\n.north east); \draw[KAUSTblue, thick] ([yshift=-\b cm]\n.north west) -- ([yshift=-\b cm]\n.north east);}
+\draw[ref] (g) -- node[note, above, pos=0.15] {1} node[note, above, pos=0.78] {0..*} node[note, below] {has} (p);
+\draw[oldref, black!70] (l) -- node[note, right] {makes} (g); \draw[oldref, black!70] (l.east) -| node[note, above, pos=0.25] {makes} (p.south);
+\end{tikzpicture}
+\column{0.37\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A box has three parts: the name, the attributes and the methods.
+\item The solid arrow is lasting: a grid \textbf{has} plants. The numbers say: one grid, any number of plants.
+\item A dashed arrow is a use: the loader makes the objects, and then it is finished.
+\item What a card \textbf{knows} becomes attributes. What it \textbf{does} becomes methods.
+\item Drawings of this kind follow the Unified Modeling Language (UML). A hand sketch is enough here.
+\end{itemize}
+\end{columns}
+\end{frame}

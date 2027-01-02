@@ -1,0 +1,185 @@
+\section{The Array}
+
+\begin{frame}[fragile]{Making Arrays}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10.0, 43.0, 4256.0])
+print(mw)              # [  10.   43. 4256.]
+print(np.zeros(3))     # [0. 0. 0.]
+print(np.arange(0, 10, 3))      # [0 3 6 9]
+print(np.linspace(0, 1, 5))
+# [0.   0.25 0.5  0.75 1.  ]
+
+table = np.array([[1, 2, 3], [4, 5, 6]])
+print(table)
+# [[1 2 3]
+#  [4 5 6]]
+np.array([[1, 2], [3]])
+# ValueError: setting an array element with a
+# sequence. The requested array has an
+# inhomogeneous shape after 1 dimensions. The
+# detected shape was (2,) + inhomogeneous part.
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{np.array} copies the numbers of a list into one block. A list of lists becomes a table.
+\item \texttt{arange} works like \texttt{range}: the end is not included. \texttt{linspace} takes the \textbf{number} of points, and includes both ends.
+\item All rows must have the same length. Otherwise there is no rectangular block.
+\item The printed form has no commas. In this way you can tell an array from a list.
+\item \textbf{Avoid} collecting numbers with \texttt{np.append} in a loop. It copies the whole array each time. Collect them in a list, and convert it once.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What an Array Knows About Itself}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+places = np.array([[24.71, 46.68],
+                   [21.49, 39.19],
+                   [26.43, 50.10]])
+print(places.shape)      # (3, 2)
+print(places.ndim)       # 2
+print(places.size)       # 6
+print(places.dtype)      # float64
+print(places.itemsize)   # 8
+print(places.nbytes)     # 48
+print(len(places))       # 3
+
+one_row = np.array([24.71, 46.68])
+print(one_row.shape)     # (2,)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{shape} is a tuple with the length of each \textbf{axis}. Here: 3 places, and 2 coordinates for each.
+\item \texttt{ndim} is the number of axes, \texttt{size} the number of items, and \texttt{dtype} their type.
+\item \texttt{len} gives only the length of the first axis. Prefer \texttt{shape}, which says everything.
+\item An array with one axis has the shape \texttt{(2,)}. This is neither a row nor a column.
+\item \textbf{A useful habit:} write the expected shape as a comment behind each step, and print it when something is wrong.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Types of Items}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}lrL{4.6cm}L{4.4cm}@{}}
+\toprule
+\texttt{dtype} & Bytes & Range or precision & Typical use\\
+\midrule
+\texttt{float64} & 8 & about 16 decimal digits & the default for calculations\\
+\texttt{float32} & 4 & about 7 decimal digits & neural networks\\
+\texttt{int64} & 8 & up to about $9.2 \times 10^{18}$ & counts, positions\\
+\texttt{uint8} & 1 & 0 to 255 & pixels of an image\\
+\texttt{bool} & 1 & true or false & masks\\
+\texttt{object} & 8 & any Python object & avoid it: boxes again\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The type is fixed when the array is made. \texttt{array.astype("float32")} makes a \textbf{new} array with another type.
+\item A smaller type saves memory, and more numbers fit into the fast memory of the processor.
+\item If you see \texttt{object}, one of the items was not a number. Find it, because all advantages are lost.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{One Type for All Items}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+print(np.array([1, 2.5]).dtype)      # float64
+print(np.array([1, "gas"]).dtype)    # <U21
+
+counts = np.array([31, 53, 6])
+counts[0] = 30.9
+print(counts)                # [30 53  6]
+
+pixel = np.array([250], dtype="uint8")
+print(pixel + pixel)         # [244]
+print(pixel.astype("int64") + pixel)   # [500]
+print(250 + 250)             # 500
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item NumPy chooses a type that fits all items. With one text among the numbers, \textbf{everything} becomes text.
+\item An assignment does not change the type. The value 30.9 is cut to 30, without a message.
+\item Integers in arrays have a \textbf{fixed size}. 250 + 250 does not fit into one byte, so the count starts again at zero: $500 - 256 = 244$.
+\item Python's own integers grow, and never do this.
+\item \textbf{With images,} convert to a larger type before you add or subtract. This mistake produces pictures that look almost right.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From Python to NumPy and Back}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import json
+import numpy as np
+
+mw = np.array(["10", "43.5"]).astype(float)
+print(mw)              # [10.  43.5]
+
+item = mw[0]
+print(type(item).__name__, repr(item))
+# float64 np.float64(10.0)
+print(type(mw.tolist()[0]).__name__)   # float
+
+print(json.dumps(mw.tolist()))   # [10.0, 43.5]
+json.dumps(mw)
+# TypeError: Object of type ndarray is not JSON
+# serializable
+
+np.array(["10", "n/a"]).astype(float)
+# ValueError: could not convert string to float:
+# np.str_('n/a')
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Data come in as text or lists. \texttt{astype} converts the whole array, and refuses what is not a number.
+\item An item that is taken out is a NumPy number. It behaves like a float, and prints as \texttt{np.float64(10.0)}.
+\item \texttt{tolist} gives ordinary Python objects. Files such as JSON need them.
+\item Each crossing of the border costs time, because boxes are made or opened. So cross it \textbf{once} at the start and once at the end.
+\item A program that converts in every step of a loop loses the whole advantage.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Calculating with Whole Arrays}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10.0, 43.0, 420.0])
+hours = np.array([2000.0, 2100.0, 6000.0])
+
+gwh = mw * hours / 1000
+print(gwh)     # [  20.    90.3 2520. ]
+print(gwh.sum().round(1))    # 2630.3
+print(mw > 40)      # [False  True  True]
+
+print([1, 2] + [3, 4])   # [1, 2, 3, 4]
+print([1, 2] * 2)        # [1, 2, 1, 2]
+print(np.array([1, 2]) + np.array([3, 4]))
+# [4 6]
+print(np.array([1, 2]) * 2)   # [2 4]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An operator works on each \textbf{pair of items}. The formula looks like the formula for one plant.
+\item A single number is used for all items.
+\item A comparison gives an array of truth values. We will use it to select.
+\item \textbf{The same symbol, another meaning:} for lists, \texttt{+} joins and \texttt{*} repeats. Nobody reports an error if you expected the other one. So know which type you have.
+\item This is operator overloading at work: the class of the array defines what \texttt{*} means.
+\end{itemize}
+\end{columns}
+\end{frame}

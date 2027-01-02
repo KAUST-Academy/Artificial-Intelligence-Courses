@@ -1,0 +1,181 @@
+\section{Activation Frames}
+
+\begin{frame}[fragile]{Every Call Gets Its Own Frame}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def factorial(n):
+    """Return n! for an integer n >= 0."""
+    if n == 0:
+        return 1
+    smaller = factorial(n - 1)
+    return n * smaller
+
+print(factorial(4))   # 24
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\draw[KAUSTblue, thick, fill=KAUSTblue!6, rounded corners=3pt] (0,0) rectangle (5.6,2.1);
+\node[font=\ttfamily\small\bfseries, anchor=west] at (0.1,1.83) {factorial(4)};
+\node[nm] (n) at (0.9,1.15) {n}; \node[ob, minimum height=0.5cm] (o) at (2.9,1.15) {4};
+\node[nm, minimum width=1.5cm] (s) at (0.9,0.4) {smaller}; \node[note] at (2.9,0.4) {not yet bound};
+\draw[ref] (n) -- (o);
+\node[note, align=left, anchor=west] at (4.0,0.8) {waiting in\\line 5};
+\end{tikzpicture}
+\src{An activation frame during the first call.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item When a function is called, Python makes an \textbf{activation frame}. It holds the local names of this call, and the place where the call will continue.
+\item A frame lives until its call returns. Then it is removed.
+\item \texttt{factorial(4)} calls \texttt{factorial(3)} in line 5. The first call is not finished. It waits, and its frame stays.
+\item Each of the calls has its \textbf{own} \texttt{n}. The name is the same, and the frames are different.
+\item Recursion needs no special rule. A function that calls itself follows the same rules as any other call.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Call Stack of factorial(4): Going Down}
+\centering
+\begin{tikzpicture}[
+  fr/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, font=\ttfamily\small, minimum width=2.1cm, minimum height=0.6cm, inner sep=1pt},
+  act/.style={fr, draw=KAred, fill=KAred!12}]
+\foreach \c in {0,...,4} {
+  \foreach \r in {0,...,\c} {\pgfmathtruncatemacro{\v}{4-\r}
+    \ifnum\r=\c \node[act] at (2.4*\c,0.6*\r) {n = \v}; \else \node[fr] at (2.4*\c,0.6*\r) {n = \v}; \fi}}
+\foreach \c/\l in {0/call 1,1/call 2,2/call 3,3/call 4,4/call 5} {\node[note] at (2.4*\c,-0.55) {\l};}
+\draw[ref, KAUSTblue] (-1.0,-0.95) -- node[note, below] {time} (10.6,-0.95);
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item Each column shows all frames at one moment. The newest frame is on top, drawn in red. Only this frame is active, and the others wait.
+\item The frames form a \textbf{stack}: the last one that was added is the first one that is removed.
+\item At the deepest point, five frames exist: for 4, 3, 2, 1 and 0. Until now, nothing has been multiplied.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Call Stack of factorial(4): Coming Back}
+\centering
+\begin{tikzpicture}[
+  fr/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, font=\ttfamily\small, minimum width=2.1cm, minimum height=0.6cm, inner sep=1pt}]
+\foreach \c/\top/\val/\w in {0/4/1/{base case},1/3/1/{$1 \cdot 1$},2/2/2/{$2 \cdot 1$},3/1/6/{$3 \cdot 2$},4/0/24/{$4 \cdot 6$}} {
+  \foreach \r in {0,...,\top} {\pgfmathtruncatemacro{\v}{4-\r}\node[fr] at (2.4*\c,0.6*\r) {n = \v};}
+  \node[note, text=KAred, font=\sffamily\small\bfseries] at (2.4*\c,0.6*\top+0.55) {returns \val};
+  \node[note] at (2.4*\c,-0.55) {\w};}
+\draw[ref, KAUSTblue] (-1.0,-0.95) -- node[note, below] {time} (10.6,-0.95);
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The top frame returns its value and disappears. The frame below wakes up, and \texttt{smaller} gets the returned value.
+\item All multiplications happen on the way \textbf{back}. The waiting frames kept the factors 1, 2, 3 and 4.
+\item \textbf{Cost.} For $n$: $n + 1$ calls, $n$ multiplications, and at most $n + 1$ frames at a time.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Making the Trace Visible}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def factorial(n, depth=0):
+    print("  " * depth + f"call {n}")
+    if n == 0:
+        result = 1
+    else:
+        result = n * factorial(n - 1, depth + 1)
+    print("  " * depth + f"return {result}")
+    return result
+
+factorial(3)
+# call 3
+#   call 2
+#     call 1
+#       call 0
+#       return 1
+#     return 1
+#   return 2
+# return 6
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The parameter \texttt{depth} tells each call how many frames wait below it. The indentation makes this number visible.
+\item A \texttt{call} and its \texttt{return} stand in the same column. Everything between them happened during this call.
+\item The output has the shape of nested brackets. The call that was opened last is closed first.
+\item This is a good first step when a recursive function gives a wrong result. Compare the printed values with the values you expect.
+\item Use small inputs. The trace of a large call is longer than anyone can read.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Before the Call and After the Call}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def down(n):
+    if n > 0:
+        print(n)
+        down(n - 1)
+
+def up(n):
+    if n > 0:
+        up(n - 1)
+        print(n)
+
+down(3)   # 3 2 1
+up(3)     # 1 2 3
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Statement & Runs while & Order\\
+\midrule
+before the call & the stack grows & outermost first\\
+after the call & the stack shrinks & innermost first\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The two functions differ only in the order of two lines. The outputs are reversed.
+\item In \texttt{up}, no number is printed until \texttt{up(0)} has returned. All frames wait, each with its own \texttt{n}.
+\item \texttt{factorial} multiplies \textbf{after} the call, because it needs the result of the smaller problem.
+\item When you read a recursive function, mark the recursive call first. Then ask what happens before it, and what after it.
+\item The comments show the printed numbers of one call in one line.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Missing Base Case}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def factorial(n):
+    if n == 0:
+        return 1
+    return n * factorial(n - 1)
+
+factorial(-1)
+# RecursionError: maximum recursion depth exceeded
+\end{lstlisting}
+\vspace{0.3em}
+\begin{lstlisting}[style=py]
+def safe_factorial(n):
+    if n < 0:
+        raise ValueError(f"n is negative: {n}")
+    if n == 0:
+        return 1
+    return n * safe_factorial(n - 1)
+
+safe_factorial(-1)
+# ValueError: n is negative: -1
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The base case exists, but the calls go past it: $-1, -2, -3, \ldots$ Each call makes a new frame.
+\item Python stops the program after about 1000 frames and raises a \texttt{RecursionError}. Without this stop, the program would use up its memory.
+\item The same happens with \texttt{factorial(2.5)}. The values $1.5, 0.5, -0.5$ jump over 0.
+\item A base case is useful only if \textbf{every} allowed input reaches it. State the allowed inputs in the docstring, and check them.
+\item The error names the symptom. The cause is the missing progress towards the base case.
+\end{itemize}
+\end{columns}
+\end{frame}

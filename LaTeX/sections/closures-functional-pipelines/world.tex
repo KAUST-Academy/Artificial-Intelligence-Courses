@@ -1,0 +1,132 @@
+\section{A Global Capacity Report}
+
+\begin{frame}{Set the input contract}
+Use the historical Global Power Plant Database, Kaggle copy version 1. In the comma-separated values (CSV) file, a row represents one station.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Field} & \textbf{Role} & \textbf{Check} \\
+\midrule
+\texttt{gppd\_idnr} & Registry identifier & Present and unique \\
+\texttt{primary\_fuel} & Grouping label & Nonempty \\
+\texttt{capacity\_mw} & Installed rating & Finite and positive \\
+\bottomrule
+\end{tabular}
+\end{center}
+The question concerns capacity grouped by primary fuel. These ratings alone cannot tell us how much electricity each station generated.
+\end{frame}
+
+\begin{frame}[fragile]{Read the records while the file is open}
+\begin{lstlisting}[style=py]
+import csv
+import math
+
+def read_plants(path):
+    with open(path, encoding="utf-8-sig", newline="") as stream:
+        return tuple(
+            PlantRecord(r["gppd_idnr"], r["primary_fuel"],
+                        float(r["capacity_mw"]))
+            for r in csv.DictReader(stream)
+        )
+
+world = read_plants("GlobalPowerPlantDB.csv")
+\end{lstlisting}
+The tuple is built before leaving the file context. Several reports can then reuse exactly the same snapshot. File access stays outside the calculation functions.
+\end{frame}
+
+\begin{frame}[fragile]{Verify the snapshot before extracting totals}
+\begin{lstlisting}[style=py]
+identifiers = {p.uid for p in world}
+labels = sorted({p.fuel for p in world})
+assert len(identifiers) == len(world) == 34936
+assert all(p.uid and p.fuel for p in world)
+assert all(math.isfinite(p.mw) and p.mw > 0 for p in world)
+assert len(labels) == 15
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The complete file contains 34,936 distinct stations and 15 fuel labels.
+\item If two rows share a registry identifier, stop before making a lookup table. The set comparison would reveal a smaller identifier count.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Compute the same report two ways}
+\begin{lstlisting}[style=py]
+scans = {label: pipeline(world, label) for label in labels}
+blocks = grouped(world)
+assert scans == blocks
+assert sum(1 for p in world if gas(p)) == 3998
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The filter, map and reduce approach visits the tuple once per label. Each pass selects the requested fuel.
+\item The grouped approach sorts once and consumes each group. Stable sorting preserves addition order within a fuel.
+\item The identical input order explains exact equality here. A different grouping of additions needs a tolerance.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Inspect large and small contributions}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Primary fuel} & \textbf{Plants} & \textbf{Capacity (MW)} \\
+\midrule
+Coal & 2,330 & 1,965,541.00 \\
+Gas & 3,998 & 1,493,050.60 \\
+Hydro & 7,156 & 1,053,159.62 \\
+Solar & 10,665 & 188,312.32 \\
+Wave and Tidal & 10 & 552.20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Selected groups from the Global Power Plant Database, CC BY 4.0.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The Solar group has more records than Coal but less installed capacity.
+\item These five rows are a sample. Retain all fifteen groups when reconciling the total.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reconcile before converting units}
+\begin{lstlisting}[style=py]
+direct = math.fsum(p.mw for p in world)
+combined = math.fsum(blocks.values())
+assert math.isclose(direct, combined, rel_tol=1e-10)
+print(f"{direct:,.3f} MW")
+print(f"{gigawatts(combined):,.1f} GW")
+\end{lstlisting}
+The direct sum gives 5,706,975.447 MW to three decimal places. The grouped report gives 5,707.0 gigawatts (GW) to one decimal place.
+Compute with unrounded values. Rounding every row before combination changes the quantity being checked.
+\end{frame}
+
+\begin{frame}[fragile]{Test a report with the right grand total}
+\begin{lstlisting}[style=py]
+shifted = blocks.copy()
+shifted["Gas"] -= 10
+shifted["Oil"] += 10
+assert math.isclose(math.fsum(shifted.values()), direct)
+assert shifted["Gas"] != loop_total(world, "Gas")
+\end{lstlisting}
+A deliberate transfer of 10 MW between labels defeats a grand-total test. Compare individual groups as well.
+\begin{lstlisting}[style=py]
+for label, total in blocks.items():
+    reference = math.fsum(p.mw for p in world if p.fuel == label)
+    assert math.isclose(total, reference, rel_tol=1e-10)
+\end{lstlisting}
+\end{frame}
+
+\begin{frame}{Budget the passes and the storage}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Approach} & \textbf{Input visits} & \textbf{Extra storage beyond input} \\
+\midrule
+Filter per fuel & One scan per fuel & One total per fuel \\
+Sort and group & Sort then one scan & Sorted record references \\
+Dictionary loop & One scan & One total per fuel \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item For one query on an incoming stream, a filter and reduction can suffice.
+\item For many labels on an unsorted stream, a dictionary loop avoids both repeated scans and the sorted copy.
+\item For input already grouped by fuel, emit one subtotal at a time.
+\end{itemize}
+\end{frame}

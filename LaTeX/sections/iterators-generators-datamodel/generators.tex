@@ -1,0 +1,227 @@
+\section{Generator Functions}
+
+\begin{frame}[fragile]{A Function with yield}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def batches(items, size):
+    """Yield parts of a sequence."""
+    for start in range(0, len(items), size):
+        yield items[start:start + size]
+
+for part in batches([1, 2, 3, 4, 5], 2):
+    print(part)
+# [1, 2]
+# [3, 4]
+# [5]
+
+parts = batches([1, 2, 3, 4, 5], 2)
+print(type(parts).__name__)   # generator
+print(iter(parts) is parts)   # True
+print(next(parts))            # [1, 2]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This is the class \texttt{Batches} from before. The class needed four times as many lines for the same work.
+\item A function that contains \texttt{yield} is a \textbf{generator function}. Calling it returns a \textbf{generator}, which is an iterator.
+\item \texttt{yield} hands out one value, and \textbf{pauses} the function. The next \texttt{next} continues after this line.
+\item The bookmark is the function itself: its local names and the place where it paused. Python manages them.
+\item When the function ends, the generator raises \texttt{StopIteration} by itself.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Pause and Continue}
+\centering
+\begin{tikzpicture}[x=0.95cm, y=1cm,
+  run/.style={fill=KAred!45, draw=KAred}, mn/.style={fill=KAUSTblue!35, draw=KAUSTblue}]
+\node[font=\small, anchor=east] at (-0.2,1.3) {calling code}; \node[font=\small, anchor=east] at (-0.2,0) {generator};
+\foreach \a/\b in {0/1.2,2.6/4.9,6.3/8.6,10.0/11.2} {\filldraw[mn] (\a,1.1) rectangle (\b,1.5);}
+\foreach \a/\b in {1.2/2.6,4.9/6.3,8.6/10.0} {\filldraw[run] (\a,-0.2) rectangle (\b,0.2); \draw[ref] (\a,1.1) -- (\a,0.2); \draw[ref] (\b,0.2) -- (\b,1.1);}
+\draw[densely dotted, thick, black!50] (2.6,0) -- (4.9,0) (6.3,0) -- (8.6,0);
+\foreach \x/\t in {1.2/next,4.9/next,8.6/next} {\node[note, anchor=east] at (\x-0.05,0.65) {\texttt{\t}};}
+\foreach \x/\t in {2.6/{\texttt{yield 10}},6.3/{\texttt{yield 20}},10.0/{\texttt{StopIteration}}} {\node[note, anchor=west] at (\x+0.05,0.65) {\t};}
+\node[note] at (3.75,-0.45) {paused, all names kept}; \node[note] at (7.45,-0.45) {paused, all names kept}; \node[note] at (0.55,-0.45) {created, not started};
+\draw[ref] (0,-0.95) -- node[note, below] {time} (11.2,-0.95);
+\end{tikzpicture}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item At any time, either the calling code runs, or the generator. They take turns. Nothing runs in parallel.
+\item A normal function starts at the top at each call, and it forgets its local names at the end. A generator \textbf{keeps} them between two steps.
+\item \texttt{return} gives a result once and ends the function. \texttt{yield} gives a result, and the function goes on later.
+\item Only the next value is computed. What nobody asks for is never computed.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Watching the Turns}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def capacities():
+    print("start")
+    yield 10
+    print("continue")
+    yield 20
+    print("end")
+
+values = capacities()
+print("created")
+print("got", next(values))
+print("got", next(values))
+print(next(values, "nothing left"))
+# created
+# start
+# got 10
+# continue
+# got 20
+# end
+# nothing left
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{created} appears \textbf{before} \texttt{start}. The call of the function runs no line of its body.
+\item The first \texttt{next} runs to the first \texttt{yield}. The word \texttt{continue} appears only with the second \texttt{next}.
+\item The third \texttt{next} runs the rest, prints \texttt{end}, and finds no further \texttt{yield}.
+\item To understand a generator, put such \texttt{print} calls into it. The order of the lines shows who is running.
+\item A generator object runs through this only once. Call the \textbf{function} again to get a new one.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Shortest Way to Write iter}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Fleet:
+    """Plants in groups, given out one by one."""
+    def __init__(self, groups):
+        self._groups = groups
+
+    def __len__(self):
+        return sum(len(g) for g in
+                   self._groups.values())
+
+    def __iter__(self):
+        for fuel, names in self._groups.items():
+            for name in names:
+                yield fuel, name
+
+fleet = Fleet({"Solar": ["Layla", "Duba 1"],
+               "Gas": ["GHAZLAN"]})
+print(len(fleet), list(fleet)[0])
+# 3 ('Solar', 'Layla')
+print(len([1 for a in fleet for b in fleet]))   # 9
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{\_\_iter\_\_} may be a generator function. Each call returns a \textbf{new} generator. So every loop has its own bookmark, without a second class.
+\item The nested loops give 9 pairs, as they should.
+\item The user sees a flat row of plants. That they are stored in groups is an internal matter.
+\item A class with two nested positions would need careful code. Here, two \texttt{for} loops and one \texttt{yield} are enough.
+\item \textbf{Do not} write \texttt{\_\_next\_\_} in this class. The collection is not the iterator.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Late Start Means a Late Error}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def batches(items, size):
+    if size < 1:
+        raise ValueError("size must be 1 or more")
+    for start in range(0, len(items), size):
+        yield items[start:start + size]
+
+parts = batches([1, 2, 3], 0)
+print("no error yet")   # no error yet
+next(parts)
+# ValueError: size must be 1 or more
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+def batches(items, size):
+    if size < 1:
+        raise ValueError("size must be 1 or more")
+    return (items[start:start + size]
+            for start in
+            range(0, len(items), size))
+
+batches([1, 2, 3], 0)
+# ValueError: size must be 1 or more
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The check is a part of the body. So it runs at the first \texttt{next}, and not at the call.
+\item The error then appears far away from the wrong call, perhaps in another file. This makes the search harder.
+\item \textbf{The cure:} a normal function checks the arguments, and returns a generator. It contains no \texttt{yield} itself.
+\item The same is true for files: a generator that opens a file does so at the first \texttt{next}. A wrong name is reported only then.
+\item A single \texttt{yield} anywhere in the body turns the whole function into a generator function.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Endless Sequences}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from itertools import islice, takewhile
+
+def growing(mw, rate):
+    """Yield the capacity year after year."""
+    while True:
+        yield mw
+        mw = mw * (1 + rate)
+
+print([round(x, 1) for x in
+       islice(growing(100.0, 0.1), 4)])
+# [100.0, 110.0, 121.0, 133.1]
+
+below = takewhile(lambda mw: mw < 200.0,
+                  growing(100.0, 0.1))
+print(sum(1 for mw in below))   # 8
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{while True} is harmless here, because the function pauses in each round.
+\item The generator describes \textbf{how the sequence goes on}. The calling code decides \textbf{how much} of it is needed.
+\item \texttt{islice(it, 4)} takes the first four items. \texttt{takewhile} takes items as long as a condition holds.
+\item With a growth of 10\% per year, the capacity stays below 200 MW for 8 values, and the ninth is larger.
+\item \textbf{Be careful:} \texttt{list(growing(...))} never ends, and it fills the memory. The same is true for \texttt{sum} and \texttt{max}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Closing What Was Opened}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def lines(name):
+    print("open", name)
+    try:
+        for number in range(1000):
+            yield f"{name} line {number}"
+    finally:
+        print("close", name)
+
+source = lines("plants.csv")
+for line in source:
+    if line.endswith("2"):
+        print("found:", line)
+        break
+source.close()
+print("done")
+# open plants.csv
+# found: plants.csv line 2
+# close plants.csv
+# done
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This generator stands for one that reads a file. \texttt{finally} runs in every case, as with the \texttt{with} statement.
+\item The loop stops at the third line. The generator is still paused inside its \texttt{try} block, so the file would stay open.
+\item \texttt{close()} ends the generator: it continues with the \texttt{finally} block, and then it is finished.
+\item Without this call, Python closes the generator when the object is deleted. With a \texttt{break}, this can be later than expected.
+\item If a generator is read to the end, nothing needs to be done.
+\end{itemize}
+\end{columns}
+\end{frame}

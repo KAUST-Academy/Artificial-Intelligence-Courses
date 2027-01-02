@@ -1,0 +1,344 @@
+\section{Streaming a Large File}
+
+\begin{frame}{A Chain of Small Steps}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=KAUSTblue, fill=KAUSTblue!10, thick, rounded corners=4pt, align=center, font=\small, minimum width=2.45cm, minimum height=1.0cm}]
+\node[draw=black!60, fill=black!5, thick, align=center, font=\small, minimum width=1.9cm, minimum height=1.0cm] (f) at (0,0) {file\\ \scriptsize 34,936 rows}; \node[st] (r) at (3.2,0) {\texttt{read\_rows}\\ \scriptsize gives dictionaries}; \node[st] (w) at (6.7,0) {\texttt{filter\_fuel}\\ \scriptsize lets some pass}; \node[st, draw=KAred, fill=KAred!10] (s) at (10.1,0) {\texttt{sum\_mw}\\ \scriptsize the loop is here};
+\draw[ref, thick] (f) -- node[note, above] {line} (r); \draw[ref, thick] (r) -- node[note, above] {row} (w); \draw[ref, thick] (w) -- node[note, above] {row} (s);
+\draw[newref] (s.south) to[bend left=28] node[note, below, text=KAred] {\texttt{next}} (w.south); \draw[newref] (w.south) to[bend left=28] node[note, below, text=KAred] {\texttt{next}} (r.south); \draw[newref] (r.south) to[bend left=28] node[note, below, text=KAred] {\texttt{next}} (f.south);
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Each step is a generator that takes an iterable and gives out an iterator. So the steps fit together like pipes.
+\item The data flow to the right, and the \textbf{demand} flows to the left. The last step asks, and each step asks the one before.
+\item At any time, only \textbf{one row} is on its way. The size of the file does not matter.
+\item Each step has one task, and can be tested alone, with a small list instead of the file.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Pipeline}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+def read_rows(path):
+    with open(path, encoding="utf-8",
+              newline="") as file:
+        yield from csv.DictReader(file)
+
+def filter_fuel(rows, fuel):
+    for row in rows:
+        if row["primary_fuel"] == fuel:
+            yield row
+
+def sum_mw(rows):
+    return sum(float(row["capacity_mw"])
+               for row in rows)
+
+rows = read_rows("GlobalPowerPlantDB.csv")
+solar = filter_fuel(rows, "Solar")
+print(round(sum_mw(solar), 1))   # 188312.3
+
+test = [{"primary_fuel": "Gas", "capacity_mw": "5"},
+        {"primary_fuel": "Oil", "capacity_mw": "2"}]
+print(sum_mw(filter_fuel(test, "Gas")))   # 5.0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The two lines that build the chain read \textbf{nothing}. All the work happens in \texttt{sum\_mw}.
+\item The \texttt{with} block stands inside the generator. The file stays open as long as rows are needed, and is closed after the last one.
+\item The functions do not know each other. \texttt{filter\_fuel} accepts the file, a list, or another generator.
+\item The last lines test the steps without a file.
+\item The steps read like the question: read the rows, keep the solar plants, add the capacities.
+\end{itemize}
+\end{columns}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}[fragile]{A Step That Rejects Bad Rows}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def valid(rows, rejected):
+    """Yield good rows, and note the others."""
+    for number, row in enumerate(rows, start=2):
+        try:
+            mw = float(row["capacity_mw"])
+        except ValueError:
+            rejected.append((number, "no number"))
+            continue
+        if mw <= 0:
+            rejected.append((number, "not positive"))
+            continue
+        yield {**row, "capacity_mw": mw}
+
+rows = [{"capacity_mw": "10"}, {"capacity_mw": ""},
+        {"capacity_mw": "-5"}, {"capacity_mw": "43"}]
+rejected = []
+good = valid(rows, rejected)
+print(rejected)   # []
+print(sum(row["capacity_mw"] for row in good))
+# 53.0
+print(rejected)
+# [(3, 'no number'), (4, 'not positive')]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A new step fits into the chain, between reading and filtering. The other steps do not change.
+\item Real data contain bad rows. Dropping them \textbf{in silence} would be a mistake. So the step writes down the line and the reason.
+\item The line numbers start with 2, because line 1 of the file is the header.
+\item The list \texttt{rejected} is complete only \textbf{after} the last row was read. Before that, it is empty.
+\item The step gives out a \textbf{new} dictionary with a number in it. The row of the caller stays as it was.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{One Row at a Time}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def read(rows):
+    for row in rows:
+        print("read", row)
+        yield row
+
+def keep_large(rows):
+    for row in rows:
+        if row > 20:
+            print("  keep", row)
+            yield row
+
+total = 0
+for mw in keep_large(read([10, 43, 300])):
+    total = total + mw
+    print("    add", mw)
+# read 10
+# read 43
+#   keep 43
+#     add 43
+# read 300
+#   keep 300
+#     add 300
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item With lists, we would see three times \texttt{read}, then twice \texttt{keep}, and then twice \texttt{add}.
+\item Here each row goes through the \textbf{whole} chain before the next one is read.
+\item The row 10 is dropped in the second step. Nobody stores it.
+\item The order of the \textbf{steps} is the same as with lists. The order of the \textbf{work} is different.
+\item This matters if a step has an effect outside, such as printing or writing. Such steps belong to the end of the chain.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Measuring the Memory}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import tracemalloc
+
+PATH = "GlobalPowerPlantDB.csv"
+
+def peak_mb(function):
+    """Return the result and the peak in MB."""
+    tracemalloc.start()
+    result = function()
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return round(result, 1), round(peak / 1e6, 2)
+
+def with_lists():
+    rows = list(read_rows(PATH))
+    solar = [row for row in rows
+             if row["primary_fuel"] == "Solar"]
+    return sum_mw(solar)
+
+def with_generators():
+    return sum_mw(filter_fuel(read_rows(PATH),
+                              "Solar"))
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+print(peak_mb(with_lists))        # (188312.3, 73.19)
+print(peak_mb(with_generators))   # (188312.3, 0.07)
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{tracemalloc} records the memory that Python requests. We ask for the \textbf{peak}, because this decides whether the program fits into the computer.
+\item Both versions give the same sum. The lists need 73 MB, and the generators 0.07 MB. This is about 1000 times less.
+\item The file itself has about 12 MB. As a list of dictionaries, it becomes six times larger: each value is a separate object.
+\item \texttt{sys.getsizeof} would mislead here. It counts only the list, and not the rows in it.
+\item \texttt{tracemalloc} slows the program down. So never measure the time in the same run.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Memory That Grows, and Memory That Does Not}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=7.3cm, height=5.3cm, xlabel={rows read}, ylabel={peak memory (MB)}, xmin=0, xmax=38000, ymin=-4, ymax=80, xtick={0,10000,20000,30000}, xticklabels={0,10{,}000,20{,}000,30{,}000}, scaled x ticks=false, axis lines=left, tick label style={font=\scriptsize}, label style={font=\small}, legend style={at={(0.05,0.97)}, anchor=north west, font=\small, draw=none}, legend cell align=left]
+\addplot[KAred, very thick, mark=*] coordinates {(5000,10.2) (10000,19.7) (20000,39.4) (34936,73.2)};
+\addplot[KAUSTblue, very thick, mark=square*] coordinates {(5000,0.07) (10000,0.07) (20000,0.07) (34936,0.07)};
+\legend{lists, generators}
+\end{axis}
+\end{tikzpicture}
+\src{Measured with \texttt{tracemalloc} and Python 3.13.}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item With lists, the memory grows with the number of rows, by about 2 kB for each row.
+\item With generators, it is constant. The chain holds one row and a small buffer of the file.
+\item For this file, both versions work. A file that is 1000 times larger would need about 73 GB with lists.
+\item \textbf{The time} is less different. Both versions read every row, and here the generators are only a little faster.
+\item So the gain is in the memory. Do not promise more than this.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Stopping Early}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def counted(rows, counter):
+    for row in rows:
+        counter["rows"] = counter["rows"] + 1
+        yield row
+
+counter = {"rows": 0}
+rows = counted(read_rows(PATH), counter)
+large = (row["name"] for row in rows
+         if float(row["capacity_mw"]) > 5000)
+print(next(large))
+# Itaipu (Parte Brasileira)
+print(counter)   # {'rows': 2198}
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item We look for the first plant in the file with more than 5,000 MW. The chain stops as soon as it is found.
+\item The counting step shows how many rows were really read. It changes nothing in the data, and it can stand anywhere in the chain.
+\item Here 2,198 rows were enough. With lists, all 34,936 rows would be read first.
+\item This is the second gain of lazy work: besides the memory, it can save \textbf{work}.
+\item The gain depends on the order of the data. If there is no such plant, every row is read.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Several Results in One Pass}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from collections import defaultdict
+
+def mw_per_fuel(rows):
+    """Add the capacities of each fuel in one loop."""
+    totals = defaultdict(float)
+    for row in rows:
+        fuel = row["primary_fuel"]
+        totals[fuel] = (totals[fuel]
+                        + float(row["capacity_mw"]))
+    return dict(totals)
+
+totals = mw_per_fuel(read_rows(PATH))
+print(len(totals))   # 15
+top = sorted(totals, key=totals.get, reverse=True)
+for fuel in top[:3]:
+    print(fuel, round(totals[fuel]))
+# Coal 1965541
+# Gas 1493051
+# Hydro 1053160
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A stream can be read only once. So do not ask 15 questions one after the other. Answer them together in \textbf{one} loop.
+\item The dictionary has one entry for each fuel. Its size depends on the number of fuels, and not on the number of rows.
+\item The sorting at the end works with 15 entries only.
+\item This pattern is called \textbf{aggregation}. It fits sums, counts, minimum, maximum and mean.
+\item For the mean, keep two numbers: the sum and the count.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Keeping Only the Largest}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import heapq
+
+pairs = ((float(row["capacity_mw"]), row["name"])
+         for row in read_rows(PATH))
+for mw, name in heapq.nlargest(3, pairs):
+    print(mw, name)
+# 22500.0 Three Gorges Dam
+# 13050.0 Baihetan Dam
+# 12600.0 Xiluodu
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Three largest plants & Peak memory\\
+\midrule
+\texttt{sorted(pairs)[-3:]} & 5.32 MB\\
+\texttt{heapq.nlargest(3, pairs)} & 0.07 MB\\
+\bottomrule
+\end{tabular}}
+\src{Measured with \texttt{tracemalloc} and Python 3.13.}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Sorting needs all rows at once. But for the three largest, this is not necessary.
+\item \texttt{nlargest} keeps three candidates in a small heap. Each new pair is compared with the smallest of them.
+\item The pairs are compared by their first part, the capacity. If two are equal, the name decides.
+\item So some questions that seem to need everything have a \textbf{streaming} answer. Think about what really must be remembered.
+\item The median is different: each row could still be the one in the middle.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{When a List Is the Better Choice}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{5.4cm}L{3.0cm}L{4.5cm}@{}}
+\toprule
+Task & Choice & Reason\\
+\midrule
+one sum over a large file & generator & one pass, one row\\
+first match in a long stream & generator & stops early\\
+the same small data, used five times & list & an iterator is used up\\
+sort, or find the median & list & needs all values at once\\
+the ten largest of a million & \texttt{heapq.nlargest} & keeps only ten\\
+length, or the item at position 7 & list, sequence & an iterator has neither\\
+looking at values while debugging & list & printing uses up a generator\\
+return value of a small function & list & simple for everybody\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A generator is no better list. It is a promise to deliver the items \textbf{once, and in order}.
+\item A good compromise: work with generators inside, and make one list at the end, if the result is small.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{4.9cm}L{4.2cm}L{3.9cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+slice returns the inner list & the type is lost & \texttt{type(self)(...)}\\
+\texttt{\_\_next\_\_} in a collection & nested loops fail & a new iterator in \texttt{\_\_iter\_\_}\\
+looping over a generator twice & the second loop is empty & a list, or one pass\\
+\texttt{\_\_next\_\_} without \texttt{StopIteration} & the loop never ends & raise it at the end\\
+arguments checked in a generator & the error comes late & check in a normal function\\
+recursive call without \texttt{yield from} & parts are missing & pass the items on\\
+\texttt{groupby} on unsorted data & groups appear twice & sort first, or \texttt{Counter}\\
+\texttt{list} around each step & the memory is full again & one list at the end\\
+\bottomrule
+\end{tabular}}
+\end{frame}

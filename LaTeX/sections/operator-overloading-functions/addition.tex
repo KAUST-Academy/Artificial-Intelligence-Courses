@@ -1,0 +1,147 @@
+\section{A Contract for Addition}
+
+\begin{frame}{Two regions, one report}
+A planner has two regional catalogues. A report must retain the stations in the first catalogue, then append those in the second.
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Input} & \textbf{Station identifiers} & \textbf{Capacity in megawatts (MW)} \\
+\midrule
+North & A, B & 40, 70 \\
+South & C & 70 \\
+Combined & A, B, C & 40, 70, 70 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The result must still be a catalogue. Adding the three ratings would answer a different question.
+\end{frame}
+
+\begin{frame}{Decide what the symbol promises}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A catalogue has an order. Like list concatenation, \texttt{north + south} keeps the left block first.
+\item Each plant identifier may occur once. An overlap is an error, even when the ratings agree.
+\item A successful merge leaves both inputs intact. An empty catalogue has no effect on the sequence.
+\end{itemize}
+If the operation must also choose a winning record for each conflict, use a named method such as \texttt{merge\_by\_date}. The symbol alone hides that policy.
+\end{frame}
+
+\begin{frame}[fragile]{The same operator can mean different operations}
+\begin{lstlisting}[style=py]
+assert 40 + 70 == 110
+assert ("A", "B") + ("C",) == ("A", "B", "C")
+assert "40" + "70" == "4070"
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Operand types guide the operation. The addition expression asks those types for an implementation.
+\item \texttt{\_\_add\_\_} is the special method for the left operand. Python looks up this operation on the type.
+\item Writing a function named \texttt{add} outside the class does not change the meaning of \texttt{+}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Implement the merge at one boundary}
+\begin{lstlisting}[style=py]
+class PlantCatalog:
+    def __init__(self, ids):
+        self.ids = tuple(ids)
+        if len(set(self.ids)) != len(self.ids):
+            raise ValueError("duplicate plant")
+
+    def __add__(self, other):
+        if not isinstance(other, PlantCatalog):
+            return NotImplemented
+        return PlantCatalog(self.ids + other.ids)
+\end{lstlisting}
+The compact example stores only string identifiers. Building the result runs the same uniqueness check as any other construction.
+\end{frame}
+
+\begin{frame}[fragile]{Test order, identity and overlap}
+\begin{lstlisting}[style=py]
+north = PlantCatalog(["A", "B"])
+south = PlantCatalog(["C"])
+both = north + south
+assert both.ids == ("A", "B", "C")
+assert (south + north).ids == ("C", "A", "B")
+assert both is not north and north.ids == ("A", "B")
+assert (both + PlantCatalog([])).ids == both.ids
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The empty sequence acts as an identity for the contents. The result is still a new object.
+\item \texttt{north + north} fails the uniqueness check. Silently dropping a copy would hide an input error.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Decline a type or reject a value}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Situation} & \textbf{Response} \\
+\midrule
+Another catalogue with new IDs & Return a catalogue \\
+Another catalogue with duplicate IDs & Raise \texttt{ValueError} \\
+Unknown operand type & Return \texttt{NotImplemented} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{NotImplemented} is a special value. It hands the operation back to Python.
+\item Raising \texttt{NotImplementedError} would interrupt the expression. Returning \texttt{None} would make \texttt{None} the answer.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Let a right operand contribute}
+\begin{lstlisting}[style=py]
+class SinglePlant:
+    def __init__(self, uid):
+        self.uid = uid
+
+    def __radd__(self, left):
+        if isinstance(left, PlantCatalog):
+            return left + PlantCatalog([self.uid])
+        return NotImplemented
+
+one = SinglePlant("D")
+assert north.__add__(one) is NotImplemented
+assert (north + one).ids == ("A", "B", "D")
+\end{lstlisting}
+In the reflected call, \texttt{self} is the plant on the right. The parameter \texttt{left} receives the catalogue.
+\end{frame}
+
+\begin{frame}{Follow a reflected addition}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/operator-overloading-functions/dispatch}
+\\[-0.1em]{\scriptsize Trace for unrelated operand types in \texttt{north + one}.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The catalogue declines the single plant. The plant converts its identifier into a catalogue and preserves left-to-right order.
+\item If both implementations decline this addition, Python raises \texttt{TypeError}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Test an unsupported pair}
+\begin{lstlisting}[style=py]
+try:
+    result = north + 7
+except TypeError as error:
+    print(type(error).__name__)
+else:
+    raise AssertionError("unexpected result")
+\end{lstlisting}
+The printed exception type is \texttt{TypeError}. An integer has no reflected implementation that can combine it with this catalogue.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The direct method call tests a protocol response.
+\item The expression tests what a user actually experiences.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Account for a more specific right operand}
+\begin{lstlisting}[style=py]
+class TaggedCatalog(PlantCatalog):
+    def __radd__(self, left):
+        return ("tagged", left.ids + self.ids)
+
+trial = TaggedCatalog(["Z"])
+assert (north + trial) == ("tagged", ("A", "B", "Z"))
+\end{lstlisting}
+A strict subclass on the right with a different reflected implementation gets priority. This diagnostic tuple exposes the call order. A production subtype should preserve the promised result type.
+For operands of the same type, addition does not retry that type's reflected method after a refusal.
+\end{frame}

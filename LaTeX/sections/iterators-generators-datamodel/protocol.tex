@@ -1,0 +1,164 @@
+\section{The Iteration Protocol}
+
+\begin{frame}{Iterable and Iterator}
+\centering
+\begin{tikzpicture}
+\node[draw=KAUSTblue, fill=KAUSTblue!8, line width=1.2pt, rounded corners=5pt, align=center, font=\small, minimum width=3.3cm, minimum height=1.2cm] (a) at (0,0) {\textbf{iterable}\\ list, catalog, file\\ \scriptsize \texttt{\_\_iter\_\_}};
+\node[draw=KAred, fill=KAred!8, line width=1.2pt, rounded corners=5pt, align=center, font=\small, minimum width=3.3cm, minimum height=1.2cm] (b) at (5.6,0) {\textbf{iterator}\\ a place in the data\\ \scriptsize \texttt{\_\_next\_\_}, \texttt{\_\_iter\_\_}};
+\node[draw=black!60, fill=black!6, line width=1.2pt, rounded corners=5pt, align=center, font=\small, minimum width=2.8cm, minimum height=1.2cm] (c) at (10.9,0) {\textbf{used up}\\ it stays so};
+\draw[ref, thick] (a) -- node[note, above] {\texttt{iter(x)}} node[note, below] {new each time} (b);
+\draw[ref, thick] (b) -- node[note, above] {\texttt{StopIteration}} (c);
+\draw[newref, thick] (b.110) to[out=110, in=70, looseness=4.5] node[note, above, text=KAred] {\texttt{next(it)} gives an item} (b.70);
+\draw[ref, thick] (c.110) to[out=110, in=70, looseness=4.5] node[note, above] {\texttt{StopIteration} again} (c.70);
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item An \textbf{iterable} is something you can loop over. It can give you an iterator.
+\item An \textbf{iterator} does the walking. It remembers its place, and \texttt{next} gives the following item. When nothing is left, it raises \texttt{StopIteration}.
+\item Compare a book with a bookmark. The book is the iterable, and the bookmark is the iterator. One book can have several bookmarks at the same time.
+\item An iterator is also an iterable: its \texttt{\_\_iter\_\_} returns \textbf{itself}. So it can stand in a \texttt{for} loop, too.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Walking by Hand}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+fuels = ["Gas", "Oil", "Solar"]
+
+first = iter(fuels)
+second = iter(fuels)
+print(next(first))    # Gas
+print(next(first))    # Oil
+print(next(second))   # Gas
+
+print(iter(first) is first)   # True
+print(iter(fuels) is fuels)   # False
+
+print(next(first))          # Solar
+print(next(first, "end"))   # end
+next(first)
+# StopIteration
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two iterators of the same list walk independently. The list itself knows nothing about them.
+\item \texttt{iter} of an iterator returns the same object. \texttt{iter} of a list returns a new one. This is a simple test to distinguish them.
+\item \texttt{next} with a second argument returns this value at the end, instead of raising an error.
+\item \texttt{next} cannot go back, and there is no question ``how many are left?''. This is the price for a very small interface.
+\item A \texttt{TypeError} comes from \texttt{next(fuels)}: a list is no iterator.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What a for Loop Really Does}
+\begin{columns}[T,onlytextwidth]
+\column{0.47\textwidth}
+\textbf{The loop}
+\begin{lstlisting}[style=py]
+for fuel in ["Gas", "Oil"]:
+    print(fuel)
+# Gas
+# Oil
+\end{lstlisting}
+\textbf{The same without} \texttt{for}
+\begin{lstlisting}[style=py]
+it = iter(["Gas", "Oil"])
+while True:
+    try:
+        fuel = next(it)
+    except StopIteration:
+        break
+    print(fuel)
+# Gas
+# Oil
+\end{lstlisting}
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=KAUSTblue, fill=KAUSTblue!10, thick, rounded corners=3pt, align=center, font=\small, minimum width=3.0cm, minimum height=0.6cm}]
+\node[st] (a) at (0,0) {\texttt{it = iter(x)}, once}; \node[st, draw=KAred, fill=KAred!10] (b) at (0,-1.15) {\texttt{next(it)}}; \node[st] (c) at (0,-2.3) {run the body}; \node[st, draw=black!60, fill=black!6, minimum width=1.8cm] (d) at (3.0,-2.3) {end};
+\draw[ref] (a) -- (b); \draw[ref] (b) -- node[note, right] {item} (c); \draw[ref] (c.west) -- ++(-0.5,0) |- (b.west); \draw[ref] (b.east) -| node[note, above, pos=0.38, xshift=3pt] {\texttt{StopIteration}} (d.north);
+\end{tikzpicture}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item \texttt{iter} is called \textbf{once}, before the first round. \texttt{next} is called in each round.
+\item \texttt{StopIteration} is a normal signal here, and no fault. The loop catches it.
+\item Comprehensions, \texttt{sum}, \texttt{max}, \texttt{list}, \texttt{zip}, and \texttt{a, b = x} use the same protocol. What works in a loop also works there.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Iterator Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Batches:
+    """Walk over a sequence in equal parts."""
+    def __init__(self, items, size):
+        self._items = items
+        self._size = size
+        self._start = 0
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self._start >= len(self._items):
+            raise StopIteration
+        end = self._start + self._size
+        part = self._items[self._start:end]
+        self._start = end
+        return part
+
+for part in Batches([1, 2, 3, 4, 5], 2):
+    print(part)
+# [1, 2]
+# [3, 4]
+# [5]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Models are often trained with \textbf{batches}: small groups of rows. This iterator forms them.
+\item The field \texttt{\_start} is the bookmark. It is the whole memory of the iterator.
+\item \texttt{\_\_next\_\_} has three tasks: see whether something is left, remember the new place, and return the item.
+\item The last batch may be smaller. This is a decision, and the docstring of a real class should mention it.
+\item The state must be managed by hand, step by step. Soon we write the same in four lines.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Who Else Uses the Protocol}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+pairs = iter([("Gas", 31), ("Oil", 53),
+              ("Solar", 6)])
+
+first, *others = pairs
+print(first)         # ('Gas', 31)
+print(len(others))   # 2
+
+names = ["Gas", "Oil", "Solar"]
+counts = [31, 53]
+print(dict(zip(names, counts)))
+# {'Gas': 31, 'Oil': 53}
+a, b = names
+# ValueError: too many values to unpack
+# (expected 2)
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+list(zip(["Gas", "Oil"], [31], strict=True))
+# ValueError: zip() argument 2 is shorter than
+# argument 1
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Unpacking} calls \texttt{iter} and \texttt{next}, too. So it works with every iterable, and not only with tuples.
+\item With a star, one name takes all remaining items as a list.
+\item \texttt{zip} asks all its iterators in turn, and stops when the first one is finished. Here \texttt{Solar} disappears \textbf{without a message}.
+\item If both sides must have the same length, write \texttt{strict=True}. Then the difference is an error.
+\item Whenever you write a class with \texttt{\_\_iter\_\_}, all of this works with it at once.
+\end{itemize}
+\end{columns}
+\end{frame}

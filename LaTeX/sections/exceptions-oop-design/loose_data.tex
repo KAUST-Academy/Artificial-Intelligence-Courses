@@ -1,0 +1,126 @@
+\section{From Loose Data to Objects}
+
+\begin{frame}{A New Task: Power Plants}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrlr@{}}
+\toprule
+Name & MW & Fuel & Year\\
+\midrule
+GHAZLAN & 4256 & Gas & 2003\\
+SHAIBA (SEC) & 6794 & Oil & 2013\\
+Layla & 10 & Solar & \\
+Al Khafji & 20 & Solar & \\
+\bottomrule
+\end{tabular}}
+\src{Four of the 90 Saudi Arabian plants in the Global Power Plant Database, World Resources Institute, version 1.3.0, CC BY 4.0. MW: megawatts of capacity. Two years are not recorded.}
+\column{0.46\textwidth}
+\textbf{The program should}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item read the plants of a country from a CSV file,
+\item give the total capacity, and the share of each fuel,
+\item list the plants that are older than 20 years,
+\item print a short report.
+\end{itemize}
+\vspace{0.5em}
+\textbf{It should also survive changes}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A new field is added, such as the owner.
+\item The data arrive as JSON instead of CSV.
+\item A plant is closed and must be removed.
+\end{itemize}
+\end{columns}
+\vspace{0.5em}
+\takeaway{Almost any design can answer the first list. The second list shows the quality of a design.}
+\end{frame}
+
+\begin{frame}[fragile]{First Attempt: Parallel Dictionaries}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+capacity = {"GHAZLAN": 4256.0, "Layla": 10.0}
+fuel = {"GHAZLAN": "Gas", "Layla": "Solar"}
+year = {"GHAZLAN": 2003, "Layla": None}
+
+def close_plant(name):
+    del capacity[name]
+    del fuel[name]
+
+close_plant("GHAZLAN")
+print(len(capacity), len(fuel), len(year))
+# 1 1 2
+for name in year:
+    print(name, fuel[name])
+# KeyError: 'GHAZLAN'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item One dictionary for each field, all with the same keys. For a short script this looks natural.
+\item One plant is now spread over three places. Nothing in the program says that they belong together.
+\item \texttt{close\_plant} forgot the dictionary \texttt{year}. The error appears later, in a loop that is correct.
+\item Every new field means a new dictionary, and a change in every function that adds or removes a plant.
+\item The rule ``the keys are always equal'' exists only in the head of the author.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Second Attempt: One Record per Plant}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+plants = [
+    {"name": "GHAZLAN", "capacity_mw": 4256.0,
+     "fuel": "Gas", "year": 2003},
+    {"name": "Layla", "capacity_mw": 10.0,
+     "fuel": "Solar", "year": None}]
+
+def age(plant, now):
+    return now - plant["year"]
+
+print(age(plants[0], 2026))   # 23
+
+plants[1]["capacity_mv"] = -5
+print(len(plants[1]))         # 5
+print(age(plants[1], 2026))
+# TypeError: unsupported operand type(s)
+# for -: 'int' and 'NoneType'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Much better: the fields of a plant stay together, and a plant is removed in one step.
+\item The spelling mistake \texttt{capacity\_mv} creates a fifth field. The negative capacity is accepted as well.
+\item The function \texttt{age} works only for such dictionaries. Nothing connects the two.
+\item Where is it written that \texttt{year} can be \texttt{None}? Every function that uses it has to know this.
+\item The dictionary groups the \textbf{data}. We also want to group the \textbf{rules} and the \textbf{operations}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{From a Tangle to One Kind of Object}
+\centering
+\begin{tikzpicture}[
+  d/.style={draw=black!60, fill=KAUSTcyan!10, thick, font=\ttfamily\scriptsize, minimum width=1.7cm, minimum height=0.55cm},
+  f/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=6pt, font=\ttfamily\scriptsize, minimum width=1.7cm, minimum height=0.55cm}]
+\node[note, font=\small\bfseries] at (1.6,1.25) {Parallel dictionaries};
+\foreach \n/\y in {capacity/0.5,fuel/-0.5,year/-1.5} {\node[d] (\n) at (0,\y) {\n};}
+\foreach \n/\y/\t in {a/0.5/add,c/-0.5/close,s/-1.5/fuel\_share} {\node[f] (\n) at (3.3,\y) {\t};}
+\foreach \p/\q in {a/capacity,a/fuel,a/year,c/capacity,c/fuel,s/capacity,s/fuel} {\draw[ref, black!60] (\p.west) -- (\q.east);}
+\draw[newref, densely dashed] (c.west) -- (year.east);
+\node[note, font=\small\bfseries] at (9.0,1.25) {One class};
+\draw[KAUSTblue, thick, fill=KAUSTblue!5] (7.1,-1.9) rectangle (10.9,0.9);
+\draw[KAUSTblue, thick] (7.1,0.35) -- (10.9,0.35); \draw[KAUSTblue, thick] (7.1,-0.95) -- (10.9,-0.95);
+\node[font=\ttfamily\small\bfseries] at (9.0,0.62) {PowerPlant};
+\node[font=\ttfamily\scriptsize, align=left, anchor=west] at (7.3,-0.3) {name\\capacity\_mw\\fuel\\year};
+\node[font=\ttfamily\scriptsize, align=left, anchor=west] at (7.3,-1.42) {age(now)\\runs\_on(fuel)};
+\node[note, anchor=west] at (9.5,-0.3) {attributes}; \node[note, anchor=west] at (9.5,-1.42) {methods};
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item On the left, each function must know each dictionary. The dashed red arrow is the one that was forgotten.
+\item On the right, the fields and the operations of a plant stand in \textbf{one} place. A new field changes one class.
+\item To \textbf{encapsulate} means to put data together with the operations that keep them correct.
+\end{itemize}
+\end{frame}

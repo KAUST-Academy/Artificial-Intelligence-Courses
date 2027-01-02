@@ -1,0 +1,279 @@
+\section{Grouping}
+
+\begin{frame}{Split, Apply, Combine}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!50, text height=1.5ex, text depth=0.4ex, minimum height=0.48cm, font=\ttfamily\small, minimum width=1.25cm}]
+\foreach \y/\a/\b/\c in {0/Gas/40/KAUSTblue!20,-0.48/Solar/10/KAUSTcyan!30,-0.96/Gas/60/KAUSTblue!20,-1.44/Oil/90/KAred!15,-1.92/Solar/30/KAUSTcyan!30} {\node[ce, fill=\c] at (0,\y) {\a}; \node[ce, fill=\c] at (1.25,\y) {\b};}
+\foreach \y/\a/\b/\c in {0.5/Gas/40/KAUSTblue!20,0.02/Gas/60/KAUSTblue!20,-0.76/Solar/10/KAUSTcyan!30,-1.24/Solar/30/KAUSTcyan!30,-2.02/Oil/90/KAred!15} {\node[ce, fill=\c] at (4.3,\y) {\a}; \node[ce, fill=\c] at (5.55,\y) {\b};}
+\foreach \y/\t in {0.26/100,-1.0/40,-2.02/90} {\node[draw, rounded corners=3pt, font=\small] (s\t) at (8.0,\y) {sum}; \draw[ref] (6.25,\y) -- (s\t.west);}
+\foreach \y/\a/\b/\c/\s in {-0.4/Gas/100/KAUSTblue!20/100,-0.88/Oil/90/KAred!15/90,-1.36/Solar/40/KAUSTcyan!30/40} {\node[ce, fill=\c] (r\s) at (10.3,\y) {\a}; \node[ce, fill=\c] at (11.55,\y) {\b}; \draw[ref] (s\s.east) -- (r\s.west);}
+\draw[ref] (1.95,-0.96) -- (3.6,0.26); \draw[ref] (1.95,-0.96) -- (3.6,-1.0); \draw[ref] (1.95,-0.96) -- (3.6,-2.02);
+\node[note] at (2.75,0.9) {split}; \node[note] at (8.0,0.9) {apply}; \node[note] at (10.9,0.9) {combine};
+\end{tikzpicture}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.3em}
+\item \textbf{Split} the rows by the values of a column. \textbf{Apply} a reduction to each part. \textbf{Combine} the results into a new table.
+\item The keys become the index of the result, in sorted order. One row now means \textbf{one group}, and not one plant.
+\item The question behind it contains the word ``each'': the capacity of each fuel, the largest plant of each country.
+\item The parts of a sum add up to the total. This is the check that we will use.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Grouping a Small Table}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame({
+    "fuel": ["Gas", "Solar", "Gas", "Oil",
+             "Solar"],
+    "mw": [40, 10, 60, 90, 30]})
+print(plants.groupby("fuel")["mw"].sum())
+# fuel
+# Gas      100
+# Oil       90
+# Solar     40
+# Name: mw, dtype: int64
+
+for fuel, part in plants.groupby("fuel"):
+    print(fuel, part["mw"].tolist())
+# Gas [40, 60]
+# Oil [90]
+# Solar [10, 30]
+print(plants.groupby("fuel", as_index=False)
+      ["mw"].max())
+#     fuel  mw
+# 0    Gas  60
+# 1    Oil  90
+# 2  Solar  30
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Read it aloud: group by fuel, take the column \texttt{mw}, sum.
+\item \texttt{groupby} alone computes nothing. It only remembers the plan.
+\item A loop over the groups shows what the parts look like. This is a good way to understand, and a slow way to compute.
+\item The rows do \textbf{not} need to be sorted first. This is different from \texttt{itertools.groupby}.
+\item \texttt{as\_index=False} keeps the key as an ordinary column. This is practical for a following join.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Capacity of Each Region}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+countries = pd.read_csv("countries.csv",
+    keep_default_na=False, na_values=[""])
+joined = plants.merge(countries[["iso3", "region"]],
+    how="left", left_on="country", right_on="iso3",
+    validate="many_to_one")
+joined = joined.fillna({"region": "unmatched"})
+report = joined.groupby("region").agg(
+    plants=("name", "count"),
+    countries=("country", "nunique"),
+    gw=("capacity_mw", lambda s: s.sum() / 1000),
+    median=("capacity_mw", "median"))
+print(report.round(1).to_string())
+#            plants  countries      gw  median
+# region
+# Africa        631         49   160.5    65.0
+# Americas    14654         27  1702.5    10.0
+# Asia         8327         46  2711.3    49.0
+# Europe      10764         39  1057.9    10.0
+# Oceania       556          4    73.3    40.6
+# Polar           2          1     0.0     3.8
+# unmatched       2          1     1.5   739.0
+\end{lstlisting}
+\column{0.41\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This is the answer to our question.
+\item \texttt{agg} makes several columns at once: \texttt{new\_name=(column, function)}. The names of the result are chosen by you.
+\item A function can be a word such as \texttt{"median"}, or your own function.
+\item The median tells another story than the sum: typical plants in the Americas and in Europe are small.
+\item Polar holds 7.6~MW (0.008~GW), rounding to 0.0 here; the two unmatched plants keep their own line.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Does It Add Up}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import math
+
+total = plants["capacity_mw"].sum() / 1000
+print(round(total, 1))                 # 5707.0
+print(round(report["gw"].sum(), 1))    # 5707.0
+if not math.isclose(total, report["gw"].sum()):
+    raise ValueError("capacity was lost")
+if report["plants"].sum() != len(plants):
+    raise ValueError("plants were lost")
+
+lost = plants.merge(
+    countries[["iso3", "region"]],
+    left_on="country", right_on="iso3")
+gw = lost.groupby("region")["capacity_mw"].sum()
+print(round(gw.sum() / 1000, 1))       # 5705.5
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The sum over all groups must be the sum over all plants. This is called \textbf{reconciling}.
+\item The capacities are floats, so we compare with a tolerance. The counts are integers, and must be equal.
+\item The last part uses the inner join. Its total is smaller by 1.5 GW. Only the comparison shows it.
+\item Round only at the \textbf{end}. The sum of rounded numbers may differ from the rounded sum, and then nobody knows whether something was lost.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Gaps in the Key}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame({
+    "region": ["Asia", None, "Asia", "Europe"],
+    "mw": [10.0, 800.0, None, 50.0]})
+
+print(plants["mw"].sum())                 # 860.0
+by = plants.groupby("region")["mw"].sum()
+print(by.sum())                           # 60.0
+
+by = plants.groupby("region", dropna=False)
+print(by["mw"].sum())
+# region
+# Asia       10.0
+# Europe     50.0
+# NaN       800.0
+# Name: mw, dtype: float64
+print(by["mw"].count().tolist())     # [1, 1, 1]
+print(by.size().tolist())            # [2, 1, 1]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{groupby} \textbf{drops the rows without a key.} Here 800 of 860 MW disappear, without a message.
+\item \texttt{dropna=False} gives the missing key a group of its own.
+\item \texttt{count} counts the present values of a column. \texttt{size} counts the rows. In Asia, one value is missing, so the two differ.
+\item After a left join, the missing partners are exactly such gaps. A good join can still be ruined by the next line.
+\item The reconciliation from before finds this fault, too.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Keys at Once}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+gulf = plants[plants["country"].isin(
+    ["SAU", "ARE", "OMN"])]
+gw = (gulf.groupby(["country", "primary_fuel"])
+      ["capacity_mw"].sum() / 1000).round(2)
+print(gw)
+# country  primary_fuel
+# ARE      Gas             29.49
+#          Solar            0.84
+# OMN      Gas              4.87
+#          Solar            1.14
+# SAU      Gas             34.50
+#          Oil             49.70
+#          Solar            0.14
+# Name: capacity_mw, dtype: float64
+print(gw.loc["SAU", "Solar"])      # 0.14
+print(gw.loc["OMN"].tolist())      # [4.87, 1.14]
+print(gw.reset_index().columns.tolist())
+# ['country', 'primary_fuel', 'capacity_mw']
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item With a list of keys, each \textbf{combination that occurs} is a group.
+\item The result has an index with two levels, a \texttt{MultiIndex}. A pair of labels finds one value, and the first label alone finds a whole part.
+\item Combinations that do not occur are missing in the table. They are not zero.
+\item \texttt{reset\_index} turns both levels into ordinary columns. Use it when the index becomes a burden.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Results in the Original Shape}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+plants = pd.DataFrame({
+    "name": ["A", "B", "C", "D", "E"],
+    "country": ["SAU", "SAU", "SAU", "OMN", "OMN"],
+    "mw": [100.0, 300.0, np.nan, 50.0, 150.0]})
+
+group = plants.groupby("country")["mw"]
+total = group.transform("sum")
+plants["share"] = plants["mw"] / total
+plants["filled"] = plants["mw"].fillna(
+    group.transform("median"))
+print(plants)
+#   name country     mw  share  filled
+# 0    A     SAU  100.0   0.25   100.0
+# 1    B     SAU  300.0   0.75   300.0
+# 2    C     SAU    NaN    NaN   200.0
+# 3    D     OMN   50.0   0.25    50.0
+# 4    E     OMN  150.0   0.75   150.0
+top = plants.loc[group.idxmax(), ["country", "name"]]
+print(top.to_string(index=False))
+# country name
+#     OMN    E
+#     SAU    B
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{agg} gives one row for each group. \texttt{transform} gives one value for \textbf{each original row}, so it can become a column.
+\item The share of a plant in its country needs both: the value of the plant, and the sum of the group.
+\item Filling a gap with the median of the \textbf{group} is better than with the median of everything. It is still an invention.
+\item \texttt{idxmax} returns the label of the largest row of each group. With \texttt{loc}, we get the whole row.
+\item \textbf{The rule:} a smaller table: \texttt{agg}. A new column: \texttt{transform}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Your Own Function for Each Group}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+
+def top_share(mw, n=3):
+    """Share of the n largest plants."""
+    return mw.nlargest(n).sum() / mw.sum()
+
+by = plants.groupby("country")["capacity_mw"]
+table = by.agg(plants="count", top3=top_share)
+large = table[table["plants"] >= 50]
+print(large.sort_values("top3", ascending=False)
+      .head(4).round(2))
+#          plants  top3
+# country
+# BEL          69  0.46
+# ISR          59  0.43
+# URY          73  0.37
+# SWE         168  0.37
+print(len(table), len(large))      # 167 47
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The function receives the values of one group as a Series, and returns one number. It is a pure function, and it can be tested alone.
+\item It is called once for each of the 167 countries. This is fine. Once for each of a million rows would not be.
+\item \textbf{Small groups mislead.} In a country with three plants, the share is always 1. So we ask for at least 50, and say so.
+\item For sums, means and medians, use the built-in words. They run in compiled code.
+\end{itemize}
+\end{columns}
+\end{frame}

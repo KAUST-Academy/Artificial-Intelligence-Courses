@@ -1,0 +1,194 @@
+\section{Everything Is an Object}
+
+\begin{frame}{Identity, Type and Value}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+\centering
+\vspace{0.3em}
+\begin{tikzpicture}
+\draw[thick, draw=black!70, fill=white] (0,0) rectangle (4.6,2.4);
+\draw[black!40] (0,0.8) -- (4.6,0.8); \draw[black!40] (0,1.6) -- (4.6,1.6);
+\node[note, anchor=west] at (0.1,2.0) {identity};
+\node[note, anchor=west] at (0.1,1.2) {type};
+\node[note, anchor=west] at (0.1,0.4) {value};
+\node[font=\ttfamily\small, anchor=east] at (4.5,2.0) {object no. 71};
+\node[font=\ttfamily\small, anchor=east] at (4.5,1.2) {int};
+\node[font=\ttfamily\small, anchor=east] at (4.5,0.4) {1000};
+\node[nm] (a) at (2.3,-1.1) {capacity};
+\draw[ref] (a) -- (2.3,0);
+\end{tikzpicture}
+\src{One object and one name that refers to it. The number 71 stands for the long number that \texttt{id} returns.}
+\column{0.54\textwidth}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item An \textbf{object} is a piece of data in memory. Python reaches every value through an object.
+\item \textbf{Identity.} It tells this object apart from all others that exist at the same time. It never changes. \texttt{id(x)} returns it as an integer.
+\item \textbf{Type.} It determines what the object can do. \texttt{type(x)} returns it.
+\item \textbf{Value.} The content, here the number one thousand.
+\item The name is outside the box. The object does not know which names refer to it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Asking an Object About Itself}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+print(type(50))      # <class 'int'>
+print(type(0.25))    # <class 'float'>
+print(type("SAU"))   # <class 'str'>
+print(type(50 > 3))  # <class 'bool'>
+print(type(None))    # <class 'NoneType'>
+
+x = 1000
+same = id(x) == id(x)
+print(same)          # True
+print(isinstance(x, int))   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{type} answers for any object. The word \texttt{class} in the output is another word for type.
+\item \texttt{None} is an object too. It stands for ``no value''.
+\item The number that \texttt{id} returns differs from run to run. Only the comparison of two identities is of interest.
+\item Two objects that exist at the same time never share an identity. After an object is gone, its number may be used again.
+\item \texttt{isinstance(x, int)} is the usual way to test for a type inside a program.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Type Decides What Is Possible}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+print(50 * 2)        # 100
+print("50" * 2)      # 5050
+print("50" + "2")    # 502
+print(50 / 2)        # 25.0
+
+print("50" + 2)
+# TypeError: can only concatenate str
+# (not "int") to str
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Expression & With \texttt{int} & With \texttt{str}\\
+\midrule
+\texttt{x * 2} & multiply & repeat\\
+\texttt{x + y} & add & join\\
+\texttt{x < y} & by size & alphabetical\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item The symbol \texttt{*} has no fixed meaning. The type of the objects decides what it does.
+\item Data read from a file or from the keyboard arrive as \texttt{str}. \texttt{"50" * 2} then gives \texttt{"5050"} without any warning.
+\item \texttt{"50" + 2} stops with a \texttt{TypeError}. This is the better outcome, because the mistake is visible.
+\item \texttt{"100" < "50"} is \texttt{True}: text is compared character by character, and \texttt{"1"} comes before \texttt{"5"}.
+\item Convert once, where the data enter the program: \texttt{int("50")}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Objects Carry Their Operations}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+code = "sau"
+print(code.upper())         # SAU
+print(code.count("a"))      # 1
+
+energy = 109500.0
+print(energy.is_integer())  # True
+
+n = 1000
+print(n.bit_length())       # 10
+\end{lstlisting}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item \texttt{object.name} reads an \textbf{attribute}: a name that belongs to an object.
+\item An attribute that can be called is a \textbf{method}.
+\end{itemize}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{code.upper()} asks the string to produce its upper-case form. The string is the object that is asked, so it stands before the dot.
+\item Each type has its own methods. \texttt{n.upper()} fails, because an \texttt{int} has no method \texttt{upper}.
+\item Numbers are ordinary objects with methods. One thousand needs 10 binary digits, since $2^9 = 512 \leq 1000 < 1024 = 2^{10}$.
+\item \texttt{dir(code)} returns the names of all attributes of an object.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Operators Are Method Calls}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+a = 50
+print(a + 3)            # 53
+print(a.__add__(3))     # 53
+
+code = "SAU"
+print(len(code))        # 3
+print(code.__len__())   # 3
+print("A" in code)      # True
+print(code.__contains__("A"))  # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item Python translates \texttt{a + 3} into a call of a method of \texttt{a}. Its name is \texttt{\_\_add\_\_}.
+\item \texttt{len(code)} asks the object through \texttt{\_\_len\_\_}.
+\item Names with two underscores on each side are \textbf{special methods}. Python calls them on behalf of the operators and the built-in functions.
+\item In programs we write \texttt{a + 3} and \texttt{len(code)}. The long form only shows the mechanism.
+\item The set of these methods is the \textbf{data model} of Python. A new type that provides them works with the same operators.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Functions, Modules and Types Are Objects Too}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import math
+
+def to_kw(mw):
+    return mw * 1000
+
+print(type(to_kw))   # <class 'function'>
+print(type(math))    # <class 'module'>
+print(type(int))     # <class 'type'>
+print(to_kw.__name__)   # to_kw
+print(math.__name__)    # math
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A function has an identity, a type and attributes. It can be stored under a name, passed to a function and returned from one.
+\item \texttt{import math} creates a module object and binds the name \texttt{math} to it. \texttt{math.sqrt} reads an attribute of this object.
+\item \texttt{int} is an object as well: a type, which makes new objects when it is called, as in \texttt{int("50")}.
+\item Keywords and operators, such as \texttt{if}, \texttt{def} and \texttt{=}, are part of the language. They are not objects.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Imperative Code Runs Inside the Object Model}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{4.1cm}L{8.6cm}@{}}
+\toprule
+Line of an imperative program & What Python does with objects\\
+\midrule
+\texttt{total = 0} & bind the name \texttt{total} to the \texttt{int} object 0\\
+\texttt{total = total + energy} & ask the object behind \texttt{total} to add, receive a \textbf{new} object, bind \texttt{total} to it\\
+\texttt{range(3)} & call the type \texttt{range}, which makes a \texttt{range} object\\
+\texttt{for year in range(3):} & ask this object for its numbers, one at a time\\
+\texttt{print(total)} & call the function object behind \texttt{print}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item Every imperative program in Python therefore uses objects, even if it contains no \texttt{class}.
+\item In this sense, imperative programming in Python is a \textbf{subset} of object-oriented programming. We use ready-made types, and leave out the step of defining our own.
+\end{itemize}
+\end{frame}

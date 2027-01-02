@@ -1,0 +1,204 @@
+\section{Selecting Rows and Columns}
+
+\begin{frame}[fragile]{Labels with loc, Positions with iloc}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame(
+    {"fuel": ["Solar", "Gas", "Oil"],
+     "mw": [10.0, 43.0, 120.0]},
+    index=["Layla", "Duba", "Shaiba"])
+
+print(plants.loc["Duba", "mw"])        # 43.0
+print(plants.iloc[1, 1])               # 43.0
+print(plants.loc["Layla":"Duba", "mw"].tolist())
+# [10.0, 43.0]
+print(plants.iloc[0:1, 1].tolist())    # [10.0]
+print(plants.loc["Duba"].to_dict())
+# {'fuel': 'Gas', 'mw': 43.0}
+plants.loc["Yanbu"]
+# KeyError: 'Yanbu'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{loc[rows, columns]} uses \textbf{labels}. \texttt{iloc[rows, columns]} uses \textbf{positions}.
+\item \textbf{A slice with labels includes the end.} A slice with positions does not. Nobody knows which label comes ``one after Duba'', so the end must be named.
+\item A single row becomes a Series. Its labels are the names of the columns.
+\item An unknown label raises a \texttt{KeyError}. This is better than a wrong row.
+\item Plain brackets guess what you mean: a column for a name, rows for a slice or a mask. For everything else, use \texttt{loc}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When the Labels Are Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame(
+    {"name": ["Layla", "Duba", "Shaiba"],
+     "mw": [43.0, 10.0, 120.0]})
+ranked = plants.sort_values("mw", ascending=False)
+print(ranked)
+#      name     mw
+# 2  Shaiba  120.0
+# 0   Layla   43.0
+# 1    Duba   10.0
+print(ranked.loc[0, "name"])      # Layla
+print(ranked.iloc[0]["name"])     # Shaiba
+
+ranked = ranked.reset_index(drop=True)
+print(ranked.loc[0, "name"])      # Shaiba
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Sorting moves the rows, and each row \textbf{keeps its label}. So the label 0 is not the first row any more.
+\item The same happens after a selection: the remaining labels have gaps.
+\item This is useful, because the label still leads back to the original row. It is a trap if you think of positions.
+\item \texttt{reset\_index(drop=True)} gives new labels from 0. Without \texttt{drop}, the old labels become a column.
+\item \textbf{Say what you mean:} \texttt{loc} for the identity of a row, and \texttt{iloc} for its place.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Selecting by Conditions}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+home = plants["country"] == "SAU"
+large = plants["capacity_mw"] >= 4000
+few = ["name", "primary_fuel", "capacity_mw"]
+print(plants.loc[home & large, few]
+      .to_string(index=False, max_colwidth=26))
+#                       name primary_fuel  capacity_mw
+#                    GHAZLAN          Gas       4256.0
+# Hajr for Electricity Pr...          Gas       4098.0
+#                     RABIGH          Oil       4348.3
+#               SHAIBA (SEC)          Oil       6794.0
+gulf = plants["country"].isin(["ARE", "QAT", "KWT"])
+print(gulf.sum())                            # 51
+print(plants["capacity_mw"].between(
+    100, 200).sum())                         # 2522
+print(plants.query(
+    "country == 'SAU' and primary_fuel == 'Solar'"
+    )["capacity_mw"].sum().round(1))         # 137.0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{loc} accepts a mask for the rows and a list for the columns, in one step.
+\item Masks are combined with \texttt{\&}, \texttt{|} and \texttt{\~{}}, as in NumPy. Named masks make the condition readable.
+\item \texttt{isin} tests for several values, and \texttt{between} includes both ends.
+\item \texttt{query} accepts the condition as text. It is short, but a spelling mistake is found only when it runs.
+\item A mask is a Series with an index. So it is aligned with the table as well.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Assignment That Is Lost}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.DataFrame(
+    {"fuel": ["Solar", "gas", "Oil"],
+     "mw": [10.0, 43.0, 120.0]})
+wrong = plants["fuel"] == "gas"
+
+plants[wrong]["fuel"] = "Gas"
+print(plants["fuel"].tolist())
+# ['Solar', 'gas', 'Oil']
+
+plants.loc[wrong, "fuel"] = "Gas"
+print(plants["fuel"].tolist())
+# ['Solar', 'Gas', 'Oil']
+
+small = plants[plants["mw"] < 100].copy()
+small["mw"] = 0.0
+print(plants["mw"].tolist())
+# [10.0, 43.0, 120.0]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{plants[wrong]} makes a \textbf{copy}. The second pair of brackets writes into the copy, and then the copy is gone.
+\item This is a \textbf{chained assignment}. pandas 2 gives a \texttt{SettingWithCopyWarning}. Never ignore it.
+\item \textbf{The cure:} one call of \texttt{loc} with the rows \textbf{and} the column.
+\item If you want an independent part of a table, say so with \texttt{copy()}.
+\item From version 3, a selection always behaves like a copy. Then a chained assignment never works, and the form with \texttt{loc} still does.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Sorting, Ranking and Counting}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+few = ["country", "name", "capacity_mw"]
+print(plants.nlargest(3, "capacity_mw")[few]
+      .to_string(index=False))
+# country             name  capacity_mw
+#     CHN Three Gorges Dam      22500.0
+#     CHN     Baihetan Dam      13050.0
+#     CHN          Xiluodu      12600.0
+counts = plants["primary_fuel"].value_counts()
+print(counts.head(3).to_dict())
+# {'Solar': 10665, 'Hydro': 7156, 'Wind': 5344}
+print(plants["primary_fuel"].nunique())      # 15
+ordered = plants.sort_values(
+    ["country", "capacity_mw"],
+    ascending=[True, False])
+print(ordered.iloc[0]["name"][:10])    # Naghlu Dam
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{nlargest} finds the top rows without sorting the whole table.
+\item \texttt{value\_counts} counts each value, and starts with the most frequent one. It \textbf{leaves out} missing values. With \texttt{dropna=False}, they are shown.
+\item \texttt{nunique} says how many different values exist.
+\item \texttt{sort\_values} accepts several columns, each with its own direction. First by country, and within a country from large to small.
+\item All of them return new objects. The table stays in its order.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Text in Columns}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+fuel = pd.Series([" Solar", "solar", "GAS ",
+                  None, "Gas/Oil"])
+clean = fuel.str.strip().str.capitalize()
+print(clean.tolist())
+# ['Solar', 'Solar', 'Gas', None, 'Gas/oil']
+print(clean.value_counts(dropna=False).to_dict())
+# {'Solar': 2, 'Gas': 1, None: 1, 'Gas/oil': 1}
+print(fuel.str.contains("gas", case=False,
+                        na=False).tolist())
+# [False, False, True, False, True]
+parts = fuel.str.split("/", expand=True)
+print(parts.shape)            # (5, 2)
+print(fuel.str.len().tolist())
+# [6.0, 5.0, 4.0, nan, 7.0]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{.str} gives the methods of text for a whole column. A missing value stays missing, and causes no error.
+\item Before cleaning, \texttt{" Solar"} and \texttt{"solar"} would be two groups. Joins and groups need \textbf{equal} text.
+\item \texttt{contains} returns \texttt{NaN} for a missing text. With \texttt{na=False}, the result is a proper mask.
+\item The pattern is a regular expression. For a dot or a bracket, use \texttt{regex=False}.
+\item Look at \texttt{value\_counts} before and after the cleaning. Then you see what was merged.
+\end{itemize}
+\end{columns}
+\end{frame}

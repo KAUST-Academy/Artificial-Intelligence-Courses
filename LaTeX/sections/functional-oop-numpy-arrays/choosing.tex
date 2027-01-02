@@ -1,0 +1,248 @@
+\section{Choosing and Combining}
+
+\begin{frame}{A Decision Matrix}
+\centering
+\begin{tikzpicture}[
+  qd/.style={thick, rounded corners=5pt, minimum width=5.0cm, minimum height=1.75cm, align=center, font=\small}]
+\node[qd, draw=KAUSTcyan, fill=KAUSTcyan!10] at (0,0) {\textbf{pure function}\\ unit conversion, distance,\\ filter, metric};
+\node[qd, draw=KAUSTblue, fill=KAUSTblue!10] at (5.4,0) {\textbf{frozen dataclass + functions}\\ plant record, settings,\\ coordinates};
+\node[qd, draw=darkorange, fill=darkorange!12] at (0,-2.05) {\textbf{generator or closure}\\ running total, reader,\\ configured rule};
+\node[qd, draw=KAred, fill=KAred!10] at (5.4,-2.05) {\textbf{class with methods}\\ battery, connection,\\ trained model};
+\node[font=\small\bfseries] at (0,1.2) {no rule to protect}; \node[font=\small\bfseries] at (5.4,1.2) {rule to protect};
+\node[font=\small\bfseries, rotate=90] at (-3.0,0) {no state}; \node[font=\small\bfseries, rotate=90] at (-3.0,-2.05) {state};
+\end{tikzpicture}
+\vspace{0.1em}
+\begin{itemize}\small\setlength\itemsep{0.25em}
+\item \textbf{First question:} does something change over time, and must the program remember it?
+\item \textbf{Second question:} is there a rule that must hold for the data at every moment?
+\item Start at the top left, and move only if the problem requires it. A function can become a class later. The way back is harder.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{A Functional Core in an Object Shell}
+\centering
+\begin{tikzpicture}[
+  co/.style={draw=KAUSTcyan, fill=KAUSTcyan!14, thick, rounded corners=3pt, font=\small, minimum width=2.5cm, minimum height=0.6cm}]
+\draw[draw=KAred, fill=KAred!5, line width=1.4pt, rounded corners=8pt] (-4.0,-1.5) rectangle (4.0,1.75);
+\node[font=\small\bfseries, text=KAred] at (0,1.4) {shell: objects with state};
+\draw[draw=KAUSTcyan, fill=white, line width=1.2pt, rounded corners=6pt] (-3.3,-1.2) rectangle (3.3,1.05);
+\node[font=\small\bfseries, text=KAUSTblue] at (0,0.75) {core: pure functions};
+\node[co] at (-1.5,0.1) {check a row}; \node[co] at (1.5,0.1) {compute a total}; \node[co] at (-1.5,-0.7) {choose plants}; \node[co] at (1.5,-0.7) {make the text};
+\node[nm, draw=black!60, fill=black!5, minimum width=1.9cm] (f) at (-5.9,0.1) {files}; \node[nm, draw=black!60, fill=black!5, minimum width=1.9cm] (u) at (5.9,0.1) {screen};
+\draw[ref, thick] (f) -- (-4.0,0.1); \draw[ref, thick] (4.0,0.1) -- (u);
+\end{tikzpicture}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.3em}
+\item The \textbf{shell} reads, remembers and writes. It is thin, and it contains few decisions.
+\item The \textbf{core} decides and computes. It gets values and returns values. So it can be tested without files, and without preparing objects.
+\item The dependency goes in one direction: the shell calls the core. A core function never asks an object of the shell.
+\item Most programs need both. The design question is where the border lies.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Core and Shell in Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def choose(mw_by_name, demand):
+    """Core: the fewest plants that cover demand."""
+    chosen, total = [], 0.0
+    for name in sorted(mw_by_name, reverse=True,
+                       key=mw_by_name.get):
+        if total >= demand:
+            break
+        chosen.append(name)
+        total = total + mw_by_name[name]
+    return chosen, total
+class ControlRoom:
+    """Shell: knows the plants and the history."""
+    def __init__(self, mw_by_name):
+        self._mw = dict(mw_by_name)
+        self.history = []
+
+    def request(self, demand):
+        chosen, total = choose(self._mw, demand)
+        self.history.append((demand, chosen))
+        return chosen
+
+room = ControlRoom({"A": 100, "B": 300, "C": 50})
+print(room.request(350))   # ['B', 'A']
+print(room.history)        # [(350, ['B', 'A'])]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{choose} contains the whole difficulty: the order, the sum, and the moment to stop. It is a pure function, and one line is enough to test it.
+\item \texttt{ControlRoom} contains the memory: the plants and the history.
+\item If a better strategy is found, only the core changes. If the history moves to a file, only the shell changes.
+\item The strategy could also be an argument: \texttt{ControlRoom(plants, choose)}. Then a function does the work of a small class family.
+\item If all plants together are not enough, the function returns all of them, and the total shows it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How AI Libraries Combine the Styles}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.1cm}L{4.9cm}L{4.9cm}@{}}
+\toprule
+Library & Objects hold & Functions compute\\
+\midrule
+scikit-learn & an estimator with its learned parameters & metrics, such as \texttt{accuracy\_score}\\
+PyTorch & a \texttt{Module} with its weights, an optimiser & \texttt{torch.nn.functional}, such as \texttt{relu}\\
+NumPy & an array: buffer, type and shape & \texttt{np.sin}, \texttt{np.add}, \texttt{np.sum}\\
+pandas & a table with its labels & your function, passed to \texttt{apply} or \texttt{agg}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A trained model is a good reason for an object. It has a state, the weights, and a rule: predict only after fitting.
+\item A metric is a good reason for a function. It compares two arrays, and it remembers nothing.
+\item The preparation of data is mostly written as functions in a row. The result then goes into an object that learns.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{When a Class Family Becomes a Function}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{A class for each rule}
+\begin{lstlisting}[style=py]
+class Price:
+    def of(self, mwh):
+        raise NotImplementedError
+
+class FlatPrice(Price):
+    def of(self, mwh):
+        return 50.0 * mwh
+
+class NightPrice(Price):
+    def of(self, mwh):
+        return 30.0 * mwh
+
+def bill(readings, price):
+    return sum(price.of(mwh) for mwh in readings)
+
+print(bill([10, 20], NightPrice()))   # 900.0
+\end{lstlisting}
+\column{0.47\textwidth}
+\textbf{A function for each rule}
+\begin{lstlisting}[style=py]
+def flat(mwh):
+    return 50.0 * mwh
+
+def night(mwh):
+    return 30.0 * mwh
+
+def bill(readings, price):
+    return sum(price(mwh) for mwh in readings)
+
+print(bill([10, 20], night))   # 900.0
+\end{lstlisting}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The design pattern on the left is called \textbf{Strategy}. The objects have no state, and only one method.
+\item In Python, such an object is a function in disguise.
+\item The class pays when a rule has its own data and \textbf{several} methods, for example a price, a name and a check.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Small Object That Learns}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from statistics import fmean, pstdev
+
+def scale(values, mean, spread):
+    return [(v - mean) / spread for v in values]
+
+class Scaler:
+    """Remembers the mean and the spread."""
+    def fit(self, values):
+        self.mean_ = fmean(values)
+        self.spread_ = pstdev(values)
+        return self
+
+    def transform(self, values):
+        return scale(values, self.mean_,
+                     self.spread_)
+
+train, new = [10.0, 20.0, 30.0], [20.0, 50.0]
+scaler = Scaler().fit(train)
+print(scaler.mean_)   # 20.0
+print([round(v, 2) for v in scaler.transform(new)])
+# [0.0, 3.67]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This is the pattern of scikit-learn: \texttt{fit} learns a state, and \texttt{transform} uses it.
+\item The object is useful because the numbers come from the \textbf{training} data and are used for \textbf{new} data. Somebody must remember them in between.
+\item The calculation itself is the pure function \texttt{scale}.
+\item \texttt{fit} returns \texttt{self}, so the calls can be written in one line.
+\item \textbf{What is missing:} a clear error if \texttt{transform} is called before \texttt{fit}, and an answer for a spread of zero.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Testing the Two Styles}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{A pure function: one table of cases}
+\begin{lstlisting}[style=py]
+def load_factor(gwh, mw):
+    return gwh * 1000 / (mw * 8760)
+
+cases = [((8760, 1000), 1.0),
+         ((0, 10), 0.0),
+         ((4380, 1000), 0.5)]
+for arguments, expected in cases:
+    assert load_factor(*arguments) == expected
+print("passed")   # passed
+\end{lstlisting}
+\textbf{An object: a sequence of steps}
+\begin{lstlisting}[style=py]
+class Counter:
+    def __init__(self):
+        self.value = 0
+    def add(self, n):
+        self.value = self.value + n
+
+counter = Counter()
+counter.add(2)
+counter.add(3)
+assert counter.value == 5
+assert Counter().value == 0   # a new one is fresh
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item For a function, a test is a pair: input and expected output. More cases are more lines in the table.
+\item For an object, a test is a \textbf{story}: prepare, call, call again, inspect. The order belongs to the test.
+\item An object with five states and five methods needs many stories. So keep the state small.
+\item Test the rules of the class: try to break each of them, and check that the state is unchanged afterwards.
+\item The more logic lies in the core, the more tests are of the simple kind.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Questions That Decide}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{6.8cm}L{2.6cm}L{3.4cm}@{}}
+\toprule
+Question & Yes & No\\
+\midrule
+Must a value be remembered between two calls? & object & function\\
+Is there a rule that every change must respect? & class with methods & plain data\\
+Do several variants offer the same operations? & classes, protocol & one function\\
+Will there be many new operations on stable data? & functions & either\\
+Does only one step vary? & function argument & either\\
+Must old states stay available? & frozen values & changing object\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A good justification names the \textbf{property of the problem}, and not the taste of the programmer: ``The model must keep its weights between \texttt{fit} and \texttt{predict}, so it is an object.''
+\item The same question can be answered differently in two parts of one program.
+\end{itemize}
+\end{frame}

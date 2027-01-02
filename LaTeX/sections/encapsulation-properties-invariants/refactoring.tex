@@ -1,0 +1,98 @@
+\section{Guarding an Existing Class}
+
+\begin{frame}{Before and After}
+\centering
+\begin{tikzpicture}[
+  ub/.style={draw=KAUSTblue, thick, fill=white, align=left, font=\ttfamily\scriptsize, text width=4.3cm, inner sep=6pt},
+  bad/.style={ub, draw=KAred, fill=KAred!4}]
+\node[bad] (a) at (0,0) {\textbf{PowerPlant}, open\\[4pt] plant\_id\\ capacity\_mw\\ capacity\_gw\\ fuel\\ lat\\ lon};
+\node[ub] (b) at (7.4,0) {\textbf{PowerPlant}, guarded\\[4pt] plant\_id \hfill \textrm{\textit{read-only}}\\ capacity\_mw \hfill \textrm{\textit{checked}}\\ capacity\_gw \hfill \textrm{\textit{computed}}\\ fuel \hfill \textrm{\textit{checked}}\\ place \hfill \textrm{\textit{read-only}}\\ move\_to(lat, lon) \hfill \textrm{\textit{checked}}};
+\draw[ref, very thick] (a) -- node[note, above] {same public names} node[note, below] {where possible} (b);
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{enumerate}\small\setlength\itemsep{0.3em}
+\item \textbf{List} the rules in words. What must always be true?
+\item \textbf{Sort} the attributes: fixed, changeable with a check, computed, or free.
+\item \textbf{Write} a test for each rule, with a bad value. It fails at first.
+\item \textbf{Replace} one attribute at a time by a property, and run all tests.
+\item \textbf{Search} for places where internal collections go in or out.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile]{Or Forbid Every Change}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass, replace
+
+@dataclass(frozen=True)
+class Place:
+    lat: float
+    lon: float
+
+    def __post_init__(self):
+        if not (-90 <= self.lat <= 90
+                and -180 <= self.lon <= 180):
+            raise ValueError(f"bad place {self}")
+
+jeddah = Place(21.5, 39.2)
+moved = replace(jeddah, lon=39.3)
+print(moved)   # Place(lat=21.5, lon=39.3)
+replace(jeddah, lat=95)
+# ValueError: bad place Place(lat=95, lon=39.2)
+jeddah.lat = 0
+# FrozenInstanceError: cannot assign to field 'lat'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item What cannot change cannot become invalid. One check at the start is enough.
+\item \texttt{frozen=True} makes each assignment an error. \texttt{\_\_post\_init\_\_} runs after the generated constructor.
+\item \texttt{replace} builds a \textbf{new} object with some other values. It passes through the same check.
+\item Both coordinates are checked together. The problem of the half-finished move cannot arise.
+\item Good for small \textbf{values}: a place, a date, an amount of money. For a plant whose capacity changes over the years, properties fit better.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How Much Protection Is Enough}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{4.6cm}L{4.0cm}L{4.1cm}@{}}
+\toprule
+Situation & Solution & Reason\\
+\midrule
+any value is allowed & public attribute & no rule, no code\\
+value with a rule & property with a setter & check at every change\\
+value fixed from the start & property without a setter & no open door\\
+follows from other values & computed property & cannot contradict\\
+several values change together & one method & all or nothing\\
+small record, never changed & frozen data class & one check is enough\\
+internal collection & tuple or view, and \texttt{add} & no leak\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item A getter and a setter that only pass the value on are superfluous. They hide nothing and protect nothing.
+\item Protection in Python is directed against mistakes. It is not a defence against an attacker in the same program.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{4.9cm}L{4.0cm}L{4.0cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+constructor assigns to \texttt{\_capacity\_mw} & the first value is not checked & assign to the public name\\
+setter assigns to the public name & \texttt{RecursionError} & use the underscore name\\
+getter and setter with different names & the check never runs & same name for both\\
+\texttt{if value <= 0} as the only test & \texttt{nan} is accepted & test for what is allowed\\
+first value assigned before the second is checked & half-changed object & check all, then assign\\
+internal list returned & rules are bypassed & return a tuple\\
+error is printed in the setter & the caller learns nothing & raise an exception\\
+\bottomrule
+\end{tabular}}
+\end{frame}

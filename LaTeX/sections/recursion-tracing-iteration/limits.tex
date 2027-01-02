@@ -1,0 +1,147 @@
+\section{The Recursion Limit}
+
+\begin{frame}[fragile]{A Limit on the Depth}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import sys
+
+def depth(n):
+    """Return n by counting frames."""
+    if n == 0:
+        return 0
+    return 1 + depth(n - 1)
+
+print(sys.getrecursionlimit())   # 1000
+print(depth(500))                # 500
+try:
+    depth(5000)
+except RecursionError as error:
+    print("stopped:", error)
+# stopped: maximum recursion depth exceeded
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Python counts the nested calls. The standard limit is 1000. Other environments can set another value, and their own calls also count.
+\item The limit protects the program against endless recursion. It is a safety stop, and it does not measure the available memory.
+\item \texttt{RecursionError} is an ordinary exception. It can be caught, but the computation is lost.
+\item The \textbf{depth} matters, and not the number of calls. The naive \texttt{fib(30)} makes millions of calls and needs only 30 frames.
+\item \textbf{Long chains are critical:} a list with one call per item, or a tree that has degenerated into a line.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Raising the Limit}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import sys
+
+def depth(n):
+    if n == 0:
+        return 0
+    return 1 + depth(n - 1)
+
+old = sys.getrecursionlimit()
+sys.setrecursionlimit(6000)
+try:
+    print(depth(5000))   # 5000
+finally:
+    sys.setrecursionlimit(old)
+print(sys.getrecursionlimit() == old)   # True
+\end{lstlisting}
+\caveat{A very high limit can end the whole Python process without a traceback.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{setrecursionlimit} changes the number for the whole program, and not only for one function. Restore it in a \texttt{finally} block.
+\item This is acceptable if the depth is known and moderate, for example 5000.
+\item It is the wrong answer to an endless recursion. There, a higher limit only delays the error.
+\item It is also the wrong answer if the depth grows with the data. Tomorrow's file can be longer.
+\item The lasting solutions are a loop, a smaller depth as in \texttt{power}, or a stack of our own.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Tail Call Does Not Save Frames}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def factorial(n, product=1):
+    if n == 0:
+        return product
+    return factorial(n - 1, n * product)
+
+print(factorial(5))   # 120
+factorial(5000)
+# RecursionError: maximum recursion depth exceeded
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}rr@{}}
+\toprule
+\texttt{n} & \texttt{product}\\
+\midrule
+5 & 1\\
+4 & 5\\
+3 & 20\\
+2 & 60\\
+1 & 120\\
+0 & 120\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{tail call} is a call whose result is returned without further work. Here the multiplication happens \textbf{before} the call, in the argument.
+\item The waiting frames have nothing left to do. Some languages notice this and reuse one frame. This is called \textbf{tail-call elimination}.
+\item \textbf{Python does not do this.} Every call gets a frame, and the limit applies.
+\item The designers of Python decided so on purpose. A traceback should show all calls that led to an error.
+\item The form is still worth recognising, because it can be turned into a loop almost mechanically.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{From a Tail Call to a Loop}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{Tail-recursive}
+\begin{lstlisting}[style=py]
+def factorial(n, product=1):
+    if n == 0:
+        return product
+    return factorial(n - 1, n * product)
+\end{lstlisting}
+\textbf{The same as a loop}
+\begin{lstlisting}[style=py]
+def factorial(n):
+    product = 1
+    while n != 0:
+        n, product = n - 1, n * product
+    return product
+
+print(factorial(5))                    # 120
+print(factorial(5000) > 10 ** 16000)   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{2.9cm}L{3.1cm}@{}}
+\toprule
+Recursive version & Loop\\
+\midrule
+parameters & names that are rebound\\
+default of \texttt{product} & start value\\
+test of the base case & end of the \texttt{while}, negated\\
+arguments of the call & new values, all at once\\
+\texttt{return product} & after the loop\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Nothing waits in a tail call, so nothing has to be stored.
+\item If work remains \textbf{after} the recursive call, this recipe does not apply. Then the waiting information has to be kept somewhere.
+\end{itemize}
+\end{columns}
+\end{frame}

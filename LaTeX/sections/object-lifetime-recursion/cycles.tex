@@ -1,0 +1,99 @@
+\section{Cycles and Collection}
+
+\begin{frame}[fragile]{Build a pair of links}
+\begin{lstlisting}[style=py]
+class Grid:
+    pass
+
+def make_pair():
+    grid = Grid()
+    plant = PowerPlant("East", 18)
+    grid.plant = plant
+    plant.grid = grid
+    return grid
+
+root = make_pair()
+assert root.plant.grid is root
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The grid points to the plant. The plant points back to its grid.
+\item Both are reachable by following references from \texttt{root}. A cycle alone does not make either object garbage.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Reachability can change without breaking a cycle}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/object-lifetime-recursion/cycle}
+\\[-0.1em]{\scriptsize Top: a root reaches both nodes. Bottom: the two internal references remain after the last outside link disappears.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Deleting \texttt{root} can leave each object with one incoming reference.
+\item Reference counting alone cannot release this pair.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Why the collector needs a group view}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Candidate} & \textbf{Incoming links from the pair} & \textbf{Outside path} \\
+\midrule
+Grid before deletion & One & Yes \\
+Plant before deletion & One & Through the grid \\
+Grid after deletion & One & None \\
+Plant after deletion & One & None \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Conceptually, discount links that come from within the candidate group. Trace from surviving outside references.
+\item If no live root reaches this simple pair, both objects can be reclaimed together.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Observe without keeping an object alive}
+\begin{lstlisting}[style=py]
+import weakref
+
+root = make_pair()
+watch = weakref.ref(root)
+assert watch() is root
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A weak reference lets us check whether a supported object still exists without extending its lifetime.
+\item Calling \texttt{watch} returns the live object or \texttt{None} if it has gone.
+\item Saving the returned object in another variable would introduce a new strong reference.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Check a particular cycle after collection}
+\begin{lstlisting}[style=py]
+import gc
+
+del root
+collected = gc.collect()
+print("unreachable objects found:", collected)
+assert watch() is None
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item For this isolated pair, the weak reference clears once the objects are reclaimed.
+\item Automatic collection may run before the explicit call. Other garbage may also be collected.
+\item The global count cannot tell us which objects disappeared.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A registry can accidentally retain a whole grid}
+\begin{lstlisting}[style=py]
+registry = {}
+root = make_pair()
+registry["primary"] = root.plant
+watch = weakref.ref(root)
+del root
+gc.collect()
+assert watch() is not None
+registry.clear()
+gc.collect()
+assert watch() is None
+\end{lstlisting}
+The registry reached the plant and the plant reached the grid. Removing the last external path makes both eligible for collection.
+\end{frame}

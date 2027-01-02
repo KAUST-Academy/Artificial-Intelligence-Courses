@@ -1,0 +1,165 @@
+\section{One Pass Only}
+
+\begin{frame}[fragile]{An Iterator Is Used Up}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def mean(values):
+    return sum(values) / sum(1 for v in values)
+
+print(mean([10.0, 20.0, 60.0]))   # 30.0
+
+numbers = map(float, ["10", "20", "60"])
+mean(numbers)
+# ZeroDivisionError: float division by zero
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+capacities = map(float, ["10", "20", "60"])
+print(20.0 in capacities)   # True
+print(list(capacities))     # [60.0]
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+def mean(values):
+    values = list(values)
+    return sum(values) / len(values)
+
+print(mean(map(float, ["10", "20", "60"])))
+# 30.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The first \texttt{mean} loops twice. With a list, this works. With an iterator, the second loop finds nothing.
+\item Here we are lucky: an error appears. Often the second loop is simply skipped, and the result is wrong \textbf{in silence}.
+\item \texttt{in} also uses up the iterator, up to the place where it finds the item.
+\item \textbf{Two cures:} make a list at the start, or compute everything in one single loop.
+\item If a function needs several passes, its docstring should say so.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Class with One Bookmark}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Fuels:
+    """Wrong: the object is its own iterator."""
+    def __init__(self, names):
+        self.names = names
+
+    def __iter__(self):
+        self.place = 0
+        return self
+
+    def __next__(self):
+        if self.place == len(self.names):
+            raise StopIteration
+        self.place = self.place + 1
+        return self.names[self.place - 1]
+
+fuels = Fuels(["Gas", "Oil", "Solar"])
+print(list(fuels) == list(fuels))   # True
+pairs = [(a, b) for a in fuels for b in fuels]
+print(len(pairs))   # 3
+print(pairs[1:])
+# [('Gas', 'Oil'), ('Gas', 'Solar')]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This class tries to save the effort of a second class. \texttt{\_\_iter\_\_} sets the place back to zero, and returns the object itself.
+\item Two loops \textbf{one after the other} work. So a quick test passes.
+\item Two \textbf{nested} loops should give 9 pairs. We get 3.
+\item The inner loop calls \texttt{\_\_iter\_\_}, and moves the only bookmark. When it is finished, the outer loop finds the bookmark at the end, and stops, too.
+\item The same happens with two threads, or when a function loops over the object inside a loop.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A New Bookmark for Each Loop}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Fuels:
+    """Right: each loop gets a new iterator."""
+    def __init__(self, names):
+        self.names = names
+
+    def __iter__(self):
+        return iter(self.names)
+
+fuels = Fuels(["Gas", "Oil", "Solar"])
+pairs = [(a, b) for a in fuels for b in fuels]
+print(len(pairs))   # 9
+print(iter(fuels) is iter(fuels))   # False
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}[bo/.style={draw=black!60, fill=white, font=\ttfamily\small, minimum width=1.5cm, minimum height=0.6cm}]
+\node[bo] (g) at (0,0) {Gas}; \node[bo] (o) at (1.5,0) {Oil}; \node[bo] (s) at (3.0,0) {Solar};
+\draw[newref] (0,1.0) node[note, above, text=KAred] {outer loop} -- (g); \draw[ref, KAUSTblue] (1.5,1.0) node[note, above, text=KAUSTblue] {inner loop} -- (o);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The collection keeps the \textbf{data}. The iterator keeps the \textbf{place}. These are two tasks, so they belong into two objects.
+\item \texttt{iter(self.names)} makes a new iterator of the inner list at each call.
+\item \textbf{The rule:} a collection has \texttt{\_\_iter\_\_} and no \texttt{\_\_next\_\_}. An iterator has both, and its \texttt{\_\_iter\_\_} only returns \texttt{self}.
+\item \textbf{The test:} two nested loops over the same object. Or shorter: \texttt{iter(x) is iter(x)} must be \texttt{False} for a collection.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Changing a List During the Loop}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+capacities = [0.0, 0.0, 10.0, 43.0]
+for mw in capacities:
+    if mw == 0.0:
+        capacities.remove(mw)
+print(capacities)   # [0.0, 10.0, 43.0]
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+by_id = {"K1": 0.0, "K2": 10.0}
+for plant_id in by_id:
+    if by_id[plant_id] == 0.0:
+        del by_id[plant_id]
+# RuntimeError: dictionary changed size during
+# iteration
+\end{lstlisting}
+\begin{lstlisting}[style=py]
+capacities = [0.0, 0.0, 10.0, 43.0]
+known = [mw for mw in capacities if mw != 0.0]
+print(known)   # [10.0, 43.0]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The iterator of a list stores a \textbf{position}. After the first \texttt{remove}, the second zero moves to position 0. The iterator goes on to position 1, and never sees it.
+\item No error appears. One zero is left.
+\item A dictionary notices the change, and raises an error at the next step. This is the better behaviour.
+\item \textbf{The cure:} build a new list with the items that should stay. Nothing is changed during the loop.
+\item The same holds for your own classes: if the data can change, say what happens to running loops.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Which Objects Can Be Used Twice}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{5.6cm}ccL{3.6cm}@{}}
+\toprule
+Object & \texttt{len(x)} & Second loop & Kind\\
+\midrule
+list, tuple, string, dictionary, set & \cmark & \cmark & collection\\
+\texttt{range(10)}, \texttt{d.keys()}, \texttt{d.items()} & \cmark & \cmark & computed collection\\
+our \texttt{PlantCatalog} & \cmark & \cmark & collection\\
+\texttt{zip}, \texttt{map}, \texttt{filter}, \texttt{enumerate} & & & iterator\\
+an open file, \texttt{csv.DictReader} & & & iterator\\
+a generator & & & iterator\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{range} stores only the start, the end and the step. It computes each number when it is asked, and it can be used any number of times. So ``computed later'' does not mean ``only once''.
+\item In doubt, try \texttt{iter(x) is x}. If this is \texttt{True}, there is only one pass.
+\end{itemize}
+\end{frame}

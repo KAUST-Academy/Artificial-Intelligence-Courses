@@ -1,0 +1,82 @@
+\section{Isolated Environments}
+
+\begin{frame}{One Project, One Environment}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[
+  env/.style={draw=KAUSTblue, line width=1.2pt, fill=KAUSTblue!5, rounded corners=5pt},
+  lib/.style={draw=black!60, fill=white, font=\ttfamily\small, minimum width=2.4cm, minimum height=0.55cm}]
+\draw[env] (0,0) rectangle (3.0,2.9); \draw[env] (3.6,0) rectangle (6.6,2.9);
+\node[font=\small\bfseries] at (1.5,2.55) {project A}; \node[font=\small\bfseries] at (5.1,2.55) {project B};
+\node[lib] at (1.5,1.8) {numpy 1.26}; \node[lib] at (1.5,1.1) {pytest 7.4}; \node[lib, draw=KAred, fill=KAred!8] at (1.5,0.4) {gridkit 0.1};
+\node[lib] at (5.1,1.8) {numpy 2.3}; \node[lib] at (5.1,1.1) {pytest 8.4};
+\node[draw=black!60, fill=black!6, thick, font=\small, minimum width=6.6cm, minimum height=0.7cm] (py) at (3.3,-1.1) {Python installation};
+\draw[ref] (1.5,0) -- (1.5,-0.75); \draw[ref] (5.1,0) -- (5.1,-0.75);
+\end{tikzpicture}
+\src{The version numbers are examples.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two projects can need two versions of the same library. In one common installation, only one of them has room.
+\item A \textbf{virtual environment} is a folder with its own set of libraries. It uses the standard library of an installed Python.
+\item What you install for project A does not change project B.
+\item An environment is cheap. If it is broken, delete it and make a new one. So it must be possible to rebuild it from a \textbf{list}.
+\item The folder does not belong into the version control, and it cannot be moved to another computer.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Creating and Using an Environment}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{Linux and macOS}
+\begin{lstlisting}[style=py,language={}]
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install pytest
+\end{lstlisting}
+\textbf{Windows}
+\begin{lstlisting}[style=py,language={}]
+py -m venv .venv
+.venv\Scripts\activate
+python -m pip install pytest
+\end{lstlisting}
+\textbf{Which Python is running}
+\begin{lstlisting}[style=py]
+import sys
+print(sys.prefix)        # this environment
+print(sys.base_prefix)   # the installation
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The module \texttt{venv} belongs to the standard library. \texttt{.venv} is the usual name of the folder.
+\item \textbf{Activating} changes the search path of the terminal, so \texttt{python} means the one in the folder. \texttt{deactivate} ends this.
+\item Without activating, you can call \texttt{.venv/bin/python} directly.
+\item Write \texttt{python -m pip}, and not only \texttt{pip}. Then the library surely goes to the Python that you are using.
+\item \textbf{A frequent mistake:} the library is installed, and the import still fails. Then two different Pythons are involved. Print \texttt{sys.prefix} to find out.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Ranges and Exact Versions}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.1cm}L{4.5cm}L{5.0cm}@{}}
+\toprule
+ & Range & Exact version, pinned\\
+\midrule
+example & \texttt{numpy>=2.0,<3} & \texttt{numpy==2.3.4}\\
+stands in & \texttt{pyproject.toml} & a requirements or lock file\\
+says & what the library \textbf{can} work with & what was \textbf{really} used\\
+for & a library that others install & an experiment, a service, a report\\
+after a year & installs newer versions & installs the same versions\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{python -m pip freeze} prints the exact versions of everything in the environment. Store this list with the results of an experiment.
+\item A library with pinned versions is hard to combine with others. An experiment without pinned versions is hard to repeat.
+\item Pinned versions become old. Update them on purpose, run the tests, and store the new list.
+\end{itemize}
+\end{frame}

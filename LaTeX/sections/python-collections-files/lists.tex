@@ -1,0 +1,258 @@
+\section{Lists}
+
+\begin{frame}[fragile]{Making a List and Reading It}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+masses = [21, 720, 107000, 1914, 780]
+print(len(masses))    # 5
+print(masses[0])      # 21
+print(masses[2])      # 107000
+print(masses[-1])     # 780
+print(720 in masses)  # True
+print(masses[5])
+# IndexError: list index out of range
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\foreach \v [count=\i from 0] in {21,720,107000,1914,780} {
+  \node[slot, minimum width=1.2cm] at (1.2*\i,0) {\v};
+  \node[note] at (1.2*\i,0.5) {\i};
+  \pgfmathtruncatemacro{\n}{\i-5}
+  \node[note, text=KAred] at (1.2*\i,-0.5) {$\n$};}
+\end{tikzpicture}
+\src{Positions counted from the front, above, and from the back, below.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A \textbf{list} is an ordered sequence. Its items stand between square brackets.
+\item The \textbf{index} counts from 0, as in a string. The last of $n$ items has index $n-1$.
+\item Negative indices count from the back. \texttt{masses[-1]} is the last item, whatever the length.
+\item An index outside the range raises an \texttt{IndexError}.
+\item \texttt{x in masses} compares \texttt{x} with the items one after the other.
+\item Also available: \texttt{sum}, \texttt{min}, \texttt{max}. Here \texttt{sum(masses)} gives 110435.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Slices}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+masses = [21, 720, 107000, 1914, 780]
+print(masses[1:3])    # [720, 107000]
+print(masses[:2])     # [21, 720]
+print(masses[2:])     # [107000, 1914, 780]
+print(masses[-2:])    # [1914, 780]
+print(masses[::2])    # [21, 107000, 780]
+print(masses[3:99])   # [1914, 780]
+print(masses[:] == masses)   # True
+print(masses[:] is masses)   # False
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\foreach \v [count=\i from 0] in {21,720,107000,1914,780} {
+  \node[slot, minimum width=1.2cm] at (1.2*\i,0) {\v};}
+\foreach \i in {0,...,5} {\node[note] at (1.2*\i-0.6,-0.55) {\i};}
+\draw[KAred, very thick] (0.6,-0.38) rectangle (3.0,0.38);
+\end{tikzpicture}
+\src{The slice \texttt{[1:3]} cuts at the borders 1 and 3.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{a[i:j]} gives the items from index $i$ up to, but not including, $j$. It has $j - i$ items when both lie inside the list.
+\item Think of the numbers as borders between the items. Then \texttt{a[:k]} and \texttt{a[k:]} divide the list without overlap.
+\item A missing number means the start or the end. A third number is the step.
+\item A slice may reach past the end. It returns what exists and raises no error.
+\item A slice is a \textbf{new} list. So \texttt{a[:]} is one way to copy a list.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A List Can Change}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+classes = ["L5", "H6"]
+classes.append("EH4")
+print(classes)   # ['L5', 'H6', 'EH4']
+classes.insert(0, "L6")
+print(classes)   # ['L6', 'L5', 'H6', 'EH4']
+classes[1] = "LL5"
+print(classes)   # ['L6', 'LL5', 'H6', 'EH4']
+last = classes.pop()
+print(last, classes)   # EH4 ['L6', 'LL5', 'H6']
+classes.remove("LL5")
+print(classes)   # ['L6', 'H6']
+classes.extend(["H5", "H4"])
+print(classes)   # ['L6', 'H6', 'H5', 'H4']
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Statement & Effect\\
+\midrule
+\texttt{a.append(x)} & add one item at the end\\
+\texttt{a.extend(b)} & add every item of \texttt{b}\\
+\texttt{a.insert(i, x)} & add before index $i$\\
+\texttt{a[i] = x} & replace item $i$\\
+\texttt{a.pop()} & remove and return the last\\
+\texttt{a.remove(x)} & remove the first \texttt{x}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item A list is \textbf{mutable}: its content changes, and it remains the same object.
+\item These methods change the list and return \texttt{None}. Only \texttt{pop} returns an item.
+\item \texttt{a = a.append(x)} therefore loses the list: \texttt{a} becomes \texttt{None}.
+\item \texttt{append} with a list adds it as \textbf{one} item. Use \texttt{extend} to add its items.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Visiting Items and Building a New List}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+fields = ["21", "720", "", "1914"]
+
+masses = []
+for text in fields:
+    if text != "":
+        masses.append(float(text))
+print(masses)   # [21.0, 720.0, 1914.0]
+
+for i, text in enumerate(fields):
+    if text == "":
+        print("missing at", i)
+# missing at 2
+
+names = ["Aachen", "Aarhus", "Abee"]
+for name, mass in zip(names, [21, 720, 107000]):
+    print(name, mass)
+# Aachen 21 Aarhus 720 Abee 107000
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{for text in fields} binds \texttt{text} to each item in turn. No index is needed.
+\item \textbf{The standard pattern:} start with an empty list, visit, decide, append. It reads, selects and converts in one pass.
+\item \texttt{enumerate} supplies the position together with the item.
+\item \texttt{zip} walks through two lists in parallel. It stops at the end of the shorter one. With \texttt{strict=True} it reports different lengths as an error.
+\item Keep the original list. If the result is wrong, the input is still there to check.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Sorting}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+years = [1880, 1951, 1814, 1949]
+print(sorted(years))  # [1814, 1880, 1949, 1951]
+print(years)          # [1880, 1951, 1814, 1949]
+
+result = years.sort()
+print(years)          # [1814, 1880, 1949, 1951]
+print(result)         # None
+
+codes = ["LL3-6", "H6", "EH4", "L5"]
+print(sorted(codes, key=len))
+# ['H6', 'L5', 'EH4', 'LL3-6']
+print(sorted(["100", "50", "9"]))
+# ['100', '50', '9']
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{sorted(a)} returns a new sorted list and leaves \texttt{a} alone.
+\item \texttt{a.sort()} changes \texttt{a} itself and returns \texttt{None}.
+\item \texttt{key=len} passes a \textbf{function}. Python calls it for each item and sorts by the results. Items with equal keys keep their order, as \texttt{H6} and \texttt{L5} do.
+\item \texttt{reverse=True} sorts from large to small.
+\item Numbers that are still text are sorted like words: \texttt{"100"} comes before \texttt{"50"}. Convert first.
+\item A list with text and numbers mixed cannot be sorted. Python raises a \texttt{TypeError}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Changing a List While Visiting It}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+fields = ["21", "", "", "1914"]
+for text in fields:
+    if text == "":
+        fields.remove(text)
+print(fields)   # ['21', '', '1914']
+\end{lstlisting}
+\vspace{0.1em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}cll@{}}
+\toprule
+Index & Item & List afterwards\\
+\midrule
+0 & \texttt{"21"} & \texttt{"21", "", "", "1914"}\\
+1 & \texttt{""} & \texttt{"21", "", "1914"}\\
+2 & \texttt{"1914"} & \texttt{"21", "", "1914"}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+\begin{lstlisting}[style=py]
+fields = ["21", "", "", "1914"]
+kept = []
+for text in fields:
+    if text != "":
+        kept.append(text)
+print(kept)     # ['21', '1914']
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item One empty field survives, and there is no error message.
+\item The loop keeps an index inside. After the removal at index 1, the later items move one place forward.
+\item The second empty field now has index 1. The loop goes on with index 2 and never sees it.
+\item The cure is the standard pattern: leave the list alone and collect what you want to keep.
+\item The same advice holds for dictionaries and sets. There, Python raises an error when the size changes during a loop.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A List of Lists}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+rows = [["Aachen", 21, 1880],
+        ["Aarhus", 720, 1951],
+        ["Abee", 107000, 1952]]
+print(rows[1])      # ['Aarhus', 720, 1951]
+print(rows[1][0])   # Aarhus
+print(len(rows), len(rows[0]))   # 3 3
+
+heavy = []
+for row in rows:
+    if row[1] > 500:
+        heavy.append(row[0])
+print(heavy)        # ['Aarhus', 'Abee']
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+\vspace{0.3em}
+\begin{tikzpicture}
+\node[nm, minimum width=0.8cm] (r) at (-1.2,0) {rows};
+\foreach \i/\y in {0/0.8,1/0,2/-0.8} {\node[slot] (s\i) at (0,\y*0.75) {};}
+\foreach \i/\y/\a/\b/\c in {0/0.9/"Aachen"/21/1880,1/0/"Aarhus"/720/1951,2/-0.9/"Abee"/107000/1952} {
+  \node[slot, minimum width=1.5cm, font=\ttfamily\scriptsize] (a\i) at (1.85,\y) {\a};
+  \node[slot, minimum width=1.0cm, font=\ttfamily\scriptsize] at (3.1,\y) {\b};
+  \node[slot, minimum width=0.9cm, font=\ttfamily\scriptsize] at (4.05,\y) {\c};
+  \draw[ref] (s\i.center) -- (a\i.west);}
+\draw[ref] (r) -- (s1);
+\end{tikzpicture}
+\src{The outer list holds three references. Each leads to a list of its own.}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{rows[1][0]} works from left to right: first take row 1, then its item 0.
+\item A list of rows is a simple table.
+\item The reader has to remember that position 1 is the mass. Field \textbf{names} would be clearer.
+\end{itemize}
+\end{columns}
+\end{frame}

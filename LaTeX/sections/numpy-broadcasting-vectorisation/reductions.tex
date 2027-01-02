@@ -1,0 +1,149 @@
+\section{Reductions Along an Axis}
+
+\begin{frame}{Which Axis Disappears}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!60, minimum width=0.95cm, minimum height=0.6cm, font=\small},
+  rs/.style={ce, fill=KAred!15, draw=KAred}, rb/.style={ce, fill=KAUSTblue!15, draw=KAUSTblue}]
+\foreach \v/\r/\c in {10/0/0,20/0/1,30/0/2,40/0/3,1/1/0,2/1/1,3/1/2,4/1/3,5/2/0,5/2/1,5/2/2,5/2/3} {\node[ce, fill=black!3] at (0.95*\c,-0.6*\r) {\v};}
+\foreach \v/\c in {16/0,27/1,38/2,49/3} {\node[rs] at (0.95*\c,-2.75) {\v};}
+\foreach \v/\r in {100/0,10/1,20/2} {\node[rb] at (6.0,-0.6*\r) {\v};}
+\draw[newref, thick] (1.42,-1.6) -- node[note, right, text=KAred] {\texttt{sum(axis=0)}: down} (1.42,-2.4);
+\draw[ref, KAUSTblue, thick] (3.45,-0.6) -- node[note, above, text=KAUSTblue] {\texttt{sum(axis=1)}:\\ to the right} (5.4,-0.6);
+\node[note, anchor=east] at (-0.7,-0.6) {3 plants,\\ 4 quarters};
+\node[note, anchor=west] at (6.7,-0.6) {shape (3,):\\ one sum for each plant}; \node[note, anchor=west] at (3.6,-2.75) {shape (4,): one sum for each quarter};
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item A \textbf{reduction} makes fewer numbers out of many: a sum, a mean, a maximum.
+\item \texttt{axis} names the axis that is \textbf{used up}. The other axes remain. The shape \texttt{(3, 4)} becomes \texttt{(4,)} for \texttt{axis=0}, and \texttt{(3,)} for \texttt{axis=1}.
+\item Without \texttt{axis}, everything is reduced to one number, here 130.
+\item \textbf{Remember the shape, and not the direction.} This rule also works for three or more axes.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reductions in Code}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+gwh = np.array([[10, 20, 30, 40],
+                [1, 2, 3, 4],
+                [5, 5, 5, 5]])   # (plant, quarter)
+
+print(gwh.sum())               # 130
+print(gwh.sum(axis=0))         # [16 27 38 49]
+print(gwh.sum(axis=1))         # [100  10  20]
+print(gwh.max(axis=1))         # [40  4  5]
+print(gwh.argmax(axis=1))      # [3 3 0]
+print(gwh.mean(axis=0).round(1))
+# [ 5.3  9.  12.7 16.3]
+print((gwh > 4).any(axis=1))  # [ True False  True]
+print((gwh > 4).sum(axis=0))   # [2 2 2 2]
+print(gwh.cumsum(axis=1)[0])   # [ 10  30  60 100]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The comment \texttt{(plant, quarter)} says what each axis means. Without it, nobody knows whether \texttt{axis=0} is right.
+\item \texttt{argmax} gives the \textbf{position} of the largest value. For equal values, it is the first one.
+\item \texttt{any} and \texttt{all} reduce a mask. A sum over a mask counts.
+\item \texttt{cumsum} is no reduction. It gives all running totals, and keeps the shape.
+\item \textbf{A check for free:} the sums over the plants and the sums over the quarters must have the same total.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Four Axes: a Collection of Images}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+rng = np.random.default_rng(42)
+images = rng.integers(0, 256, size=(50, 32, 32, 3))
+# (image, row, column, channel)
+
+brightness = images.mean(axis=(1, 2, 3))
+print(brightness.shape)             # (50,)
+
+channel_mean = images.mean(axis=(0, 1, 2))
+print(channel_mean.shape)           # (3,)
+
+grey = images.mean(axis=-1)
+print(grey.shape)                   # (50, 32, 32)
+
+mean_image = images.mean(axis=0)
+print(mean_image.shape)             # (32, 32, 3)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{axis} may be a tuple. All axes in it are used up at once.
+\item Ask: \textbf{one number for each what?} This axis stays, and all others go into the tuple. One number for each image: the axes 1, 2 and 3 are used up.
+\item \texttt{axis=-1} is the last axis. The code then also works for a single image without the first axis.
+\item The mean for each channel is used to prepare images for a neural network.
+\item The direction ``down'' or ``to the right'' has no meaning here. The rule with the shape still works.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Mean of Ratios Is Not a Ratio of Sums}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10.0, 100.0, 1000.0])
+gwh = np.array([30.0, 400.0, 7000.0])
+
+factor = gwh * 1000 / (mw * 8760)
+print(factor.round(3))     # [0.342 0.457 0.799]
+
+print(factor.mean().round(3))          # 0.533
+print((1000 * gwh.sum()
+       / (8760 * mw.sum())).round(3))  # 0.764
+print(np.average(factor, weights=mw).round(3))
+# 0.764
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The load factor says how much of the possible energy a plant has produced.
+\item The simple mean gives each \textbf{plant} the same weight. The ratio of the sums gives each \textbf{megawatt} the same weight. Here the large plant works best, so the second number is larger.
+\item \texttt{np.average} with weights connects the two: weighted by the capacity, the mean is equal to the ratio of the sums.
+\item Both numbers are correct. They answer different questions. A report must say which one it shows.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Keeping the Axis}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+gwh = np.array([[10.0, 30.0], [1.0, 4.0],
+                [5.0, 5.0]])
+total = gwh.sum(axis=1)
+print(total.shape)         # (3,)
+gwh / total
+# ValueError: operands could not be broadcast
+# together with shapes (3,2) (3,)
+
+total = gwh.sum(axis=1, keepdims=True)
+print(total.shape)         # (3, 1)
+share = gwh / total
+print(share)
+# [[0.25 0.75]
+#  [0.2  0.8 ]
+#  [0.5  0.5 ]]
+print(share.sum(axis=1))   # [1. 1. 1.]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item We want to divide each row by its own sum. The sums have the shape \texttt{(3,)}, and this does not fit to \texttt{(3, 2)}.
+\item With \texttt{keepdims=True}, the reduced axis stays, with the length 1. The shape is \texttt{(3, 1)}, and the division works.
+\item The result is a table of shares. The rows add up to one, and this is checked in the last line.
+\item \textbf{Why} does \texttt{(3, 1)} fit, and \texttt{(3,)} does not? The answer is broadcasting: three short rules on shapes.
+\end{itemize}
+\end{columns}
+\end{frame}

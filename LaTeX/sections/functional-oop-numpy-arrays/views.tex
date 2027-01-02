@@ -1,0 +1,137 @@
+\section{Views and Copies}
+
+\begin{frame}[fragile]{A Slice Looks at the Same Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{Array}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10, 43, 4256, 20])
+part = mw[1:3]
+part[0] = 999
+print(part)   # [ 999 4256]
+print(mw)     # [  10  999 4256   20]
+\end{lstlisting}
+\textbf{List}
+\begin{lstlisting}[style=py]
+mw = [10, 43, 4256, 20]
+part = mw[1:3]
+part[0] = 999
+print(part)   # [999, 4256]
+print(mw)     # [10, 43, 4256, 20]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A slice of a \textbf{list} is a new list. A slice of an \textbf{array} is a \textbf{view}: a new description of the old buffer.
+\item A change through the view is visible in the original, and the other way round.
+\item The reason is the speed. A slice of an array with a billion numbers is made at once, and it needs no memory.
+\item This is useful: \texttt{image[:10] = 0} blackens the top rows of the image itself.
+\item It is also dangerous, if you believe that you have a copy.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{View and Copy in Memory}
+\centering
+\begin{tikzpicture}[
+  ce/.style={draw=black!60, minimum width=1.05cm, minimum height=0.55cm, font=\small},
+  ar/.style={draw=KAUSTblue, fill=KAUSTblue!10, rounded corners=3pt, font=\small, align=center, minimum width=2.4cm, minimum height=0.8cm}]
+\node[ar] (a) at (0,0) {\texttt{mw}\\[-2pt] \scriptsize start 0, length 4}; \node[ar, draw=KAred, fill=KAred!8] (v) at (0,-1.35) {\texttt{mw[1:3]}\\[-2pt] \scriptsize start 1, length 2}; \node[ar, draw=KAUSTcyan, fill=KAUSTcyan!15] (c) at (0,-2.7) {\texttt{mw[[1, 2]]}\\[-2pt] \scriptsize start 0, length 2};
+\foreach \i/\t/\c in {0/10/black!4,1/999/KAred!25,2/4256/black!4,3/20/black!4} {\node[ce, fill=\c] (b\i) at (4.2+1.05*\i,-0.55) {\t};} \node[note] at (5.8,0.05) {one buffer, two arrays};
+\foreach \i/\t in {0/43,1/4256} {\node[ce, fill=KAUSTcyan!20] (k\i) at (4.2+1.05*\i,-2.7) {\t};} \node[note, anchor=west] at (6.0,-2.7) {a buffer of its own:\\ the old value 43 is still there};
+\draw[ref] (a.east) -- (b0.west); \draw[newref] (v.east) -| (b1.south); \draw[ref] (c.east) -- (k0.west);
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The view and the original describe the same buffer. After \texttt{part[0] = 999}, both show the new number.
+\item A selection with a \textbf{list of positions} makes a copy. The chosen items may lie anywhere, and no start and stride could describe them.
+\item \textbf{The rule:} a slice gives a view. A list of positions or a mask gives a copy.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Asking Whether Memory Is Shared}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10, 43, 4256, 20])
+view = mw[1:3]
+picked = mw[[1, 2]]
+safe = mw[1:3].copy()
+
+print(np.shares_memory(mw, view))     # True
+print(np.shares_memory(mw, picked))   # False
+print(np.shares_memory(mw, safe))     # False
+print(view.base is mw)                # True
+
+mw[1] = 999
+print(view)      # [ 999 4256]
+print(picked)    # [  43 4256]
+print(safe)      # [  43 4256]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{np.shares\_memory} gives a clear answer. Use it in a test, or when you are not sure.
+\item \texttt{base} is the array from which a view was made. For an array with its own buffer, it is \texttt{None}.
+\item \texttt{.copy()} makes an independent array. Use it when you want to change a part and keep the original.
+\item \textbf{A memory trap:} a small view keeps the \textbf{whole} buffer alive. If you need ten numbers out of a billion, copy them, so that the rest can be released.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Function That Changes Its Input}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def centred_wrong(values):
+    values -= values.mean()
+    return values
+
+def centred(values):
+    return values - values.mean()
+
+mw = np.array([10.0, 20.0, 60.0])
+print(centred(mw))         # [-20. -10.  30.]
+print(mw)                  # [10. 20. 60.]
+
+print(centred_wrong(mw))   # [-20. -10.  30.]
+print(mw)                  # [-20. -10.  30.]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Both functions return the right result. The first one also destroys the data of the caller.
+\item For arrays, \texttt{x -= y} changes the buffer \textbf{in place}. \texttt{x = x - y} makes a new array.
+\item So the first function is \textbf{not pure}, although it has a \texttt{return}. A test that looks only at the result would not notice.
+\item \textbf{A good test} keeps a copy of the input, and compares it after the call.
+\item In-place operations save memory. If a function does this on purpose, the docstring must say so, and the name should show it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{View or Copy}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{5.2cm}L{2.4cm}L{5.2cm}@{}}
+\toprule
+Expression & Result & Reason\\
+\midrule
+\texttt{a[2:5]}, \texttt{a[::2]}, \texttt{a[:, 0]} & view & start and strides are enough\\
+\texttt{a.T}, \texttt{a[None, :]} & view & another description\\
+\texttt{a.reshape(...)}, \texttt{a.ravel()} & view if possible & a copy, if strides cannot describe it\\
+\texttt{a[[0, 3, 1]]} & copy & any positions\\
+\texttt{a[a > 0]} & copy & the number is known only afterwards\\
+\texttt{a + 1}, \texttt{np.sqrt(a)} & new array & new numbers\\
+\texttt{a.copy()}, \texttt{a.flatten()} & copy & by definition\\
+\texttt{b = a} & the same object & an assignment never copies\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item If the code must work in both cases, do not rely on either. Write \texttt{.copy()} where you need independence.
+\end{itemize}
+\end{frame}

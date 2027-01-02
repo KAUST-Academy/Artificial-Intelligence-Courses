@@ -1,0 +1,301 @@
+\section{Protecting Collections}
+
+\begin{frame}[fragile]{The Underscore Is Not Enough}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class CountryGrid:
+    def __init__(self, code):
+        self._code = code
+        self._plants = []
+
+    @property
+    def plants(self):
+        return self._plants
+
+    def add(self, country, name):
+        if country != self._code:
+            raise ValueError(f"{name} is foreign")
+        self._plants.append(name)
+
+grid = CountryGrid("SAU")
+grid.add("SAU", "GHAZLAN")
+grid.plants.append("a tree")
+print(grid.plants)   # ['GHAZLAN', 'a tree']
+grid.plants.clear()
+print(grid.plants)   # []
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The list is internal, and the property has no setter. Nevertheless, a caller has emptied the grid.
+\item The property protects the \textbf{name}. The assignment \texttt{grid.plants = []} would be refused.
+\item It does not protect the \textbf{list}. The getter returns a reference to the internal object, and everyone who holds it can change it.
+\item All checks in \texttt{add} are bypassed.
+\item This is called a \textbf{leak} of the internal state. It concerns lists, dictionaries, sets and all other objects that can change. Numbers, strings and tuples of them are safe.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A Leak and a Defensive Copy}
+\centering
+\begin{tikzpicture}[
+  bd/.style={draw=KAUSTblue, line width=1.6pt, fill=KAUSTblue!4, rounded corners=6pt},
+  ttl/.style={font=\small\bfseries}]
+\node[ttl] at (2.6,2.0) {returning the list itself}; \node[ttl] at (10.0,2.0) {returning a copy};
+\draw[bd] (1.9,-1.1) rectangle (5.4,1.55); \node[note, text=KAUSTblue] at (3.65,1.28) {grid};
+\node[nm, minimum width=1.3cm] (i) at (3.65,0.7) {\_plants};
+\foreach \k in {0,1,2} {\node[slot] (l\k) at (2.9+0.75*\k,-0.45) {};}
+\draw[ref] (i) -- (l1.north);
+\node[nm] (o) at (0.1,-0.45) {x}; \draw[newref] (o) -- (l0.west); \node[note, text=KAred] at (0.5,-1.15) {can change the grid};
+\draw[bd] (9.3,-1.1) rectangle (12.8,1.55); \node[note, text=KAUSTblue] at (11.05,1.28) {grid};
+\node[nm, minimum width=1.3cm] (i2) at (11.05,0.7) {\_plants};
+\foreach \k in {0,1,2} {\node[slot] (m\k) at (10.3+0.75*\k,-0.45) {};}
+\draw[ref] (i2) -- (m1.north);
+\node[nm] (o2) at (6.7,0.9) {x}; \foreach \k in {0,1,2} {\node[slot, fill=white, minimum width=0.55cm] (c\k) at (6.7+0.55*\k,-0.45) {};}
+\draw[ref] (o2) -- (c0.north);
+\end{tikzpicture}
+\vspace{0.1em}
+\begin{itemize}\small\setlength\itemsep{0.05em}
+\item On the left, the arrow from outside leads into the grid. On the right, the caller has a list of their own.
+\item A \textbf{defensive copy} is a copy that is made only to protect the original. The caller may empty it, and the grid does not notice.
+\item Each access costs the time for a copy. And there is a surprise: an \texttt{append} has no effect on the grid.
+\item A \textbf{tuple} avoids this surprise. It has no \texttt{append}, so the attempt raises an error.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Returning a Tuple}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class CountryGrid:
+    def __init__(self, code):
+        self._code = code
+        self._plants = []
+
+    @property
+    def plants(self):
+        """All plants, as a tuple."""
+        return tuple(self._plants)
+
+    def add(self, name):
+        self._plants.append(name)
+
+grid = CountryGrid("SAU")
+grid.add("GHAZLAN")
+print(grid.plants)   # ('GHAZLAN',)
+grid.plants.append("a tree")
+# AttributeError: 'tuple' object has no
+# attribute 'append'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The caller can read, count, search and loop. They cannot change anything.
+\item The error message appears at the line with the mistake. With a copied list, the line would run without any effect.
+\item The type also documents the intention: this is an answer, and no place for storing things.
+\item The only way to add a plant is \texttt{add}. All checks stand there.
+\item For a loop over a very large grid, one copy per access can be slow. Read \texttt{grid.plants} once, before the loop.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Door at the Entrance}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Careless:
+    def __init__(self, plants):
+        self._plants = plants
+
+class Careful:
+    def __init__(self, plants):
+        self._plants = []
+        for plant in plants:
+            self.add(plant)
+
+    def add(self, plant):
+        if plant in self._plants:
+            raise ValueError(f"{plant} exists")
+        self._plants.append(plant)
+
+names = ["GHAZLAN", "Layla"]
+a, b = Careless(names), Careful(names)
+names.append("GHAZLAN")
+print(len(a._plants), len(b._plants))   # 3 2
+Careful(names)
+# ValueError: GHAZLAN exists
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A leak can also arise on the way \textbf{in}. The careless class stores the list of the caller. Both now use the same object.
+\item The caller goes on working with their list and changes the grid without knowing it.
+\item The careful class makes a list of its own. It also passes every item through \texttt{add}, so the rule holds from the start.
+\item \textbf{Rule.} Copy changeable objects when they come in, and do not hand out the originals.
+\item The example reads \texttt{\_plants} from outside, only to show the effect.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Names Are Not Keys}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lr@{}}
+\toprule
+In the database & Number\\
+\midrule
+plants & 34,936\\
+different \texttt{gppd\_idnr} & 34,936\\
+different pairs of country and name & 34,634\\
+pairs that occur more than once & 267\\
+plants lost with such keys & 302\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\texttt{gppd\_idnr} & Name & MW\\
+\midrule
+WRI1030653 & GHAZLAN & 4256\\
+WKS0066024 & Layla & 10\\
+WKS0063560 & Al Khafji & 20\\
+\bottomrule
+\end{tabular}}
+\src{Counts from all rows of the Global Power Plant Database, version 1.3.0, CC BY 4.0.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A grid should find a plant quickly and refuse a second copy. A dictionary does both, if the key is good.
+\item The pair of country and name looks unique, and it is not. Brazil has six plants named Santo Ant\^onio.
+\item An assignment to an existing key replaces the old plant \textbf{without a message}. 302 plants would be missing in the totals.
+\item The publishers give each plant an identifier, \texttt{gppd\_idnr}. It is unique in the whole file.
+\item \textbf{Check it, do not believe it:} compare the number of different keys with the number of rows.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Grid with Keys}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class CountryGrid:
+    def __init__(self, code):
+        self._code = code
+        self._plants = {}
+
+    def add(self, plant_id, mw):
+        if plant_id in self._plants:
+            raise ValueError(f"{plant_id} exists")
+        self._plants[plant_id] = mw
+
+    @property
+    def plants(self):
+        return tuple(self._plants.items())
+
+    @property
+    def total_mw(self):
+        return sum(self._plants.values())
+
+grid = CountryGrid("SAU")
+grid.add("WRI1030653", 4256.0)
+grid.add("WKS0066024", 10.0)
+print(grid.total_mw)   # 4266.0
+grid.add("WRI1030653", 1.0)
+# ValueError: WRI1030653 exists
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The invariant: each identifier occurs \textbf{once}. \texttt{add} checks it before it stores.
+\item The inner structure changed from a list to a dictionary. Callers that use \texttt{add}, \texttt{plants} and \texttt{total\_mw} are not affected by it.
+\item The values are plain numbers here, to keep the example short. In the full program, they are \texttt{PowerPlant} objects.
+\item A key must not change as long as it is in use. So the identifier of a plant is read-only.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Copy Is Shallow}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Plant:
+    def __init__(self, mw):
+        self.mw = mw
+
+class Grid:
+    def __init__(self, plants):
+        self._plants = list(plants)
+
+    @property
+    def plants(self):
+        return tuple(self._plants)
+
+    @property
+    def total_mw(self):
+        return sum(p.mw for p in self._plants)
+
+grid = Grid([Plant(4256.0), Plant(10.0)])
+grid.plants[1].mw = -5000.0
+print(grid.total_mw)   # -744.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The tuple is new, but the plants in it are the \textbf{same} objects. Through them, the grid can still be changed.
+\item A deep copy would prevent this. It is slow, and a caller who wants to update a real plant would change only a copy.
+\item The better solution is a division of work. The grid protects its \textbf{collection}, and each plant protects \textbf{itself}.
+\item With the property of \texttt{PowerPlant}, the value $-5000$ would be refused. A positive new value is allowed, and the total follows.
+\item So encapsulation works in layers. Each class answers for its own state only.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A View That Cannot Be Changed}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from types import MappingProxyType
+
+class CountryGrid:
+    def __init__(self):
+        self._plants = {"WRI1030653": 4256.0}
+        self._view = MappingProxyType(self._plants)
+
+    @property
+    def plants(self):
+        return self._view
+
+    def add(self, plant_id, mw):
+        self._plants[plant_id] = mw
+
+grid = CountryGrid()
+view = grid.plants
+grid.add("WKS0066024", 10.0)
+print(view["WKS0066024"])   # 10.0
+view["WKS0066024"] = -1
+# TypeError: 'mappingproxy' object does
+# not support item assignment
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{1.5cm}L{1.9cm}L{2.1cm}@{}}
+\toprule
+Returned & Cost of access & Later changes of the grid\\
+\midrule
+list copy & copies all & not visible\\
+tuple & copies all & not visible\\
+view & nothing & visible\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A \texttt{MappingProxyType} is a window to a dictionary. It can be read, and it cannot be written.
+\item No data are copied. This helps with large grids.
+\item The caller sees later changes. During a loop over the view, the grid must not grow.
+\item Choose a tuple for a fixed answer, and a view for frequent lookups.
+\end{itemize}
+\end{columns}
+\end{frame}

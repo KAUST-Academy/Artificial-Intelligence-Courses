@@ -1,0 +1,123 @@
+\section{One Kepler Pipeline}
+
+\begin{frame}[fragile]{Select the labelled signals}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+table = pd.read_csv("cumulative.csv", low_memory=False)
+status = table["koi_disposition"]
+known = status.isin(["CONFIRMED", "FALSE POSITIVE"])
+y = status[known].eq("CONFIRMED").astype(int)
+assert len(y) == 7316
+print(f"{y.mean():.1%} confirmed")
+\end{lstlisting}
+Use NASA Kepler Exoplanet Search Results, Kaggle version 2, CC0. The two chosen dispositions yield 7,316 rows, of which 31.3\% are confirmed. Exclude unresolved candidates and retain all host radii.
+\end{frame}
+
+\begin{frame}[fragile]{Declare an ordered feature list}
+\begin{lstlisting}[style=py]
+fields = [
+    "koi_period", "koi_duration", "koi_depth", "koi_prad", "koi_teq",
+    "koi_insol", "koi_model_snr", "koi_steff", "koi_srad"
+]
+X = table.loc[known, fields]
+assert X.shape == (7316, 9) and X.index.equals(y.index)
+assert "koi_disposition" not in fields
+\end{lstlisting}
+The fields describe orbital period, duration, depth, planet radius, equilibrium temperature, incident flux, signal-to-noise ratio, stellar temperature and stellar radius. The outcome stays outside the feature list.
+\end{frame}
+
+\begin{frame}[fragile]{Split before learning preprocessing values}
+\begin{lstlisting}[style=py]
+from sklearn.model_selection import train_test_split
+
+xt, xs, yt, ys = train_test_split(
+    X, y, test_size=0.25, stratify=y, random_state=42
+)
+assert xt.shape == (5487, 9) and xs.shape == (1829, 9)
+assert xt.index.intersection(xs.index).empty
+baseline = ys.eq(yt.mode().iloc[0]).mean()
+print(f"Majority accuracy: {baseline:.1%}")
+\end{lstlisting}
+The training majority is the false-positive label. Predicting it for all test rows gives 68.7\% accuracy. Stratification approximately preserves class proportions in the two partitions.
+\end{frame}
+
+\begin{frame}[fragile]{Compose a fresh pipeline for each classifier}
+\begin{lstlisting}[style=py]
+from sklearn.impute import SimpleImputer
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+
+def assemble(classifier):
+    return Pipeline([
+        ("fill", SimpleImputer(strategy="median")),
+        ("scale", StandardScaler()),
+        ("model", classifier)
+    ])
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The imputer learns a median for each column. The scaler learns its location and scale from the filled training data.
+\item The factory creates fresh preprocessing objects each time. Fitting the second pipeline cannot overwrite the first pipeline's medians.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Trace training and prediction}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/sklearn-api-coding-agents/interfaces}
+\\[-0.1em]{\scriptsize Vertical arrows carry learned state. The test rows never set medians or scales.\par}
+\end{center}
+Only the final step must predict labels. The client uses \texttt{fit} and \texttt{predict} on the whole pipeline without reaching inside each object.
+\end{frame}
+
+\begin{frame}[fragile]{Write one client for two estimators}
+\begin{lstlisting}[style=py]
+def evaluate(model):
+    pipe = assemble(model)
+    pipe.fit(xt, yt)
+    labels = pipe.predict(xs)
+    assert labels.shape == ys.shape
+    assert set(labels) <= set(yt)
+    correct = np.count_nonzero(labels == ys.to_numpy())
+    assert np.isclose(pipe.score(xs, ys), correct / len(ys))
+    return pipe, labels, correct
+\end{lstlisting}
+The client uses the methods it needs. It never tests the concrete class of \texttt{model}. This is duck typing. Objects with compatible behaviour can fill the same role.
+\end{frame}
+
+\begin{frame}[fragile]{Substitute the final object}
+\begin{lstlisting}[style=py]
+from sklearn.linear_model import LogisticRegression
+from sklearn.neighbors import KNeighborsClassifier
+
+linear = evaluate(LogisticRegression(max_iter=1000))
+near = evaluate(KNeighborsClassifier(n_neighbors=9))
+for _, _, hits in (linear, near):
+    print(hits, f"{hits / len(ys):.1%}")
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Object} & \textbf{Correct out of 1,829} & \textbf{Accuracy} \\
+\midrule
+\texttt{LogisticRegression} & 1,441 & 78.8\% \\
+\texttt{KNeighborsClassifier} & 1,520 & 83.1\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both calls return the same structure. Changing the constructor requires no edits to the pipeline or client.
+\end{frame}
+
+\begin{frame}[fragile]{Check what actually stayed fixed}
+\begin{lstlisting}[style=py]
+for pipe, _, _ in (linear, near):
+    fill = pipe.named_steps["fill"]
+    np.testing.assert_allclose(fill.statistics_, xt.median().to_numpy())
+
+assert np.count_nonzero(linear[1] != near[1]) == 289
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Both fitted imputers use the training medians. The classifiers disagree on 289 test rows.
+\item One split demonstrates polymorphism. It does not establish which model to deploy.
+\item Signals can share host stars. A row split alone cannot establish performance on unseen stars.
+\end{itemize}
+\end{frame}

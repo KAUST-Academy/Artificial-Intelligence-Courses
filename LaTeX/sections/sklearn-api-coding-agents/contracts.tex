@@ -1,0 +1,102 @@
+\section{The Estimator Interface}
+
+\begin{frame}{A client with two implementations}
+A research team receives a table of signals from the NASA Kepler mission. It needs one program that can fit either of two classifiers and return a label for every held-out row.
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Keep fixed} & \textbf{Allow to vary} \\
+\midrule
+Rows and column order & Final estimator object \\
+Training and test membership & Implementation of \texttt{fit} \\
+Missing-value handling and scaling & Implementation of \texttt{predict} \\
+\bottomrule
+\end{tabular}
+\end{center}
+The design question is whether the caller can substitute one object for the other while preserving the contract.
+\end{frame}
+
+\begin{frame}{Start with shapes and meanings}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{X} is a two-dimensional array or table with shape \texttt{(n\_samples, n\_features)}. Each row describes one signal.
+\item \texttt{y} has shape \texttt{(n\_samples,)} for a single classification target. Its order must match the rows of \texttt{X}.
+\item \texttt{predict(X\_new)} should return one label per new row. The number of rows can change. Feature meanings and order must stay fixed.
+\end{itemize}
+For a single row, \texttt{X.iloc[[0]]} preserves both dimensions. \texttt{X.iloc[0]} returns a one-dimensional Series.
+\end{frame}
+
+\begin{frame}{Separate configuration from learned state}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Operation} & \textbf{Responsibility} \\
+\midrule
+Constructor & Store options that describe the object \\
+\texttt{fit(X, y)} & Learn from training data and return \texttt{self} \\
+\texttt{transform(X)} & Apply a fitted transformation \\
+\texttt{predict(X)} & Produce outputs for new samples \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{BaseEstimator} supports parameter inspection with \texttt{get\_params} and updates with \texttt{set\_params}.
+\item Store learned information in fitted attributes such as \texttt{n\_features\_in\_}. Create them in \texttt{fit} so a fresh instance carries only configuration.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Use mixins to supply shared behaviour}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{TransformerMixin} supplies \texttt{fit\_transform} using the estimator's fitting and transformation methods.
+\item \texttt{ClassifierMixin} supplies classifier conventions and a default accuracy score based on predictions.
+\item Place the mixin before \texttt{BaseEstimator} so Python's method resolution order gives the mixin its intended role.
+\end{itemize}
+A mixin cannot infer which transformation a feature needs. The implementation must supply that operation and honour the input contract.
+\end{frame}
+
+\begin{frame}[fragile]{Implement a small transformer}
+\begin{lstlisting}[style=py]
+import numpy as np
+from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.utils.validation import check_is_fitted, validate_data
+
+class ClipLog(TransformerMixin, BaseEstimator):
+    def fit(self, X, y=None):
+        validate_data(self, X, reset=True)
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self)
+        data = validate_data(self, X, reset=False)
+        return np.log1p(np.maximum(data, 0))
+\end{lstlisting}
+The fit records the input width. Transformation checks it, clips negative values to zero and applies the natural logarithm of one plus each value.
+\end{frame}
+
+\begin{frame}[fragile]{Test the transformation in isolation}
+\begin{lstlisting}[style=py]
+example = np.array([[-2., 0.], [1., 3.]])
+original = example.copy()
+step = ClipLog()
+out = step.fit_transform(example)
+assert step.n_features_in_ == 2
+np.testing.assert_allclose(out, [[0, 0], [np.log(2), np.log(4)]])
+np.testing.assert_array_equal(example, original)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A useful transformer test checks values, shape and whether the caller's input changed.
+\item Clipping discards the distinction between a negative input and zero. This example demonstrates the interface. The Kepler comparison keeps the original numeric features.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reject a changed feature width}
+\begin{lstlisting}[style=py]
+try:
+    step.transform(example[:, :1])
+except ValueError:
+    print("width mismatch")
+else:
+    raise AssertionError("one feature was accepted")
+\end{lstlisting}
+The check detects a missing column. It cannot tell whether two unnamed columns exchanged places. A two-column array has the same shape after a swap.
+The table-to-array boundary must protect the meaning of each position.
+\end{frame}

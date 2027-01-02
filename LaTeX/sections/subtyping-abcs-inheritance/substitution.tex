@@ -1,0 +1,195 @@
+\section{The Substitution Principle}
+
+\begin{frame}{Liskov Substitution Principle}
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.85cm, minimum width=2.9cm}]
+\node[bx] (c) at (0,0) {code written\\ for \texttt{PowerPlant}};
+\node[bx, fill=white] (p) at (4.6,0.75) {\texttt{PowerPlant} object}; \node[bx, draw=KAred, fill=KAred!8] (s) at (4.6,-0.75) {\texttt{SolarPlant} object};
+\node[bx, fill=white] (r) at (9.6,0) {the same guarantees\\ still hold};
+\draw[ref] (c) -- (p.west); \draw[newref] (c) -- (s.west); \draw[ref] (p.east) -- (r); \draw[newref] (s.east) -- (r);
+\node[note, text=KAred] at (4.6,-1.4) {exchanged, and the code does not notice};
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{The principle.} Everything that the users of a class may rely on must also be true for the objects of its subclasses.
+\item It was formulated by Barbara Liskov and Jeannette Wing in 1994 as \textbf{behavioural subtyping}. The behaviour counts, and not only the names of the methods.
+\item The test is practical. Take a function that was written for the base class, pass an object of the subclass, and ask whether its result is still correct.
+\item Python does \textbf{not} check this. A subclass that breaks the promise runs without an error message.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Square Is a Rectangle, or Is It}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Rectangle:
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+
+    def set_width(self, width):
+        self.width = width
+
+    def area(self):
+        return self.width * self.height
+
+class Square(Rectangle):
+    def __init__(self, side):
+        super().__init__(side, side)
+    def set_width(self, width):
+        self.width = self.height = width
+
+def double_width(shape):
+    """Doubling the width doubles the area."""
+    before = shape.area()
+    shape.set_width(2 * shape.width)
+    return shape.area() / before
+
+print(double_width(Rectangle(2, 3)))   # 2.0
+print(double_width(Square(2)))         # 4.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item In mathematics, every square is a rectangle. So the subclass looks natural.
+\item A square must keep equal sides. Therefore \texttt{set\_width} also changes the height.
+\item \texttt{double\_width} was written for rectangles, and it is correct for them. For a square, the area becomes four times as large, and the docstring is false.
+\item \textbf{No line is wrong} on its own. The fault is the relation between the two classes.
+\item A rectangle promises: ``if you change the width, the height stays''. A square cannot promise this.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Repairs}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass, replace
+
+@dataclass(frozen=True)
+class Rectangle:
+    width: float
+    height: float
+
+    def area(self):
+        return self.width * self.height
+
+    def is_square(self):
+        return self.width == self.height
+
+plot = Rectangle(2, 2)
+print(plot.is_square())   # True
+wider = replace(plot, width=4)
+print(wider.area() / plot.area())   # 2.0
+print(wider.is_square())            # False
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Repair 1: no change.} A frozen rectangle has no \texttt{set\_width}. The promise that broke does not exist any more.
+\item With objects that never change, even a subclass \texttt{Square} would be sound, as in mathematics.
+\item \textbf{Repair 2: no subclass.} Being a square is a fact about the numbers. A method can answer it.
+\item A third way: \texttt{Rectangle} and \texttt{Square} are siblings, and both derive from a class \texttt{Shape} that promises only \texttt{area}.
+\item The conflict always needs two things: a subclass with a stricter rule, and a method that changes the object.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Rules for a Sound Subclass}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.4cm}L{4.6cm}L{4.6cm}@{}}
+\toprule
+A method in the subclass & Allowed & Forbidden\\
+\midrule
+arguments & accept the same or \textbf{more} & refuse a value that the base accepts\\
+result & promise the same or \textbf{more} & return another type or unit\\
+invariants & keep all of the base class & break or ignore one\\
+exceptions & those of the base, or subclasses & raise a completely new kind\\
+changes of the object & as documented in the base & change something unexpected\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A memory aid: \textbf{demand no more, promise no less}.
+\item Example: the base class accepts every capacity above 0. A subclass that accepts only capacities above 100 demands more. A program that reads plants of 1 MW would fail with it.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Broken Promises in a Grid}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Plant:
+    def __init__(self, mw):
+        self.mw = mw
+
+    def annual_gwh(self):
+        """Return the energy of a year, in GWh."""
+        return self.mw * 8.76 * 0.5
+
+class PlantInMwh(Plant):
+    def annual_gwh(self):
+        return self.mw * 8760 * 0.5
+
+class SilentPlant(Plant):
+    def annual_gwh(self):
+        print("no data")     # returns None
+
+print(Plant(100).annual_gwh())        # 438.0
+print(PlantInMwh(100).annual_gwh())   # 438000.0
+energy = SilentPlant(100).annual_gwh()
+# no data
+energy + 438.0
+# TypeError: unsupported operand type(s)
+# for +: 'NoneType' and 'float'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Both subclasses have the right method name, and both break the promise.
+\item \texttt{PlantInMwh} is the dangerous one. The result is a number, no error appears, and the total is wrong by a factor of 1000.
+\item \texttt{SilentPlant} prints instead of returning. The method returns \texttt{None}, and the sum fails at another place.
+\item The unit is a part of the promise. It stands in the \textbf{docstring}, because Python cannot check it.
+\item If a plant has no data, raise an exception that is documented in the base class.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Test the Contract, Not Only the Class}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Plant:
+    load = 0.5
+    def __init__(self, mw):
+        self.mw = mw
+    def annual_gwh(self):
+        return self.mw * 8.76 * self.load
+
+class GasPlant(Plant):
+    load = 0.7
+
+class PlantInMwh(Plant):
+    def annual_gwh(self):
+        return self.mw * 8760 * self.load
+
+def check_contract(plant):
+    """Test what every plant has promised."""
+    energy = plant.annual_gwh()
+    assert isinstance(energy, float)
+    assert 0 <= energy <= plant.mw * 8.784
+
+for cls in (Plant, GasPlant):
+    check_contract(cls(100))
+check_contract(PlantInMwh(100))
+# AssertionError
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item One function tests the promise of the \textbf{base class}. It runs for every subclass.
+\item No plant can deliver more than its capacity in every hour. A leap year has 8,784 hours, so this is the upper limit.
+\item The mistake with the unit is found at once. Checking only the name of the method would not show it.
+\item \texttt{cls} is a name for a class. Classes are objects, so they can stand in a tuple.
+\item Whoever writes a new subclass adds it to this list. The promise is then tested, and not only believed.
+\end{itemize}
+\end{columns}
+\end{frame}

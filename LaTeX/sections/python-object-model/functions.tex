@@ -1,0 +1,171 @@
+\section{Functions Are Objects}
+
+\begin{frame}[fragile]{def Makes an Object and Binds a Name}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def to_kw(mw):
+    """Convert megawatts to kilowatts."""
+    return mw * 1000
+
+convert = to_kw
+print(convert(50))        # 50000
+print(convert is to_kw)   # True
+print(convert.__name__)   # to_kw
+print(convert.__doc__)
+# Convert megawatts to kilowatts.
+\end{lstlisting}
+\centering
+\begin{tikzpicture}
+\node[nm] (t) at (0,0.5) {to\_kw}; \node[nm] (c) at (0,-0.5) {convert};
+\node[ob, minimum width=2.8cm] (f) at (3.6,0) {\ty{function}\\mw $\rightarrow$ mw * 1000};
+\draw[ref] (t) -- (f); \draw[ref] (c) -- (f);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{def} is an assignment in disguise. It makes a function object, and binds the name after \texttt{def} to it.
+\item The body does not run at this moment. It runs at each call.
+\item \texttt{convert = to\_kw} has no parentheses. It binds a second name to the same function.
+\item The object remembers the name from its \texttt{def} line, and its description text, the \textbf{docstring}.
+\item A second \texttt{def to\_kw} further down would rebind \texttt{to\_kw}. The name \texttt{convert} would keep the first function.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Function and Its Result}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def reserve():
+    return 15
+
+x = reserve
+y = reserve()
+print(type(x))    # <class 'function'>
+print(type(y))    # <class 'int'>
+print(x() + y)    # 30
+
+print(x + y)
+# TypeError: unsupported operand type(s)
+# for +: 'function' and 'int'
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Expression & Refers to\\
+\midrule
+\texttt{reserve} & the function object\\
+\texttt{reserve()} & the result of one call\\
+\texttt{print(reserve())} & the result is printed\\
+\texttt{print(reserve)} & the function is printed\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Parentheses mean ``call it now''. Without them, the expression names the function itself.
+\item Output such as \texttt{<function reserve at 0x...>} is the sign of forgotten parentheses.
+\item The same holds for methods: \texttt{code.upper} is an object, and \texttt{code.upper()} is a string.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Function as an Argument}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def count_if(check, low, high):
+    """Count the whole numbers from low
+    up to, but not including, high
+    that pass the check."""
+    n = 0
+    for mw in range(low, high):
+        if check(mw):
+            n = n + 1
+    return n
+
+def is_large(mw):
+    return mw >= 100
+
+def is_even(mw):
+    return mw % 2 == 0
+
+print(count_if(is_large, 95, 105))   # 5
+print(count_if(is_even, 95, 105))    # 5
+print(count_if(is_even, 95, 100))    # 2
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The parameter \texttt{check} is bound to a function object. Inside, \texttt{check(mw)} calls whichever function was passed.
+\item The loop and the counter are written once. Only the question changes.
+\item \texttt{count\_if} requires two things of its argument: it can be called with one number, and it returns a truth value.
+\item A function that takes or returns a function is a \textbf{higher-order function}.
+\item \textbf{Check by hand.} From 95 to 104, the numbers 100 to 104 are at least 100: five. From 95 to 99, the even ones are 96 and 98: two.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Function as a Result}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def to_kw(mw):
+    return mw * 1000
+
+def to_gw(mw):
+    return mw / 1000
+
+def choose_converter(unit):
+    if unit == "kW":
+        return to_kw
+    return to_gw
+
+convert = choose_converter("GW")
+print(convert(6794))              # 6.794
+print(choose_converter("kW")(50)) # 50000
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{choose\_converter} returns a function object. There are no parentheses after \texttt{to\_kw} in the \texttt{return} line.
+\item The decision about the unit is made \textbf{once}. After that, \texttt{convert} is used many times without asking again.
+\item The last line has two calls. The first, \texttt{choose\_converter("kW")}, gives a function. The second, \texttt{(50)}, calls it.
+\item The power station at Shaiba in Saudi Arabia has 6,794 MW in the Global Power Plant Database. This is 6.794 GW.
+\end{itemize}
+\src{Capacity: World Resources Institute, Global Power Plant Database, version 1.3.0, CC BY 4.0.}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Common Mistakes}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{The function is called too early}
+\begin{lstlisting}[style=py]
+def is_large(mw):
+    return mw >= 100
+
+def test(check, mw):
+    return check(mw)
+
+print(test(is_large, 250))   # True
+print(test(is_large(250), 250))
+# TypeError: 'bool' object is not callable
+\end{lstlisting}
+\textbf{The result is not returned}
+\begin{lstlisting}[style=py]
+def double(mw):
+    mw * 2
+
+print(double(50))   # None
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{is\_large(250)} is evaluated first and gives \texttt{True}. So \texttt{test} receives a truth value, and then tries to call it.
+\item The message ``object is not callable'' means: parentheses after something that is not a function.
+\item A function without a \texttt{return} statement returns \texttt{None}.
+\item The second mistake gives no message at this point. The error appears later, when someone calculates with \texttt{None}.
+\item Test a new function on one input whose answer you know.
+\end{itemize}
+\end{columns}
+\end{frame}

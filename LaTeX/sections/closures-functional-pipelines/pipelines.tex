@@ -1,0 +1,87 @@
+\section{Transforming and Reducing Data}
+
+\begin{frame}[fragile]{Write a reference calculation first}
+\begin{lstlisting}[style=py]
+def loop_total(plants, wanted):
+    total = 0.0
+    for plant in plants:
+        if plant.fuel == wanted:
+            total += plant.mw
+    return total
+
+assert loop_total(sample, "Gas") == 110
+assert loop_total(sample, "Wind") == 0
+\end{lstlisting}
+After each iteration, \texttt{total} equals the sum for matching records in the prefix already consumed. That invariant also explains the initial value on an empty input.
+\end{frame}
+
+\begin{frame}[fragile]{Filter records with a predicate}
+\begin{lstlisting}[style=py]
+def uses(wanted):
+    return lambda p: p.fuel == wanted
+
+gas = uses("Gas")
+selected = filter(gas, sample)
+assert next(selected) == sample[0]
+assert list(selected) == [sample[2]]
+assert list(selected) == []
+\end{lstlisting}
+A predicate decides whether to retain each input. \texttt{filter} yields the original matching objects. Advancing the iterator consumes part of the result. Recreate it for another pass.
+\end{frame}
+
+\begin{frame}[fragile]{Map each surviving record to a number}
+\begin{lstlisting}[style=py]
+def capacity(p):
+    return p.mw
+
+amounts = map(capacity, filter(gas, sample))
+assert list(amounts) == [40, 70]
+assert list(amounts) == []
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{map} applies its function as the consumer requests values. No intermediate list is required.
+\item Filtering first preserves access to the fuel field. After projection, a number alone cannot tell us which fuel it represents.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Reduce a stream to a single answer}
+\begin{lstlisting}[style=py]
+from operator import add
+from functools import reduce
+
+def pipeline(plants, wanted):
+    kept = filter(uses(wanted), plants)
+    return reduce(add, map(capacity, kept), 0.0)
+
+assert pipeline(sample, "Gas") == loop_total(sample, "Gas")
+assert pipeline(sample, "Wind") == 0.0
+\end{lstlisting}
+The initial accumulator is zero. Each call to \texttt{add} combines the accumulator and one capacity. Without an initial value, reducing an empty iterable raises \texttt{TypeError}.
+\end{frame}
+
+\begin{frame}{Trace one record through each stage}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/closures-functional-pipelines/pipeline}
+\\[-0.1em]{\scriptsize The Gas query accepts A and C. B contributes nothing to the total.\par}
+\end{center}
+One request for the next capacity may inspect several records. The reduction requests a second number, so the filter passes over B before yielding C.
+\end{frame}
+
+\begin{frame}{Choose a reduction with the right identity}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Operation} & \textbf{Initial value} & \textbf{Empty case} \\
+\midrule
+Total capacity & 0 & 0 MW \\
+Product of factors & 1 & 1 \\
+Largest record & No universal record & Use an explicit default \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A neutral starting value leaves the first real value unchanged.
+\item For numeric totals, \texttt{sum} usually communicates intent directly. \texttt{reduce} exposes the accumulator update.
+\item Changing the order of floating-point additions may change the final digits.
+\end{itemize}
+\end{frame}

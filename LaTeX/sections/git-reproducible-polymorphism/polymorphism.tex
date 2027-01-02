@@ -1,0 +1,80 @@
+\section{One Operation, Many Types}
+
+\begin{frame}[fragile]{Polymorphism You Already Use}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+things = ["Layla", [10.0, 20.0], {"Gas": 31},
+          {1, 2, 3}, range(0, 100, 10)]
+print([len(thing) for thing in things])
+# [5, 2, 1, 3, 10]
+
+print(2 + 3, "ab" + "cd", [1] + [2])
+# 5 abcd [1, 2]
+
+def largest(values):
+    return max(values)
+
+print(largest([3, 9, 4]))    # 9
+print(largest("gas"))        # s
+print(largest({2.5, 1.5}))   # 2.5
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Polymorphism} means ``many forms'': the same operation works with objects of different types, and each type carries it out in its own way.
+\item \texttt{len} works with a string, a list, a dictionary, a set and a range. These types are \textbf{not} related by inheritance. They only offer the same operation.
+\item \texttt{largest} was written once. It works with every collection whose items can be compared.
+\item So polymorphism in Python is broader than overriding in a family of classes. What counts is the \textbf{interface}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Three Forms of Polymorphism}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.0cm}L{4.9cm}L{4.9cm}@{}}
+\toprule
+Form & Who decides what happens & Example\\
+\midrule
+by inheritance & the class of the object, in a family with a common base class & \texttt{asset.annual\_gwh()} for a solar and a gas plant\\
+by interface & any class that offers the operation & \texttt{len(x)}, \texttt{for x in xs}\\
+by parameter & the function does not look at the type at all & \texttt{first(items)} returns an item of whatever type\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item In all three cases, the \textbf{calling code stays the same} when a new type appears. This is the common purpose.
+\item The opposite is a chain of \texttt{if isinstance(...)} tests. It must be extended for each new type, at every place where it occurs.
+\item The object-oriented style puts the variants into classes. The functional style passes the varying part as a function. Both separate what changes from what stays.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Ask for Abilities, Not for a List}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def mean_strict(values):
+    if type(values) != list:
+        raise TypeError("a list, please")
+    return sum(values) / len(values)
+
+def mean(values):
+    return sum(values) / len(values)
+
+capacities = {"Layla": 10.0, "Duba 1": 43.0}
+print(mean(capacities.values()))   # 26.5
+print(mean((10.0, 43.0)))          # 26.5
+mean_strict(capacities.values())
+# TypeError: a list, please
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The strict version refuses tuples, sets, dictionary views and NumPy arrays, although the computation would work with all of them.
+\item What does \texttt{mean} really need? It loops over the values, and it asks for their number. These are \textbf{two abilities}.
+\item The module \texttt{collections.abc} has a name for each: \texttt{Iterable} and \texttt{Sized}.
+\item \textbf{Be generous with the input.} Ask only for what you use.
+\item Be precise with the output: say in the docstring what the function returns.
+\end{itemize}
+\end{columns}
+\end{frame}

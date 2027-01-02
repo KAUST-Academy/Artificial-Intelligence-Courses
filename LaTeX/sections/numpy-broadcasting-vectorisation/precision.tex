@@ -1,0 +1,142 @@
+\section{Precision}
+
+\begin{frame}[fragile]{Equal or Close Enough}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+a = np.array([0.1, 0.2, 0.3]).sum()
+print(a == 0.6, a)     # False 0.6000000000000001
+
+x = np.array([1.0, 1000.0])
+y = x * (1 + 1e-7)
+print(x == y)            # [False False]
+print(np.allclose(x, y))   # True
+
+print(np.allclose(0.0, 1e-7))           # False
+print(np.allclose(0.0, 1e-7, atol=1e-6))  # True
+print(np.allclose(np.nan, np.nan))      # False
+print(np.allclose(np.nan, np.nan,
+                  equal_nan=True))      # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A float has about 16 digits. Most decimal fractions are rounded, so two correct ways can give slightly different numbers.
+\item \texttt{np.allclose(a, b)} accepts a difference up to
+\[ \texttt{atol} + \texttt{rtol} \cdot |b| \]
+with \texttt{rtol} $= 10^{-5}$ and \texttt{atol} $= 10^{-8}$.
+\item Near zero, only \texttt{atol} counts. So choose it in the unit of your data: a tolerance of $10^{-6}$ km is one millimetre.
+\item For whole numbers and shapes, use \texttt{np.array\_equal}. Counts have no excuse for being close.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Half the Memory, Fewer Digits}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+for dtype in ("float64", "float32", "float16"):
+    info = np.finfo(dtype)
+    print(dtype, info.precision, info.max)
+# float64 15 1.7976931348623157e+308
+# float32 6 3.4028235e+38
+# float16 3 65500.0
+
+big = np.array(16_777_216, dtype="float32")
+print(big + 1 == big)       # True
+
+x = np.full(1_000_000, 0.1, dtype="float32")
+print(x.sum(dtype="float64").round(3))
+# 100000.001
+total = np.float32(0)
+for v in x[:200_000]:
+    total = total + v
+print(total)     # 19959.494
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{float32} has about 7 digits. From $2^{24} = 16{,}777{,}216$ on, it cannot represent every whole number, and adding 1 changes nothing.
+\item The loop adds 0.1 two hundred thousand times. The exact result is 20,000. Each step rounds, and the errors add up to 40.
+\item NumPy's \texttt{sum} adds in groups, and loses much less. With \texttt{dtype="float64"}, it also computes with more digits.
+\item Neural networks use \texttt{float32} and even smaller types, because the data are noisy anyway, and the memory decides the speed.
+\item For money, sums and distances, stay with \texttt{float64}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{When Numbers Become Too Large}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def softmax_unsafe(scores):
+    e = np.exp(scores)
+    return e / e.sum(axis=1, keepdims=True)
+
+def softmax(scores):
+    top = scores.max(axis=1, keepdims=True)
+    e = np.exp(scores - top)
+    return e / e.sum(axis=1, keepdims=True)
+
+scores = np.array([[1.0, 2.0, 3.0],
+                   [1001.0, 1002.0, 1003.0]])
+with np.errstate(all="ignore"):
+    print(softmax_unsafe(scores).round(2))
+# [[0.09 0.24 0.67]
+#  [ nan  nan  nan]]
+print(softmax(scores).round(2))
+# [[0.09 0.24 0.67]
+#  [0.09 0.24 0.67]]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Softmax} turns the scores of a model into shares that add up to one. Each row is one sample.
+\item $e^{1001}$ is larger than the largest float. It becomes \texttt{inf}, and \texttt{inf} divided by \texttt{inf} is \texttt{nan}.
+\item Subtracting the same number from all scores of a row does not change the shares. With the largest score as this number, the largest exponent is 0.
+\item So the same formula on paper can be safe or unsafe in a program.
+\item Normally NumPy warns about the overflow. Do not switch these warnings off in real code.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Distance Matrix in float32}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+R = 6371.0
+def haversine(lat1, lon1, lat2, lon2):
+    h = (np.sin((lat2 - lat1) / 2)**2
+         + np.cos(lat1) * np.cos(lat2)
+         * np.sin((lon2 - lon1) / 2)**2)
+    return 2 * R * np.arcsin(np.sqrt(h))
+
+def cosine(lat1, lon1, lat2, lon2):
+    return R * np.arccos(
+        np.sin(lat1) * np.sin(lat2) + np.cos(lat1)
+        * np.cos(lat2) * np.cos(lon2 - lon1))
+
+# two places with a distance of about 11 m
+pair = np.radians([24.7136, 46.6753,
+                   24.7137, 46.6753])
+for dtype in ("float64", "float32"):
+    p = pair.astype(dtype)
+    print(dtype, (1000 * haversine(*p)).round(1),
+          (1000 * cosine(*p)).round(1))
+# float64 11.1 11.1
+# float32 11.2 0.0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two formulas that are equal on paper. The right distance is 11.1 m.
+\item In \texttt{float32}, the cosine formula gives 0 m. The cosine of a tiny angle is almost 1, and the difference to 1 needs more digits than there are.
+\item The haversine formula works with the sine of the small angle itself. It loses much less.
+\item \textbf{The rule:} be careful when two nearly equal numbers are subtracted. The leading digits cancel, and the rounding errors remain.
+\item For our 600 plants, \texttt{float32} differs from \texttt{float64} by at most 9 m.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,200 @@
+\section{Text Files}
+
+\begin{frame}[fragile]{A Path Names a File}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from pathlib import Path
+
+path = Path("ten_meteorites.csv")
+print(path.exists())    # True
+print(path.suffix)      # .csv
+print(path.stem)        # ten_meteorites
+
+folder = Path("results")
+out = folder / "summary.json"
+print(out.name)         # summary.json
+print(out.parent)       # results
+print(out.exists())     # False
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \texttt{Path} object represents the \textbf{location} of a file or a folder. The file does not have to exist.
+\item The operator \texttt{/} joins folder and file name. It uses the separator of the operating system, so the program runs on Windows, macOS and Linux.
+\item A \textbf{relative} path starts at the folder in which the program runs. An \textbf{absolute} path starts at the top of the disk.
+\item Use relative paths in programs that others will run. An absolute path exists only on your computer.
+\item \texttt{folder.mkdir(exist\_ok=True)} creates the folder if it is missing.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Opening, Using and Closing}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+with open("ten_meteorites.csv",
+          encoding="utf-8") as file:
+    header = file.readline()
+
+print(header[:16])    # name,id,nametype
+print(file.closed)    # True
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}[bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.8cm, minimum width=1.55cm}]
+\node[bx] (o) at (0,0) {open}; \node[bx] (u) at (2.4,0) {block\\runs}; \node[bx, draw=KAred, fill=KAred!8] (c) at (4.9,0) {close};
+\draw[ref] (o) -- (u);
+\draw[ref] (u) to[bend left=32] node[note, above] {end of block} (c);
+\draw[newref] (u) to[bend right=32] node[note, below] {an error occurs} (c);
+\end{tikzpicture}
+\src{Both ways out of the block lead through \texttt{close}.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{open} asks the operating system for access and returns a \textbf{file object}.
+\item The \texttt{with} statement closes the file at the end of the block. This also happens if the block ends with an error or with \texttt{return}.
+\item Closing matters. Written text may wait in memory until the file is closed, and the number of open files is limited.
+\item After the block, the name \texttt{file} still exists, but reading from it raises a \texttt{ValueError}.
+\item An object that works with \texttt{with} is called a \textbf{context manager}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Reading Line by Line}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+n = 0
+with open("ten_meteorites.csv",
+          encoding="utf-8") as file:
+    for line in file:
+        n = n + 1
+        if n == 2:
+            second = line
+
+print(n)                         # 11
+print(second.endswith("\n"))     # True
+print(second.rstrip("\n")[:11])  # Aachen,1,Va
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Reading & Result\\
+\midrule
+\texttt{for line in file} & one line at a time\\
+\texttt{file.read()} & the whole text, one string\\
+\texttt{file.readlines()} & all lines, in a list\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A file object delivers its lines one after the other. Only the current line is in memory, so the size of the file does not matter.
+\item The file has 11 lines: the header and ten records.
+\item Each line ends with the newline character \texttt{"\textbackslash n"}. \texttt{rstrip("\textbackslash n")} removes it.
+\item The file object remembers its position. A second loop over the same open file finds nothing, because the position is at the end.
+\item \texttt{read()} is convenient for small files. For large files, prefer the loop.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Writing Text}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+with open("log.txt", "w", encoding="utf-8") as file:
+    file.write("10 rows read\n")
+    file.write("1 mass missing\n")
+
+with open("log.txt", "a", encoding="utf-8") as file:
+    file.write("done\n")
+
+with open("log.txt", encoding="utf-8") as file:
+    print(file.readlines())
+# ['10 rows read\n', '1 mass missing\n', 'done\n']
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mode & Meaning & If the file exists\\
+\midrule
+\texttt{"r"} & read (default) & it is read\\
+\texttt{"w"} & write & its content is \textbf{deleted}\\
+\texttt{"a"} & append & text is added at the end\\
+\texttt{"x"} & create & \texttt{FileExistsError}\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{write} takes one string. It adds no newline, and it does not convert numbers.
+\item \textbf{Danger.} Mode \texttt{"w"} empties an existing file at the moment of opening, before anything is written.
+\item Never write to the input file. Keep the raw data unchanged and write results under a new name.
+\item Mode \texttt{"x"} protects results that took long to compute.
+\item \texttt{print(..., file=file)} also writes to a file. It converts its arguments and adds the newline.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A File Holds Bytes: Encodings}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+word = "A\u00efr"          # i with two dots
+print(len(word))           # 3
+data = word.encode("utf-8")
+print(len(data))           # 4
+print(data)                # b'A\xc3\xafr'
+print(data.decode("utf-8") == word)     # True
+print(len(data.decode("latin-1")))      # 4
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}
+\foreach \c/\b [count=\i from 0] in {A/41,{\char"10}/{c3 af},r/72} {
+  \ifnum\i=1 \node[ob, minimum width=1.5cm] (c\i) at (1.7*\i,0.9) {\"{\char"10}}; \else \node[ob, minimum width=1.5cm] (c\i) at (1.7*\i,0.9) {\c}; \fi
+  \node[slot, minimum width=1.5cm] (b\i) at (1.7*\i,-0.1) {\b};
+  \draw[ref] (c\i) -- (b\i);}
+\node[note, anchor=west] at (4.4,0.9) {characters}; \node[note, anchor=west] at (4.4,-0.1) {bytes};
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A disk stores \textbf{bytes}, numbers from 0 to 255. An \textbf{encoding} is the rule that turns characters into bytes and back.
+\item \textbf{UTF-8} can represent all characters of all scripts. English letters take one byte, Arabic letters two.
+\item A\"{\char"10}r is a meteorite in the file. It fell in Niger. Its three characters take four bytes.
+\item With the wrong encoding, the bytes are still read, but the text is wrong: four strange characters, and often no error message.
+\item Without \texttt{encoding=}, the result can depend on the computer. Always write \texttt{encoding="utf-8"}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Invisible Mark at the Start of a File}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+with open("with_bom.csv", encoding="utf-8",
+          newline="") as file:
+    row = next(csv.DictReader(file))
+print(list(row)[0] == "name")    # False
+print(ascii(list(row)[0]))       # '\ufeffname'
+
+with open("with_bom.csv", encoding="utf-8-sig",
+          newline="") as file:
+    row = next(csv.DictReader(file))
+print(row["name"])               # Tathlith
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item Some programs, among them spreadsheets, write a \textbf{byte order mark} (BOM) in front of a UTF-8 text. It is an invisible character.
+\item It becomes part of the first column name. Then \texttt{row["name"]} raises a \texttt{KeyError}, although the printed header looks right.
+\item The encoding \texttt{"utf-8-sig"} removes the mark if it is there. Files without a mark are read as usual.
+\item \texttt{ascii(text)} makes invisible characters visible. Use it when two strings look equal and are not.
+\item \texttt{next(reader)} fetches just one row.
+\end{itemize}
+\end{columns}
+\end{frame}

@@ -1,0 +1,121 @@
+\section{Ownership of Mutable State}
+
+\begin{frame}[fragile]{A grid should own a collection of plants}
+\begin{lstlisting}[style=py]
+class CountryGrid:
+    plants = []
+
+    def __init__(self, country):
+        self.country = country
+
+    def add(self, plant):
+        self.plants.append(plant)
+
+a = CountryGrid("SAU")
+b = CountryGrid("OMN")
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The class body evaluates the list expression once. Neither call to the initialiser creates another list.
+\item The two country codes live on different instances.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{One append changes both reports}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/classes-constructors-identity/shared}
+\\[-0.1em]{\scriptsize Both lookups reach the same class attribute. The label East denotes a reference to the station.\par}
+\end{center}
+\begin{lstlisting}[style=py]
+a.add(east)
+print(b.plants[0] is east)
+print(a.plants is b.plants)
+\end{lstlisting}
+Both print \texttt{True}. No assignment to \texttt{b} was needed.
+\end{frame}
+
+\begin{frame}[fragile]{Inspect the owners before changing the code}
+\begin{lstlisting}[style=py]
+print("plants" in vars(a))
+print("plants" in vars(b))
+print("plants" in vars(CountryGrid))
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Check} & \textbf{Result} & \textbf{Reason} \\
+\midrule
+In the first instance & False & Only the country was assigned \\
+In the second instance & False & Same initialiser \\
+In the class & True & The list was built in the class body \\
+\bottomrule
+\end{tabular}
+\end{center}
+The method mutated a list it found by lookup. It never assigned an instance attribute.
+\end{frame}
+
+\begin{frame}[fragile]{Give every grid a fresh list}
+\begin{lstlisting}[style=py]
+class CountryGrid:
+    def __init__(self, country):
+        self.country = country
+        self.plants = []
+
+    def add(self, plant):
+        if plant.country != self.country:
+            raise ValueError("wrong country")
+        self.plants.append(plant)
+
+    def total_mw(self):
+        return sum(p.capacity_mw for p in self.plants)
+\end{lstlisting}
+Each successful construction evaluates \texttt{[]} again. The membership check runs before the append.
+\end{frame}
+
+\begin{frame}[fragile]{Test isolation with two live grids}
+\begin{lstlisting}[style=py]
+a = CountryGrid("SAU")
+b = CountryGrid("OMN")
+a.add(east)
+a.add(west)
+assert a.plants is not b.plants
+assert a.total_mw() == 43
+assert b.total_mw() == 0
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Testing a single grid would have missed the original fault.
+\item The two country codes differ, so an attempt to put East in the second grid must fail.
+\item An empty list gives a well-defined total of zero.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A default argument can share a list too}
+\begin{lstlisting}[style=py]
+def collect(plant, bucket=[]):
+    bucket.append(plant)
+    return bucket
+
+left = collect(east)
+right = collect(west)
+assert left is right
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Python evaluates this default when it defines the function. Calls that omit the argument reuse it.
+\item Use \texttt{bucket=None} and create a new list inside the function when \texttt{bucket is None}.
+\item An explicitly supplied empty list belongs to the caller and should keep its identity.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A separate list can still share its elements}
+\begin{lstlisting}[style=py]
+copy_of_list = a.plants.copy()
+assert copy_of_list is not a.plants
+assert copy_of_list[0] is a.plants[0]
+copy_of_list.pop()
+assert len(a.plants) == 2
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A shallow copy isolates changes to membership.
+\item Changing a field through \texttt{copy\_of\_list[0]} still changes the plant seen by the grid.
+\item A report that must survive corrections should store immutable field values.
+\end{itemize}
+\end{frame}

@@ -1,0 +1,134 @@
+\section{Sets and Hashable Objects}
+
+\begin{frame}[fragile]{A Set Keeps Each Value Once}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+years = [1880, 1951, 1952, 1976, 1902,
+         1919, 1949, 1814, 1769, 1949]
+distinct = set(years)
+print(len(years), len(distinct))   # 10 9
+print(1949 in distinct)            # True
+
+distinct.add(1880)       # already there
+print(len(distinct))     # 9
+distinct.discard(1769)
+print(len(distinct))     # 8
+print(sorted(distinct)[:3])   # [1814, 1880, 1902]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{set} contains each value at most once. Adding a value a second time has no effect.
+\item The ten meteorites fell in nine different years, because 1949 occurs twice.
+\item A set has no positions. \texttt{distinct[0]} raises a \texttt{TypeError}. Use \texttt{sorted} when the output needs an order.
+\item \texttt{x in s} is fast even for large sets. For many membership questions, convert the list to a set once.
+\item \texttt{discard} does nothing if the value is missing. \texttt{remove} raises a \texttt{KeyError}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Comparing Two Groups}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}
+\draw[KAUSTblue, thick, fill=KAUSTblue!12, fill opacity=0.6] (0,0) ellipse (1.75 and 1.0);
+\draw[KAred, thick, fill=KAred!12, fill opacity=0.6] (2.1,0) ellipse (1.75 and 1.0);
+\node[font=\ttfamily\small] at (-0.8,0.3) {H5}; \node[font=\ttfamily\small] at (-0.8,-0.3) {EH4};
+\node[font=\ttfamily\small] at (1.05,0) {L6};
+\node[font=\ttfamily\small] at (2.9,0.3) {LL5}; \node[font=\ttfamily\small] at (2.9,-0.3) {H4};
+\node[note] at (-0.5,1.25) {fell}; \node[note] at (2.6,1.25) {found};
+\end{tikzpicture}
+\begin{lstlisting}[style=py]
+fell = {"H5", "EH4", "L6"}
+found = {"L6", "LL5", "H4"}
+print(fell & found)            # {'L6'}
+print(len(fell | found))       # 5
+print(sorted(fell - found))    # ['EH4', 'H5']
+print(sorted(fell ^ found))
+# ['EH4', 'H4', 'H5', 'LL5']
+print({"L6"} <= fell)          # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Operation & Name & Items\\
+\midrule
+\texttt{a \& b} & intersection & in both\\
+\texttt{a | b} & union & in at least one\\
+\texttt{a - b} & difference & in \texttt{a} only\\
+\texttt{a \textasciicircum{} b} & symmetric diff. & in exactly one\\
+\texttt{a <= b} & subset & all of \texttt{a} are in \texttt{b}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The difference depends on the order: \texttt{fell - found} and \texttt{found - fell} answer different questions.
+\item \textbf{Typical use.} Compare the codes of two files before combining them. The two differences show what has no partner.
+\item The small sets here are invented for the example.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Which Objects Can Be Keys}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+places = {}
+places[(29.5167, 35.05)] = "Akaba"
+print(places[(29.5167, 35.05)])   # Akaba
+
+places[[29.5167, 35.05]] = "Akaba"
+# TypeError: unhashable type: 'list'
+
+print(hash(1949) == hash(1949.0))   # True
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{3.3cm}L{3.1cm}@{}}
+\toprule
+Hashable & Not hashable\\
+\midrule
+\texttt{int}, \texttt{float}, \texttt{bool}, \texttt{str}, \texttt{None} & \texttt{list}\\
+\texttt{tuple} with hashable items & \texttt{tuple} with a list inside\\
+functions & \texttt{dict}, \texttt{set}\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item To find a key quickly, Python computes a number from it, its \textbf{hash}. The number decides where the pair is stored.
+\item An object is \textbf{hashable} if its hash never changes during its life, and if equal objects have equal hashes.
+\item A list cannot promise this. If a key changed its content, the dictionary would look in the wrong place.
+\item Keys of a dictionary and items of a set must be hashable. Values can be anything.
+\item This is a practical reason to use tuples: a pair of coordinates can be a key.
+\item \texttt{1949} and \texttt{1949.0} are equal, so they are the \textbf{same} key.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Choosing a Collection}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}[
+  q/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.85cm, text width=3.0cm, inner sep=3pt},
+  an/.style={draw=KAred, fill=KAred!8, thick, rounded corners=3pt, align=center, font=\small\bfseries, minimum height=0.7cm, minimum width=1.9cm}]
+\node[q] (a) at (0,0) {Look up by a name or a code?};
+\node[q] (b) at (4.0,0) {Only presence matters?};
+\node[q] (c) at (8.0,0) {Fixed fields, never changed?};
+\node[an] (d) at (0,-1.9) {dict}; \node[an] (e) at (4.0,-1.9) {set}; \node[an] (f) at (8.0,-1.9) {tuple}; \node[an] (g) at (11.4,0) {list};
+\draw[ref] (a) -- node[note, above] {no} (b); \draw[ref] (b) -- node[note, above] {no} (c); \draw[ref] (c) -- node[note, above] {no} (g);
+\draw[ref] (a) -- node[note, right] {yes} (d); \draw[ref] (b) -- node[note, right] {yes} (e); \draw[ref] (c) -- node[note, right] {yes} (f);
+\end{tikzpicture}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Start with the question that the program asks most often. The form of the input file is of second importance.
+\item \textbf{Example.} ``Is this class among the known 466 classes?'' is asked once for each of 45,716 rows. A list would be searched item by item each time. A set finds the answer directly.
+\item \textbf{Combine.} A dictionary from class to a list of tuples groups complete records.
+\item If a tuple or a dictionary grows many fields and functions of its own, a class is the next step.
+\end{itemize}
+\end{frame}

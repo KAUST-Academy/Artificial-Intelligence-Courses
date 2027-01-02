@@ -1,0 +1,100 @@
+\section{References and Reachability}
+
+\begin{frame}[fragile]{Count references on one implementation}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item CPython is the standard C implementation of Python. It uses reference counts together with a cyclic garbage collector.
+\item A strong reference keeps an object alive. A list entry and a dictionary value can each hold one.
+\item \texttt{sys.getrefcount} includes a temporary reference used by the call. Debuggers and interactive tools may retain more.
+\end{itemize}
+\begin{lstlisting}[style=py]
+import sys
+p = PowerPlant("East", 18)
+start = sys.getrefcount(p)
+print(start)
+\end{lstlisting}
+Use a fresh ordinary instance and compare changes within one run.
+\end{frame}
+
+\begin{frame}[fragile]{Add one owner at a time}
+\begin{lstlisting}[style=py]
+grid = [p]
+after_list = sys.getrefcount(p)
+index = {"E": p}
+after_index = sys.getrefcount(p)
+alias = p
+after_alias = sys.getrefcount(p)
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Operation} & \textbf{Additional strong references} \\
+\midrule
+Build the list & One entry \\
+Insert the dictionary value & One value \\
+Bind the alias & One local name \\
+\bottomrule
+\end{tabular}
+\end{center}
+The dictionary key is the string E. Only the value points to the plant.
+\end{frame}
+
+\begin{frame}[fragile]{Remove the references in stages}
+\begin{lstlisting}[style=py]
+del alias
+after_alias_removed = sys.getrefcount(p)
+grid.clear()
+after_clear = sys.getrefcount(p)
+del index["E"]
+after_delete = sys.getrefcount(p)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Deleting a name removes a binding. Clearing a list releases its entries, leaving the list itself usable.
+\item Deleting the dictionary entry removes another path.
+\item The original name \texttt{p} still reaches the station after all three operations.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Read the measured reference trace}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/object-lifetime-recursion/references}
+\\[0.15em]{\scriptsize CPython 3.13.16, isolated function call. Each measurement includes the temporary argument.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The trace rises from 2 to 5 and returns to 2. Each step changes just one stored reference.
+\item The final reading occurs before the original local name leaves scope.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Count entries, even in one container}
+\begin{lstlisting}[style=py]
+def repeated():
+    plant = PowerPlant("West", 25)
+    baseline = sys.getrefcount(plant)
+    copies = [plant, plant, plant]
+    change = sys.getrefcount(plant) - baseline
+    return change, copies[0] is copies[2]
+
+print(repeated())
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item One list holds three strong references to the same instance. The count rises by three on this CPython build.
+\item Counting distinct containers would miss two references.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The last path can run through a method}
+\begin{lstlisting}[style=py]
+class Station:
+    def __init__(self, name):
+        self.name = name
+
+    def label(self):
+        return self.name
+
+station = Station("East")
+read = station.label
+del station
+assert read() == "East"
+\end{lstlisting}
+The bound method retains its receiver. Keeping a callback in a long-lived list can keep its entire receiver reachable.
+\end{frame}

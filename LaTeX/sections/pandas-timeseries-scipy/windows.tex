@@ -1,0 +1,123 @@
+\section{Bins, Windows and Differences}
+
+\begin{frame}[fragile]{Aggregate by calendar day}
+\begin{lstlisting}[style=py]
+daily = co.resample("D").agg(["mean", "count"])
+assert len(daily) == 391
+assert daily["mean"].count() == 355
+assert daily["count"].sum() == co.count()
+\end{lstlisting}
+The daily table has 391 rows. Only 355 days have a usable CO mean. The other 36 have zero valid readings.
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The first day covers only six recorded hours. A day label alone says nothing about coverage.
+\item Keep a count beside each mean so the reader can inspect its denominator.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Give each measurement equal weight}
+\begin{lstlisting}[style=py]
+valid = daily["count"] > 0
+weighted = np.average(daily.loc[valid, "mean"],
+                      weights=daily.loc[valid, "count"])
+assert np.isclose(weighted, co.mean())
+print(round(daily["mean"].mean(), 2))
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Question} & \textbf{Weight} & \textbf{Answer in mg/m\textsuperscript{3}} \\
+\midrule
+Mean over valid hours & Each hour once & 2.15 \\
+Mean of available daily means & Each day once & 2.14 \\
+\bottomrule
+\end{tabular}
+\end{center}
+On a day with few readings, each reading has greater influence in the second calculation. Choose the denominator before writing the aggregation.
+\end{frame}
+
+\begin{frame}[fragile]{Move the window one hour at a time}
+\begin{lstlisting}[style=py]
+smooth = co.rolling("24h", min_periods=12).mean()
+end = co.index[23]
+inside = (co.index > end - pd.Timedelta(hours=24)) & (co.index <= end)
+assert np.isclose(smooth.loc[end], co[inside].mean())
+assert np.isclose(smooth.loc[end], 1.7)
+\end{lstlisting}
+At time $t$ the default right-closed interval is $(t-24\,\mathrm{h},t]$. Adjacent outputs share most of their inputs.
+A window of 24 rows spans the same slots on this regular grid. On an irregular index the elapsed time can differ.
+\end{frame}
+
+\begin{frame}[fragile]{Make coverage a visible policy}
+\begin{lstlisting}[style=py]
+complete = co.rolling("24h", min_periods=24).mean()
+assert smooth.count() == 7887
+assert complete.count() == 3741
+keep = complete.notna()
+np.testing.assert_allclose(complete[keep], smooth[keep])
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Requiring 12 valid observations gives 7,887 window means. Requiring all 24 gives 3,741.
+\item Where both exist they average the same readings. The threshold changes availability.
+\item The threshold is an analysis choice. Record it beside the curve.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Compare three resolutions}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/pandas-timeseries-scipy/windows}
+\\[-0.1em]{\scriptsize UCI Air Quality, CC BY 4.0. Kaggle copy, PDDL. Daily markers sit at noon for display.\par}
+\end{center}
+The thin line shows individual readings. The trailing mean requires 12 valid readings and responds gradually. A daily point summarises the whole day, including hours after noon.
+\end{frame}
+
+\begin{frame}[fragile]{Align each reading with its predecessor}
+\begin{lstlisting}[style=py]
+previous = co.shift(1)
+change = co.diff()
+pd.testing.assert_series_equal(change, co - previous)
+assert np.isclose(change.iloc[1], -0.6)
+assert change[co.isna() | previous.isna()].isna().all()
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The first two readings are 2.6 and 2.0. The change is $-0.6$ mg/m\textsuperscript{3}.
+\item \texttt{shift(1)} moves the values relative to fixed labels. Passing \texttt{freq} would instead move the labels.
+\item Dropping missing hours before differencing can make a longer gap look like an hourly change.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Pool observations by time of day}
+\begin{lstlisting}[style=py]
+profile = co.groupby(co.index.hour).agg(["mean", "count"])
+assert profile["count"].sum() == co.count()
+assert profile["mean"].idxmax() == 19
+assert profile["mean"].idxmin() == 5
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Recorded hour} & \textbf{Valid observations} & \textbf{Mean in mg/m\textsuperscript{3}} \\
+\midrule
+05:00 & 317 & 0.71 \\
+19:00 & 334 & 3.73 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The diurnal profile pools dates. The two groups cover different numbers of days. These means describe a pattern without identifying its cause.
+\end{frame}
+
+\begin{frame}{Choose a time operation}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Question} & \textbf{Operation} & \textbf{One output per} \\
+\midrule
+Which values fall in March & Calendar slice & Selected timestamp \\
+How much changed & \texttt{diff} & Input timestamp \\
+What was the daily level & \texttt{resample} & Calendar bin \\
+What was the recent level & \texttt{rolling} & Window endpoint \\
+Which hour has the highest mean & \texttt{groupby} & Clock hour \\
+\bottomrule
+\end{tabular}
+\end{center}
+A date label, a window endpoint and an hour of day are different keys. State what a row represents before comparing two tables.
+\end{frame}

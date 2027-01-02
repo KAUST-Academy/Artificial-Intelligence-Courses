@@ -1,0 +1,208 @@
+\section{Checking Values}
+
+\begin{frame}[fragile]{One Helper Instead of Four Copies}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def checked_number(value, label, low, high):
+    """Return value as a float in [low, high]."""
+    number = float(value)
+    if not low <= number <= high:
+        raise ValueError(f"{label} {number} is not "
+                         f"between {low} and {high}")
+    return number
+
+print(checked_number("26.85", "latitude", -90, 90))
+# 26.85
+checked_number(95, "latitude", -90, 90)
+# ValueError: latitude 95.0 is not between -90 and 90
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Latitude and longitude need the same check with other limits. A copy of the code would soon differ from the original.
+\item The helper \textbf{converts and checks}, and returns the clean value. The setter needs just one line.
+\item The message contains the name of the quantity, the value and the rule.
+\item \texttt{low <= number <= high} is a chained comparison. Both limits are allowed.
+\item The helper does not need an object. So it is a plain function, or a static method of the class.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Number That Passes the Wrong Check}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+value = float("nan")
+print(value <= 0)    # False
+print(value > 0)     # False
+print(value == value)   # False
+
+def careless(value):
+    if value <= 0:
+        raise ValueError("not positive")
+    return value
+
+def careful(value):
+    if not 0 < value < float("inf"):
+        raise ValueError(f"{value} is not a "
+                         "positive finite number")
+    return value
+
+print(careless(value))   # nan
+careful(value)
+# ValueError: nan is not a positive finite number
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{nan} means ``not a number''. It can come from a file, because \texttt{float("nan")} is accepted.
+\item \textbf{Every} comparison with \texttt{nan} is false, even the one with itself.
+\item The careless check asks: is the value bad? For \texttt{nan} the answer is no, so it gets through.
+\item The careful check asks: is the value \textbf{good}? For \texttt{nan} the answer is no, too, and it is refused.
+\item \textbf{Rule.} State what is allowed, and refuse everything else. A list of forbidden values is never complete.
+\item A single \texttt{nan} in a sum makes the whole total \texttt{nan}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Text That Must Not Be Empty}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def checked_text(value, label):
+    """Return the text without outer spaces."""
+    if not isinstance(value, str):
+        raise TypeError(f"{label} is no text: "
+                        f"{value!r}")
+    text = value.strip()
+    if text == "":
+        raise ValueError(f"{label} is empty")
+    return text
+
+print(checked_text("  Gas ", "fuel"))   # Gas
+checked_text("   ", "fuel")
+# ValueError: fuel is empty
+checked_text(None, "fuel")
+# TypeError: fuel is no text: None
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Three spaces look empty to a person and are a text of length 3 to Python. Remove the spaces first, then test.
+\item \texttt{isinstance(value, str)} asks whether the value is a string. Without this line, \texttt{None} would cause an \texttt{AttributeError} in \texttt{strip}, which says nothing about the fuel.
+\item \textbf{Two kinds of error.} A \texttt{TypeError} usually points to a mistake in the program. A \texttt{ValueError} usually points to bad data.
+\item Should the fuel be one of a known set? This is a further rule. The more precise rule finds \texttt{"Gaz"}, but it needs care when a new fuel appears.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Complete Class: Identifier and Capacity}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    """A plant with four invariants."""
+    def __init__(self, plant_id, capacity_mw,
+                 fuel, lat, lon):
+        self._plant_id = checked_text(
+            plant_id, "id")
+        self.capacity_mw = capacity_mw
+        self.fuel = fuel
+        self.move_to(lat, lon)
+
+    @property
+    def plant_id(self):
+        return self._plant_id
+
+    @property
+    def capacity_mw(self):
+        return self._capacity_mw
+
+    @capacity_mw.setter
+    def capacity_mw(self, value):
+        number = float(value)
+        if not 0 < number < float("inf"):
+            raise ValueError(f"bad value {number}")
+        self._capacity_mw = number
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{plant\_id} has no setter. Its value is checked once, and then it is fixed. The constructor must therefore use the name with the underscore.
+\item \texttt{capacity\_mw} and \texttt{fuel} are assigned through their setters. The constructor contains no check of its own.
+\item The capacity must be positive and finite. This test also refuses \texttt{nan}.
+\item The two helpers \texttt{checked\_text} and \texttt{checked\_number} stand outside the class. Other classes can use them, too.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Complete Class: Fuel and Place}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+    # class PowerPlant, continued
+    @property
+    def fuel(self):
+        return self._fuel
+
+    @fuel.setter
+    def fuel(self, value):
+        self._fuel = checked_text(value, "fuel")
+
+    @property
+    def place(self):
+        return self._lat, self._lon
+
+    def move_to(self, lat, lon):
+        """Set both coordinates, or none."""
+        lat = checked_number(lat, "latitude",
+                             -90, 90)
+        lon = checked_number(lon, "longitude",
+                             -180, 180)
+        self._lat, self._lon = lat, lon
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The setter of \texttt{fuel} is one line long, because the helper does the work.
+\item The place is read as one pair, and it has no setter. It is changed only by the method \texttt{move\_to}.
+\item \texttt{move\_to} checks both coordinates before it assigns. The last line cannot fail.
+\item Count the doors. There are three ways to change a plant, and each of them leads through a check.
+\item \textbf{Result.} Every \texttt{PowerPlant} object fulfils all four rules at every moment, unless somebody ignores the underscore on purpose.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Values That Belong Together}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def check(value, limit):
+    if not -limit <= value <= limit:
+        raise ValueError(f"{value} out of range")
+    return value
+
+class Spot:
+    def __init__(self, lat, lon):
+        self._lat, self._lon = lat, lon
+
+    def careless_move(self, lat, lon):
+        self._lat = check(lat, 90)
+        self._lon = check(lon, 180)
+
+    def move_to(self, lat, lon):
+        lat, lon = check(lat, 90), check(lon, 180)
+        self._lat, self._lon = lat, lon
+
+spot = Spot(26.85, 49.90)
+try:
+    spot.careless_move(21.5, 391.7)
+except ValueError:
+    print(spot._lat, spot._lon)   # 21.5 49.9
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The decimal point of 39.17 stands in the wrong place. The longitude 391.7 is refused, and the exception is raised correctly.
+\item But the latitude has \textbf{already} been changed. The plant now stands at a place that nobody meant: the new latitude with the old longitude.
+\item \textbf{Rule.} Check everything first. Assign only when nothing can fail any more.
+\item \texttt{move\_to} follows the rule. After an error, the object is exactly as before.
+\item Two separate setters could not offer this. Values that change together need one common method.
+\end{itemize}
+\end{columns}
+\end{frame}

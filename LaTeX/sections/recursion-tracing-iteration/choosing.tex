@@ -1,0 +1,81 @@
+\section{Choosing and Testing}
+
+\begin{frame}{Recursion or Iteration}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{4.9cm}L{2.9cm}L{5.2cm}@{}}
+\toprule
+Situation & Choice & Reason\\
+\midrule
+sum, search or count in a list & loop & the depth would be the length of the list\\
+tree with a small, known depth & recursion & the code has the shape of the data\\
+tree of unknown depth & explicit stack & no recursion limit\\
+branches with equal arguments & memory, or a loop & otherwise exponential time\\
+problem that is halved & recursion or loop & the depth is only $\log_2 n$\\
+parent needs answers of children & recursion & the stack version needs a mark\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Every recursion can be written as a loop, and every loop as a recursion. Ask which one a reader checks more easily, and which one survives large inputs.
+\item A call costs more time than a round of a loop. Measure before you rewrite clear code for this reason.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Testing a Recursive Function}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def fib_naive(n):
+    if n < 2:
+        return n
+    return fib_naive(n - 1) + fib_naive(n - 2)
+
+def fib_loop(n):
+    before, now = 0, 1
+    for _ in range(n):
+        before, now = now, before + now
+    return before
+
+assert fib_loop(0) == 0              # base cases
+assert fib_loop(1) == 1
+assert fib_loop(6) == 8              # by hand
+for n in range(20):                  # two methods
+    assert fib_loop(n) == fib_naive(n)
+print("all agree")   # all agree
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Base cases first.} All other results are built on them.
+\item \textbf{One step above:} the smallest input that makes a recursive call.
+\item \textbf{One case by hand,} with a drawn tree or a table of frames.
+\item \textbf{Two methods.} A slow and obvious version checks a fast one.
+\item \textbf{Shapes.} For trees: a single node, a chain, and a node with many children.
+\item This loop returns \texttt{before} after $n$ rounds. So it needs no special case for 0, at the price of one extra addition.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{4.3cm}L{4.1cm}L{4.5cm}@{}}
+\toprule
+Mistake & What you see & Cure\\
+\midrule
+the base case is jumped over & \texttt{RecursionError} & check the allowed inputs\\
+\texttt{return} forgotten before the recursive call & \texttt{None}, or a \texttt{TypeError} & return in every branch\\
+the same call written twice & very slow & save the result in a name\\
+list as default argument & results of earlier calls appear & \texttt{None}, or a tuple\\
+shared list as path & all paths are equal & a new tuple for each child\\
+children pushed in the wrong order & right items, wrong order & reverse before pushing\\
+memory for a function that is not pure & outdated results & remember pure functions only\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small
+\item For each of them, a trace with an input of size 2 or 3 is enough to find the cause.
+\end{itemize}
+\end{frame}

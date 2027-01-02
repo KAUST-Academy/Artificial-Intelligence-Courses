@@ -1,0 +1,103 @@
+\section{Why Looking Is Not Enough}
+
+\begin{frame}[fragile]{A Number That Looks Like an Answer}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import math
+
+def distance_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in km."""
+    half = (math.sin((lat2 - lat1) / 2) ** 2
+            + math.cos(lat1) * math.cos(lat2)
+            * math.sin((lon2 - lon1) / 2) ** 2)
+    return 2 * 6371 * math.asin(math.sqrt(half))
+
+# from Riyadh to Jeddah
+km = distance_km(24.7136, 46.6753, 21.4858, 39.1925)
+print(round(km, 1))   # 13247.6
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The program runs, and it prints a number in a plausible format. No error appears.
+\item The two cities are about 845 km apart. The result is almost 16 times too large.
+\item The functions \texttt{sin} and \texttt{cos} expect \textbf{radians}, and the coordinates are in degrees.
+\item Who knows the map sees the mistake. Who prints a hundred distances does not look at each one.
+\item \textbf{An output is not a check.} A check needs an expected value, and something that compares.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Looking and Testing}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.0cm}L{4.6cm}L{5.0cm}@{}}
+\toprule
+ & Looking at printed output & Automatic test\\
+\midrule
+expected value & in the head of the reader & written in the code\\
+comparison & by eye, each time & by the program, each time\\
+after a change & forgotten or repeated by hand & all checks again in seconds\\
+result & an impression & passed or failed\\
+new team member & must know what is right & reads it in the tests\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item A program is changed many times. A change at one place can damage what worked at another place. Such damage is called a \textbf{regression}.
+\item Tests are most valuable \textbf{after} they have passed: they protect the result against all later changes.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{The Three Parts of a Test}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def total_mw(rows):
+    """Return the sum of the capacities in MW."""
+    return sum(float(row["mw"]) for row in rows)
+
+def test_total_of_two_plants():
+    # prepare
+    rows = [{"mw": "4256.0"}, {"mw": "10.0"}]
+    # act
+    result = total_mw(rows)
+    # check
+    assert result == 4266.0
+
+test_total_of_two_plants()
+print("passed")   # passed
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Prepare} the input, \textbf{act} by calling the function, and \textbf{check} the result.
+\item \texttt{assert} does nothing if the condition is true. Otherwise, it raises an \texttt{AssertionError}.
+\item The input is tiny, so the expected result is found in the head.
+\item The name says what is tested. If the test fails, the name is the first thing that you read.
+\item \textbf{One test, one question.} If a test checks five things, its failure does not say which of them is broken.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Where the Expected Value Comes From}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{3.6cm}L{5.0cm}L{4.1cm}@{}}
+\toprule
+Source & Example for the distance & Strength\\
+\midrule
+a trusted reference & Riyadh to Jeddah is 845 km & shows wrong units\\
+a case solved by hand & from the equator a quarter around the Earth: $6371 \cdot \pi / 2 = 10{,}007.5$ km & exact\\
+a property & there and back have the same length & needs no number\\
+a simple case & from a place to itself: 0 km & easy, and weak\\
+a second program & a slow and obvious version & many cases at once\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \textbf{Never} copy the output of the program into the test as the expected value. Then the test only says that the program does what it does.
+\item The wrong function from before also returns 0 km from a place to itself, and it is symmetric. So these two checks alone would not find the mistake.
+\end{itemize}
+\end{frame}

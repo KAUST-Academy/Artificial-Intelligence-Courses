@@ -1,0 +1,124 @@
+\section{Choosing Values by Conditions}
+
+\begin{frame}[fragile]{An if for Each Item: np.where}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([10.0, 43.0, 4256.0, -1.0])
+
+print(np.where(mw > 40, "large", "small"))
+# ['small' 'large' 'large' 'small']
+print(np.where(mw < 0, np.nan, mw))
+# [  10.   43. 4256.   nan]
+print(np.where(mw > 40)[0])   # [1 2]
+print(np.clip(mw, 0, 1000))
+# [  10.   43. 1000.    0.]
+
+root = np.sqrt(np.where(mw >= 0, mw, 0))
+print(root.round(1))
+# [ 3.2  6.6 65.2  0. ]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{np.where(condition, a, b)} takes the item from \texttt{a} where the condition is true, and from \texttt{b} elsewhere.
+\item The three arguments follow the broadcasting rules. So a single number is allowed.
+\item With only one argument, it returns the \textbf{positions}. This is another task with the same name.
+\item \texttt{np.clip} limits the values to a range.
+\item \textbf{Both sides are computed} before the choice. \texttt{np.where(mw >= 0, np.sqrt(mw), 0)} gives the right result, and also a warning for the negative item. The last lines avoid this.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Several Cases: np.select}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+mw = np.array([5.0, 50.0, 800.0, np.nan, 50.0])
+
+size = np.select(
+    [np.isnan(mw), mw < 10, mw < 100],
+    ["unknown", "small", "medium"],
+    default="large")
+print(size)
+# ['small' 'medium' 'large' 'unknown' 'medium']
+
+kinds, counts = np.unique(size, return_counts=True)
+for kind, count in zip(kinds, counts):
+    print(kind, count)
+# large 1
+# medium 2
+# small 1
+# unknown 1
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{np.select} is a chain of \texttt{if}, \texttt{elif} and \texttt{else}. The \textbf{first} true condition wins.
+\item So \texttt{mw < 100} needs no lower limit: the small ones have already been treated.
+\item Without the first line, the missing value would be called \texttt{large}, because every comparison with \texttt{nan} is false. \textbf{Treat the gaps first.}
+\item \texttt{np.unique} with the counts is a quick summary.
+\item Nested calls of \texttt{np.where} do the same, and nobody can read them.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Checking Data Before Calculating}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+places = np.array([[24.7, 46.7],
+                   [95.0, 39.2],
+                   [np.nan, 50.1],
+                   [21.5, 39.2]])    # (place, 2)
+
+limit = np.array([90.0, 180.0])
+inside = np.abs(places) <= limit
+print(inside)
+# [[ True  True]
+#  [False  True]
+#  [False  True]
+#  [ True  True]]
+good = inside.all(axis=1)
+print(good, good.sum(), "of", len(good))
+# [ True False False  True] 2 of 4
+print(places[good].shape)            # (2, 2)
+print(np.flatnonzero(~good))         # [1 2]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A latitude lies between $-90$ and 90, and a longitude between $-180$ and 180. One comparison with broadcasting tests both columns.
+\item \texttt{all(axis=1)} says for each place whether \textbf{both} values are good.
+\item A missing value fails the test as well, because every comparison with \texttt{nan} is false. So formulate the \textbf{good} condition, and not the bad one.
+\item Report how many rows were removed, and which ones. A silent filter is a hidden decision.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{From Loop to Array: a Table of Translations}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{5.3cm}L{4.4cm}L{3.2cm}@{}}
+\toprule
+In the loop & With arrays & Shape\\
+\midrule
+\texttt{y = f(x)} for each item & a ufunc & the same\\
+\texttt{total = total + x} & \texttt{x.sum()} & one number\\
+\texttt{if ... total = total + x} & \texttt{x[mask].sum()} & one number\\
+\texttt{if ... y = a, else y = b} & \texttt{np.where(mask, a, b)} & the same\\
+keep the best so far & \texttt{max}, \texttt{argmax} & one number\\
+a loop inside a loop & \texttt{x[:, None]} and \texttt{y[None, :]} & a table\\
+running total & \texttt{np.cumsum(x)} & the same\\
+each step needs the last result & often no translation & keep the loop\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The last row is important. A battery that is charged step by step, with limits, depends on its own past. Such a loop is honest, and a clever trick would only hide it.
+\end{itemize}
+\end{frame}

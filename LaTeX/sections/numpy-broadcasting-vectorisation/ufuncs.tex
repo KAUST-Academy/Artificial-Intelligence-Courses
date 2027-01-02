@@ -1,0 +1,193 @@
+\section{Universal Functions}
+
+\begin{frame}[fragile]{One Call for Many Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import math
+import numpy as np
+
+degrees = [0.0, 30.0, 90.0]
+sines = []
+for d in degrees:
+    sines.append(math.sin(math.radians(d)))
+print([round(s, 2) for s in sines])
+# [0.0, 0.5, 1.0]
+
+d = np.array(degrees)
+print(np.sin(np.radians(d)).round(2))
+# [0.  0.5 1. ]
+
+print(type(np.sin).__name__)   # ufunc
+print(np.sin(0.0))             # 0.0
+math.sin(d)
+# TypeError: only length-1 arrays can be converted
+# to Python scalars
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{universal function}, or ufunc, works on each item of an array. The loop runs in compiled code.
+\item The result has the shape of the input. So it works for a line, a table, or an image.
+\item The functions of the module \texttt{math} accept a single number only. Use those of NumPy for arrays.
+\item For one single number, \texttt{math.sin} is faster than \texttt{np.sin}. NumPy pays when there are many.
+\item To write code without a loop, first say in one sentence what happens to \textbf{all} numbers.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Most Useful Universal Functions}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.0cm}L{5.4cm}L{4.4cm}@{}}
+\toprule
+Group & Functions & Remark\\
+\midrule
+arithmetic & \texttt{np.add}, \texttt{np.multiply}, \texttt{np.divide} & the operators \texttt{+}, \texttt{*} and \texttt{/}\\
+powers, logarithms & \texttt{np.sqrt}, \texttt{np.exp}, \texttt{np.log}, \texttt{np.log10} & \texttt{np.log} is the natural one\\
+angles & \texttt{np.sin}, \texttt{np.cos}, \texttt{np.radians} & angles in radians\\
+comparison & \texttt{np.greater}, \texttt{np.equal} & the operators \texttt{>} and \texttt{==}\\
+two arrays & \texttt{np.maximum}, \texttt{np.minimum} & the larger of each pair\\
+rounding & \texttt{np.floor}, \texttt{np.rint}, \texttt{np.abs} & the results stay floats\\
+tests & \texttt{np.isnan}, \texttt{np.isfinite} & give a mask\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item The operators are short names for ufuncs: \texttt{a + b} calls \texttt{np.add(a, b)}.
+\item \textbf{Do not confuse} \texttt{np.maximum(a, b)}, the larger number of each pair, with \texttt{np.max(a)}, the largest number of one array.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A Function of Your Own}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def annual_gwh(mw, load_factor):
+    """Work for numbers and for arrays."""
+    return mw * load_factor * 8760 / 1000
+
+mw = np.array([10.0, 100.0, 4256.0])
+print(annual_gwh(100.0, 0.5))       # 438.0
+print(annual_gwh(mw, 0.5).round(1))
+# [   43.8   438.  18641.3]
+
+def label(mw):
+    return "large" if mw > 50 else "small"
+
+label(mw)
+# ValueError: The truth value of an array with more
+# than one element is ambiguous. Use a.any() or
+# a.all()
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A function that uses only arithmetic and ufuncs works for arrays \textbf{without a change}. This is polymorphism again.
+\item An \texttt{if} does not work. It needs \textbf{one} decision, and the array asks for three.
+\item The cure is \texttt{np.where}, which decides for each item. Here: \texttt{np.where(mw > 50, "large", "small")}.
+\item \texttt{np.vectorize} seems to solve the problem, but it only hides a Python loop. It makes the code shorter, and not faster.
+\item The docstring should say which shapes are allowed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Every Ufunc Has Methods}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+x = np.array([1, 2, 3, 4])
+
+print(np.add.reduce(x))            # 10
+print(np.multiply.reduce(x))       # 24
+print(np.add.accumulate(x))        # [ 1  3  6 10]
+print(np.maximum.accumulate([3, 1, 4, 1, 5]))
+# [3 3 4 4 5]
+
+print(np.multiply.outer([1, 2, 3], x))
+# [[ 1  2  3  4]
+#  [ 2  4  6  8]
+#  [ 3  6  9 12]]
+
+print(x.sum(), x.cumsum())   # 10 [ 1  3  6 10]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{reduce} combines all items with the function, like \texttt{functools.reduce}. So \texttt{np.add.reduce} is the sum.
+\item \texttt{accumulate} keeps each intermediate result. With \texttt{maximum}, it gives the \textbf{record so far}, for example of a price.
+\item \texttt{outer} combines each item of the first array with each item of the second. The result is a multiplication table.
+\item For the sum there are short names. For others, such as the running maximum, the method is the only short way.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Numbers That Are Not Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+year = np.array([1998.0, np.nan, 2013.0])
+print(year.mean())           # nan
+print(np.nanmean(year))      # 2005.5
+print(np.isnan(year).sum())  # 1
+print(np.nan == np.nan)      # False
+
+gwh = np.array([20.0, 5.0])
+mw = np.array([10.0, 0.0])
+hours = np.full(2, np.nan)
+np.divide(1000 * gwh, mw, out=hours, where=mw > 0)
+print(hours)      # [2000.   nan]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{nan} means ``not a number''. It stands for a missing or an impossible value, and only float arrays can contain it.
+\item Each calculation with \texttt{nan} gives \texttt{nan}. So the gap does not stay hidden.
+\item \texttt{np.nanmean} leaves the gaps out. Use it only after you have counted them, and report the number.
+\item \texttt{nan} is not equal to itself. So test with \texttt{np.isnan}.
+\item Dividing by zero gives a warning and \texttt{inf}, and no error. With \texttt{where}, only the allowed items are computed.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Each Step Makes an Array}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import tracemalloc
+import numpy as np
+
+def peak_mb(f):
+    tracemalloc.start()
+    f()
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return round(peak / 1e6)
+
+x = np.ones(1_000_000)     # 8 MB
+def one_line():
+    return 3 * x**2 + 2 * x + 1
+
+def in_place():
+    result = 3 * x
+    result += 2
+    result *= x
+    result += 1
+    return result
+print(peak_mb(one_line))    # 24
+print(peak_mb(in_place))    # 8
+print(np.array_equal(one_line(), in_place()))
+# True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item NumPy computes one operation after the other. Each intermediate result needs its own array.
+\item At the peak, the clear formula needs three arrays of 8 MB. The second function works in \textbf{one} array, with \texttt{+=} and \texttt{*=}. It also needs fewer operations: $3x^2 + 2x + 1 = (3x + 2)\,x + 1$.
+\item For small arrays, write the clear formula.
+\item In-place steps are allowed here, because \texttt{result} belongs to the function. They must never be applied to \texttt{x}.
+\end{itemize}
+\end{columns}
+\end{frame}

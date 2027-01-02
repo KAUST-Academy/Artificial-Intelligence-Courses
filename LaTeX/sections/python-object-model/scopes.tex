@@ -1,0 +1,203 @@
+\section{Scopes and Name Lookup}
+
+\begin{frame}{Where Python Looks for a Name}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}[lay/.style={draw=KAUSTblue, thick, rounded corners=3pt}]
+\draw[lay, fill=KAUSTblue!4] (0,0) rectangle (6.4,5.0);
+\node[note, anchor=north west] at (0.1,4.95) {\textbf{B} built-in: \texttt{print}, \texttt{len}, \texttt{range}};
+\draw[lay, fill=KAUSTblue!9] (0.35,0.25) rectangle (6.05,4.25);
+\node[note, anchor=north west] at (0.45,4.2) {\textbf{G} global: names of the file};
+\draw[lay, fill=KAUSTblue!15] (0.7,0.5) rectangle (5.7,3.5);
+\node[note, anchor=north west] at (0.8,3.45) {\textbf{E} enclosing: names of the outer function};
+\draw[lay, fill=white] (1.05,0.75) rectangle (5.35,2.75);
+\node[note, anchor=north west] at (1.15,2.7) {\textbf{L} local: names of this function};
+\node[font=\ttfamily\small] (u) at (3.2,1.4) {use of a name};
+\draw[newref] (3.2,1.65) -- (3.2,2.25);
+\end{tikzpicture}
+\src{The search starts in the innermost box and moves outwards.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A \textbf{scope} is a region of the program text in which a name is valid.
+\item Python searches four scopes in this order: \textbf{local}, \textbf{enclosing}, \textbf{global}, \textbf{built-in}. The first match wins. The short form is the \textbf{LEGB rule}.
+\item If no scope has the name, Python raises a \texttt{NameError}.
+\item Each function opens a local scope. An \texttt{if} or a \texttt{for} does not.
+\item The scopes follow the \textbf{text} of the program: what matters is where a function is written. It does not matter who calls it.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Local Names Live for One Call}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+hours = 8760
+
+def yearly_energy(mw, factor):
+    energy = mw * hours * factor
+    return energy
+
+print(yearly_energy(50, 0.25))  # 109500.0
+print(yearly_energy(20, 0.25))  # 43800.0
+print(energy)
+# NameError: name 'energy' is not defined
+\end{lstlisting}
+\vspace{0.2em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Name in the body & Found in & Refers to\\
+\midrule
+\texttt{mw}, \texttt{factor} & local & the arguments\\
+\texttt{energy} & local & the product\\
+\texttt{hours} & global & 8760\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Each call creates a fresh set of local names. They disappear when the call ends.
+\item The two calls do not interfere. The second knows nothing of the 50 of the first.
+\item \texttt{energy} is local, so the last line cannot find it. It would only find a global name.
+\item \texttt{hours} is not assigned in the function. Python finds it in the global scope.
+\item Reading a global \textbf{constant} is fine. A function that reads a global \textbf{variable} is hard to test, because its result depends on something that is missing from its parameters.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{An Assignment Makes a Name Local}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+total = 100
+
+def reset():
+    total = 0       # a new local name
+
+reset()
+print(total)        # 100
+
+def add(mw):
+    total = total + mw
+    return total
+
+add(50)
+# UnboundLocalError: cannot access local variable
+# 'total' where it is not associated with a value
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item A name that is assigned \textbf{anywhere} in a function is local in the \textbf{whole} function. Python decides this when it reads the definition.
+\item \texttt{reset} binds its own \texttt{total}. The global one is hidden during the call, and remains 100.
+\item In \texttt{add}, the right side is evaluated first. It needs the local \texttt{total}, which has no value yet.
+\item The cure is almost always a parameter and a return value:
+\end{itemize}
+\begin{lstlisting}[style=py]
+def add(total, mw):
+    return total + mw
+
+print(add(100, 50))   # 150
+\end{lstlisting}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Function Inside a Function}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+limit = 10
+
+def report(mw):
+    limit = 100
+
+    def size():
+        if mw >= limit:
+            return "large"
+        return "small"
+
+    return size()
+
+print(report(250))   # large
+print(report(50))    # small
+print(limit)         # 10
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The \texttt{def} of \texttt{size} runs at each call of \texttt{report}. It makes a new function object and binds the local name \texttt{size}.
+\item Inside \texttt{size}, neither \texttt{mw} nor \texttt{limit} is local. Python finds both in the \textbf{enclosing} function.
+\item The enclosing \texttt{limit}, 100, wins over the global \texttt{limit}, 10. With the global one, \texttt{report(50)} would say \texttt{large}.
+\item \texttt{size} is invisible outside \texttt{report}. This keeps a small helper out of the way of the rest of the program.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Rebinding an Outer Name}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+plants = 0
+
+def register():
+    global plants
+    plants = plants + 1
+
+register()
+register()
+print(plants)    # 2
+
+def simulate():
+    energy = 0
+    def run_hour(mw):
+        nonlocal energy
+        energy = energy + mw
+    run_hour(50)
+    run_hour(40)
+    return energy
+
+print(simulate())   # 90
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item \texttt{global plants} states: in this function, \texttt{plants} means the global name. An assignment then rebinds it.
+\item \texttt{nonlocal energy} does the same for a name of the enclosing function.
+\item Both are needed only for \textbf{assigning}. Reading works without them.
+\item Avoid \texttt{global} for changing state. Any line of the program could change the variable, and a wrong value is then hard to trace.
+\item \texttt{nonlocal} is milder, because only the code inside one function can reach the name.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Hiding a Built-in Name}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+print(max(50, 90))   # 90
+
+max = 90             # a global name
+print(max(50, 120))
+# TypeError: 'int' object is not callable
+
+del max              # remove the global name
+print(max(50, 120))  # 120
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}
+\node[note] at (-1.5,0.5) {global}; \node[note] at (-1.5,-0.5) {built-in};
+\node[nm] (g) at (0,0.5) {max}; \node[nm] (b) at (0,-0.5) {max};
+\node[ob] (n) at (3.1,0.5) {\ty{int}\\90}; \node[ob] (f) at (3.1,-0.6) {\ty{function}\\max};
+\draw[newref] (g) -- (n); \draw[ref] (b) -- (f);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Python allows the assignment \texttt{max = 90}. The built-in function still exists, but the search stops at the global name.
+\item \texttt{del max} removes the global name. The search reaches the built-in scope again.
+\item Names that are often hidden by accident: \texttt{max}, \texttt{min}, \texttt{sum}, \texttt{id}, \texttt{type}, \texttt{input}, \texttt{str}.
+\item The effect is worst in an interactive session, where the wrong binding stays until it is removed.
+\item Choose names that say what the number is: \texttt{max\_capacity}.
+\end{itemize}
+\end{columns}
+\end{frame}

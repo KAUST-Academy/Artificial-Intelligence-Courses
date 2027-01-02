@@ -1,0 +1,150 @@
+\section{Privacy by Agreement}
+
+\begin{frame}[fragile]{One Underscore: Please Do Not Touch}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class PowerPlant:
+    def __init__(self, name, capacity_mw):
+        self.name = name
+        self._capacity_mw = capacity_mw
+
+    def capacity_gw(self):
+        return self._capacity_mw / 1000
+
+ghazlan = PowerPlant("GHAZLAN", 4256.0)
+print(ghazlan.capacity_gw())   # 4.256
+print(ghazlan._capacity_mw)    # 4256.0
+ghazlan._capacity_mw = -1
+print(ghazlan.capacity_gw())   # -0.001
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A name with \textbf{one leading underscore} is internal. It belongs to the class and its subclasses.
+\item This is a \textbf{convention}. Python does not stop the last assignment.
+\item The convention still works. Who writes \texttt{plant.\_capacity\_mw} outside the class knows that they break an agreement. Reviewers and tools see it, too.
+\item The author may rename or remove an internal name at any time. A \textbf{public} name is a promise to all users.
+\item The same rule holds for functions and for whole modules: \texttt{\_helper} is not meant for others.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Two Underscores: Name Mangling}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Meter:
+    def __init__(self):
+        self.__reading = 0
+
+    def add(self, kwh):
+        self.__reading = self.__reading + kwh
+
+    def show(self):
+        return self.__reading
+
+meter = Meter()
+meter.add(5)
+print(meter.show())   # 5
+print(vars(meter))    # {'_Meter__reading': 5}
+print(meter._Meter__reading)   # 5
+print(meter.__reading)
+# AttributeError: 'Meter' object has no
+# attribute '__reading'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Inside a class, Python rewrites each name of the form \texttt{\_\_reading} to \texttt{\_Meter\_\_reading}. This is \textbf{name mangling}.
+\item It applies to names with at least two leading underscores and \textbf{at most one} at the end. Names such as \texttt{\_\_init\_\_} are not affected.
+\item From outside, the short name does not exist. The long name does, and it works.
+\item So mangling is no security. Anyone who knows the rule can read and change the value.
+\item It avoids \textbf{accidents}. It does not stop an intention.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{What Mangling Is Good For}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Meter:
+    def __init__(self):
+        self.__count = 0
+
+    def add(self):
+        self.__count = self.__count + 1
+        return self.__count
+
+class SmartMeter(Meter):
+    def __init__(self):
+        Meter.__init__(self)
+        self.__count = 100      # another attribute
+
+smart = SmartMeter()
+print(smart.add())   # 1
+print(vars(smart))
+# {'_Meter__count': 1,
+#  '_SmartMeter__count': 100}
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{class SmartMeter(Meter)} means: a \texttt{SmartMeter} is a kind of \texttt{Meter}, and it takes over its methods. This is a \textbf{subclass}.
+\item Both classes use the name \texttt{\_\_count}, without knowing of each other. Each gets its own attribute, and \texttt{add} still works.
+\item With one underscore, both would share \texttt{\_count}. Then \texttt{add} would return 101.
+\item This is the purpose of mangling: to protect a base class against an \textbf{accidental} clash of names in a subclass.
+\item It is rarely needed. Many teams use only the single underscore.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Trap: Assigning from Outside}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+class Meter:
+    def __init__(self):
+        self.__reading = 0
+
+    def show(self):
+        return self.__reading
+
+meter = Meter()
+meter.__reading = 99
+print(meter.show())   # 0
+print(vars(meter))
+# {'_Meter__reading': 0, '__reading': 99}
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Outside the class body there is no rewriting. The assignment creates a \textbf{second} attribute, with the short name.
+\item The real reading is unchanged. The line looks successful, and it has no effect on the meter.
+\item Reading such a name from outside raises an error. Writing to it does not.
+\item Here the accident is harmless for the object and confusing for the reader. \texttt{vars} explains it.
+\end{itemize}
+\vspace{0.3em}
+\takeaway{Use \texttt{\_name} for internal state. Use \texttt{\_\_name} only to avoid a clash with subclasses.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Names and Their Meaning}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}L{2.4cm}L{3.1cm}L{3.1cm}L{4.0cm}@{}}
+\toprule
+Form & Meaning & Enforced by Python & Typical use\\
+\midrule
+\texttt{capacity\_mw} & public & no & part of the interface\\
+\texttt{\_capacity\_mw} & internal & no & state behind a property\\
+\texttt{\_\_reading} & private to one class & renamed, still reachable & avoid clashes with subclasses\\
+\texttt{\_\_init\_\_} & special method & called by Python & defined by the language\\
+\texttt{fuel\_} & avoids a keyword & no & \texttt{class\_}, \texttt{from\_}\\
+\texttt{\_} & value not needed & no & \texttt{for \_ in range(3)}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.7em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Do not invent names with two underscores on \textbf{both} sides. They are reserved for the language.
+\item Some languages have the keywords \texttt{public} and \texttt{private}, and the compiler enforces them. Python relies on clear names and on trust between programmers.
+\end{itemize}
+\end{frame}

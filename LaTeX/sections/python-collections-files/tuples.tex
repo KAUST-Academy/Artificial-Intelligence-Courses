@@ -1,0 +1,136 @@
+\section{Tuples}
+
+\begin{frame}[fragile]{A Tuple Is a Fixed Record}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+akaba = ("Akaba", "L6", 779.0, 1949)
+print(akaba[0])      # Akaba
+print(len(akaba))    # 4
+print(akaba[1:3])    # ('L6', 779.0)
+
+akaba[2] = 800.0
+# TypeError: 'tuple' object does not
+# support item assignment
+
+single = ("Akaba",)
+print(type(single))      # <class 'tuple'>
+print(type(("Akaba")))   # <class 'str'>
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A \textbf{tuple} is an ordered sequence that cannot change after it is made.
+\item Indexing and slicing work as for lists. There is no \texttt{append} and no item assignment.
+\item The \textbf{comma} makes the tuple. The parentheses only group it. A tuple with one item therefore needs a comma: \texttt{("Akaba",)}.
+\item Use a tuple for one record whose positions have fixed meanings: name, class, mass, year.
+\item The reader of the program knows that nobody will add, remove or replace a field.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Unpacking}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+akaba = ("Akaba", "L6", 779.0, 1949)
+name, recclass, mass, year = akaba
+print(name, year)   # Akaba 1949
+
+name, *rest = akaba
+print(rest)         # ['L6', 779.0, 1949]
+
+places = [("Akaba", 29.5167, 35.05),
+          ("Agen", 44.2167, 0.6167)]
+for name, lat, lon in places:
+    print(name, lat)
+# Akaba 29.5167 Agen 44.2167
+
+name, year = akaba
+# ValueError: too many values to unpack
+# (expected 2)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Unpacking} binds several names at once, in the order of the items.
+\item The number of names must match the number of items. Otherwise Python raises a \texttt{ValueError}.
+\item A name with a star takes all remaining items, as a list.
+\item In a \texttt{for} statement, unpacking gives each field a name. Compare \texttt{row[1]} with \texttt{lat}.
+\item The exchange \texttt{a, b = b, a} is the same mechanism: the right side makes a tuple, and the left side unpacks it.
+\item \texttt{enumerate} and \texttt{zip} also deliver tuples.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Returning Several Values}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def extent(values):
+    """Return the smallest and the largest."""
+    return min(values), max(values)
+
+low, high = extent([21, 720, 780, 1914])
+print(low, high)   # 21 1914
+print(extent([5])) # (5, 5)
+
+print((1949, "Akaba") < (1951, "Aarhus"))
+# True
+records = [(1951, "Aarhus"), (1949, "Akaba"),
+           (1949, "Adzhi-Bogdo")]
+print(sorted(records)[0])
+# (1949, 'Adzhi-Bogdo')
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A function returns one object. The comma makes this object a tuple, and the caller unpacks it.
+\item Tuples are \textbf{compared} item by item from the left. The first difference decides. Only if the years are equal do the names count.
+\item Sorting a list of tuples therefore sorts by the first field, then by the second.
+\item More than three return values are hard to keep apart. Names for the fields are then a better solution.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Tuple Freezes Only Its Own Slots}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+record = ("Akaba", [779.0])
+record[1].append(781.5)
+print(record)   # ('Akaba', [779.0, 781.5])
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}
+\node[nm] (r) at (0,0) {record};
+\node[slot, fill=black!8] (s0) at (1.9,0) {}; \node[slot, fill=black!8] (s1) at (2.65,0) {};
+\node[ob, font=\ttfamily\scriptsize] (n) at (4.6,0.65) {"Akaba"};
+\node[slot, minimum width=0.95cm, font=\ttfamily\scriptsize] (l) at (4.5,-0.65) {779.0}; \node[slot, minimum width=0.95cm, draw=KAred, fill=KAred!8, font=\ttfamily\scriptsize] at (5.45,-0.65) {781.5};
+\draw[ref] (r) -- (s0); \draw[ref] (s0.center) to[bend left=20] (n.west); \draw[ref] (s1.center) -- (l.west);
+\end{tikzpicture}
+\src{Grey slots cannot be redirected. The list at the end of an arrow can still change.}
+\vspace{0.3em}
+\begin{itemize}\small
+\item Immutable means: the tuple always refers to the same objects.
+\end{itemize}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{2.75cm}L{3.0cm}@{}}
+\toprule
+Choose a list when & Choose a tuple when\\
+\midrule
+the number of items varies & the number of fields is fixed\\
+all items play the same role & each position has its own meaning\\
+items are added or replaced & the record must stay as it is\\
+ & it serves as a key of a dictionary\\
+\bottomrule
+\end{tabular}}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item The masses of all meteorites: a list.
+\item The latitude and longitude of one meteorite: a tuple.
+\item Many records: a list of tuples.
+\end{itemize}
+\end{columns}
+\end{frame}

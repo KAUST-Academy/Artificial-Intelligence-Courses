@@ -1,0 +1,222 @@
+\section{Finding the Cause}
+
+\begin{frame}[fragile]{Reading a Traceback}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{report.py}
+\begin{lstlisting}[style=py]
+def mean_capacity(rows):
+    total = 0.0
+    for row in rows:
+        total = total + float(row["mw"])
+    return total / len(rows)
+
+rows = [{"mw": "10"}, {"mw": "20"}, {"mw": ""}]
+print(mean_capacity(rows))
+\end{lstlisting}
+\begin{lstlisting}[style=py,language={}]
+Traceback (most recent call last):
+  File "report.py", line 8, in <module>
+    print(mean_capacity(rows))
+          ~~~~~~~~~~~~~^^^^^^
+  File "report.py", line 4, in mean_capacity
+    total = total + float(row["mw"])
+                    ~~~~~^^^^^^^^^^^
+ValueError: could not convert string to float: ''
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Read from the bottom.} The last line names the error and the value: an empty text.
+\item Above it stands the line that raised the error, and above that the line that called the function. The first entry is the start of the program.
+\item The marks under the code show the exact expression.
+\item The place of the \textbf{symptom} is line 4. The place of the \textbf{cause} is the data in line 7.
+\item In a long traceback, look for the last line that belongs to \textbf{your} files. A fault in the library is rare.
+\end{itemize}
+\end{columns}
+\src{The paths are shortened to the file name.}
+\end{frame}
+
+\begin{frame}{A Systematic Search}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[
+  bx/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum height=0.68cm, minimum width=4.3cm},
+  dm/.style={draw=KAred, fill=KAred!8, thick, align=center, font=\small, rounded corners=8pt, minimum height=0.68cm, minimum width=4.3cm}]
+\node[bx] (a) at (0,5.0) {\textbf{repeat} the failure reliably};
+\node[bx] (b) at (0,3.95) {\textbf{reduce} the input and the code};
+\node[bx] (c) at (0,2.9) {\textbf{suspect}: state one possible cause};
+\node[dm] (d) at (0,1.85) {\textbf{check} with one observation};
+\node[bx] (e) at (0,0.8) {\textbf{repair} the cause};
+\node[bx] (f) at (0,-0.25) {\textbf{keep} the failing case as a test};
+\foreach \p/\q in {a/b,b/c,c/d,e/f} {\draw[ref] (\p) -- (\q);} \draw[ref] (d) -- node[note, right] {confirmed} (e);
+\draw[newref] (d.west) -- ++(-0.55,0) |- node[note, pos=0.25, left, text=KAred] {wrong} (c.west);
+\end{tikzpicture}
+\column{0.47\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Debugging is a small scientific experiment: an assumption, a prediction, and an observation.
+\item \textbf{Change one thing at a time.} After three changes at once, nobody knows which of them had the effect.
+\item A wrong assumption is no failure. It excludes a part of the program.
+\item Write down what you have excluded. It is easy to go in circles.
+\item Do not stop when the symptom disappears. Can you \textbf{explain} why the program failed, and why it works now?
+\item Explaining the problem aloud to somebody often reveals the cause.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Halving the Search Space}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def works(rows):
+    try:
+        for text in rows:
+            float(text)
+    except ValueError:
+        return False
+    return True
+
+def first_bad(rows):
+    """rows[:good] works, and rows[:bad] fails."""
+    good, bad, runs = 0, len(rows), 0
+    while bad - good > 1:
+        middle = (good + bad) // 2
+        runs = runs + 1
+        if works(rows[:middle]):
+            good = middle
+        else:
+            bad = middle
+    return good, runs
+
+rows = ["10.0"] * 34_936
+rows[20_000] = "n/a"
+print(first_bad(rows))   # (20000, 15)
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item One of 34,936 rows makes a program fail, and the message does not say which one.
+\item Try the first half. If it works, the fault is in the second half. Each run halves the rest.
+\item At most 16 runs are needed, because $2^{16} = 65{,}536$. Here there were 15. Testing row by row could need thousands.
+\item The method needs a start that works, an end that fails, and a test that answers yes or no.
+\item It also works for \textbf{code}: print or check a value in the middle of a long computation. It even works for the history of a project: which change brought the fault?
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Stopping the Program at a Line}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+    for row in rows:
+        breakpoint()
+        total = total + float(row["mw"])
+\end{lstlisting}
+\begin{lstlisting}[style=py,language={}]
+> report.py(4)mean_capacity()
+-> breakpoint()
+(Pdb) p row, total
+({'mw': '10'}, 0.0)
+(Pdb) n
+> report.py(5)mean_capacity()
+-> total = total + float(row["mw"])
+(Pdb) c
+> report.py(4)mean_capacity()
+-> breakpoint()
+(Pdb) p row, total
+({'mw': '20'}, 10.0)
+(Pdb) q
+\end{lstlisting}
+\column{0.46\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Command & Meaning\\
+\midrule
+\texttt{p x} & print the value of \texttt{x}\\
+\texttt{n} & next line, over calls\\
+\texttt{s} & step into the call\\
+\texttt{c} & continue to the next stop\\
+\texttt{w} & where: show the stack\\
+\texttt{u}, \texttt{d} & up and down the stack\\
+\texttt{q} & quit\\
+\bottomrule
+\end{tabular}}
+\vspace{0.3em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item \texttt{breakpoint()} starts the debugger \texttt{pdb}. The program waits, and you can look at all variables.
+\item One stop answers many questions. With \texttt{print}, each new question needs a new run.
+\item Remove the call afterwards.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Looking Around After the Crash}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py,language={}]
+python -m pdb -c continue report.py
+...
+ValueError: could not convert string to float: ''
+Uncaught exception. Entering post mortem debugging
+> report.py(4)mean_capacity()
+-> total = total + float(row["mw"])
+(Pdb) p row
+{'mw': ''}
+(Pdb) p total
+30.0
+(Pdb) up
+> report.py(8)<module>()
+-> print(mean_capacity(rows))
+(Pdb) p rows
+[{'mw': '10'}, {'mw': '20'}, {'mw': ''}]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The program runs at full speed until it crashes. Then the debugger opens \textbf{at the place of the error}, with all values still there.
+\item No breakpoint is needed, and no guess about the place.
+\item \texttt{row} shows the bad value, and \texttt{total} shows that the first two rows went well.
+\item \texttt{up} goes to the caller. There we see the whole input.
+\item \texttt{python -m pytest --pdb} does the same for a failing test.
+\item An editor with a debugger offers the same commands as buttons.
+\end{itemize}
+\end{columns}
+\src{Shortened output of a real session. The paths are reduced to the file name.}
+\end{frame}
+
+\begin{frame}[fragile]{The Fault Becomes a Test}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pytest
+
+def mean_capacity(rows):
+    """Mean over the rows with a known capacity."""
+    known = [float(row["mw"]) for row in rows
+             if row["mw"] != ""]
+    if not known:
+        raise ValueError("no known capacity")
+    return sum(known) / len(known)
+
+def test_missing_capacity_is_left_out():
+    rows = [{"mw": "10"}, {"mw": "20"}, {"mw": ""}]
+    assert mean_capacity(rows) == 15.0
+
+def test_no_known_capacity():
+    with pytest.raises(ValueError, match="known"):
+        mean_capacity([{"mw": ""}])
+
+test_missing_capacity_is_left_out()
+test_no_known_capacity()
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The input of the crash becomes the first test. It failed before the repair, and it passes now.
+\item The repair required a \textbf{decision}. Should a missing capacity count as 0, or be left out? With 0, the mean would be 10 instead of 15. The docstring records the decision.
+\item The repair also divides by \texttt{len(known)}. If it still used \texttt{len(rows)}, the test would fail.
+\item A new question appeared: what if nothing is known? It gets its own test.
+\item A fault that has a test cannot return unnoticed.
+\end{itemize}
+\end{columns}
+\end{frame}

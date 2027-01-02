@@ -1,0 +1,226 @@
+\section{The Interfaces of Collections}
+
+\begin{frame}{The Family of collections.abc}
+\centering
+\begin{tikzpicture}[
+  ab/.style={draw=KAUSTblue, fill=KAUSTblue!8, thick, rounded corners=3pt, align=center, font=\small, minimum width=2.5cm, minimum height=0.8cm},
+  co/.style={draw=black!60, fill=black!4, font=\ttfamily\scriptsize, minimum width=2.5cm, minimum height=0.5cm, align=center}]
+\node[ab] (s) at (0,0) {Sized\\ \scriptsize \texttt{\_\_len\_\_}}; \node[ab] (i) at (3.6,0) {Iterable\\ \scriptsize \texttt{\_\_iter\_\_}}; \node[ab] (c) at (7.2,0) {Container\\ \scriptsize \texttt{\_\_contains\_\_}};
+\node[ab, draw=KAred, fill=KAred!8] (k) at (3.6,-1.35) {\textbf{Collection}\\ \scriptsize all three};
+\node[ab] (q) at (0,-2.7) {Sequence\\ \scriptsize \texttt{\_\_getitem\_\_}}; \node[ab] (t) at (3.6,-2.7) {Set}; \node[ab] (m) at (7.2,-2.7) {Mapping\\ \scriptsize \texttt{\_\_getitem\_\_}}; \node[ab] (g) at (10.4,-1.35) {Iterator\\ \scriptsize \texttt{\_\_next\_\_}};
+\node[co] at (0,-3.5) {list, tuple, str, range}; \node[co] at (3.6,-3.5) {set, frozenset}; \node[co] at (7.2,-3.5) {dict};\node[co] at (10.4,-2.15) {files, generators};
+\draw[ref] (k) -- (s.south); \draw[ref] (k) -- (i); \draw[ref] (k) -- (c.south); \draw[ref] (q.north) -- (k); \draw[ref] (t) -- (k); \draw[ref] (m.north) -- (k); \draw[ref] (g.north) to[out=110, in=20] (i.east);
+\end{tikzpicture}
+\vspace{-0.3em}
+\begin{itemize}\small\setlength\itemsep{0.1em}
+\item The arrows go from a special interface to a more general one. Each box names the added method.
+\item A sequence has an order and positions. A mapping finds values by keys. Both are collections.
+\item An iterator can be looped over, and it has no length. It is used up after one pass.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Asking an Object for Its Abilities}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import (Iterable, Mapping,
+                             Sequence, Sized)
+
+samples = {"list": [1, 2], "str": "ab",
+           "dict": {"a": 1}, "set": {1, 2},
+           "zip": zip([1], [2]), "int": 7}
+for name, x in samples.items():
+    print(name, isinstance(x, Sized),
+          isinstance(x, Iterable),
+          isinstance(x, Sequence),
+          isinstance(x, Mapping))
+# list True True True False
+# str True True True False
+# dict True True False True
+# set True True False False
+# zip False True False False
+# int False False False False
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The columns are: \texttt{Sized}, \texttt{Iterable}, \texttt{Sequence}, \texttt{Mapping}.
+\item For the simple interfaces, \texttt{isinstance} looks for the \textbf{method}. A class with \texttt{\_\_len\_\_} is \texttt{Sized}, without any declaration.
+\item \texttt{Sequence} and \texttt{Mapping} must be declared, by inheriting or by \texttt{register}. Their methods have the same names, and only the meaning of \texttt{x[1]} differs.
+\item \textbf{A trap:} a string is a sequence of strings. A function that expects a list of names also accepts one name, and loops over its letters.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{One Summary for Every Collection}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from dataclasses import dataclass
+@dataclass(frozen=True)
+class Solar:
+    mw: float
+    def annual_gwh(self):
+        return self.mw * 4.5 * 365 / 1000
+@dataclass(frozen=True)
+class Thermal:
+    mw: float
+    def annual_gwh(self):
+        return self.mw * 8.76 * 0.5
+
+def summary(assets):
+    """Describe any sized iterable of assets."""
+    total = 0.0
+    for asset in assets:
+        total = total + asset.annual_gwh()
+    return f"{len(assets)} assets, {total:.1f} GWh"
+plants = [Solar(10.0), Thermal(100.0)]
+print(summary(plants))        # 2 assets, 454.4 GWh
+print(summary(set(plants)))   # 2 assets, 454.4 GWh
+named = dict(zip(["Layla", "Gas 1"], plants))
+print(summary(named.values()))
+# 2 assets, 454.4 GWh
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The function is polymorphic \textbf{twice}: in the collection and in its items.
+\item The collection may be a list, a set or the values of a dictionary. It must offer a loop and a length.
+\item The items may be of any class with a method \texttt{annual\_gwh}. The two classes have no common base class here.
+\item The loop asks nothing. It uses both interfaces, and every object does its part.
+\item The factors 4.5 and 0.5 are assumptions for this example.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Our Own Collection Fits In}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import Iterable, Sized
+
+class Grid:
+    """A named collection of assets."""
+    def __init__(self, name, assets):
+        self.name = name
+        self._assets = tuple(assets)
+
+    def __len__(self):
+        return len(self._assets)
+
+    def __iter__(self):
+        return iter(self._assets)
+
+grid = Grid("North", plants)
+print(summary(grid))   # 2 assets, 454.4 GWh
+print(isinstance(grid, Sized),
+      isinstance(grid, Iterable))   # True True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{summary} was written before this class existed, and it works without a change.
+\item \texttt{\_\_len\_\_} answers the function \texttt{len}. \texttt{\_\_iter\_\_} is called by the \texttt{for} loop. Here both pass the question on to the inner tuple.
+\item The class does not inherit from anything, and it is recognised as \texttt{Sized} and \texttt{Iterable} all the same.
+\item This is how Python is built: the language defines a few \textbf{methods with special names}. Whoever implements them takes part in the syntax.
+\item The inner tuple remains protected.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Know the Limits of the Interface}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def summary_once(assets):
+    """Needs a loop only, and loops once."""
+    count, total = 0, 0.0
+    for asset in assets:
+        count = count + 1
+        total = total + asset.annual_gwh()
+    return f"{count} assets, {total:.1f} GWh"
+
+large = filter(lambda a: a.mw > 50, plants)
+print(summary_once(large))   # 1 assets, 438.0 GWh
+print(summary_once(large))   # 0 assets, 0.0 GWh
+
+large = filter(lambda a: a.mw > 50, plants)
+summary(large)
+# TypeError: object of type 'filter' has no len()
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{filter} returns an iterator: \texttt{Iterable}, but not \texttt{Sized}. So \texttt{summary} refuses it, and not before the whole loop has run.
+\item \texttt{summary\_once} counts by itself. It asks for less, and it accepts more.
+\item \textbf{The second call finds nothing.} An iterator gives each item once. A list could be looped over again.
+\item So the docstring should say whether the function loops once or several times.
+\item If you need several passes, make a list at the start: \texttt{assets = list(assets)}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Writing the Interface into the Signature}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import (Collection, Iterable,
+                             Mapping, Sequence)
+
+def count(names: Collection[str]) -> int:
+    return len(names)
+
+def total(mw: Iterable[float]) -> float:
+    return sum(mw)
+
+def newest(years: Sequence[int]) -> int:
+    return years[-1]
+
+def share(mw: Mapping[str, float], key: str) -> float:
+    return mw[key] / sum(mw.values())
+
+print(total(x * 1.5 for x in (10, 20)))   # 45.0
+print(newest((1998, 2013)))               # 2013
+print(share({"Gas": 30.0, "Oil": 10.0}, "Gas"))
+# 0.75
+\end{lstlisting}
+\column{0.43\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ll@{}}
+\toprule
+The function & Ask for\\
+\midrule
+loops once & \texttt{Iterable}\\
+also needs \texttt{len} or \texttt{in} & \texttt{Collection}\\
+needs \texttt{x[0]} or slices & \texttt{Sequence}\\
+looks up by key & \texttt{Mapping}\\
+changes a list & \texttt{list}\\
+\bottomrule
+\end{tabular}}
+\vspace{0.4em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Choose the \textbf{most general} interface that is sufficient.
+\item \texttt{Collection} adds \texttt{Container} (\texttt{in}) to \texttt{Sized} and \texttt{Iterable}; \texttt{Grid} needs \texttt{\_\_contains\_\_} to match.
+\item \texttt{Sequence} and \texttt{Mapping} offer no changes. So the hint also promises: this function only reads.
+\item For the result, name the concrete type.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Frequent Mistakes}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{4.7cm}L{4.2cm}L{4.1cm}@{}}
+\toprule
+Mistake & What happens & Cure\\
+\midrule
+\texttt{git add .} without looking & data or keys in the history & \texttt{.gitignore}, \texttt{git status}\\
+one commit for a whole week & nobody can review it & one purpose per commit\\
+history changed after sharing & copies no longer fit & \texttt{git revert}\\
+conflict marks left in the file & \texttt{SyntaxError} & run the tests after a merge\\
+cells run in a changed order & a result nobody can repeat & restart and run all\\
+seed chosen for the best result & a result that misleads & report several seeds\\
+\texttt{type(x) != list} & useful types are refused & ask for the interface\\
+iterator looped over twice & the second loop is empty & make a list first\\
+\bottomrule
+\end{tabular}}
+\end{frame}

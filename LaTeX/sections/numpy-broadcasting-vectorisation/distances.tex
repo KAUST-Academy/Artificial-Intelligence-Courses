@@ -1,0 +1,281 @@
+\section{A Distance Matrix for Power Plants}
+
+\begin{frame}{The Distance on a Globe}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+\centering
+\begin{tikzpicture}
+\shade[ball color=KAUSTblue!25, opacity=0.55] (0,0) circle (1.75); \draw[KAUSTblue, thick] (0,0) circle (1.75);
+\draw[black!40] (-1.75,0) arc (180:360:1.75 and 0.45); \draw[black!40, densely dashed] (1.75,0) arc (0:180:1.75 and 0.45);
+\coordinate (a) at (0.75,0.85); \coordinate (b) at (-0.7,0.3);
+\draw[KAred, line width=1.5pt] (a) to[bend right=22] (b); \fill[KAred] (a) circle (2pt) (b) circle (2pt);
+\node[note, anchor=south] at (0.55,0.95) {Riyadh}; \node[note, anchor=north] at (-0.75,0.25) {Jeddah};
+\end{tikzpicture}
+
+\vspace{0.5em}
+{\small Riyadh: 24.7136, 46.6753\\ Jeddah: 21.4858, 39.1925\\ distance: \textbf{845.1 km}\par}
+\src{Not to scale.}
+\column{0.55\textwidth}
+With latitudes $\varphi$ and longitudes $\lambda$ in \textbf{radians}:
+\[ h = \sin^2\!\frac{\varphi_2 - \varphi_1}{2} + \cos\varphi_1 \cos\varphi_2 \, \sin^2\!\frac{\lambda_2 - \lambda_1}{2} \]
+\[ d = 2R \arcsin\sqrt{h}, \qquad R = 6371 \text{ km} \]
+\begin{itemize}\small\setlength\itemsep{0.5em}
+\item This is the \textbf{haversine formula}. It gives the length of the shortest way on a sphere.
+\item It contains two differences and one product. Each of them combines the two places. Everything else is done item by item.
+\item So the whole matrix needs \textbf{three} operations with broadcasting.
+\item The Earth is not exactly a sphere. The formula can be wrong by about half a per cent.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{First the Slow and Clear Version}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import math
+
+R = 6371.0
+
+def distance_km(a, b):
+    """Two places as (latitude, longitude)."""
+    lat1, lon1 = map(math.radians, a)
+    lat2, lon2 = map(math.radians, b)
+    h = (math.sin((lat2 - lat1) / 2)**2
+         + math.cos(lat1) * math.cos(lat2)
+         * math.sin((lon2 - lon1) / 2)**2)
+    return 2 * R * math.asin(math.sqrt(h))
+
+def matrix_loops(places):
+    return [[distance_km(a, b) for b in places]
+            for a in places]
+
+riyadh = (24.7136, 46.6753)
+jeddah = (21.4858, 39.1925)
+print(round(distance_km(riyadh, jeddah), 1))   # 845.1
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item This version follows the formula line by line. It is easy to read, and easy to check with a known distance.
+\item For 600 places, \texttt{distance\_km} is called 360,000 times.
+\item Half of the work is done twice, because the way back is as long as the way there. We leave it so, to compare the same work.
+\item This function is our \textbf{reference}. The fast version must give the same numbers.
+\item \textbf{The order of work:} correct, tested, measured, and only then fast.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Whole Matrix at Once}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+
+def matrix_numpy(places):
+    """All distances in km, shape (n, n)."""
+    lat, lon = np.radians(np.asarray(places)).T
+    dlat = lat[:, None] - lat[None, :]
+    dlon = lon[:, None] - lon[None, :]
+    h = (np.sin(dlat / 2)**2
+         + np.cos(lat)[:, None] * np.cos(lat)[None, :]
+         * np.sin(dlon / 2)**2)
+    return 2 * R * np.arcsin(np.sqrt(h))
+
+pair = matrix_numpy([riyadh, jeddah])
+print(pair.round(1))
+# [[  0.  845.1]
+#  [845.1   0. ]]
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{places} has the shape \texttt{(n, 2)}. Its transpose has two rows, and they are unpacked into \texttt{lat} and \texttt{lon}, each of the shape \texttt{(n,)}.
+\item \texttt{dlat}, \texttt{dlon} and the product of the cosines have the shape \texttt{(n, n)}. These are the three broadcasts.
+\item The cosine is computed only $n$ times, \textbf{before} the broadcast, and not $n^2$ times.
+\item The remaining lines look like the formula in a book. A reader can compare them.
+\item No \texttt{for} is visible. The loops are in the shapes.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Proving That It Is the Same}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+from itertools import islice
+
+with open("GlobalPowerPlantDB.csv", newline="",
+          encoding="utf-8") as file:
+    rows = list(islice(csv.DictReader(file), 600))
+places = [(float(r["latitude"]),
+           float(r["longitude"])) for r in rows]
+
+fast = matrix_numpy(places)
+slow = np.array(matrix_loops(places))
+print(fast.shape)                     # (600, 600)
+print(np.allclose(fast, slow))        # True
+print(abs(fast - slow).max() < 1e-10)   # True
+print(np.array_equal(fast, fast.T))   # True
+print(np.diag(fast).max())            # 0.0
+print(fast.max() < np.pi * R)         # True
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The largest difference between both versions is $3.6 \times 10^{-12}$ km, a few millionths of a millimetre. It comes from rounding.
+\item The other lines test \textbf{properties} that every distance matrix has: it is symmetric, its diagonal is zero, and no distance is longer than half of the equator.
+\item The properties need no reference. They can be tested also for data that are too large for the slow version.
+\item A test with one pair would not find exchanged axes. The comparison of the full matrix does.
+\end{itemize}
+\end{columns}
+\src{The first 600 plants of the Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}[fragile]{Where the Time Goes}
+\begin{columns}[T,onlytextwidth]
+\column{0.55\textwidth}
+\begin{lstlisting}[style=py]
+import cProfile
+cProfile.run("matrix_loops(places)", sort="tottime")
+\end{lstlisting}
+\begin{lstlisting}[style=py,language={}]
+2520002 function calls in 0.528 seconds
+
+ ncalls  tottime  function
+ 360000    0.309  distance_km
+      1    0.069  matrix_loops
+ 720000    0.050  {built-in method math.sin}
+ 720000    0.046  {built-in method math.cos}
+ 360000    0.027  {built-in method math.asin}
+ 360000    0.026  {built-in method math.sqrt}
+\end{lstlisting}
+\src{Output shortened. Measured on one computer.}
+\column{0.41\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item First measure, then change. The profile shows \textbf{what} is called, how often, and for how long.
+\item The real mathematics, from \texttt{sin} to \texttt{sqrt}, takes less than a third of the time.
+\item The rest is the work of Python around it: calls, boxes, and the search for the right operation. This part disappears with arrays.
+\item The profiler itself slows the program down, here from 0.15 to 0.53 seconds. So use it to find the place, and \texttt{timeit} to measure the gain.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How Much Faster}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=7.2cm, height=5.2cm, xmode=log, ymode=log, xlabel={number of plants}, ylabel={time (ms)}, xtick={50,100,200,400,600}, xticklabels={50,100,200,400,600}, xmin=42, xmax=750, ymin=0.02, ymax=500, axis lines=left, tick label style={font=\scriptsize}, label style={font=\small}, legend style={at={(0.03,0.99)}, anchor=north west, font=\small, draw=none, fill=none}, legend cell align=left]
+\addplot[KAred, very thick, mark=*] coordinates {(50,0.9) (100,4.3) (200,16.3) (400,65.0) (600,152.7)};
+\addplot[KAUSTblue, very thick, mark=square*] coordinates {(50,0.04) (100,0.11) (200,1.04) (400,6.18) (600,13.51)};
+\legend{Python loops, NumPy}
+\end{axis}
+\end{tikzpicture}
+\src{Median of 5 runs, measured on one computer. Both axes are logarithmic.}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item For 600 plants, NumPy needs 13.5 ms, and the loops need 153 ms. This is a factor of \textbf{11}.
+\item In several measurements, the factor was between 10 and 12. On another computer, it will be different.
+\item For 100 plants, the factor was 40. The small tables fit into the fast memory of the processor, and the large ones do not.
+\item Both curves grow with the \textbf{square} of the number. NumPy makes each step cheaper, and not fewer.
+\item So do not quote one factor as a law. Say for which size and where it was measured.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Five Versions of the Same Matrix}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{4.3cm}rr@{}}
+\toprule
+Version, 600 plants & Time & Factor\\
+\midrule
+two Python loops & 151 ms & 1\\
+two loops, each pair once & 82 ms & 2\\
+full broadcast & 12.7 ms & 12\\
+one loop, a row at a time & 9.7 ms & 16\\
+full broadcast, \texttt{float32} & 6.8 ms & 22\\
+\bottomrule
+\end{tabular}}
+\src{Median of 7 runs, after one run to warm up. Measured on one computer.}
+\column{0.44\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{A better algorithm} first: each pair only once halves the work, without NumPy.
+\item \textbf{A surprise:} the version with one Python loop is faster than the version without any. Its arrays have only 600 numbers, and they stay in the fast memory.
+\item So ``no loop at all'' is not the goal. The goal is that the \textbf{inner} loop runs in compiled code.
+\item \texttt{float32} is fastest, and its error here is up to 9 m. Whether this is acceptable depends on the question.
+\item Such results can be found only by measuring.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Using the Matrix: the Nearest Neighbour}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+names = [r["name"] for r in rows]
+
+search = fast.copy()
+np.fill_diagonal(search, np.inf)
+nearest = search.argmin(axis=1)
+km = search.min(axis=1)
+
+for i in (1, 73):
+    print(names[i], "-", names[nearest[i]],
+          km[i].round(1))
+# Kandahar DOG - Kandahar JOL 5.2
+# Tindouf - Adrar 770.7
+
+print((km == 0).sum())   # 56
+i, j = np.unravel_index(fast.argmax(), fast.shape)
+print(names[i], "-", names[j], fast[i, j].round())
+# Tindouf - Broadwater 18210.0
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Without the second line, each plant would be its own nearest neighbour, with the distance 0. So the diagonal gets an infinite value, in a \textbf{copy}.
+\item \texttt{argmin} gives the position of the neighbour, and \texttt{min} the distance.
+\item 56 plants have a neighbour at the distance 0. They share the same coordinates in the file. Look at such cases before you trust a result.
+\item \texttt{argmax} without an axis counts through the whole table. \texttt{unravel\_index} turns this number into row and column.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{One Against Many, and Work in Blocks}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def distances(a, b):
+    """Shapes (m, 2) and (n, 2) give (m, n)."""
+    a, b = np.radians(a), np.radians(b)
+    d = a[:, None, :] - b[None, :, :]
+    h = (np.sin(d[:, :, 0] / 2)**2
+         + np.cos(a[:, None, 0])
+         * np.cos(b[None, :, 0])
+         * np.sin(d[:, :, 1] / 2)**2)
+    return 2 * R * np.arcsin(np.sqrt(h))
+
+places = np.array(places)
+home = distances(np.array([riyadh]), places)
+print(home.shape)     # (1, 600)
+
+blocks = []
+for start in range(0, len(places), 250):
+    d = distances(places[start:start + 250], places)
+    blocks.append((d < 100).sum(axis=1))
+near = np.concatenate(blocks)
+print(near.shape)     # (600,)
+print(np.array_equal(near, (fast < 100).sum(axis=1)))
+# True
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The function accepts two \textbf{different} sets of places. The matrix of one set with itself is a special case.
+\item The loop takes 250 plants at a time, and counts the plants within 100 km. Only the counts are kept.
+\item The memory now depends on the size of the block, and not on the square of the number of plants.
+\item The last line compares the result with the full matrix. They agree.
+\item \textbf{This is the usual compromise:} a short Python loop outside, and large array operations inside.
+\end{itemize}
+\end{columns}
+\end{frame}

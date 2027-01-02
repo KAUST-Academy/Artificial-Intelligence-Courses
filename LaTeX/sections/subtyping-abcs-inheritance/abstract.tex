@@ -1,0 +1,179 @@
+\section{Abstract Base Classes}
+
+\begin{frame}[fragile]{A Class That Only Promises}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from abc import ABC, abstractmethod
+
+class EnergyAsset(ABC):
+    """Something that delivers energy."""
+    @abstractmethod
+    def estimated_annual_gwh(self):
+        """Return the energy of a year, in GWh."""
+
+class SolarPlant(EnergyAsset):
+    def __init__(self, mw, sun_hours):
+        self.mw, self.sun_hours = mw, sun_hours
+
+    def estimated_annual_gwh(self):
+        return self.mw * self.sun_hours * 365 / 1000
+
+print(SolarPlant(10.0, 4.5).estimated_annual_gwh())
+# 16.425
+EnergyAsset()
+# TypeError: Can't instantiate abstract class
+# EnergyAsset without an implementation for
+# abstract method 'estimated_annual_gwh'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item An \textbf{abstract base class} describes what its subclasses must offer. It derives from \texttt{ABC}.
+\item \texttt{@abstractmethod} marks a method that every concrete subclass must write. The docstring states the promise.
+\item No object of the abstract class itself can be made. What would be the energy of ``some asset''?
+\item A class that can have objects is called \textbf{concrete}.
+\item The module \texttt{abc} belongs to the standard library. Its name stands for abstract base classes.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Forgotten Method Is Found Early}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from abc import ABC, abstractmethod
+
+class EnergyAsset(ABC):
+    @abstractmethod
+    def estimated_annual_gwh(self):
+        """Return the energy of a year, in GWh."""
+
+class WindFarm(EnergyAsset):
+    def __init__(self, mw):
+        self.mw = mw
+
+    def estimated_anual_gwh(self):
+        return self.mw * 8.76 * 0.3
+
+print(issubclass(WindFarm, EnergyAsset))   # True
+WindFarm(50.0)
+# TypeError: Can't instantiate abstract class
+# WindFarm without an implementation for
+# abstract method 'estimated_annual_gwh'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Look closely: \texttt{anual} is misspelt. So the abstract method is still missing.
+\item The error appears when the \textbf{first object} is made, and not only when the method is called. The message names the method.
+\item The definition of the class itself raises no error. A test that creates one object is enough to find the mistake.
+\item Without \texttt{ABC}, the class would work for a while. The error would come later, in some total.
+\item Python checks the \textbf{name} only. The arguments, the unit and the meaning are not checked.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Abstract Property and Shared Method}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from abc import ABC, abstractmethod
+
+class EnergyAsset(ABC):
+    @property
+    @abstractmethod
+    def capacity_mw(self):
+        """Largest output in MW."""
+    @abstractmethod
+    def estimated_annual_gwh(self):
+        """Energy of a year, in GWh."""
+
+    def capacity_factor(self):
+        """Share of the possible energy."""
+        most = self.capacity_mw * 8.76
+        return self.estimated_annual_gwh() / most
+
+class Contract(EnergyAsset):
+    @property
+    def capacity_mw(self):
+        return 100.0
+    def estimated_annual_gwh(self):
+        return 438.0
+factor = Contract().capacity_factor()
+print(f"{factor:.2f}")   # 0.50
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item A property can be abstract, too. \texttt{@property} stands above \texttt{@abstractmethod}.
+\item \texttt{capacity\_factor} is an ordinary method. It is written once, and all subclasses inherit it.
+\item It uses the two promised parts. The base class does not know how they will be computed.
+\item This is the strength of an abstract base class: \textbf{a small promise, and useful methods that build on it}.
+\item The subclass writes two parts and receives three.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Standard Library Does the Same}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from collections.abc import Sequence
+
+class PlantList(Sequence):
+    def __init__(self, names):
+        self._names = tuple(names)
+
+    def __getitem__(self, index):
+        return self._names[index]
+
+    def __len__(self):
+        return len(self._names)
+
+plants = PlantList(["GHAZLAN", "Layla", "Duba 1"])
+print("Layla" in plants)          # True
+print(plants.index("Duba 1"))     # 2
+print(list(reversed(plants)))
+# ['Duba 1', 'Layla', 'GHAZLAN']
+print(isinstance(plants, Sequence))   # True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{Sequence} is an abstract base class for list-like objects. It demands only two methods.
+\item In return, the class gets a loop, the test with \texttt{in}, \texttt{index}, \texttt{count} and \texttt{reversed}.
+\item There is no \texttt{append}. So this is also a read-only view of the plants.
+\item \texttt{Mapping} does the same for classes like a dictionary, and \texttt{Iterable} stands for everything that can be looped over.
+\item Use these names in type hints, too. A function that only loops should ask for an \texttt{Iterable}, and not for a \texttt{list}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Joining a Family Without Inheriting}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+from abc import ABC, abstractmethod
+
+class EnergyAsset(ABC):
+    @abstractmethod
+    def estimated_annual_gwh(self):
+        """Energy of a year, in GWh."""
+
+@EnergyAsset.register
+class OldRecord:
+    """A class from another program."""
+
+record = OldRecord()
+print(isinstance(record, EnergyAsset))   # True
+record.estimated_annual_gwh()
+# AttributeError: 'OldRecord' object has no
+# attribute 'estimated_annual_gwh'
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{register} declares a class a member of the family, although it does not inherit from it. It is called a \textbf{virtual subclass}.
+\item It is meant for classes that you cannot change, for example from a library.
+\item Python \textbf{believes} the declaration. It does not check the methods, and nothing is inherited.
+\item So \texttt{isinstance} can say ``yes'' for an object that does not keep the promise.
+\item Use it rarely, and only together with a test of the contract. Often a protocol is the better answer.
+\end{itemize}
+\end{columns}
+\end{frame}

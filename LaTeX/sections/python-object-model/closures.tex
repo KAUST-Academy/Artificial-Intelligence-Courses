@@ -1,0 +1,212 @@
+\section{Closures}
+
+\begin{frame}[fragile]{A Function That Remembers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def make_capacity_check(min_mw):
+    def check(mw):
+        return mw >= min_mw
+    return check
+
+is_large = make_capacity_check(100)
+print(is_large(250))   # True
+print(is_large(50))    # False
+
+print(min_mw)
+# NameError: name 'min_mw' is not defined
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{make\_capacity\_check(100)} makes the inner function and returns it. Then the call is over.
+\item Local names disappear at the end of a call. Yet \texttt{is\_large} still compares with 100.
+\item The inner function \textbf{captured} the name \texttt{min\_mw} from the enclosing function, and the returned object keeps it.
+\item A function together with the enclosing names that it uses is a \textbf{closure}.
+\item A captured name that is not local to the function is a \textbf{free variable} of it.
+\item Nobody outside can reach \texttt{min\_mw} by name.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the Call Leaves Behind}
+\centering
+\vspace{0.3em}
+\begin{tikzpicture}[cell/.style={draw=KAred, fill=KAred!8, thick, align=center, font=\ttfamily\small, minimum width=1.9cm, minimum height=0.85cm, inner sep=3pt}]
+\node[nm] (g) at (0,0) {is\_large};
+\node[ob, minimum width=3.2cm] (f) at (3.9,0) {\ty{function}\\check(mw)};
+\node[cell] (c) at (8.0,0) {\ty{cell}\\min\_mw};
+\node[ob] (o) at (11.2,0) {\ty{int}\\100};
+\draw[ref] (g) -- (f); \draw[newref] (f) -- node[above, note, text=KAred] {captures} (c); \draw[ref] (c) -- (o);
+\draw[densely dashed, black!40, rounded corners=3pt] (2.1,-0.85) rectangle (12.3,1.35);
+\node[note, text=black!50, anchor=south west] at (2.15,0.92) {made during the call \texttt{make\_capacity\_check(100)}};
+\end{tikzpicture}
+\vspace{0.4em}
+\begin{enumerate}\setlength\itemsep{0.4em}
+\item The call binds \texttt{min\_mw} to 100. Since an inner function uses this name, Python stores the binding in a small object of its own, a \textbf{cell}.
+\item \texttt{def check} makes a function object that refers to the cell.
+\item The call returns the function object. Its other local names are gone.
+\item The cell survives, because the function refers to it, and \texttt{is\_large} refers to the function.
+\item \texttt{is\_large(250)} binds \texttt{mw} to 250, finds \texttt{min\_mw} through the cell, and compares.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}[fragile]{Looking Inside the Cell}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+def make_capacity_check(min_mw):
+    def check(mw):
+        return mw >= min_mw
+    return check
+
+is_large = make_capacity_check(100)
+cell = is_large.__closure__[0]
+print(type(cell))           # <class 'cell'>
+print(cell.cell_contents)   # 100
+
+def plain(mw):
+    return mw >= 100
+
+print(plain.__closure__)    # None
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The attribute \texttt{\_\_closure\_\_} holds the cells of a function. The index \texttt{[0]} picks the first one, as it picks the first character of a string.
+\item The cell holds the object that the captured name refers to.
+\item \texttt{plain} captures nothing, so its attribute is \texttt{None}.
+\item This view confirms the diagram. Ordinary programs do not read these attributes. They call the function.
+\item A closure is an object that carries data, and it was made without any class.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Each Call Makes a New Cell}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def make_capacity_check(min_mw):
+    def check(mw):
+        return mw >= min_mw
+    return check
+
+is_large = make_capacity_check(100)
+is_huge = make_capacity_check(1000)
+
+print(is_large(250), is_huge(250))
+# True False
+print(is_large is is_huge)   # False
+\end{lstlisting}
+\centering
+\begin{tikzpicture}[every node/.append style={transform shape}, scale=0.88]
+\node[nm] (a) at (0,0.6) {is\_large}; \node[nm] (b) at (0,-0.6) {is\_huge};
+\node[ob, minimum width=1.8cm] (f) at (2.7,0.6) {\ty{function}\\check}; \node[ob, minimum width=1.8cm] (g) at (2.7,-0.6) {\ty{function}\\check};
+\node[ob, draw=KAred, minimum width=1.7cm] (c) at (5.2,0.6) {\ty{min\_mw}\\100}; \node[ob, draw=KAred, minimum width=1.7cm] (d) at (5.2,-0.6) {\ty{min\_mw}\\1000};
+\draw[ref] (a) -- (f); \draw[ref] (b) -- (g); \draw[newref] (f) -- (c); \draw[newref] (g) -- (d);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Two calls of the outer function make two inner functions and two cells. They are independent.
+\item The program text of \texttt{check} exists once. The captured data exist twice.
+\item The outer function works like a small factory: one definition, and as many configured functions as needed.
+\item \texttt{count\_if(is\_large, ...)} and \texttt{count\_if(is\_huge, ...)} now ask different questions with the same loop.
+\end{itemize}
+\vspace{0.3em}
+\takeaway{A closure fixes some of the inputs in advance, and leaves the rest as parameters.}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Closure Captures the Name}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def make_check():
+    limit = 100
+    def check(mw):
+        return mw >= limit
+    print(check(250))   # True when called
+    limit = 500
+    return check
+
+is_large = make_check()   # True
+print(is_large(250))      # False
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+\begin{tikzpicture}
+\node[ob] (f) at (0,0) {\ty{function}\\check}; \node[ob, draw=KAred] (c) at (2.6,0) {\ty{cell}\\limit};
+\node[ob, minimum width=1.2cm] (x) at (5.2,0.55) {100}; \node[ob, minimum width=1.2cm] (y) at (5.2,-0.55) {500};
+\draw[ref] (f) -- (c); \draw[oldref] (c) -- (x); \draw[newref] (c) -- (y);
+\end{tikzpicture}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The same question, 250, gets two different answers.
+\item \texttt{check} refers to the cell. The cell shows what the name \texttt{limit} refers to \textbf{now}.
+\item When \texttt{limit} is rebound to 500, the function sees the new object at its next call.
+\item So a closure does not store a copy of the value at the time of \texttt{def}. It keeps the connection to the name.
+\item To avoid surprises, do not rebind a name after an inner function has captured it. A parameter, such as \texttt{min\_mw}, is usually never rebound.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{A Closure With Changing State}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def make_meter():
+    total = 0
+    def add(mwh):
+        nonlocal total
+        total = total + mwh
+        return total
+    return add
+
+north = make_meter()
+south = make_meter()
+print(north(120))   # 120
+print(north(80))    # 200
+print(south(5))     # 5
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+After & \texttt{total} of north & \texttt{total} of south\\
+\midrule
+\texttt{north(120)} & 120 & 0\\
+\texttt{north(80)} & 200 & 0\\
+\texttt{south(5)} & 200 & 5\\
+\bottomrule
+\end{tabular}}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Each meter has its own \texttt{total}. Nothing else in the program can change it.
+\item \texttt{nonlocal} is required, because \texttt{add} rebinds the captured name.
+\item The call \texttt{north(80)} gives 200 now, and another number at the next call. So \texttt{north} is \textbf{not} a pure function.
+\item This function behaves like an object with a memory. Compare \texttt{plant.run\_year()}: data and operation belong together, and the data are protected.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Closures and Objects with Methods}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{3.3cm}L{4.6cm}L{4.8cm}@{}}
+\toprule
+ & Closure & Object of a class\\
+\midrule
+Where the data are & in cells, captured by the function & in attributes of the object\\
+Operations & one: call it & as many methods as needed\\
+Access to the data from outside & not by name & through a dot, \texttt{plant.total}\\
+Made by & a call of the outer function & a call of the class\\
+Suits & a small configured step, such as a check or a conversion & a thing with an identity and several operations, such as a plant\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.4em}
+\item Both bundle data with behaviour. The choice depends on how many operations the data need.
+\item If a closure needs a second operation, for example ``show the total without adding'', an object is the clearer solution.
+\end{itemize}
+\end{frame}

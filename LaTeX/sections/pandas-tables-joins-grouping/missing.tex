@@ -1,0 +1,129 @@
+\section{Missing Values}
+
+\begin{frame}[fragile]{Counting the Gaps First}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+few = ["capacity_mw", "latitude", "owner",
+       "commissioning_year"]
+print(plants[few].isna().sum().tolist())
+# [0, 0, 14068, 17489]
+print(plants[few].isna().mean().round(2).tolist())
+# [0.0, 0.0, 0.4, 0.5]
+
+year = plants["commissioning_year"]
+print(year.dtype, year.max())       # float64 2020.0
+whole = year.dropna() % 1 == 0
+print((~whole).sum())               # 2060
+
+known = year.notna()
+print(plants.groupby(known)["capacity_mw"]
+      .median().to_dict())
+# {False: 13.2, True: 21.8}
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The sum of the mask \texttt{isna} counts the gaps, and its mean gives their share.
+\item Half of the years are missing. A statement about the age of plants then speaks only about the other half.
+\item A column of integers with a gap becomes \texttt{float64}. The type \texttt{Int64} allows integers \textbf{and} gaps. Here it is refused, because some years are not whole: they are means over the units of a plant.
+\item The last lines ask whether the two halves are alike. They are not: the sizes differ. So the gaps are \textbf{not random}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{How Calculations Treat Gaps}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+
+mw = pd.Series([10.0, np.nan, 50.0])
+
+print(mw.sum(), mw.mean())        # 60.0 30.0
+print(mw.count(), len(mw))        # 2 3
+print(mw.sum(skipna=False))       # nan
+print((mw > 0).tolist())      # [True, False, True]
+print((mw + 1).tolist())      # [11.0, nan, 51.0]
+print(mw.to_numpy().mean())       # nan
+
+empty = pd.Series([np.nan, np.nan])
+print(empty.sum(), empty.mean())  # 0.0 nan
+print(empty.sum(min_count=1))     # nan
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item Reductions of pandas \textbf{skip} the gaps. NumPy does not. The same numbers give 30 or \texttt{nan}.
+\item The mean divides by the number of \textbf{present} values, here 2. Always print \texttt{count} next to a mean.
+\item A comparison with a gap is false. So a filter also removes the missing rows.
+\item The sum of nothing is 0. A country without any data then looks like a country without production. \texttt{min\_count=1} prevents this.
+\item Arithmetic between columns passes the gap on.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Dropping and Filling}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import numpy as np
+import pandas as pd
+
+plants = pd.DataFrame({
+    "fuel": ["Gas", "Gas", "Solar", None],
+    "mw": [100.0, np.nan, 10.0, 30.0],
+    "owner": [None, None, "A", "B"]})
+
+print(len(plants.dropna()))                  # 1
+print(len(plants.dropna(subset=["mw"])))     # 3
+print(plants["owner"].fillna("unknown").tolist())
+# ['unknown', 'unknown', 'A', 'B']
+
+plants["mw_known"] = plants["mw"].notna()
+plants["mw"] = plants["mw"].fillna(
+    plants["mw"].median())
+print(plants[["mw", "mw_known"]])
+#       mw  mw_known
+# 0  100.0      True
+# 1   30.0     False
+# 2   10.0      True
+# 3   30.0      True
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{dropna()} removes each row with \textbf{any} gap. Here one row of four remains. In a table with many columns, often nothing remains.
+\item \texttt{subset} names the columns that the question needs.
+\item \texttt{fillna} writes a value into the gaps. For a text, an honest word such as \texttt{unknown} is often best.
+\item A number that was filled in is an \textbf{invention}. The second column keeps the information which ones were measured.
+\item Filling with the median keeps the middle, and makes the spread look smaller than it is.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Deciding What a Gap Means}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{4.1cm}L{4.5cm}L{4.5cm}@{}}
+\toprule
+Reason for the gap & Example & Reasonable action\\
+\midrule
+does not exist & second fuel of a solar plant & keep the gap, or ``none''\\
+was not recorded & year of an old plant & keep it, and report the share\\
+was not reported on purpose & owner of a plant & do not guess\\
+was lost in reading & the code \texttt{NA} & repair the reading\\
+did not match in a join & region of a plant & examine the key\\
+really zero & no production in a month & fill with 0, with a reason\\
+\bottomrule
+\end{tabular}}
+\vspace{0.6em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item All six look the same in the table: \texttt{NaN}. The program cannot tell them apart, and you can.
+\item \textbf{Write the decision down,} together with the number of rows that it concerns.
+\item A result that changes strongly between two reasonable decisions is not yet a result.
+\end{itemize}
+\end{frame}

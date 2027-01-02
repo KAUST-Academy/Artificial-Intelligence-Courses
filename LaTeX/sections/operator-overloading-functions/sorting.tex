@@ -1,0 +1,133 @@
+\section{Keys and Stable Sorting}
+
+\begin{frame}[fragile]{Sort the records, keep the input}
+\begin{lstlisting}[style=py]
+by_size = sorted(plants, key=rating)
+assert by_size == [a, c, b]
+assert plants == [c, a, b]
+assert by_size[1] is c
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{sorted} builds a new list containing the original objects.
+\item A \textbf{stable} sort preserves relative input order for equal keys. Both C and B have rating 70, so C stays before B.
+\item The default comparison orders these two by identifier. Supplying a key changes which values are compared.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Trace the keys beside their records}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/operator-overloading-functions/decorate}
+\\[-0.1em]{\scriptsize A conceptual decorate, sort and undecorate trace for a stable sort.\par}
+\end{center}
+The keys decide the order. The output contains the records alone. A tie does not trigger a second comparison using the record's own less-than method.
+\end{frame}
+
+\begin{frame}[fragile]{Count key evaluations}
+\begin{lstlisting}[style=py]
+calls = []
+
+def observed(plant):
+    calls.append(plant.uid)
+    return rating(plant)
+
+result = sorted(plants, key=observed)
+assert len(calls) == len(plants)
+assert sorted(calls) == ["A", "B", "C"]
+assert result == by_size
+\end{lstlisting}
+The sort computes one key per input element. The log makes that contract visible. Changing the score with each call would make the ranking depend on evaluation order.
+\end{frame}
+
+\begin{frame}[fragile]{Use a lambda for a short projection}
+\begin{lstlisting}[style=py]
+ids = sorted(plants, key=lambda p: p.uid)
+assert ids == [a, b, c]
+
+pairs = project(plants, lambda p: (p.primary_fuel, p.uid))
+assert pairs[0] == ("Oil", "C")
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The text before the colon names parameters. The single expression after it supplies the result.
+\item A lambda creates a function object. The caller supplies the argument in exactly the same way as for a named function.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Give a rule a name when it needs a contract}
+\begin{lstlisting}[style=py]
+import math
+
+def checked_rating(plant):
+    value = plant.capacity_mw
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(plant.uid)
+    return value
+
+assert sorted(plants, key=checked_rating) == by_size
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Use a short lambda when its expression tells the whole story.
+\item A named function leaves room for validation, documentation and a focused test. A lambda body cannot contain a \texttt{raise} statement.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Rank fuels and capacities in opposite directions}
+\begin{lstlisting}[style=py]
+def report_key(p):
+    return (p.primary_fuel, -p.capacity_mw)
+
+ordered = sorted(plants, key=report_key)
+assert ordered == [b, a, c]
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Record} & \textbf{Key} & \textbf{Position counting from zero} \\
+\midrule
+B & \texttt{("Gas", -70)} & 0 \\
+A & \texttt{("Gas", -40)} & 1 \\
+C & \texttt{("Oil", -70)} & 2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Tuple comparison stops at the first unequal field. Negating the numeric field puts larger capacities first within each fuel.
+\end{frame}
+
+\begin{frame}[fragile]{Expose a global reversal}
+\begin{lstlisting}[style=py]
+wrong = sorted(plants, key=lambda p: (fuel(p), rating(p)),
+               reverse=True)
+assert wrong == [c, b, a]
+assert ordered == [b, a, c]
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{reverse=True} reverses the comparison direction for the whole key. Oil now precedes Gas.
+\item The pair of Gas records alone cannot expose this defect. Include at least two fuels in a test of the primary ordering.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Build the same order in two stable passes}
+\begin{lstlisting}[style=py]
+largest = sorted(plants, key=rating, reverse=True)
+assert largest == [c, b, a]
+grouped = sorted(largest, key=fuel)
+assert grouped == ordered
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item Sort by the secondary rule first. This establishes the desired order within any future group.
+\item Sort by the primary rule last. Stability keeps that internal order.
+\item The two passes are useful when the descending field cannot be negated, as with a string.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Specify what a complete tie means}
+\begin{lstlisting}[style=py]
+d = PowerPlant("D", "Gas", 70)
+assert sorted([d, b], key=report_key) == [d, b]
+
+def fixed_key(p):
+    return (fuel(p), -rating(p), p.uid)
+
+assert sorted([d, b], key=fixed_key) == [b, d]
+\end{lstlisting}
+The two-field key keeps arrival order. Adding the unique identifier gives the same order even when the input is rearranged. Choose the behaviour the report requires.
+\end{frame}

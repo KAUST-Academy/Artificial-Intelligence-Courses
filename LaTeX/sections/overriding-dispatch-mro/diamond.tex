@@ -1,0 +1,114 @@
+\section{Multiple Inheritance and the Diamond}
+
+\begin{frame}[fragile]{One object can follow two inheritance paths}
+\begin{lstlisting}[style=py]
+class HybridPlant(Thermal, Storage):
+    pass
+
+plant = HybridPlant()
+assert isinstance(plant, Thermal)
+assert isinstance(plant, Storage)
+assert isinstance(plant, Asset)
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A class can list more than one direct base. Both branches here derive from \texttt{Asset}.
+\item The design is appropriate only if a hybrid satisfies the promises of both bases. These classes model a small reporting example.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Read the inheritance graph}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/overriding-dispatch-mro/diamond}
+\\[-0.1em]{\scriptsize An arrow points to a direct base. Both paths from the hybrid reach the same Asset class.\par}
+\end{center}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item The shape is called a diamond. Each corner is a class.
+\item A hybrid is one instance. The two paths do not create two independent copies of its asset fields.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{A search stops at the first definition}
+\begin{center}
+\includegraphics[width=0.94\linewidth,height=0.49\textheight,keepaspectratio]{images/overriding-dispatch-mro/lookup}
+\\[-0.1em]{\scriptsize Ordinary method lookup on a hybrid with no instance attribute named label.\par}
+\end{center}
+\begin{lstlisting}[style=py]
+assert plant.label() == "Thermal"
+assert plant.label.__self__ is plant
+\end{lstlisting}
+The two branches define the same name. Python binds one function to the receiver. It does not combine both return values.
+\end{frame}
+
+\begin{frame}[fragile]{Changing the base order changes priority}
+\begin{lstlisting}[style=py]
+class StorageFirst(Storage, Thermal):
+    pass
+
+assert StorageFirst().label() == "Storage"
+print([c.__name__ for c in HybridPlant.__mro__])
+\end{lstlisting}
+\begin{center}\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Class} & \textbf{First branch} & \textbf{Second branch} & \textbf{Common base} \\
+\midrule
+\texttt{HybridPlant} & Thermal & Storage & Asset \\
+\texttt{StorageFirst} & Storage & Thermal & Asset \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both orders end at \texttt{object}. Choosing a base order is an observable design decision.
+\end{frame}
+
+\begin{frame}[fragile]{A depth-first walk would choose too early}
+\begin{lstlisting}[style=py]
+class Root:
+    def code(self):
+        return "root"
+
+class Left(Root):
+    pass
+
+class Right(Root):
+    def code(self):
+        return "right"
+
+class Join(Left, Right):
+    pass
+
+assert Join().code() == "right"
+\end{lstlisting}
+Following the entire left branch first would encounter Root before Right. That would hide the more specific definition.
+\end{frame}
+
+\begin{frame}{Three constraints on the search order}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item A derived class precedes its bases. A definition on \texttt{Join} would take priority over either branch.
+\item Local precedence preserves the declared order of the direct bases.
+\item Monotonicity preserves each inherited linearisation. A pair already ordered in a base stays in that order in its descendants.
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Existing order} & \textbf{Constraint on Join} \\
+\midrule
+Left, Root & Left must precede Root \\
+Right, Root & Right must precede Root \\
+Left, Right & Left must precede Right \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+\begin{frame}[fragile]{A tuple records the lookup order}
+\begin{lstlisting}[style=py]
+assert Join.__mro__ == (Join, Left, Right, Root, object)
+assert owner(Join, "code") is Right
+print([base.__name__ for base in Join.__bases__])
+\end{lstlisting}
+\begin{itemize}\setlength\itemsep{0.4em}
+\item \texttt{\_\_bases\_\_} lists only the direct parents, Left and Right.
+\item \texttt{\_\_mro\_\_} includes the class itself and its ancestors in lookup order.
+\item For ordinary Python classes the C3 algorithm constructs this linear order when the class is created.
+\end{itemize}
+\end{frame}

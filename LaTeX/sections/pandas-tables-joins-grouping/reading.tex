@@ -1,0 +1,162 @@
+\section{Reading Messy Files}
+
+\begin{frame}{A Text File Has No Types}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\centering
+\begin{tikzpicture}[st/.style={draw, rounded corners=3pt, align=center, font=\small, minimum width=4.3cm, minimum height=0.8cm}]
+\node[st, fill=black!4] (a) at (0,0) {text: \texttt{"10.0"}, \texttt{""}, \texttt{"NA"}}; \node[st, draw=KAUSTblue, fill=KAUSTblue!10] (b) at (0,-1.45) {pandas guesses:\\ gap or value, number or text}; \node[st, draw=KAUSTcyan, fill=KAUSTcyan!15] (c) at (0,-2.9) {column with one \texttt{dtype}};
+\draw[ref] (a) -- (b); \draw[ref] (b) -- (c); \node[note, text=KAred, anchor=north] at (0,-3.45) {a wrong guess gives no message};
+\end{tikzpicture}
+\column{0.48\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.6em}
+\item A CSV file contains only characters. Somebody has to decide that \texttt{10.0} is a number, and that an empty field is a gap.
+\item \texttt{read\_csv} makes this decision for each column. Mostly it is right.
+\item One text among a million numbers, and the whole column becomes text.
+\item Some texts are taken as gaps: \texttt{NA}, \texttt{N/A}, \texttt{null}, \texttt{None}, \texttt{nan}, and others.
+\item So reading a file is already a calculation. It must be checked like one.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{The Country That Disappeared}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+countries = pd.read_csv("countries.csv")
+gaps = countries["iso2"].isna()
+print(countries.loc[gaps, ["name", "iso3"]])
+#         name iso3
+# 150  Namibia  NAM
+
+countries = pd.read_csv("countries.csv",
+                        keep_default_na=False,
+                        na_values=[""])
+print(countries["iso2"].isna().sum())       # 0
+print(countries.loc[countries["iso3"] == "NAM",
+                    ["name", "iso2"]])
+#         name iso2
+# 150  Namibia   NA
+print(len(countries), countries["iso3"].nunique())
+# 250 250
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The code of Namibia with two letters is \texttt{NA}. pandas takes it for ``not available''.
+\item No error, no warning. In a join by this column, Namibia would be lost.
+\item \texttt{keep\_default\_na=False} switches the list of gap words off. \texttt{na\_values=[""]} says that only an empty field is a gap.
+\item The same happens to a person whose name is stored as \texttt{NULL}.
+\item \textbf{The check:} a column of codes should have no gaps at all. One line finds the problem.
+\end{itemize}
+\end{columns}
+\src{Countries States Cities Database, dr5hn, ODbL 1.0.}
+\end{frame}
+
+\begin{frame}[fragile]{Saying What the File Contains}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import io
+import pandas as pd
+
+text = """code;mw;note
+007;10,5;ok
+012;43,0;
+013;n.a.;broken meter
+"""
+guess = pd.read_csv(io.StringIO(text))
+print(guess.shape)              # (3, 1)
+
+table = pd.read_csv(io.StringIO(text), sep=";",
+                    decimal=",", na_values=["n.a."],
+                    dtype={"code": "string"})
+print(table)
+#   code    mw          note
+# 0  007  10.5            ok
+# 1  012  43.0           NaN
+# 2  013   NaN  broken meter
+print(table.dtypes.astype(str).tolist())
+# ['string', 'float64', 'object']
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The first attempt gives a table without sense, and no error. The shape shows it at once.
+\item \texttt{sep} and \texttt{decimal} describe the format. Many European files use the semicolon and the decimal comma.
+\item \texttt{dtype} fixes the type. Without it, the code \texttt{007} becomes the number 7, and the zeros are lost.
+\item \texttt{usecols} reads only some columns. This saves time and memory.
+\item \texttt{encoding="utf-8"} is the default. Broken letters in names mean that the file uses another one.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Turning Text into Numbers}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+raw = pd.Series(["10.5", "43", "about 50", None,
+                 "1,200"])
+raw.astype(float)
+# ValueError: could not convert string to float:
+# 'about 50'
+
+mw = pd.to_numeric(raw, errors="coerce")
+print(mw.tolist())
+# [10.5, 43.0, nan, nan, nan]
+lost = raw.notna() & mw.isna()
+print(raw[lost].tolist())
+# ['about 50', '1,200']
+
+fixed = raw.str.replace(",", "", regex=False)
+mw = pd.to_numeric(fixed, errors="coerce")
+print(mw.tolist())
+# [10.5, 43.0, nan, nan, 1200.0]
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{astype} is strict: one bad value stops the program.
+\item \texttt{errors="coerce"} turns each bad value into a gap. This is convenient and dangerous, because the values disappear silently.
+\item \textbf{So always look at what was lost:} present before, and missing afterwards.
+\item The list shows two different problems. \texttt{1,200} can be repaired by a rule. \texttt{about 50} needs a decision by a person.
+\item Note the number of values that you could not use, and report it with the result.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Memory and Categories}
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\begin{lstlisting}[style=py]
+import pandas as pd
+
+plants = pd.read_csv("GlobalPowerPlantDB.csv",
+                     low_memory=False)
+
+def mb(data):
+    size = data.memory_usage(deep=True)
+    return round(size / 1e6, 2)
+
+fuel = plants["primary_fuel"]
+print(mb(fuel))                     # 1.87
+small = fuel.astype("category")
+print(mb(small))                    # 0.04
+print(small.cat.categories[:4].tolist())
+# ['Biomass', 'Coal', 'Cogeneration', 'Gas']
+print(small.cat.codes[:3].tolist())     # [5, 10, 10]
+print((small == "Gas").sum(), (fuel == "Gas").sum())
+# 3998 3998
+print(mb(plants["capacity_mw"]))    # 0.28
+\end{lstlisting}
+\column{0.43\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The column has 34,936 texts, and only 15 different ones. As \texttt{object}, each row points to a text.
+\item The type \texttt{category} stores each text \textbf{once}, and a small number for each row.
+\item The conditions are the same as before, and grouping is faster.
+\item This pays for columns with \textbf{few} different values: fuel, country, region. It does not pay for names.
+\item \texttt{deep=True} also counts the texts. Without it, only the pointers are counted.
+\end{itemize}
+\end{columns}
+\end{frame}

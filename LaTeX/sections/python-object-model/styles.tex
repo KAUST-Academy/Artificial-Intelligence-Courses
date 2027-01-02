@@ -1,0 +1,170 @@
+\section{One Calculation in Three Styles}
+
+\begin{frame}{What a Programming Paradigm Is}
+\begin{itemize}\setlength\itemsep{0.55em}
+\item A \textbf{paradigm} is a way to organise a program: where the data live, and how the work is divided.
+\item \textbf{Imperative.} The program is a sequence of commands. Each command may change a variable. The \textbf{state} is the set of current values of all variables.
+\item \textbf{Object-oriented.} Data and the operations on them are kept together in \textbf{objects}. The program asks objects to do things.
+\item \textbf{Functional.} The program is built from functions that take values and return new values. Functions themselves are passed around like numbers.
+\item A language can favour one paradigm. Python supports all three, and real programs mix them.
+\end{itemize}
+\vspace{0.4em}
+\takeaway{A paradigm is a choice about structure. The same answer can be computed in every one of them.}
+\end{frame}
+
+\begin{frame}{The Calculation}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{itemize}\setlength\itemsep{0.5em}
+\item A solar plant can deliver 50 megawatts (MW).
+\item Over a year it delivers a quarter of this on average. This share is its \textbf{capacity factor}, 0.25.
+\item A year has 8,760 hours.
+\item The panels age. Each year gives 0.5 percent less energy than the year before.
+\end{itemize}
+\vspace{0.4em}
+\textbf{Question.} How much energy does the plant deliver in its first three years?
+\column{0.46\textwidth}
+\centering
+\vspace{0.2em}
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}rr@{}}
+\toprule
+Year & Energy in MWh\\
+\midrule
+1 & $50 \times 8760 \times 0.25 = 109500$\\
+2 & $109500 \times 0.995 = 108952.5$\\
+3 & $108952.5 \times 0.995 = 108407.7375$\\
+\midrule
+Total & $326860.2375$\\
+\bottomrule
+\end{tabular}}
+\src{The capacity factor and the yearly loss are assumptions for this example.}
+\end{columns}
+\vspace{0.5em}
+\takeaway{The hand result, 326860.2375 MWh, is the reference for all three programs.}
+\end{frame}
+
+\begin{frame}[fragile]{Imperative Style}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+energy = 50 * 8760 * 0.25
+total = 0
+for year in range(3):
+    total = total + energy
+    energy = energy * 0.995
+print(total)   # 326860.2375
+\end{lstlisting}
+\vspace{0.2em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item Two variables hold the state: \texttt{total} and \texttt{energy}.
+\item Each pass through the loop changes both.
+\item The order of the two lines in the loop matters. After a swap, the first year would already be reduced.
+\end{itemize}
+\column{0.46\textwidth}
+\centering
+{\small\textbf{The state after each pass}\par}
+\vspace{0.3em}
+{\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+After & \texttt{total} & \texttt{energy}\\
+\midrule
+start & 0 & 109500\\
+\texttt{year = 0} & 109500 & 108952.5\\
+\texttt{year = 1} & 218452.5 & 108407.7375\\
+\texttt{year = 2} & 326860.2375 & 107865.6988\\
+\bottomrule
+\end{tabular}}
+\src{The last value of \texttt{energy} is rounded to four decimals. It is never used.}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Object-Oriented Style}
+\begin{columns}[T,onlytextwidth]
+\column{0.52\textwidth}
+\begin{lstlisting}[style=py]
+class SolarPlant:
+    def __init__(self, capacity):
+        self.energy = capacity * 8760 * 0.25
+        self.total = 0
+
+    def run_year(self):
+        self.total = self.total + self.energy
+        self.energy = self.energy * 0.995
+
+plant = SolarPlant(50)
+for year in range(3):
+    plant.run_year()
+print(plant.total)   # 326860.2375
+\end{lstlisting}
+\column{0.45\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item For now, only \textbf{read} this program. Writing classes takes its own preparation.
+\item \texttt{class} describes a new kind of object. \texttt{SolarPlant(50)} makes one.
+\item The plant carries its own \texttt{energy} and \texttt{total}. They are written with a dot: \texttt{plant.total}.
+\item \texttt{run\_year} is an operation that belongs to the plant. The word \texttt{self} stands for the plant that is asked.
+\item The main program no longer mentions ageing. That knowledge sits in the object.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Functional Style}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def energy(year):
+    return 50 * 8760 * 0.25 * 0.995 ** year
+
+def add_up(f, n):
+    total = 0
+    for i in range(n):
+        total = total + f(i)
+    return total
+
+print(add_up(energy, 3))   # 326860.2375
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{energy(year)} computes the energy of any year directly, here with \texttt{year} counted from 0. It changes nothing.
+\item Such a function is called \textbf{pure}: the same argument always gives the same result, and there is no other effect.
+\item \texttt{add\_up} receives the function \texttt{energy} as an argument, and calls it under the name \texttt{f}.
+\item \texttt{add\_up} knows nothing about plants. It adds up the values of any function.
+\item A small amount of state remains, hidden inside \texttt{add\_up}.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Where the State Lives}
+\centering
+\vspace{0.2em}
+\begin{tikzpicture}[
+  pane/.style={draw=KAUSTblue, thick, rounded corners=3pt, minimum width=4.2cm, minimum height=2.5cm},
+  st/.style={draw=KAred, fill=KAred!8, rounded corners=2pt, font=\ttfamily\scriptsize, minimum height=0.45cm, inner sep=3pt},
+  cd/.style={draw=black!50, fill=black!4, rounded corners=2pt, font=\ttfamily\scriptsize, minimum height=0.45cm, inner sep=3pt}]
+\node[pane] at (0,0) {}; \node[pane] at (4.7,0) {}; \node[pane] at (9.4,0) {};
+\node[note, font=\sffamily\small\bfseries] at (0,1.55) {Imperative};
+\node[note, font=\sffamily\small\bfseries] at (4.7,1.55) {Object-oriented};
+\node[note, font=\sffamily\small\bfseries] at (9.4,1.55) {Functional};
+\node[st] at (-0.9,0.7) {energy}; \node[st] at (0.9,0.7) {total};
+\node[cd] (c1) at (0,-0.5) {for year in range(3): ...};
+\draw[ref] (-0.9,-0.27) -- (-0.9,0.47); \draw[ref] (0.9,-0.27) -- (0.9,0.47);
+\draw[draw=black!60, thick, fill=white, rounded corners=4pt] (3.0,-0.5) rectangle (6.4,1.15);
+\node[note] at (4.7,0.97) {plant};
+\node[st] at (3.95,0.53) {energy}; \node[st] at (5.45,0.53) {total};
+\node[cd] at (4.7,-0.13) {run\_year()};
+\node[cd] (c2) at (4.7,-0.97) {plant.run\_year()};
+\draw[ref] (c2) -- (4.7,-0.5);
+\node[cd] (e) at (9.4,0.7) {energy(year)};
+\node[cd] (a) at (9.4,-0.5) {add\_up(energy, 3)};
+\draw[ref] (e) -- node[note, right] {passed in} (a);
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.35em}
+\item \textbf{A second plant arrives.} In the imperative program, every variable needs a twin, and every line in the loop a copy.
+\item In the object-oriented program, a second object is enough: \texttt{SolarPlant(20)}. Each plant keeps its own state.
+\item In the functional program, the capacity becomes a parameter, or the program makes a new function for each plant.
+\end{itemize}
+\end{frame}

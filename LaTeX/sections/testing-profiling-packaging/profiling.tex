@@ -1,0 +1,185 @@
+\section{Profiling a Program}
+
+\begin{frame}[fragile]{A Slow Lookup}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import csv
+
+def same_id(a, b):
+    return a.strip() == b.strip()
+
+def find(plants, plant_id):
+    for known_id, mw in plants:
+        if same_id(known_id, plant_id):
+            return mw
+    raise KeyError(plant_id)
+
+def total_slow(plants, wanted):
+    return sum([find(plants, w) for w in wanted])
+
+with open("GlobalPowerPlantDB.csv", newline="",
+          encoding="utf-8") as file:
+    plants = [(row["gppd_idnr"],
+               float(row["capacity_mw"]))
+              for row in csv.DictReader(file)]
+wanted = [pair[0] for pair in plants[::350]]
+print(len(plants), len(wanted))   # 34936 100
+total = total_slow(plants, wanted)
+print(round(total, 1))   # 16802.1
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The function adds the capacities of 100 wanted plants. It finds each of them by its identifier.
+\item The result is right. But why does the computation of 100 numbers take longer than expected?
+\item Candidates: reading the file, removing spaces, the search, or the sum.
+\item Do not guess. A \textbf{profiler} counts the calls of every function and measures the time in each.
+\item The example uses every 350th plant. So the wanted plants are spread over the whole list.
+\end{itemize}
+\end{columns}
+\src{Global Power Plant Database, version 1.3.0, World Resources Institute, CC BY 4.0.}
+\end{frame}
+
+\begin{frame}[fragile]{Running the Profiler}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\textbf{In the program}
+\begin{lstlisting}[style=py]
+import cProfile
+import pstats
+
+profiler = cProfile.Profile()
+total = profiler.runcall(total_slow, plants, wanted)
+
+stats = pstats.Stats(profiler)
+stats.strip_dirs()
+stats.sort_stats("tottime")
+stats.print_stats(4)
+\end{lstlisting}
+\textbf{Or from the terminal}
+\begin{lstlisting}[style=py,language={}]
+python -m cProfile -s tottime slow.py
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \texttt{runcall} calls the function with its arguments, and returns its result. Everything that happens in between is recorded.
+\item \texttt{pstats} sorts and prints the record. \texttt{print\_stats(4)} shows the first four lines.
+\item \texttt{strip\_dirs} removes the long paths.
+\item Profile a \textbf{realistic} case. With 50 plants, another part could dominate.
+\item The profiler needs time itself, at every call. Here the function takes 77 ms without the profiler, and 756 ms with it. Use it for the \textbf{distribution}, and \texttt{timeit} for the absolute time.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Reading the Table}
+\begin{lstlisting}[style=py,language={}]
+         5197903 function calls in 0.756 seconds
+   Ordered by: internal time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+  1732600    0.365    0.000    0.575    0.000 slow.py:8(same_id)
+  3465200    0.209    0.000    0.209    0.000 {method 'strip' of 'str' objects}
+      100    0.181    0.002    0.756    0.008 slow.py:11(find)
+        1    0.000    0.000    0.756    0.756 slow.py:17(total_slow)
+\end{lstlisting}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item \texttt{ncalls}: how often the function was called. \texttt{tottime}: time in the function \textbf{itself}. \texttt{cumtime}: time in the function \textbf{and} in all functions that it calls.
+\item \texttt{same\_id} was called 1.7 million times for 100 wanted plants. This is the discovery: on average, each search looks at 17,326 rows.
+\item \texttt{strip} is called twice in each comparison, 3.5 million times in total.
+\item A single call of \texttt{same\_id} is quick, so its \texttt{percall} is rounded to zero. The \textbf{number} of calls makes it expensive.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Own Time and Cumulative Time}
+\centering
+\begin{tikzpicture}[x=15.2cm, y=0.62cm,
+  bar/.style={draw=white, line width=1pt, font=\small}]
+\foreach \y/\a/\b/\c/\t in {3/0/0.756/black!12/{total\_slow\quad 0.756 s cumulative, 0.000 s own},2/0/0.756/KAUSTblue!25/{find\quad 0.756 s cumulative, 0.181 s own},1/0/0.575/KAred!30/{same\_id\quad 0.575 s cumulative, 0.365 s own},0/0/0.209/KAUSTcyan!35/{strip\quad 0.209 s}} {
+  \filldraw[bar, fill=\c] (\a,\y) rectangle (\b,\y+1); \node[font=\small, anchor=west] at (\a+0.005,\y+0.5) {\t};}
+\draw[ref] (0,-0.35) -- node[note, below] {time} (0.77,-0.35);
+\end{tikzpicture}
+\vspace{0.5em}
+\begin{itemize}\small\setlength\itemsep{0.45em}
+\item Each bar lies under the function that called it. The width is the cumulative time. The part that is \textbf{not} covered by the bar below is the own time.
+\item Sort by \texttt{cumtime} to follow the way from the top: which step of the program is expensive?
+\item Sort by \texttt{tottime} to find the place where the work is done: here in \texttt{same\_id}, \texttt{strip} and \texttt{find}.
+\item A function with a large cumulative and a small own time only passes the work on. Look at how \textbf{often} it calls the others.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Two Ways to Make It Faster}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+def total_fast(plants, wanted):
+    index = {known_id.strip(): mw
+             for known_id, mw in plants}
+    return sum([index[w.strip()] for w in wanted])
+
+plants = [("A1 ", 50.0), ("B2", 20.0), ("C3", 5.0)]
+print(total_fast(plants, ["C3", "A1"]))   # 55.0
+\end{lstlisting}
+\vspace{0.3em}
+\centering
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+100 wanted of 34,936 & Slow & Fast\\
+\midrule
+function calls & 5,197,903 & 35,039\\
+with the profiler & 756 ms & 8 ms\\
+without the profiler & 77.2 ms & 2.1 ms\\
+\bottomrule
+\end{tabular}}
+\src{Measured on one computer. The numbers of calls are the same everywhere.}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item \textbf{Make the step cheaper:} call \texttt{strip} once per row, and not in each comparison. This saves a part.
+\item \textbf{Make fewer steps:} build a dictionary once, and then go directly to each plant. This removes the repeated search.
+\item The second way is almost always stronger. It changes the \textbf{amount} of work.
+\item The function is about 36 times faster. The advantage grows with the number of wanted plants.
+\item For a \textbf{single} wanted plant, the dictionary does not pay. Building it reads the whole list, and a simple search may stop early.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Faster, and Still Right}
+\begin{columns}[T,onlytextwidth]
+\column{0.5\textwidth}
+\begin{lstlisting}[style=py]
+import random
+
+def find(plants, plant_id):
+    for known_id, mw in plants:
+        if known_id == plant_id:
+            return mw
+    raise KeyError(plant_id)
+
+def find_fast(index, plant_id):
+    return index[plant_id]
+
+rng = random.Random(42)
+plants = [(f"P{n}", rng.uniform(1, 500))
+          for n in range(300)]
+index = dict(plants)
+assert len(index) == len(plants)
+for plant_id, mw in rng.sample(plants, 50):
+    assert find(plants, plant_id) == mw
+    assert find_fast(index, plant_id) == mw
+print("same answers")   # same answers
+
+twice = [("A", 1.0), ("A", 2.0)]
+print(find(twice, "A"))    # 1.0
+print(dict(twice)["A"])    # 2.0
+\end{lstlisting}
+\column{0.46\textwidth}
+\begin{itemize}\small\setlength\itemsep{0.55em}
+\item The slow version is clear and trusted. It becomes the \textbf{reference} for the fast one.
+\item Compare both on many random inputs. A fixed seed makes a failure repeatable.
+\item The last lines show a hidden difference. If an identifier occurs twice, the search returns the \textbf{first} value and the dictionary the \textbf{last}.
+\item So the \texttt{assert} on the lengths is a part of the optimisation. It states the condition under which both versions agree.
+\item Run the whole test suite after each step, and measure again. Keep a change only if it helps.
+\end{itemize}
+\end{columns}
+\end{frame}
