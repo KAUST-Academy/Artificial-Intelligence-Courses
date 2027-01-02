@@ -7,7 +7,7 @@ TOPIC = "testing-one-sample"
 
 
 def verify_numbers():
-    # 1. Nine readings from W04 tested against mu0 = 5.0
+    # 1. Nine readings tested against mu0 = 5.0
     x9 = np.array([4.7, 4.9, 5.0, 5.1, 5.2, 5.2, 5.3, 5.5, 5.6])
     res = stats.ttest_1samp(x9, popmean=5.0)
     print(f"One-sample t on x9 vs 5.0: t={res.statistic:.4f}, df={res.df}, p={res.pvalue:.4f}")

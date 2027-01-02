@@ -82,7 +82,7 @@ def fig_leverage_cook():
     fig.tight_layout()
     fig.savefig(OUT / "fig_leverage_cook.pdf")
     plt.close(fig)
-    print(f"W14 leverage check: h_teal={h[-2]:.3f}, r_teal={r_std[-2]:.2f}, D_teal={cook[-2]:.3f}, h_red={h[-1]:.3f}, r_red={r_std[-1]:.2f}, D_red={cook[-1]:.2f}")
+    print(f"Leverage check: h_teal={h[-2]:.3f}, r_teal={r_std[-2]:.2f}, D_teal={cook[-2]:.3f}, h_red={h[-1]:.3f}, r_red={r_std[-1]:.2f}, D_red={cook[-1]:.2f}")
 
 
 def fig_influence_with_without():
@@ -115,7 +115,7 @@ def fig_influence_with_without():
     fig.tight_layout()
     fig.savefig(OUT / "fig_influence_with_without.pdf")
     plt.close(fig)
-    print(f"W14 influence slopes: without={b_no[0]:.2f}, with={b_all[0]:.2f}")
+    print(f"Influence slopes: without={b_no[0]:.2f}, with={b_all[0]:.2f}")
 
 
 def fig_collinearity_instability():
@@ -188,7 +188,7 @@ def fig_aic_bic_selection():
     fig.tight_layout()
     fig.savefig(OUT / "fig_aic_bic_selection.pdf")
     plt.close(fig)
-    print(f"W14 AIC min k={ks[ia]}, BIC min k={ks[ib]}")
+    print(f"AIC min k={ks[ia]}, BIC min k={ks[ib]}")
 
 
 def fig_selection_bias_noise():
@@ -221,7 +221,7 @@ def fig_selection_bias_noise():
     fig.tight_layout()
     fig.savefig(OUT / "fig_selection_bias_noise.pdf")
     plt.close(fig)
-    print(f"W14 post-selection false-positive rate (20 noise vars): {false_rate:.1f}%")
+    print(f"Post-selection false-positive rate (20 noise vars): {false_rate:.1f}%")
 
 
 if __name__ == "__main__":
@@ -230,4 +230,4 @@ if __name__ == "__main__":
     fig_collinearity_instability()
     fig_aic_bic_selection()
     fig_selection_bias_noise()
-    print("W14 figures generated in:", OUT)
+    print("Regression diagnostics figures generated in:", OUT)

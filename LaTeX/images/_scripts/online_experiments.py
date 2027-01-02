@@ -245,4 +245,4 @@ if __name__ == "__main__":
     fig_peeking_fpr()
     fig_srm_split()
     fig_two_prop_ci()
-    print("W09 figures generated in:", OUT)
+    print("Online experiments figures generated in:", OUT)

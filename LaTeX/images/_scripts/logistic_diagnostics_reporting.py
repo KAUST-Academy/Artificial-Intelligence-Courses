@@ -212,4 +212,4 @@ if __name__ == "__main__":
     fig_grouped_gof_calibration()
     fig_separation_divergence()
     fig_residual_scales()
-    print("W15 figures generated in:", OUT)
+    print("Logistic diagnostics figures generated in:", OUT)

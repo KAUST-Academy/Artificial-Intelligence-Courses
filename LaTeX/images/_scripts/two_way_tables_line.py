@@ -219,4 +219,4 @@ if __name__ == "__main__":
     fig_simpson_kidney()
     fig_ols_residuals()
     fig_rss_curve()
-    print("W10 figures generated in:", OUT)
+    print("Two-way tables and line figures generated in:", OUT)

@@ -343,7 +343,7 @@ deck that fails in `build/logs/`. Please commit only the PDFs of the decks you c
 ├── Labs/                   Labs, homeworks and exams (320 notebooks)
 ├── LaTeX/                  Slide sources
 │   ├── <Course>/           One main file per deck, in 9 course folders
-│   ├── sections/           Slide content, in 151 topic folders
+│   ├── sections/           Slide content, in 150 topic folders
 │   ├── images/             Figures, in 151 topic folders (plus _scripts/ for plot generators)
 │   ├── preamble/           Packages, commands and Beamer settings shared by all decks
 │   └── style_files/        Logos and style files
