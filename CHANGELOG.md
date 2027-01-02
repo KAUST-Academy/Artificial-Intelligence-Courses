@@ -143,6 +143,8 @@
 * **Linear Regression:** Outline, Intro, Motivation, Simple RL and Optimization review ([8c72e40](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/8c72e40327c0bd2eed7e631cb38de7b02761acee))
 * **Linear Regression:** Perspectives, Bias and Variance, Metrics, Data Split and Regularization ([4be272c](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/4be272c6014b69b51dd5bf90232b5eb3e73961d0))
 * NLP labs (Yasref nlp course) ([ab56f08](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/ab56f081d81983cf857897131efec90c1a50a0e8))
+* **Probability_and_Statistical_Inference:** add Probability and Statistical Inference course ([98f459e](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/98f459e5c362c91a8c0043ef9b099e9d2784e7ed))
+* **Programming_for_AI:** add Programming for AI course (20 decks, 12 labs) [minor] ([b96ce8f](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/b96ce8f36da39c614b455ee467241d7a7e06e13b))
 * **Release:** Combine all courses into one Repository ([605b754](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/605b7548b76afb4d968c7c488edc8f927c207ed7))
 * **rl:** add Day 10 (Meta-RL & Open Problems) as modular LaTeX ([d6b1159](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/d6b1159d108f38ec5ec3a7be59af07986a84b33b))
 * **rl:** add Day 10 (Meta-RL & Open Problems) as modular LaTeX ([3d0f2c4](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/commit/3d0f2c48d8bcfadd687c7a9efb58f8089326cf70))
